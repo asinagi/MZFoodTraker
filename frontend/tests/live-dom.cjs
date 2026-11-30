@@ -18,6 +18,7 @@ function fakeApi(url, mode) {
     doc.response.page.total_items = doc.response.data.items.length;
     return reply(doc);
   }
+  if (p === "/api/v1/sources/status") return reply(ex("sources-status"));
   const m = p.match(/^\/api\/v1\/foods\/([^/]+)(?:\/(timeline|metrics|public-supply))?$/);
   if (!m) return reply(ex("error-route-not-found"));
   const [, id, sub] = m;
@@ -72,6 +73,9 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.equal(d.querySelector('#phone-home .menu-grid [data-open-detail="butter"]'), null);
   assert.match(d.getElementById("live-home-mode").textContent, /Mock/);
   assert.ok(calls.some((c) => c.startsWith("/api/v1/foods?") && c.includes("sort=-last_observed_at")));
+  await until(() => d.querySelectorAll("#live-status .live-status-list li").length === 4, "source status");
+  assert.match(d.getElementById("live-status").textContent, /마지막 성공 수집/);
+  assert.match(d.getElementById("live-status").textContent, /저장하지 않으므로/);
 
   // 2. FOOD_ID route -> detail with all four sources, observed 0 kept as 0
   d.querySelector('[data-open-detail="FOOD_MOCK_DUJJONKU"]').click();
@@ -150,6 +154,7 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.equal(d.querySelectorAll("#phone-home .menu-grid .menu-card").length, 0);
   assert.match(d.getElementById("live-home-mode").textContent, /예시 메뉴로 대신 보여주지 않습니다/);
   assert.ok(d.querySelector('[data-live-retry="home"]'));
+  await until(() => d.querySelector('#live-status [data-live-retry="status"]'), "status error");
   await route(w, "#/menus/FOOD_MOCK_DUJJONKU");
   await until(() => d.querySelector("#live-observations .live-error") && d.querySelector("#live-supply .live-error"), "detail errors");
   assert.equal(d.querySelector("#interest svg.chart"), null);

@@ -1,0 +1,10 @@
+{
+  "phase": "down",
+  "homeError": "B8 서버에 연결하지 못했습니다. 같은 PC의 API 실행 상태를 확인하세요.다시 불러오기",
+  "homeMode": "음식 목록을 불러오지 못했어요. 예시 메뉴로 대신 보여주지 않습니다.",
+  "exampleCards": 0,
+  "detailError": "B8 서버에 연결하지 못했습니다. 같은 PC의 API 실행 상태를 확인하세요.다시 불러오기",
+  "fakeBars": 0,
+  "storagePreserved": true,
+  "pageErrors": []
+}

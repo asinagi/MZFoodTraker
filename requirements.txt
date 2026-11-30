@@ -1,0 +1,3 @@
+# MZFoodTraker runtime dependency (everything else is the Python 3.12 standard library).
+# The mock API and the mobile frontend run without it; the Oracle backend needs it.
+oracledb==26.1.0

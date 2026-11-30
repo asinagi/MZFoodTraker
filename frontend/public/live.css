@@ -32,3 +32,4 @@
 .mobile-app .live-provenance dd{margin:0;word-break:break-all}
 .mobile-app .live-unsupported{margin:14px 0 0;padding:12px;border:1px dashed var(--line,#c9cec5);font-size:12px;line-height:1.5}
 .mobile-app .live-unsupported p{margin:4px 0 0}
+.mobile-app .live-status-list{margin:6px 0;padding-left:18px;font-size:12px;line-height:1.7}

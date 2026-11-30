@@ -79,6 +79,25 @@
   }
   $("live-home-more").onclick = () => loadHome(true);
 
+  // ---- per-source collection status (GET /sources/status): last successful run, window runs, why a source is not stored
+  document.querySelector("#phone-home .catalog-source").insertAdjacentHTML("afterend",
+    '<details class="catalog-source pad live-status" id="live-status"><summary>출처별 수집 상태</summary><div id="live-status-body"><p class="loading-caption">불러오는 중…</p></div></details>');
+  async function loadStatus() {
+    const body = $("live-status-body");
+    try {
+      const res = await get("/api/v1/sources/status");
+      const d = res.data, w = d.window;
+      body.innerHTML = '<p class="live-mode">' + modeLine(res.meta) + " · 최근 수집 반영 " + esc(when(d.data_through)) + "</p><ul class=\"live-status-list\">"
+        + d.sources.map((s) => "<li><strong>" + esc(s.source_name) + "</strong> "
+          + (s.availability !== "INCLUDED" ? "· " + esc(s.availability_reason || s.availability)
+            : "· 마지막 성공 수집 " + esc(when(s.last_successful_run_at)) + " · 최근 " + esc(w.days) + "일 실행 "
+              + esc(s.window_stats?.runs_successful ?? 0) + "/" + esc(s.window_stats?.runs_total ?? 0) + "회 성공")
+          + "</li>").join("") + "</ul><p class=\"hint\">자동 수집은 꺼져 있어요. 관리자가 승인해 실행한 수집만 반영됩니다.</p>";
+    } catch (error) {
+      body.innerHTML = errorBlock(error, "status");
+    }
+  }
+
   // ---- search
   async function search(query) {
     const seq = ++state.searchSeq;
@@ -251,10 +270,12 @@
     if (!b) return;
     const what = b.dataset.liveRetry, id = state.detail.id;
     if (what === "home") loadHome();
+    else if (what === "status") loadStatus();
     else if (id && what === "detail") renderDetail(id);
     else if (id && what === "observations") loadObservations(id, state.detailSeq);
     else if (id && what === "supply") loadSupply(id, state.detailSeq);
   });
   window.MZLive = {enabled: true, placeholder, renderDetail, search, sourceSheet, reloadHome: () => loadHome()};
   loadHome();
+  loadStatus();
 })();
