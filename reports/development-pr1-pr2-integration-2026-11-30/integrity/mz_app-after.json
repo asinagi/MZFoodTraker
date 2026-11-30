@@ -1,0 +1,1495 @@
+{
+  "taken_at": "2026-11-30T05:57:04+00:00",
+  "schema": "MZ_APP",
+  "tables": {
+    "AGGREGATE_INVALIDATIONS": {
+      "rows": 1,
+      "fingerprint": {
+        "INVALIDATION_ID": "3663958553",
+        "INVALIDATION_KEY": "2147838545",
+        "FOOD_ID": "3154302058",
+        "SOURCE_CODE": null,
+        "REASON": "2599398584",
+        "CAUSE_REF": "3231223385",
+        "CREATED_AT": "2916823028",
+        "CONSUMED_AT": null
+      }
+    },
+    "ENTITY_CHANGE_EFFECTS": {
+      "rows": 1,
+      "fingerprint": {
+        "EFFECT_ID": "3508706693",
+        "FOOD_EVENT_ID": "1004805985",
+        "CHANGE_KIND": "2941846174",
+        "AFFECTED_FOOD_IDS_JSON": "41",
+        "INVALIDATED_MENTIONS": "1475158189",
+        "CREATED_MENTIONS": "1513689745",
+        "NOT_REPROCESSABLE_ITEMS": "2342552567",
+        "RESOLUTION_VERSION": "2174957890",
+        "PROCESSED_AT": "2115695022"
+      }
+    },
+    "EXECUTION_BLOCKS": {
+      "rows": 0,
+      "fingerprint": {
+        "SOURCE_ID": null,
+        "ACCOUNT_SCOPE": null,
+        "ERROR_KIND": null,
+        "BLOCKED_AT": null,
+        "UNTIL_AT": null
+      }
+    },
+    "EXECUTION_CALLS": {
+      "rows": 6,
+      "fingerprint": {
+        "CALL_ID": "14525682197",
+        "JOB_ID": "9885685648",
+        "RESERVATION_ID": "17842321808",
+        "ATTEMPT_NO": "14055315402",
+        "STEP_KEY": "13428899042",
+        "ENDPOINT": "11056447631",
+        "FENCING_GENERATION": "14055315402",
+        "STARTED_AT": "13889776471",
+        "FINISHED_AT": "14561653583",
+        "STATUS": "3411750030",
+        "HTTP_STATUS": "10332225864",
+        "RETURNED_COUNT": "12195326543",
+        "ACCEPTED_COUNT": "10206535166",
+        "ERROR_KIND": null,
+        "RETRY_AFTER_SECONDS": null,
+        "REMOTE_DEBIT_CONFIRMED": "8850949134"
+      }
+    },
+    "EXECUTION_CHECKPOINTS": {
+      "rows": 3,
+      "fingerprint": {
+        "JOB_ID": "6811499995",
+        "STATE_JSON": "665",
+        "UPDATED_AT": "6419129192",
+        "EXPIRES_AT": "6526589156"
+      }
+    },
+    "EXECUTION_ITEM_RECEIPTS": {
+      "rows": 90,
+      "fingerprint": {
+        "JOB_ID": "120496635750",
+        "ITEM_ID": "166425345528",
+        "OBSERVED_AT": "325748285140",
+        "EXPIRES_AT": "232089647630"
+      }
+    },
+    "EXECUTION_JOBS": {
+      "rows": 3,
+      "fingerprint": {
+        "JOB_ID": "6811499995",
+        "JOB_KEY": "2574015007",
+        "QUERY_ID": "4848849900",
+        "PLAN_ID": "7851814291",
+        "SOURCE_ID": "6036144848",
+        "ACCOUNT_SCOPE": "5201866087",
+        "DUE_SLOT": "8440821814",
+        "EXECUTION_GENERATION": "7027657701",
+        "EXEC_MODE": "5131531980",
+        "STATUS": "2306828805",
+        "ATTEMPT_COUNT": "7027657701",
+        "MAX_ATTEMPTS": "8119510377",
+        "CREATED_AT": "4556777182",
+        "STARTED_AT": "5808831044",
+        "FINISHED_AT": "4994611179",
+        "NEXT_RETRY_AT": null,
+        "ERROR_KIND": null,
+        "RUN_ID": "7970130287",
+        "REMOTE_DUPLICATE_POSSIBLE": "4425474567"
+      }
+    },
+    "EXECUTION_LEASES": {
+      "rows": 3,
+      "fingerprint": {
+        "RESOURCE_KEY": "6811499995",
+        "OWNER_ID": "9393720069",
+        "FENCING_GENERATION": "7027657701",
+        "ACQUIRED_AT": "5808831044",
+        "RENEWED_AT": "7745438439",
+        "EXPIRES_AT": "6871560254"
+      }
+    },
+    "EXECUTION_MAPPINGS": {
+      "rows": 3,
+      "fingerprint": {
+        "JOB_ID": "6811499995",
+        "PLAN_ID": "7851814291",
+        "TARGET_ID": "2679793357",
+        "GENERATION": "6192270018",
+        "FOOD_REVISION": "6192270018",
+        "MAPPING_JSON": "800",
+        "STARTED": "7027657701"
+      }
+    },
+    "EXECUTION_OUTBOX": {
+      "rows": 3,
+      "fingerprint": {
+        "EVENT_ID": "5699102041",
+        "JOB_ID": "6811499995",
+        "CREATED_AT": "4556777182",
+        "DELIVERED_AT": "4994611179",
+        "DELIVERY_COUNT": "7027657701"
+      }
+    },
+    "EXECUTION_RESULTS": {
+      "rows": 3,
+      "fingerprint": {
+        "RUN_ID": "7970130287",
+        "TARGET_ID": "2679793357",
+        "GENERATION": "6192270018",
+        "FOOD_REVISION": "6192270018",
+        "CREATED_AT": "4994611179"
+      }
+    },
+    "EXECUTION_RUNS": {
+      "rows": 3,
+      "fingerprint": {
+        "RUN_ID": "7970130287",
+        "JOB_ID": "6811499995",
+        "SOURCE_CODE": "6036144848",
+        "ORIGIN": "10451890896",
+        "OBSERVED_AT": "6815857189",
+        "EXECUTION_STATUS": "2306828805",
+        "RETURNED_COUNT": "5781060599",
+        "ACCEPTED_COUNT": "5781060599",
+        "RESULT_CONTRACT_JSON": "3897",
+        "RESULT_COVERAGE": "4756703106",
+        "COMMITTED_PAGES": "6749195140"
+      }
+    },
+    "FOOD_ALIASES": {
+      "rows": 1,
+      "fingerprint": {
+        "ALIAS_ID": "1954151396",
+        "FOOD_ID": "3154302058",
+        "SURFACE_FORM": "3367569697",
+        "NORMALIZED_FORM": "3367569697",
+        "SCOPE": "3776054337",
+        "NORMALIZATION_VERSION": "2958357555",
+        "STATUS": "1375832563",
+        "REVISION": "2342552567",
+        "CREATED_AT": "1395292187",
+        "UPDATED_AT": "1395292187"
+      }
+    },
+    "FOOD_CANDIDATES": {
+      "rows": 2,
+      "fingerprint": {
+        "CANDIDATE_ID": "5581181682",
+        "CANDIDATE_KEY": "5895140175",
+        "SOURCE_CODE": "5949830284",
+        "SOURCE_ITEM_KEY": null,
+        "ORIGIN": "783680350",
+        "SURFACE_FORM": "5170020302",
+        "NORMALIZED_FORM": "5170020302",
+        "SCOPE": "7552108674",
+        "PROPOSED_KIND": "4755760968",
+        "PROPOSED_ALIASES_JSON": "4",
+        "DESCRIPTION": null,
+        "PROPOSED_RELATIONS_JSON": "4",
+        "STATUS": "5122769102",
+        "REVISION": "5413006918",
+        "RESOLVED_FOOD_ID": "3154302058",
+        "RESOLUTION_ALIAS_ID": null,
+        "RESOLUTION_METHOD": "3286745501",
+        "RESOLUTION_VERSION": "4349915780",
+        "TYPE_GATE": "8131503532",
+        "CONTRACT_JSON": "1662",
+        "CREATED_AT": "7952480510",
+        "UPDATED_AT": "4235516520"
+      }
+    },
+    "FOOD_COMMANDS": {
+      "rows": 4,
+      "fingerprint": {
+        "REQUEST_KEY": "8055994571",
+        "OPERATION": "11937573920",
+        "PAYLOAD_HASH": "7370678631",
+        "RESULT_JSON": "6946",
+        "CREATED_AT": "8600784444"
+      }
+    },
+    "FOOD_ENTITIES": {
+      "rows": 1,
+      "fingerprint": {
+        "FOOD_ID": "3154302058",
+        "CANONICAL_NAME": "3367569697",
+        "ENTITY_KIND": "2377880484",
+        "STATUS": "1375832563",
+        "REVISION": "2064090006",
+        "DEFAULT_SCOPE": "3776054337",
+        "MERGED_INTO": null,
+        "CREATED_AT": "2947378773",
+        "UPDATED_AT": "3748084912"
+      }
+    },
+    "FOOD_EVENTS": {
+      "rows": 8,
+      "fingerprint": {
+        "EVENT_ID": "17448192615",
+        "SUBJECT_TYPE": "17534616007",
+        "SUBJECT_ID": "21851998500",
+        "ACTION": "17202839013",
+        "ACTOR_REF": "22523811261",
+        "REASON": "21546266105",
+        "OCCURRED_AT": "18777748561",
+        "BEFORE_JSON": "6498",
+        "AFTER_JSON": "10402",
+        "REQUEST_KEY": "17508844936",
+        "REVERSES_EVENT_ID": null,
+        "EVENT_SEQUENCE": "15966404354"
+      }
+    },
+    "FOOD_MENTIONS": {
+      "rows": 143,
+      "fingerprint": {
+        "MENTION_ID": "325599449106",
+        "MENTION_KEY": "298076257722",
+        "ITEM_KEY": "297867419599",
+        "SOURCE_CODE": "82467753225",
+        "SNAPSHOT_ID": "309897679714",
+        "FOOD_ID": "451065194294",
+        "ALIAS_ID": "279443649628",
+        "FIELD_CODE": "188560819161",
+        "SPAN_START": null,
+        "SPAN_END": null,
+        "RESOLUTION_VERSION": "311018978270",
+        "VERIFICATION_STATUS": "313565748496",
+        "ORIGIN": "291175556176",
+        "POLICY_VERSION": "138282917916",
+        "STATUS": "196744056509",
+        "EXPIRES_AT": "407392610491",
+        "CREATED_AT": "289096671196",
+        "INVALIDATED_AT": null,
+        "INVALIDATED_BY": null
+      }
+    },
+    "FOOD_RELATIONS": {
+      "rows": 0,
+      "fingerprint": {
+        "RELATION_ID": null,
+        "FROM_FOOD_ID": null,
+        "TO_FOOD_ID": null,
+        "RELATION_TYPE": null,
+        "STATUS": null,
+        "REVISION": null,
+        "CREATED_AT": null,
+        "UPDATED_AT": null
+      }
+    },
+    "INGEST_RUNS": {
+      "rows": 101,
+      "fingerprint": {
+        "INGEST_RUN_ID": "220693330047",
+        "SOURCE_CODE": "415415853391",
+        "RUN_REF": "234646223123",
+        "ORIGIN": "177253973872",
+        "JOB_ID": "6811499995",
+        "QUERY_ID": "4848849900",
+        "CONTRACT_VERSION": "232783733036",
+        "ADAPTER_VERSION": "71884294959",
+        "SOURCE_SCHEMA_VERSION": "345626617931",
+        "POLICY_VERSION": "207932116083",
+        "INGESTION_VERSION": "42916533271",
+        "OBSERVED_AT": "216360675924",
+        "EXECUTION_STATUS": "65714286115",
+        "COVERAGE": "290239737340",
+        "ERROR_KIND": "21283739565",
+        "REQUEST_CONTEXT_JSON": "4159",
+        "CONTEXT_HASH": "26325655855",
+        "RETURNED_COUNT": "125775072987",
+        "ACCEPTED_COUNT": "180813417926",
+        "STAGED_ITEMS": "130524830537",
+        "REJECTED_ITEMS": "148990977089",
+        "METRIC_STORAGE": "248693557507",
+        "INGESTED_AT": "329912111320"
+      }
+    },
+    "ITEM_QUERY_MATCHES": {
+      "rows": 275,
+      "fingerprint": {
+        "MATCH_ID": "565586473785",
+        "INGEST_RUN_ID": "777683899410",
+        "ITEM_KEY": "592910370722",
+        "QUERY_REF": "774469488600",
+        "QUERY_ID": "107433873580",
+        "MATCHED_AT": "336933647542",
+        "VERIFICATION_STATUS": "22011769725",
+        "ORIGIN": "625039738000",
+        "EVIDENCE_REF": "926480888480",
+        "POLICY_VERSION": "248794465400",
+        "STATUS": "378353954825",
+        "EXPIRES_AT": "119372422100"
+      }
+    },
+    "ITEM_SNAPSHOTS": {
+      "rows": 940,
+      "fingerprint": {
+        "SNAPSHOT_ID": "1969817242058",
+        "ITEM_KEY": "1948668272490",
+        "PAYLOAD_HASH": "2079644668669",
+        "ADAPTER_VERSION": "1273898620395",
+        "SOURCE_SCHEMA_VERSION": "2986768531515",
+        "FIELD_STATES_JSON": "42434",
+        "PAYLOAD_REF": "2066722741609",
+        "CAPTURED_AT": "1746220734228",
+        "EXPIRES_AT": "119372422100",
+        "PURGED_AT": null
+      }
+    },
+    "LEGACY_KEY_MAP": {
+      "rows": 991,
+      "fingerprint": {
+        "LEGACY_TABLE": "1023343506221",
+        "LEGACY_KEY": "2097390382711",
+        "TARGET_TABLE": "1210296266836",
+        "TARGET_KEY": "2122833486576",
+        "SOURCE_HASH": "2166007839913",
+        "BATCH_KEY": "3116121009827",
+        "MAPPED_AT": "2801265972039"
+      }
+    },
+    "METRIC_OBSERVATIONS": {
+      "rows": 911,
+      "fingerprint": {
+        "OBSERVATION_ID": "1913732802740",
+        "OBSERVATION_KEY": "1948551574070",
+        "INGEST_RUN_ID": "2023473747053",
+        "SOURCE_CODE": "3845229994605",
+        "METRIC_CODE": "302398898940",
+        "UNIT": "2969415739915",
+        "SUBJECT_KIND": "2273140545206",
+        "SUBJECT_KEY": "1998571132986",
+        "FOOD_ID": "3154302058",
+        "ITEM_KEY": "1928264842344",
+        "OBSERVED_AT": "1915007021027",
+        "PERIOD_START": null,
+        "PERIOD_END": null,
+        "PROVIDER_PERIOD": null,
+        "COMPARISON_CONTEXT_JSON": "34884",
+        "CONTEXT_HASH": "182685166011",
+        "VALUE_STATE": "1848539507991",
+        "COUNT_VALUE": "841952844",
+        "DECIMAL_VALUE": null,
+        "RAW_VALUE": "2130465636664",
+        "COVERAGE": "2747703470360",
+        "ORIGIN": "1553646356752",
+        "POLICY_VERSION": "1939610820512",
+        "EXPIRES_AT": null,
+        "STATUS": "1253383464893"
+      }
+    },
+    "MIGRATION_BATCHES": {
+      "rows": 29,
+      "fingerprint": {
+        "BATCH_KEY": "91188203113",
+        "TABLE_NAME": "73013504364",
+        "SOURCE_FINGERPRINT": "107436458543",
+        "STATUS": "116889224941",
+        "LAST_KEY": "20225646081",
+        "LOADED_ROWS": "55251184958",
+        "EXCLUDED_ROWS": "42779587481",
+        "REJECTED_ROWS": "42779587481",
+        "STARTED_AT": "21077378466",
+        "FINISHED_AT": "21077378466"
+      }
+    },
+    "MIGRATION_REJECTIONS": {
+      "rows": 0,
+      "fingerprint": {
+        "REJECTION_KEY": null,
+        "BATCH_KEY": null,
+        "TABLE_NAME": null,
+        "SUBJECT_HASH": null,
+        "DISPOSITION": null,
+        "REASON": null,
+        "RECORDED_AT": null
+      }
+    },
+    "PLANNER_COMMANDS": {
+      "rows": 2,
+      "fingerprint": {
+        "REQUEST_KEY": "5989969032",
+        "PAYLOAD_HASH": "3276852838",
+        "RESULT_JSON": "32312",
+        "CREATED_AT": "7820680160"
+      }
+    },
+    "PLANNER_PLANS": {
+      "rows": 3,
+      "fingerprint": {
+        "PLAN_ID": "7851814291",
+        "QUERY_ID": "4848849900",
+        "DUE_SLOT": "8440821814",
+        "MAPPING_HASH": "7733917000",
+        "ACCOUNT_FINGERPRINT": "4424496910",
+        "PAYLOAD_JSON": "15712",
+        "CREATED_AT": "932516049"
+      }
+    },
+    "PLANNER_PLAN_TARGETS": {
+      "rows": 3,
+      "fingerprint": {
+        "PLAN_ID": "7851814291",
+        "TARGET_ID": "2679793357",
+        "GENERATION": "6192270018",
+        "FOOD_REVISION": "6192270018",
+        "DUE_AT": "7728217680",
+        "MAPPING_JSON": "800"
+      }
+    },
+    "PLANNER_QUERIES": {
+      "rows": 3,
+      "fingerprint": {
+        "QUERY_ID": "4848849900",
+        "SOURCE_ID": "6036144848",
+        "ACCOUNT_SCOPE": "5201866087",
+        "QUERY_KIND": "7047825906",
+        "CANONICAL_JSON": "1100",
+        "SPEC_HASH": "6754568342",
+        "PLANNER_VERSION": "9043436535",
+        "CREATED_AT": "932516049"
+      }
+    },
+    "PLANNER_QUERY_TARGETS": {
+      "rows": 3,
+      "fingerprint": {
+        "QUERY_ID": "4848849900",
+        "TARGET_ID": "2679793357",
+        "GENERATION": "6192270018",
+        "FOOD_REVISION": "6192270018",
+        "MAPPING_JSON": "800"
+      }
+    },
+    "QUALITY_RESULTS": {
+      "rows": 11106,
+      "fingerprint": {
+        "RESULT_ID": "23830024447614",
+        "EVENT_KEY": "23862538773751",
+        "INGEST_RUN_ID": "25543302791628",
+        "ITEM_KEY": "15241108800546",
+        "SUBJECT_HASH": "7431940309768",
+        "RULE_CODE": "20190801581409",
+        "RULE_VERSION": "32365109953368",
+        "SEVERITY": "46658240370890",
+        "OUTCOME": "22624949943061",
+        "DETAILS_JSON": "94731",
+        "CHECKED_AT": "35596153834974"
+      }
+    },
+    "QUOTA_ACCOUNTS": {
+      "rows": 4,
+      "fingerprint": {
+        "SOURCE_ID": "10261038581",
+        "ACCOUNT_SCOPE": "9233500913",
+        "USAGE_STATUS": "15612334392",
+        "LEGACY_OBSERVED_THROUGH": "11287312433",
+        "EVIDENCE_REF": "930945436",
+        "UPDATED_AT": "12206118069",
+        "RELEASE_REQUESTED_AT": null
+      }
+    },
+    "QUOTA_CHARGES": {
+      "rows": 7,
+      "fingerprint": {
+        "RESERVATION_ID": "20720461215",
+        "RESOURCE_CODE": "9357391855",
+        "COST": "16761818861",
+        "DISTINCT_KEY": "3367569697",
+        "WINDOW_START": "10288280015",
+        "WINDOW_END": "17270532346",
+        "RESET_TIMEZONE": "10688063380",
+        "LOCAL_LIMIT": "9370210268",
+        "PROVIDER_LIMIT": "4995739976"
+      }
+    },
+    "QUOTA_RESERVATIONS": {
+      "rows": 3,
+      "fingerprint": {
+        "RESERVATION_ID": "8301305804",
+        "PLAN_ID": "7851814291",
+        "QUERY_ID": "4848849900",
+        "DUE_SLOT": "8440821814",
+        "ATTEMPT_KEY": "6379598983",
+        "ATTEMPT_NO": "7027657701",
+        "STATE": "1879755243",
+        "RESERVED_AT": "4687133401",
+        "EXPIRES_AT": "6055446909",
+        "ATTEMPTED_AT": "7909961956",
+        "TARGET_SNAPSHOT_JSON": "806"
+      }
+    },
+    "QUOTA_USAGE_LEDGER": {
+      "rows": 0,
+      "fingerprint": {
+        "LEDGER_KEY": null,
+        "SOURCE_ID": null,
+        "ACCOUNT_SCOPE": null,
+        "QUOTA_TYPE": null,
+        "WINDOW_START": null,
+        "WINDOW_END": null,
+        "PROVIDER_TIMEZONE": null,
+        "USAGE": null,
+        "DISTINCT_KEY": null,
+        "EVIDENCE": null,
+        "CONFIDENCE": null,
+        "ORIGIN": null,
+        "SOURCE_REF": null,
+        "OBSERVED_AT": null,
+        "IMPORTED_AT": null
+      }
+    },
+    "RSS_CLASSIFICATIONS": {
+      "rows": 380,
+      "fingerprint": {
+        "ITEM_KEY": "792574244870",
+        "NORMALIZED_NAME": "845751721660",
+        "CLASSIFICATION": "520412331573",
+        "REASONS_JSON": "22419",
+        "CLASSIFIER_VERSION": "1250482781940",
+        "ENTITY_TYPE": "1237843875900",
+        "RULE_SCORE": "561298927830",
+        "SCORE_BASIS": "401631728380",
+        "EVIDENCE_NEWS_JSON": "8543",
+        "CLASSIFIED_AT": "795341584611"
+      }
+    },
+    "RSS_CLASSIFICATION_HISTORY": {
+      "rows": 251,
+      "fingerprint": {
+        "HISTORY_KEY": "545060146153",
+        "ITEM_KEY": "530380000558",
+        "RECORDED_AT": "506011995494",
+        "RESULT_JSON": "70147"
+      }
+    },
+    "RSS_OBSERVATIONS": {
+      "rows": 10,
+      "fingerprint": {
+        "RUN_ID": "30798015910",
+        "ITEM_KEY": "18815331403",
+        "PAYLOAD_REF": "20104933544",
+        "CLASSIFICATION_JSON": "3325",
+        "CONTRACT_JSON": "10654",
+        "OBSERVED_AT": "34965338960",
+        "PAYLOAD_TEXT": "28494"
+      }
+    },
+    "RSS_RUNS": {
+      "rows": 1,
+      "fingerprint": {
+        "RUN_ID": "3079801591",
+        "STARTED_AT": "558480528",
+        "FINISHED_AT": "3496533896",
+        "SUCCESS": "2342552567",
+        "ERROR": null,
+        "HTTP_STATUS": "1722037644",
+        "ITEM_COUNT": "1237562873",
+        "NEW_COUNT": "1237562873",
+        "WARNINGS_JSON": "2",
+        "ORIGIN": "3483963632",
+        "CONTRACT_JSON": "730",
+        "FOOD_COUNT": "1475158189",
+        "REVIEW_COUNT": "1475158189",
+        "NEW_FOOD_COUNT": "1475158189",
+        "NEW_REVIEW_COUNT": "1475158189",
+        "CLASSIFIER_VERSION": "3290744163"
+      }
+    },
+    "RUNTIME_OWNERSHIP": {
+      "rows": 1,
+      "fingerprint": {
+        "OWNER_SCOPE": "3370495861",
+        "OWNER_MODE": "1271874541",
+        "MODE_EPOCH": "3977357358",
+        "CHANGED_AT": "698826066",
+        "CHANGED_BY": "4152245345"
+      }
+    },
+    "RUNTIME_PARTICIPANTS": {
+      "rows": 12,
+      "fingerprint": {
+        "PARTICIPANT_ID": "34726574521",
+        "OWNER_MODE": "14597062818",
+        "MODE_EPOCH": "22394522261",
+        "ENVIRONMENT": "34773470688",
+        "JOINED_AT": "16967208300",
+        "RENEWED_AT": "16967208300",
+        "EXPIRES_AT": "28219544745",
+        "RELEASED_AT": "16059591188"
+      }
+    },
+    "RUN_ITEMS": {
+      "rows": 1185,
+      "fingerprint": {
+        "INGEST_RUN_ID": "2798308129920",
+        "ITEM_KEY": "2521175213066",
+        "SNAPSHOT_ID": "2476293013553",
+        "OBSERVED_AT": "2249103123252",
+        "ORIGIN": "2175202131120",
+        "MULTIPLICITY": "2775924791895",
+        "QUALITY_STATUS": "2399235917766"
+      }
+    },
+    "SHADOW_APPLIED": {
+      "rows": 0,
+      "fingerprint": {
+        "EVENT_ID": null,
+        "ENTITY_TABLE": null,
+        "ENTITY_KEY": null,
+        "OPERATION": null,
+        "APPLIED_AT": null
+      }
+    },
+    "SOURCE_CONTENTS": {
+      "rows": 1086,
+      "fingerprint": {
+        "PAYLOAD_REF": "2313827292143",
+        "ITEM_KEY": "2331398646696",
+        "SOURCE_CODE": "3280771833515",
+        "ORIGIN": "2784433721952",
+        "CONTENT_JSON": "1558124",
+        "CONTENT_HASH": "2312053727497",
+        "CAPTURED_AT": "2096578110799",
+        "REFRESHED_AT": "1932827103572",
+        "EXPIRES_AT": "1271477035926",
+        "FIELD_EXPIRES_AT": "615040749957",
+        "FIELD_PURGED_AT": null,
+        "SOURCE_PAYLOAD_HASH": "1900153461766"
+      }
+    },
+    "SOURCE_ITEMS": {
+      "rows": 655,
+      "fingerprint": {
+        "ITEM_KEY": "1385484615592",
+        "SOURCE_CODE": "1895877202915",
+        "EXTERNAL_KEY": "1409947713343",
+        "KEY_KIND": "821896744080",
+        "PUBLISHED_AT": "1364919582367",
+        "FIRST_SEEN": "1115981064116",
+        "LAST_SEEN": "1084743034508",
+        "AVAILABILITY": "329445243235",
+        "FIRST_ORIGIN": "1282845396560",
+        "PAYLOAD_REF": "1433867811156",
+        "EXPIRES_AT": "119372422100"
+      }
+    },
+    "TARGET_SCHEMA_MIGRATIONS": {
+      "rows": 1,
+      "fingerprint": {
+        "VERSION": "1237562873",
+        "CHECKSUM": "3560922368",
+        "APPLIED_AT": "2274574749"
+      }
+    },
+    "TRACKING_COMMANDS": {
+      "rows": 6,
+      "fingerprint": {
+        "REQUEST_KEY": "14485947173",
+        "OPERATION": "16479555213",
+        "PAYLOAD_HASH": "13004069605",
+        "RESULT_JSON": "3559",
+        "CREATED_AT": "15467769123"
+      }
+    },
+    "TRACKING_EVENTS": {
+      "rows": 6,
+      "fingerprint": {
+        "EVENT_ID": "15911192250",
+        "TARGET_ID": "5359586714",
+        "ACTION": "12671333634",
+        "ACTOR_REF": "21251327568",
+        "REASON": "2406814800",
+        "OCCURRED_AT": "13994858999",
+        "BEFORE_JSON": "1454",
+        "AFTER_JSON": "2995",
+        "REQUEST_KEY": "14485947173",
+        "EVENT_SEQUENCE": "11717544453"
+      }
+    },
+    "TRACKING_SLOTS": {
+      "rows": 3,
+      "fingerprint": {
+        "SLOT_ID": "4827644788",
+        "TARGET_ID": "2679793357",
+        "PLAN_ID": "7851814291",
+        "JOB_ID": "6811499995",
+        "GENERATION": "6192270018",
+        "FOOD_REVISION": "6192270018",
+        "DUE_SLOT": "7935724310",
+        "STATUS": "12091988787",
+        "CREATED_AT": "10749300787",
+        "CLAIMED_AT": "5808831044",
+        "COMPLETED_AT": "8450095095",
+        "CANCELLATION_REASON": null
+      }
+    },
+    "TRACKING_TARGETS": {
+      "rows": 3,
+      "fingerprint": {
+        "TARGET_ID": "2679793357",
+        "FOOD_ID": "9462906174",
+        "SOURCE_ID": "6036144848",
+        "ACCOUNT_SCOPE": "5201866087",
+        "ALIAS_SCOPE": "11328163011",
+        "STATUS": "4127497689",
+        "GENERATION": "6192270018",
+        "INTERVAL_SECONDS": "4498689854",
+        "NEXT_DUE_AT": "8259069188",
+        "LAST_SUCCESS_AT": "1754662332",
+        "ORIGIN": "1175520525",
+        "REGISTRATION_METHOD": "6001096899",
+        "CANDIDATE_ID": null,
+        "FOOD_REVISION": "6192270018",
+        "REVISION": "8119510377",
+        "CREATED_AT": "7454704506",
+        "UPDATED_AT": "10749300787"
+      }
+    },
+    "WRITER_TRANSFER_EVENTS": {
+      "rows": 4,
+      "fingerprint": {
+        "EVENT_ID": "7971633124",
+        "SOURCE_ID": "10261038581",
+        "ACCOUNT_SCOPE": "9233500913",
+        "CYCLE_NO": "9370210268",
+        "ACTION": "3129243376",
+        "OCCURRED_AT": "12206118069",
+        "APPROVED_BY": "14167551712",
+        "STATUS_BEFORE": "8988759234",
+        "STATUS_AFTER": "15612334392",
+        "DETAILS_JSON": "248"
+      }
+    }
+  },
+  "objects": {
+    "INDEX IX_C4E6BA17940B2A0CEBD7": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_6476D22E04373C1179C0": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE SOURCE_ITEMS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_2EB149848D22D03EA5E0": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX UQ_01F5A22032D4A5C279FB": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_FAF550ED693C6271BC66": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE ITEM_SNAPSHOTS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_500EA9D03BF15268FA2B": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX UQ_869EADC6F54A308B4508": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE RUN_ITEMS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_02CB642E1016E1580C6D": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_EE4434F6DB28F0A4FE69": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_D374C36FE1901125AA03": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE QUALITY_RESULTS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_1C3E1B65501A03DD4B87": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX UQ_807AD99F21C5D0FEA161": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_D618594F9738F2D76D49": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_8218A897751492BA87EB": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE ITEM_QUERY_MATCHES": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_A0FCC3874EEAFDE1A125": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX UQ_C66BAB9D75CB27A70072": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_B4BB1A3082ED5B21CED3": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_2C9C09BC0C62F7340C3C": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE FOOD_MENTIONS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_4DFDA4542B36EC2F7E7D": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX UQ_BB3CECDF0A6254CB7529": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_1E4D517A43A2FA29E741": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_BC9A9BD6A6C7FD39F5D0": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_E66777E6C1712AD18E71": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_E3FB1909CBC0A61CA8D2": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE METRIC_OBSERVATIONS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_55D01937ACDE897204E7": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX UQ_8163516668BE39560F74": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_29F6DC45D7158F70B9AC": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_73E2924A2E056F7C5312": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_1AD1A15F212869A0925C": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE ENTITY_CHANGE_EFFECTS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_2906BE09F2806CB8D632": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX UQ_28EDAFA2A0B3E4DFD352": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE AGGREGATE_INVALIDATIONS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_EBC417A74B7653E9CD60": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX UQ_8B2797B76755686B34A8": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_4FD7FA927FFE9A173A45": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE EXECUTION_MAPPINGS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_EFA54844DAA550A0DE04": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_2C803F4F7062EBB69BE6": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_84EF8E19D80F942A7E94": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE EXECUTION_LEASES": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_67EDB5E66C5B4DD3D354": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE EXECUTION_CHECKPOINTS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_E117A7B47DC09A5A2D5F": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE EXECUTION_ITEM_RECEIPTS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_48816728BF78100C9645": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_373230C3061896371AA4": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE EXECUTION_BLOCKS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_C8C864EE291EFB61C9C7": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE QUOTA_CHARGES": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_9A3A32F07DC16A18BD16": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_9BC8E2F2D3D52E3FDAC4": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE PLANNER_PLAN_TARGETS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_56FE4A9891ADAC38D86E": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_0B660C6D126E9D4586B5": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE PLANNER_COMMANDS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_C2595D5D0F1EF135E8A4": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE TARGET_SCHEMA_MIGRATIONS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE FOOD_COMMANDS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_97C1792A455EDE794927": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE FOOD_ENTITIES": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_045C06817EBE7392A4DF": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_3B76A82178985A026E7B": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE FOOD_ALIASES": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_732D7E1FAE9E13706491": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX UX_2A32F396622FD89A5E93": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_A6F5C4676F13AFBA4301": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE FOOD_RELATIONS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_488BC0E20AEF78545F14": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_C09719732BED75ADD570": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_52C6B43A0AAA920B252A": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE FOOD_CANDIDATES": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_4B11D9DC7B7A71A5B9C7": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX UQ_57E2D9AE61AA83896B09": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_50630CF9ECCE38F0129B": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_0CB388C6BD8696DF09C0": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE FOOD_EVENTS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_52824413E2831FCB3895": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_1317F0A199F43F408F9A": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_2F3BF6905DA366027255": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_650D78F4D3EF39B02B4F": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_355BBF83038A32EE1023": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE TRACKING_TARGETS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_A1BD96B7E6FBAB75024F": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX UQ_5A9784044AB2A4859313": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_511572EFC053967140B8": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE PLANNER_QUERIES": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_A8ADE766667B4ABDCC84": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE PLANNER_PLANS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_4A2028DF201BEAA48E7D": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_C4C24FCAA4D10F56E067": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE PLANNER_QUERY_TARGETS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_1EF73BC512CC31D3F960": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_5297A3C675EE0D819AC8": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE QUOTA_RESERVATIONS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_A4B42CDF9AE575DBA2B1": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX UQ_026CC93C02AA29A7A5CB": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX UQ_13330A3DD0FFBAF7109E": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_EA600288D6F704F54C24": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE EXECUTION_JOBS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_2698123E1E3E5BEF06BA": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX UQ_D0119234BC0048F7C568": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX UQ_C886FBAA7169F6862684": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX UQ_9D031C70996E63903B81": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_9AABFE212C6A96E01436": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE EXECUTION_RUNS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_53F12C8B8C50EE235AFE": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX UQ_9E7D455643E9735EAB09": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE EXECUTION_CALLS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_667A71F37279F9B3CBA6": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX UQ_FF6B1DA86220014DD393": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_EC3244316F245A85D6E2": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE EXECUTION_OUTBOX": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_A10AD15EF4953738A9CF": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX UQ_988CF9767ABABBBF62A6": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE EXECUTION_RESULTS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_F670132120A410A31DD7": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_B8949A7ED71BC7DFC27C": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE SOURCE_CONTENTS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_4E980DE384A84DE5C8BA": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_4C5BFCF5F39DDEF39399": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_01ED7113B6BD0BDC22EC": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_15A7C1C837FF269E39F4": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE RSS_CLASSIFICATIONS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_A6DB05682557C9D4F338": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE RSS_CLASSIFICATION_HISTORY": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_B47477C41D3DD00CE8B8": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_FF2D4811F44B954E9128": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE INGEST_RUNS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_3EBE6756CF6559DD3BCA": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX UQ_A58F1EB83A90BCD9EB44": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE TRACKING_SLOTS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_9560476E09A24655EDB1": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX UQ_8D7D17AD4CD9D9C01953": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_FD3BE45CD6FA707370F9": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_35A9275BC74DF14D7447": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_A81B2F50608AC8864A0D": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE RUNTIME_OWNERSHIP": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_253C6C35D418876A6DA3": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE RUNTIME_PARTICIPANTS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_89786B9BDC520E0401AA": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_7ED016B1D55CEB8E7B51": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE QUOTA_USAGE_LEDGER": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_E07FC6E9AB83EC2CEF93": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_B7FD758F996B43922595": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE QUOTA_ACCOUNTS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_E9102C90DD27B923CD69": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE WRITER_TRANSFER_EVENTS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_318F1CC2FEA4976B95E0": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_E3D756F4954D5D2643FF": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE TRACKING_COMMANDS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_F408988F8CD1AE5AAC1E": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE TRACKING_EVENTS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_51749BB4B8BFF286DA9B": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_235C43034F1D3C284ECF": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_B878DD8F298A39EFA949": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE RSS_RUNS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_574814ED92F4C574DFBB": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_FA06836922FEBF655BEF": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE RSS_OBSERVATIONS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_007706B8FAFD2CE658A0": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_4BA531670CDDCF45D667": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE LEGACY_KEY_MAP": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_E6B8EFAB978431A8BE49": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_D9F85ABBDF4A9B4AF521": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE MIGRATION_BATCHES": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_38EA592290D4A3B54330": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE MIGRATION_REJECTIONS": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_6FAFCAE48D60C9B54F9D": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX IX_A4104A2B67C4F68101F9": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "TABLE SHADOW_APPLIED": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    },
+    "INDEX PK_06A4BDDA1AB743B24A66": {
+      "status": "VALID",
+      "last_ddl_time": "2026-11-07 15:38:27"
+    }
+  },
+  "privileges": {
+    "system": [
+      "CREATE SESSION",
+      "CREATE TABLE"
+    ],
+    "roles": [],
+    "table_grants_received": []
+  }
+}

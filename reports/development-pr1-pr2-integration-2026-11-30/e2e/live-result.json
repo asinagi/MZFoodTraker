@@ -1,0 +1,76 @@
+{
+  "label": "live",
+  "base": "http://127.0.0.1:8088",
+  "homeMode": "DB 관측 기록 · 실시간 조회 아님 · 응답 2026-11-30 05:50 UTC · 승인 음식 1개 중 1개 표시 (최근 관측순)",
+  "homeCards": [
+    [
+      "FOOD_3007c29a43654e0fb9571c2a2c8c1c86",
+      "두쫀쿠"
+    ]
+  ],
+  "prototypeCardsOnHome": 0,
+  "detailHash": "#/menus/FOOD_3007c29a43654e0fb9571c2a2c8c1c86",
+  "detailName": "두쫀쿠",
+  "detailMode": "DB 관측 기록 · 실시간 조회 아님 · 응답 2026-11-30 05:50 UTC",
+  "sources": [
+    {
+      "source": "Google 트렌드 RSS",
+      "metric": "미관측 기간 전체 고유 트렌드 항목 · 관측 없음 · 관측일 0 · 비교 불가 · CURRENT_PERIOD_INSUFFICIENT",
+      "cells": [
+        "미관측",
+        "미관측",
+        "미관측",
+        "미관측",
+        "미관측",
+        "미관측",
+        "미관측"
+      ],
+      "note": "관측 0건 0칸 · 미관측 7칸"
+    },
+    {
+      "source": "Instagram",
+      "metric": "미관측 기간 전체 고유 게시물 · 관측 없음 · 관측일 0 · 비교 불가 · CURRENT_PERIOD_INSUFFICIENT",
+      "cells": [
+        "미관측",
+        "미관측",
+        "미관측",
+        "미관측",
+        "미관측",
+        "미관측",
+        "미관측"
+      ],
+      "note": "관측 0건 0칸 · 미관측 7칸 · 마지막 관측 2026-11-07 23:26 UTC"
+    },
+    {
+      "source": "YouTube",
+      "metric": null,
+      "cells": [],
+      "note": "YouTube 영상의 음식 언급 추출·파생 지표는 현재 정책상 비활성입니다."
+    },
+    {
+      "source": "NAVER 데이터랩",
+      "metric": null,
+      "cells": [],
+      "note": "NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 B8 집계에 포함하지 않습니다."
+    }
+  ],
+  "supply": "아직 공공데이터를 조회하지 않았어요. 신고 제품 0건과 다릅니다.제공기관식품안전나라 (식품의약품안전처)데이터I1250 · C002 (I1250 품목제조보고, C002 원재료)조회일조회 전데이터 모드공공데이터 조회 기록조회는 관리자가 python -m food_trends.public_supply로 실행해요(외부 API 호출, 별도 승인 필요). 이 화면은 저장된 기록만 읽어요.해석할 때 주의할 점품목제조보고 대상 제품만 포함합니다. 매장에서 직접 만들어 파는 메뉴(즉석판매)는 대부분 없습니다.이름 포함 검색이라 다른 음식이 섞일 수 있어 derived(파생)로 구분합니다(이름 규칙 기반 추정).share는 그 재료를 쓴 제품의 비율이며 함량이 아닙니다. estimated=true는 식품유형 표기로 미루어 본 해석입니다.permitted_on은 품목제조보고 허가(신고)일이며 실제 출시일과 다를 수 있습니다.",
+  "fakeChartPresent": 0,
+  "sourceSheet": "관측 기록 (B8 앱 API)DB 관측 기록 · 실시간 조회 아님응답 시각 2026-11-30 05:50 UTC · 기간 2026-11-23 ~ 2026-11-29 (Asia/Seoul)Google 트렌드 RSS: 포함 · 트렌드 항목 고유 수Instagram: 포함 · 게시물 고유 수YouTube: YouTube 영상의 음식 언급 추출·파생 지표는 현재 정책상 비활성입니다.NAVER 데이터랩: NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 B8 집계에 포함하지 않습니다.공공데이터 (식품안전나라)식품안전나라 (식품의약품안전처) · I1250, C002 · 조회일 조회 전 · 공공데이터 조회 기록관측 기록(관심의 단서)과 품목제조보고 신고 건수는 서로 다른 지표라 합산하지 않아요. 신고 건수는 판매량·생산량이 아니에요.",
+  "search": "“두쫀” 검색 결과 1개",
+  "notFound": "이 음식을 찾을 수 없어요. 병합·삭제되었거나 주소가 잘못됐을 수 있어요. [FOOD_NOT_FOUND]다시 불러오기",
+  "authNote": "로그인 시안 · 실제 인증이 아닙니다. 계정이 만들어지지 않고 비밀번호는 저장·전송되지 않아요. 예시 정보만 입력해 주세요. 검토는 현재 브라우저에만 저장됩니다.",
+  "api": [
+    "200 /api/v1/foods?limit=20&sort=-last_observed_at",
+    "200 /api/v1/foods/FOOD_3007c29a43654e0fb9571c2a2c8c1c86",
+    "200 /api/v1/foods/FOOD_3007c29a43654e0fb9571c2a2c8c1c86/timeline?period=7d&granularity=day",
+    "200 /api/v1/foods/FOOD_3007c29a43654e0fb9571c2a2c8c1c86/metrics?period=7d",
+    "200 /api/v1/foods/FOOD_3007c29a43654e0fb9571c2a2c8c1c86/public-supply",
+    "200 /api/v1/foods?limit=50&q=%EB%91%90%EC%AB%80",
+    "404 /api/v1/foods/FOOD_DOES_NOT_EXIST_E2E",
+    "404 /api/v1/foods/FOOD_DOES_NOT_EXIST_E2E/timeline?period=7d&granularity=day",
+    "404 /api/v1/foods/FOOD_DOES_NOT_EXIST_E2E/metrics?period=7d"
+  ],
+  "consoleErrors": [],
+  "console404": 3
+}

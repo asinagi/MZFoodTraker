@@ -1,0 +1,103 @@
+{
+  "label": "mock",
+  "base": "http://127.0.0.1:8089",
+  "homeMode": "Mock · 가상 관측 데이터 · 응답 2026-11-03 03:00 UTC · 가상 데이터입니다. 실제 유행 분석 결과가 아닙니다. · 승인 음식 8개 중 8개 표시 (최근 관측순)",
+  "homeCards": [
+    [
+      "FOOD_MOCK_DUJJONKU",
+      "[MOCK] 두쫀쿠"
+    ],
+    [
+      "FOOD_MOCK_BUTTERTTEOK",
+      "[MOCK] 버터떡"
+    ],
+    [
+      "FOOD_MOCK_MALATANG",
+      "[MOCK] 마라탕"
+    ],
+    [
+      "FOOD_MOCK_YAKGWA",
+      "[MOCK] 약과"
+    ],
+    [
+      "FOOD_MOCK_TANGHULU",
+      "[MOCK] 탕후루"
+    ],
+    [
+      "FOOD_MOCK_PISTACHIO",
+      "[MOCK] 피스타치오 크림"
+    ],
+    [
+      "FOOD_MOCK_JJAPJJONKU",
+      "[MOCK] 짭쫀쿠"
+    ],
+    [
+      "FOOD_MOCK_HEUGIMJA",
+      "[MOCK] 흑임자 라떼"
+    ]
+  ],
+  "prototypeCardsOnHome": 0,
+  "detailHash": "#/menus/FOOD_MOCK_DUJJONKU",
+  "detailName": "[MOCK] 두쫀쿠",
+  "detailMode": "Mock · 가상 관측 데이터 · 응답 2026-11-03 03:00 UTC · 가상 데이터입니다. 실제 유행 분석 결과가 아닙니다.",
+  "sources": [
+    {
+      "source": "Google 트렌드 RSS",
+      "metric": "5 기간 전체 고유 트렌드 항목 · 전체 관측 · 관측일 7 · -1 (이전 기간 대비)",
+      "cells": [
+        "0",
+        "2",
+        "0",
+        "1",
+        "1",
+        "1",
+        "0"
+      ],
+      "note": "관측 0건 3칸 · 미관측 0칸 · 마지막 관측 2026-11-03 00:00 UTC"
+    },
+    {
+      "source": "Instagram",
+      "metric": "181 기간 전체 고유 게시물 · 전체 관측 · 관측일 7 · +39 (이전 기간 대비)",
+      "cells": [
+        "28",
+        "28",
+        "28",
+        "30",
+        "30",
+        "30",
+        "31"
+      ],
+      "note": "관측 0건 0칸 · 미관측 0칸 · 마지막 관측 2026-11-02 12:30 UTC"
+    },
+    {
+      "source": "YouTube",
+      "metric": null,
+      "cells": [],
+      "note": "YouTube 영상의 음식 언급 추출·파생 지표는 현재 정책상 비활성입니다."
+    },
+    {
+      "source": "NAVER 데이터랩",
+      "metric": null,
+      "cells": [],
+      "note": "NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 B8 집계에 포함하지 않습니다."
+    }
+  ],
+  "supply": "24건 품목제조보고 신고 제품 수 · 판매량·생산량이 아닙니다신고 제품 24건 (음식 자체 21 · 파생 3) · 원재료 기재 24건 · 허가(신고)일 2026-06-03 ~ 2026-10-20제공기관식품안전나라 (식품의약품안전처)데이터I1250 · C002 (I1250 품목제조보고, C002 원재료)조회일2026-11-03 02:00 UTC데이터 모드가상 데이터 · 실제 신고 기록 아님월별 신고 건수226-06626-07926-08526-09226-10자주 기재된 원재료 (음식 자체 제품 기준)카카오 19개 제품 · 91% 제품에 기재 (함량 아님)캔디류(마시멜로 추정) 14개 제품 · 67% 제품에 기재 (함량 아님) · 식품유형으로 추정면류(카다이프 추정) 13개 제품 · 62% 제품에 기재 (함량 아님) · 식품유형으로 추정버터 11개 제품 · 52% 제품에 기재 (함량 아님)피스타치오 8개 제품 · 38% 제품에 기재 (함량 아님)최근 신고 제품[MOCK] 가상 두쫀쿠 A[MOCK] 가상제과 · 과자 · 음식 자체·변형 후보[MOCK] 가상 두쫀쿠 말차[MOCK] 가상베이커리 · 과자 · 음식 자체·변형 후보[MOCK] 가상 두쫀쿠 케이크[MOCK] 가상디저트 · 빵류 · 파생 제품 후보[MOCK] 가상 두쫀쿠 B[MOCK] 가상제과 · 과자 · 음식 자체·변형 후보[MOCK] 가상 두쫀쿠 C[MOCK] 가상식품 · 당류가공품 · 음식 자체·변형 후보해석할 때 주의할 점품목제조보고 대상 제품만 포함합니다. 매장에서 직접 만들어 파는 메뉴(즉석판매)는 대부분 없습니다.이름 포함 검색이라 다른 음식이 섞일 수 있어 derived(파생)로 구분합니다(이름 규칙 기반 추정).share는 그 재료를 쓴 제품의 비율이며 함량이 아닙니다. estimated=true는 식품유형 표기로 미루어 본 해석입니다.permitted_on은 품목제조보고 허가(신고)일이며 실제 출시일과 다를 수 있습니다.",
+  "fakeChartPresent": 0,
+  "sourceSheet": "관측 기록 (B8 앱 API)Mock · 가상 관측 데이터응답 시각 2026-11-03 03:00 UTC · 기간 2026-10-27 ~ 2026-11-02 (Asia/Seoul)Google 트렌드 RSS: 포함 · 트렌드 항목 고유 수Instagram: 포함 · 게시물 고유 수YouTube: YouTube 영상의 음식 언급 추출·파생 지표는 현재 정책상 비활성입니다.NAVER 데이터랩: NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 B8 집계에 포함하지 않습니다.공공데이터 (식품안전나라)식품안전나라 (식품의약품안전처) · I1250, C002 · 조회일 2026-11-03 02:00 UTC · 가상 데이터 · 실제 신고 기록 아님관측 기록(관심의 단서)과 품목제조보고 신고 건수는 서로 다른 지표라 합산하지 않아요. 신고 건수는 판매량·생산량이 아니에요.",
+  "search": "“두쫀” 검색 결과 1개",
+  "notFound": "이 음식을 찾을 수 없어요. 병합·삭제되었거나 주소가 잘못됐을 수 있어요. [FOOD_NOT_FOUND]다시 불러오기",
+  "authNote": "로그인 시안 · 실제 인증이 아닙니다. 계정이 만들어지지 않고 비밀번호는 저장·전송되지 않아요. 예시 정보만 입력해 주세요. 검토는 현재 브라우저에만 저장됩니다.",
+  "api": [
+    "200 /api/v1/foods?limit=20&sort=-last_observed_at",
+    "200 /api/v1/foods/FOOD_MOCK_DUJJONKU",
+    "200 /api/v1/foods/FOOD_MOCK_DUJJONKU/timeline?period=7d&granularity=day",
+    "200 /api/v1/foods/FOOD_MOCK_DUJJONKU/public-supply",
+    "200 /api/v1/foods/FOOD_MOCK_DUJJONKU/metrics?period=7d",
+    "200 /api/v1/foods?limit=50&q=%EB%91%90%EC%AB%80",
+    "404 /api/v1/foods/FOOD_DOES_NOT_EXIST_E2E",
+    "404 /api/v1/foods/FOOD_DOES_NOT_EXIST_E2E/timeline?period=7d&granularity=day"
+  ],
+  "consoleErrors": [],
+  "console404": 2
+}

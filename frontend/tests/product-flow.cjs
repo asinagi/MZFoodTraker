@@ -2,7 +2,7 @@
    Synthetic data only. Starts and stops its own loopback server. */
 const {chromium}=require('playwright'),{spawn}=require('node:child_process'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
-const server=spawn('python3',['-B','serve.py','--port','8189'],{cwd:root,stdio:['ignore','pipe','pipe']});
+const server=spawn(process.env.PYTHON||'python3',['-B','serve.py','--port','8189'],{cwd:root,stdio:['ignore','pipe','pipe']});
 const bundle=JSON.parse(fs.readFileSync(path.join(__dirname,'synthetic-report.json')));
 bundle.ingredient_suppliers=[{ingredient:'피스타치오',search_term:'피스타치오',source:'검증용 합성 I1250 형식',fetched_at:'2026-11-17T00:00:00Z',counts:{products:4,ingredient_use:2},products:[{report_no:'TEST_I001',name:'[TEST] 피스타치오 페이스트',maker:'가상 제조사 A',ingredient_use:true,basis:'name',usage:'제과 원료'},{report_no:'TEST_I002',name:'[TEST] 피스타치오 분말',maker:'가상 제조사 B',ingredient_use:true,basis:'usage',usage:'제빵 원료'}]}];
 const upload={name:'synthetic-bundle.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))};

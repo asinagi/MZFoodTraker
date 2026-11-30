@@ -91,7 +91,8 @@
       provider: safeText(provider.name) || "제공기관 미기재",
       datasets: Array.isArray(provider.datasets) ? provider.datasets.map(safeText) : [],
       mock: provider.origin === "mock",
-      originLabel: provider.origin === "mock" ? "가상 데이터 · 실제 신고 기록 아님" : "공공데이터 조회 기록",
+      originLabel: provider.origin === "mock" ? "가상 데이터 · 실제 신고 기록 아님"
+        : data.state === "NOT_COLLECTED" ? "실제 데이터 서버 · 저장된 조회 기록 없음" : "공공데이터 조회 기록",
       fetchedAt: data.fetched_at || null,
       notes: Array.isArray(data.notes) ? data.notes.map(safeText) : [],
       countLabel: SUPPLY_COUNT_LABEL,

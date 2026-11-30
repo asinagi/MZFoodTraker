@@ -1,0 +1,9 @@
+{
+  "tests": 749,
+  "failures": 53,
+  "errors": 2,
+  "skipped": 0,
+  "blocked_external_attempts": 0,
+  "production_database": "blocked",
+  "successful": false
+}

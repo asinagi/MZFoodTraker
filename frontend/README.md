@@ -33,6 +33,7 @@ node --test frontend/tests/data-core.test.cjs
 .venv\Scripts\python.exe -B frontend/tests/test_server.py
 ```
 DOM 검증은 jsdom 설치 환경에서 `node frontend/tests/product-dom.cjs`, `node frontend/tests/live-dom.cjs`를 실행합니다(`NODE_PATH`로 저장소 밖의 jsdom을 가리켜도 됩니다).
+브라우저 검증 `node frontend/tests/product-flow.cjs`는 Playwright가 필요합니다. Windows에서는 `python3`가 Store 안내 프로그램일 수 있으니 `PYTHON=.venv\Scripts\python.exe`, 설치된 Chrome은 `CHROMIUM_PATH`로 지정하세요.
 
 ## 배포와 한계
 `python frontend/build_static.py`는 frontend/dist/를 생성합니다. 정적 배포본에는 API 프록시가 없어 목록·상세가 오류 상태로 보입니다(가상 수치로 대체하지 않음). 기존 개인 Sites ID, 배포 자격정보, Git 이력은 이관하지 않습니다. 팀 배포 설정은 합의 후 별도로 연결합니다. 현재 계정은 시안, 검토 저장은 브라우저 로컬이며 B8은 읽기 전용입니다.
