@@ -1,0 +1,165 @@
+/* Live B8 screens (live-menus.js) in jsdom: node tests/live-dom.cjs (requires jsdom).
+   The fake fetch answers with docs/app-api/examples (synthetic Mock responses); no server, no real data. */
+const {JSDOM, VirtualConsole} = require("jsdom");
+const fs = require("node:fs"), path = require("node:path"), assert = require("node:assert/strict");
+const root = path.resolve(__dirname, "../public"), examples = path.resolve(__dirname, "../../docs/app-api/examples");
+const ex = (name) => JSON.parse(fs.readFileSync(path.join(examples, name + ".json"), "utf8"));
+const errors = [], calls = [];
+
+function fakeApi(url, mode) {
+  const u = new URL(url, "http://localhost"), p = u.pathname, q = u.searchParams;
+  calls.push(p + u.search);
+  if (mode === "down") throw new TypeError("Failed to fetch");
+  const reply = (doc) => ({ok: doc.status < 400, status: doc.status, json: async () => structuredClone(doc.response)});
+  if (p === "/api/v1/foods") {
+    const doc = structuredClone(ex("foods-list"));
+    const norm = (s) => s.replace(/\s/g, "").toLowerCase();
+    if (q.get("q")) doc.response.data.items = doc.response.data.items.filter((f) => [f.canonical_name, ...f.aliases].some((a) => norm(a).includes(norm(q.get("q")))));
+    doc.response.page.total_items = doc.response.data.items.length;
+    return reply(doc);
+  }
+  const m = p.match(/^\/api\/v1\/foods\/([^/]+)(?:\/(timeline|metrics|public-supply))?$/);
+  if (!m) return reply(ex("error-route-not-found"));
+  const [, id, sub] = m;
+  if (id === "FOOD_GONE") return reply(ex("error-food-not-found"));
+  const known = ex("foods-list").response.data.items.find((f) => f.food_id === id);
+  if (!known) return reply(ex("error-food-not-found"));
+  const ref = {food_id: id, canonical_name: known.canonical_name, entity_kind: known.entity_kind};
+  if (!sub) { const d = ex("food-detail"); Object.assign(d.response.data, ref, {aliases: known.aliases.map((text) => ({text, scope: "food:ko"}))}); return reply(d); }
+  if (sub === "timeline") {
+    const d = ex(id === "FOOD_MOCK_HEUGIMJA" ? "food-timeline-not-observed" : q.get("period") === "30d" ? "food-timeline-30d" : "food-timeline-7d");
+    d.response.data.food = ref; return reply(d);
+  }
+  if (sub === "metrics") { const d = ex("food-metrics-7d"); d.response.data.food = ref; return reply(d); }
+  if (id === "FOOD_MOCK_DUJJONKU") return reply(ex("food-public-supply"));
+  const d = ex("food-public-supply-not-collected"); d.response.data.food = ref; return reply(d);
+}
+
+async function boot(hash, {mode = "ok", storage = {}} = {}) {
+  const vc = new VirtualConsole(); vc.on("jsdomError", (e) => errors.push(e.message));
+  const dom = new JSDOM(fs.readFileSync(path.join(root, "index.html"), "utf8"), {
+    url: "http://localhost/" + hash, runScripts: "outside-only", pretendToBeVisual: true, virtualConsole: vc,
+    beforeParse(w) {
+      w.HTMLElement.prototype.scrollIntoView = function () {}; w.HTMLElement.prototype.scrollTo = function () {};
+      w.fetch = async (url) => String(url).startsWith("/api/") ? fakeApi(String(url), mode)
+        : {ok: true, status: 200, json: async () => JSON.parse(fs.readFileSync(path.join(root, String(url)), "utf8"))};
+      for (const [k, v] of Object.entries(storage)) w.localStorage.setItem(k, v);
+    },
+  });
+  for (const script of dom.window.document.querySelectorAll("script")) {
+    if (script.type && !["text/javascript", "application/javascript", "module"].includes(script.type)) continue;
+    dom.window.eval(script.src ? fs.readFileSync(path.join(root, new URL(script.src).pathname), "utf8") : script.textContent);
+  }
+  return dom;
+}
+async function until(check, label) {
+  for (let i = 0; i < 100; i++) { try { if (check()) return; } catch {} await new Promise((r) => setTimeout(r, 20)); }
+  throw new Error("timed out: " + label);
+}
+async function route(w, hash) { w.location.hash = hash; await new Promise((r) => setTimeout(r, 30)); }
+
+(async () => {
+  const legacy = JSON.stringify({signedIn: true, records: {
+    butter: {product: "dough", status: "active", next: "구매처 확인하기", memo: "기존 시안 메모"},
+    "bad key!": {kept: "as is"},
+  }});
+  const dataReviews = JSON.stringify({"api:FOOD_OLD": {name: "이전 데이터 검토", memo: "보존"}});
+  let dom = await boot("#/home", {storage: {"mz-maker:mobile-demo:v1": legacy, "mz-maker:data-reviews:v1": dataReviews}});
+  let w = dom.window, d = w.document;
+
+  // 1. home = B8 list, not the two hardcoded prototype menus
+  await until(() => d.querySelectorAll("#phone-home .menu-grid .live-card").length === 8, "home list");
+  assert.equal(d.querySelector('#phone-home .menu-grid [data-open-detail="butter"]'), null);
+  assert.match(d.getElementById("live-home-mode").textContent, /Mock/);
+  assert.ok(calls.some((c) => c.startsWith("/api/v1/foods?") && c.includes("sort=-last_observed_at")));
+
+  // 2. FOOD_ID route -> detail with all four sources, observed 0 kept as 0
+  d.querySelector('[data-open-detail="FOOD_MOCK_DUJJONKU"]').click();
+  assert.equal(w.location.hash, "#/menus/FOOD_MOCK_DUJJONKU");
+  await until(() => d.querySelectorAll("#interest .live-source-card").length === 4, "sources");
+  await until(() => d.querySelector("#live-supply .supply-count"), "supply");
+  const rss = d.querySelectorAll("#interest .live-source-card")[0];
+  assert.ok([...rss.querySelectorAll(".live-column strong")].some((s) => s.textContent === "0"), "observed zero shown as 0");
+  assert.equal(d.querySelector("#interest svg.chart"), null, "the fake example chart is gone");
+  assert.match(d.querySelector("#interest").textContent, /YouTube/);
+  assert.match(d.querySelector("#interest").textContent, /판매량이 아니에요/);
+  assert.equal(d.getElementById("detail-menu-name").textContent, "[MOCK] 두쫀쿠");
+  assert.match(d.getElementById("live-detail-mode").textContent, /Mock/);
+
+  // 3. public supply: separate section, provider/date/mode, counts never called sales
+  const supply = d.getElementById("live-supply").textContent;
+  assert.match(supply, /24/); assert.match(supply, /판매량·생산량이 아닙니다/); assert.match(supply, /식품안전나라/);
+  assert.match(supply, /2026-11-03/); assert.match(supply, /가상 데이터/); assert.match(supply, /함량 아님/);
+  assert.ok(!d.getElementById("interest").contains(d.getElementById("live-supply")), "not merged into observations");
+  assert.match(d.querySelector("#products .live-unsupported").textContent, /미지원/);
+  assert.ok(calls.includes("/api/v1/foods/FOOD_MOCK_DUJJONKU/public-supply"));
+
+  // 4. product sheet: report_no is the product identifier, raw materials marked unsupported
+  d.querySelector("#live-supply [data-product]").click();
+  assert.match(d.querySelector(".product-sheet .hint").textContent, /품목보고번호 MOCK-DUJJONKU-01/);
+  assert.match(d.getElementById("product-ingredients").textContent, /제공하지 않아요/);
+
+  // 5. save the candidate: snapshot keeps report_no separate from FOOD_ID; old records survive
+  d.querySelector("[data-save-product]").click();
+  let stored = JSON.parse(w.localStorage.getItem("mz-maker:mobile-demo:v1")).records;
+  assert.equal(stored.FOOD_MOCK_DUJJONKU.food_id, "FOOD_MOCK_DUJJONKU");
+  assert.equal(stored.FOOD_MOCK_DUJJONKU.productInfo.report_no, "MOCK-DUJJONKU-01");
+  assert.equal(stored.butter.memo, "기존 시안 메모");
+  assert.deepEqual(stored["bad key!"], {kept: "as is"});
+  assert.equal(w.localStorage.getItem("mz-maker:data-reviews:v1"), dataReviews);
+
+  // 6. source sheet explains both sources and that they are not added up
+  d.querySelector("#interest [data-source]").click();
+  assert.match(d.getElementById("source-content").textContent, /합산하지 않아요/);
+  assert.match(d.getElementById("source-content").textContent, /I1250/);
+
+  // 7. not collected is not zero; not observed is "—"
+  await route(w, "#/menus/FOOD_MOCK_HEUGIMJA");
+  await until(() => d.querySelector("#live-supply .empty-data"), "not collected");
+  assert.match(d.getElementById("live-supply").textContent, /0건과 다릅니다/);
+  assert.equal(d.getElementById("product-count").textContent, "");
+  await until(() => d.querySelectorAll("#interest .live-source-card").length === 4, "not-observed sources");
+  assert.ok(d.querySelector("#interest .missing-mark"), "unobserved day shown as —");
+
+  // 8. saved list shows the live record with its stored name; legacy record still opens the prototype
+  await route(w, "#/reviews");
+  assert.match(d.getElementById("saved-list").textContent, /\[MOCK\] 두쫀쿠/);
+  assert.match(d.getElementById("saved-list").textContent, /버터떡/);
+  await route(w, "#/menus/butter");
+  assert.ok(d.querySelector("#interest svg.chart"), "legacy prototype detail restored");
+  assert.equal(d.getElementById("detail-menu-name").textContent, "버터떡");
+
+  // 9. unknown FOOD_ID -> not found message, no fallback menu
+  await route(w, "#/menus/FOOD_GONE");
+  await until(() => /찾을 수 없어요/.test(d.getElementById("detail-menu-name").textContent), "not found");
+  assert.match(d.getElementById("live-detail-mode").textContent, /FOOD_NOT_FOUND/);
+
+  // 10. search uses the API
+  await route(w, "#/search?q=두바이");
+  await until(() => d.querySelectorAll("#search-result-list .search-result").length === 1, "search");
+  assert.match(d.getElementById("search-count").textContent, /검색 결과 1개/);
+  assert.ok(calls.some((c) => c.startsWith("/api/v1/foods?") && decodeURIComponent(c).includes("q=두바이")));
+
+  // 11. sign-in is labelled as a prototype
+  assert.match(d.querySelector("#phone-login .app-demo-note").textContent, /실제 인증이 아닙니다/);
+  dom.window.close();
+
+  // 12. API down: errors and retry, never example menus or example numbers
+  dom = await boot("#/home", {mode: "down"}); w = dom.window; d = w.document;
+  await until(() => d.querySelector("#phone-home .menu-grid .live-error"), "home error");
+  assert.equal(d.querySelectorAll("#phone-home .menu-grid .menu-card").length, 0);
+  assert.match(d.getElementById("live-home-mode").textContent, /예시 메뉴로 대신 보여주지 않습니다/);
+  assert.ok(d.querySelector('[data-live-retry="home"]'));
+  await route(w, "#/menus/FOOD_MOCK_DUJJONKU");
+  await until(() => d.querySelector("#live-observations .live-error") && d.querySelector("#live-supply .live-error"), "detail errors");
+  assert.equal(d.querySelector("#interest svg.chart"), null);
+  assert.equal(d.querySelectorAll("#interest .live-column").length, 0);
+  await route(w, "#/search?q=두쫀쿠");
+  await until(() => !d.getElementById("search-error").hidden, "search error");
+  assert.match(d.querySelector("#search-error .live-error-detail").textContent, /연결하지 못했어요/);
+  dom.window.close();
+
+  assert.deepEqual(errors, []);
+  console.log(JSON.stringify({checks: 12, homeList: "B8", foodIdRoute: "pass", nullVsZero: "pass", notCollectedVsZero: "pass",
+    supplySeparate: "pass", reportNoSeparate: "pass", legacyStorage: "preserved", apiDown: "errors, no example data", pageErrors: errors}));
+})().catch((e) => { console.error(e); process.exitCode = 1; });

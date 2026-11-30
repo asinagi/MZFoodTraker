@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
@@ -46,5 +47,57 @@ class ServerTest(unittest.TestCase):
     def test_no_listing(self):self.assertEqual(self.get('/fixtures/')[0],404)
     def test_hidden_file(self):self.assertEqual(self.get('/.env')[0],404)
     def test_no_source(self):self.assertEqual(self.get('/../serve.py')[0],404)
+    def test_public_supply_path_is_allowed(self):
+        # 503 = passed the allow-list, only the B8 port is missing
+        self.assertEqual(self.get('/api/v1/foods/FOOD_A/public-supply')[0],503)
+    def test_other_paths_stay_blocked(self):
+        for path in ('/api/v1/trends/rankings','/api/v1/foods/FOOD_A/public-supply/products','/api/v1/foods/'+'x'*129,
+                     '/api/v1/foods/FOOD_A/../../admin','/api/admin/ops','/api/v1/foods/FOOD%2F..'):
+            self.assertEqual(self.get(path)[0],404,path)
+
+
+class FakeB8(BaseHTTPRequestHandler):
+    """Upstream stand-in: answers by path so the proxy's forwarding can be checked."""
+    def log_message(self,*args):pass
+    def do_GET(self):
+        self.server.seen.append((self.path,self.headers.get('Host')))
+        routes={'/api/v1/foods/FOOD_A/public-supply':(200,{'data':{'state':'NOT_COLLECTED'},'meta':{'data_mode':'database'}}),
+                '/api/v1/foods/FOOD_GONE':(404,{'error':{'code':'FOOD_NOT_FOUND','message':'음식을 찾을 수 없습니다.','details':[]},'meta':{}}),
+                '/api/v1/foods/FOOD_BROKEN/public-supply':(503,{'error':{'code':'DATA_UNAVAILABLE','message':'x','details':[{'reason':'public_supply_record_unreadable'}]},'meta':{}}),
+                '/api/v1/health':(500,'<html>trace with secrets</html>')}
+        status,body=routes.get(self.path.split('?')[0],(404,'nope'))
+        data=(json.dumps(body) if isinstance(body,dict) else body).encode()
+        self.send_response(status);self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
+
+
+class ProxyForwarding(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.upstream=ThreadingHTTPServer(('127.0.0.1',0),FakeB8);cls.upstream.seen=[]
+        cls.server=serve.ThreadingHTTPServer(('127.0.0.1',0),serve.Handler);cls.server.api_port=cls.upstream.server_port
+        cls.url=f'http://127.0.0.1:{cls.server.server_port}'
+        cls.threads=[threading.Thread(target=s.serve_forever,daemon=True) for s in (cls.upstream,cls.server)]
+        for t in cls.threads:t.start()
+    @classmethod
+    def tearDownClass(cls):
+        for s in (cls.server,cls.upstream):s.shutdown();s.server_close()
+    def get(self,path):
+        try:
+            with urlopen(Request(self.url+path),timeout=5) as r:return r.status,json.loads(r.read())
+        except HTTPError as e:return e.code,json.loads(e.read())
+    def test_public_supply_is_forwarded(self):
+        status,body=self.get('/api/v1/foods/FOOD_A/public-supply')
+        self.assertEqual((status,body['data']['state']),(200,'NOT_COLLECTED'))
+        self.assertIn(('/api/v1/foods/FOOD_A/public-supply',f'127.0.0.1:{self.upstream.server_port}'),self.upstream.seen)
+    def test_b8_error_envelope_keeps_its_code(self):
+        status,body=self.get('/api/v1/foods/FOOD_GONE')
+        self.assertEqual((status,body['error']['code']),(404,'FOOD_NOT_FOUND'))
+        status,body=self.get('/api/v1/foods/FOOD_BROKEN/public-supply')
+        self.assertEqual((status,body['error']['code'],body['error']['details'][0]['reason']),(503,'DATA_UNAVAILABLE','public_supply_record_unreadable'))
+    def test_non_json_error_body_is_not_forwarded(self):
+        status,body=self.get('/api/v1/health')
+        self.assertEqual(status,500)
+        self.assertNotIn('secrets',json.dumps(body))
+        self.assertIn('B8 응답 오류',body['error']['message'])
 
 if __name__=='__main__':unittest.main()

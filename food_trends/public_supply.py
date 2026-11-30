@@ -65,8 +65,8 @@ def record_from_report(food_ref, report):
         'ingredient_basis': 'core' if report['top_ingredients_basis'] == 'core' else 'all',
         'top_ingredients': [{'ingredient': i['ingredient'], 'products': i['products'], 'share': i['share'],
                              'estimated': '추정' in i['ingredient']} for i in report['top_ingredients'][:TOP_INGREDIENTS]],
-        'recent_products': [{'name': p['name'] or '', 'maker': p['maker'] or '', 'food_type': p['food_type'] or '',
-                             'permitted_on': _day(p['permitted_on']), 'match': p['match']}
+        'recent_products': [{'report_no': p.get('report_no') or None, 'name': p['name'] or '', 'maker': p['maker'] or '',
+                             'food_type': p['food_type'] or '', 'permitted_on': _day(p['permitted_on']), 'match': p['match']}
                             for p in (core or report['products'])[:RECENT_PRODUCTS]],
     }
 
@@ -80,8 +80,18 @@ def api_data(food_ref, record, origin='live_api'):
                 'counts': None, 'first_permitted_on': None, 'latest_permitted_on': None, 'monthly_permits': [],
                 'ingredient_basis': None, 'top_ingredients': [], 'recent_products': [], 'notes': list(NOTES)}
     data = {k: record[k] for k in ('fetched_at', 'searched_names', 'counts', 'first_permitted_on', 'latest_permitted_on',
-                                   'monthly_permits', 'ingredient_basis', 'top_ingredients', 'recent_products')}
+                                   'monthly_permits', 'ingredient_basis', 'top_ingredients')}
+    # report_no(품목보고번호)는 제품 식별자이며 FOOD_ID와 다르다. 이 필드 이전에 저장한 기록은 null로 둔다.
+    data['recent_products'] = [dict(p, report_no=p.get('report_no') or None) for p in record['recent_products']]
     return dict(data, food=ref, state='AVAILABLE', provider=provider, notes=list(NOTES))
+
+
+class RecordUnreadable(Exception):
+    """기록 파일은 있지만 읽을 수 없음(깨짐·다른 버전·다른 음식). '미수집'과 다르므로 API는 503으로 알린다."""
+
+    def __init__(self, reason):
+        super().__init__(reason)
+        self.reason = reason
 
 
 class FilePublicSupply:
@@ -102,9 +112,11 @@ class FilePublicSupply:
         try:
             record = json.loads(path.read_text(encoding='utf-8'))
         except (OSError, ValueError):
-            return None  # 깨진 파일은 '수집 안 됨'으로 보고 다시 sync하게 한다
-        if record.get('record_version') != RECORD_VERSION or record.get('food_id') != food_id:
-            return None
+            raise RecordUnreadable('public_supply_record_unreadable') from None  # 다시 sync하면 put()이 덮어쓴다
+        if not isinstance(record, dict) or record.get('record_version') != RECORD_VERSION:
+            raise RecordUnreadable('public_supply_record_version')
+        if record.get('food_id') != food_id:
+            raise RecordUnreadable('public_supply_record_food_mismatch')
         return record
 
     def put(self, record):

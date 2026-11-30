@@ -2367,6 +2367,7 @@
                         ],
                         "recent_products": [
                           {
+                            "report_no": "MOCK-DUJJONKU-01",
                             "name": "[MOCK] 가상 두쫀쿠 A",
                             "maker": "[MOCK] 가상제과",
                             "food_type": "과자",
@@ -2374,6 +2375,7 @@
                             "match": "core"
                           },
                           {
+                            "report_no": "MOCK-DUJJONKU-02",
                             "name": "[MOCK] 가상 두쫀쿠 말차",
                             "maker": "[MOCK] 가상베이커리",
                             "food_type": "과자",
@@ -2381,6 +2383,7 @@
                             "match": "core"
                           },
                           {
+                            "report_no": "MOCK-DUJJONKU-03",
                             "name": "[MOCK] 가상 두쫀쿠 케이크",
                             "maker": "[MOCK] 가상디저트",
                             "food_type": "빵류",
@@ -2388,6 +2391,7 @@
                             "match": "derived"
                           },
                           {
+                            "report_no": "MOCK-DUJJONKU-04",
                             "name": "[MOCK] 가상 두쫀쿠 B",
                             "maker": "[MOCK] 가상제과",
                             "food_type": "과자",
@@ -2395,6 +2399,7 @@
                             "match": "core"
                           },
                           {
+                            "report_no": "MOCK-DUJJONKU-05",
                             "name": "[MOCK] 가상 두쫀쿠 C",
                             "maker": "[MOCK] 가상식품",
                             "food_type": "당류가공품",
@@ -4175,9 +4180,15 @@
           "maker",
           "match",
           "name",
-          "permitted_on"
+          "permitted_on",
+          "report_no"
         ],
         "properties": {
+          "report_no": {
+            "type": "string",
+            "description": "품목보고번호(PRDLST_REPORT_NO). 제품 식별자이며 FOOD_ID와 다릅니다. 이 필드 이전 기록은 null.",
+            "nullable": true
+          },
           "name": {
             "type": "string",
             "description": "신고 제품명"

@@ -84,6 +84,7 @@
       ],
       "recent_products": [
         {
+          "report_no": "MOCK-DUJJONKU-01",
           "name": "[MOCK] 가상 두쫀쿠 A",
           "maker": "[MOCK] 가상제과",
           "food_type": "과자",
@@ -91,6 +92,7 @@
           "match": "core"
         },
         {
+          "report_no": "MOCK-DUJJONKU-02",
           "name": "[MOCK] 가상 두쫀쿠 말차",
           "maker": "[MOCK] 가상베이커리",
           "food_type": "과자",
@@ -98,6 +100,7 @@
           "match": "core"
         },
         {
+          "report_no": "MOCK-DUJJONKU-03",
           "name": "[MOCK] 가상 두쫀쿠 케이크",
           "maker": "[MOCK] 가상디저트",
           "food_type": "빵류",
@@ -105,6 +108,7 @@
           "match": "derived"
         },
         {
+          "report_no": "MOCK-DUJJONKU-04",
           "name": "[MOCK] 가상 두쫀쿠 B",
           "maker": "[MOCK] 가상제과",
           "food_type": "과자",
@@ -112,6 +116,7 @@
           "match": "core"
         },
         {
+          "report_no": "MOCK-DUJJONKU-05",
           "name": "[MOCK] 가상 두쫀쿠 C",
           "maker": "[MOCK] 가상식품",
           "food_type": "당류가공품",

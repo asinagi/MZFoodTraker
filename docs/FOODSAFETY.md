@@ -113,6 +113,8 @@ python -m food_trends.public_supply --store oracle-production --food FOOD_... --
 - 저장: `data/foodsafety/by_food/<FOOD_ID>.json` (git 제외). 음식 하나가 실패해도 나머지는 계속하고, 실패 목록은 출력에 남김.
 - 앱 API: `python -m food_trends.app_api ...`가 위 폴더를 읽기만 함(`--public-supply-dir`로 변경). 외부 호출 없음.
   - `state=NOT_COLLECTED`: 아직 sync하지 않은 음식 (0건과 다름)
+  - 기록 파일이 깨졌거나 버전·음식이 맞지 않으면 503 `DATA_UNAVAILABLE` (미수집과 구분, 다시 sync하면 복구)
+  - `recent_products[].report_no`: 품목보고번호(제품 식별자, FOOD_ID와 다름)
   - 병합된 이전 음식 ID로 요청하면 대상 음식의 기록을 반환
   - 음식 상세(`/foods/{food_id}`) 응답은 바꾸지 않고 하위 경로를 추가함 (1.x 규칙: 추가만)
 - Mock 서버: `FOOD_MOCK_DUJJONKU`·`FOOD_MOCK_YAKGWA`에 가상 값(`[MOCK]` 표시), 나머지는 NOT_COLLECTED.

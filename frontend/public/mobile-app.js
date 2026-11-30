@@ -4,6 +4,7 @@
   if (!document.body.classList.contains('mobile-app')) return;
   const app = window.MZApp, data = window.MZDataApp;
   let applying = false, lastHash = '', lastAppRoute = '/home';
+  const MENU_KEY = /^[A-Za-z0-9_-]{1,128}$/; // butter/cookie (screen prototype) or a B8 FOOD_ID
   const titles = {home:'메뉴 찾기',search:'메뉴 검색',detail:'메뉴 살펴보기',saved:'내 검토',account:'내 계정',login:'로그인',signup:'회원가입',verify:'이메일 확인',reset:'비밀번호 재설정','reset-confirm':'재설정 안내','reset-new':'새 비밀번호',terms:'이용약관',privacy:'개인정보 안내',withdraw:'탈퇴 확인'};
   const dataRoutes = {api:'/observations',products:'/product-evidence',reviews:'/evidence-reviews'};
   const host = document.getElementById('data-workspace');
@@ -74,14 +75,14 @@
         data.open(pane,query.get('q') || '');
       } else {
         data.hide();lastAppRoute = raw;
-        if (route[0] === 'menus' && ['butter','cookie'].includes(route[1])) {
+        if (route[0] === 'menus' && MENU_KEY.test(route[1] || '')) {
           app.openDetail(route[1]);
           if (route[2] === 'products' && ['dough','mix'].includes(route[3]) && route[1] === 'butter') app.openProduct(route[3]);
           if (route[2] === 'compare' && route[1] === 'butter') app.compare();
           if (route[2] === 'source') app.source();
           label('detail');
         } else if (route[0] === 'reviews') {
-          if (['butter','cookie'].includes(route[1])) app.resumeMenu(route[1]); else app.showSaved();
+          if (MENU_KEY.test(route[1] || '')) app.resumeMenu(route[1]); else app.showSaved();
           label(app.state().view);
         } else if (route[0] === 'search') {
           document.getElementById('search-query').value = query.get('q') || '';
@@ -105,11 +106,14 @@
     }
     if (e.target.closest('[data-app-observations]')) {
       lastAppRoute = '/menus/' + app.state().menu;
-      navigate('/observations?q=' + encodeURIComponent(app.state().menu === 'butter' ? '버터떡' : '두바이쫀득'));
+      const m = app.state().menu;
+      navigate('/observations?q=' + encodeURIComponent(app.isLive(m) ? app.menuName(m).replace(/^\[MOCK\]\s*/, '') : m === 'butter' ? '버터떡' : '두바이쫀득'));
     }
     if (e.target.closest('[data-app-products]')) {
       const key=app.state().menu; lastAppRoute='/menus/'+key;
-      data.setMenuContext({food_id:'prototype:'+key,name:key==='butter'?'버터떡':'두바이 쫀득 쿠키',origin:'목업 메뉴 · B8 음식 ID 미연결',evidence:null});
+      data.setMenuContext(app.isLive(key)
+        ? {food_id:key,name:app.menuName(key),origin:'B8 음식 ID '+key,evidence:null}
+        : {food_id:'prototype:'+key,name:key==='butter'?'버터떡':'두바이 쫀득 쿠키',origin:'목업 메뉴 · B8 음식 ID 미연결',evidence:null});
       navigate('/product-evidence');
     }
     if (e.target.closest('[data-close-sheet]')) write('/menus/' + app.state().menu);
@@ -118,7 +122,7 @@
   // Keep authentication explicitly a prototype, without a dashboard over the app.
   document.querySelectorAll('.auth-content').forEach(content => {
     const note = document.createElement('p');note.className='app-demo-note';
-    note.textContent='계정 연결 전입니다. 예시 정보만 입력해 주세요. 검토는 현재 브라우저에 저장됩니다.';
+    note.textContent='로그인 시안 · 실제 인증이 아닙니다. 계정이 만들어지지 않고 비밀번호는 저장·전송되지 않아요. 예시 정보만 입력해 주세요. 검토는 현재 브라우저에만 저장됩니다.';
     content.prepend(note);
   });
   const verifyNote = document.querySelector('#phone-verify .app-demo-note');

@@ -59,10 +59,16 @@ class Records(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store.get(bad)
         path = Path(self.tmp.name) / 'FOOD_X.json'
+        self.assertTrue(store.get('FOOD_X')['recent_products'][0]['report_no'])   # 제품 식별자(품목보고번호)
         path.write_text('{broken', encoding='utf-8')
-        self.assertIsNone(store.get('FOOD_X'))                 # 깨진 파일은 '미수집'
+        with self.assertRaises(ps.RecordUnreadable):           # 깨진 파일은 '미수집'이 아니라 오류
+            store.get('FOOD_X')
         path.write_text(json.dumps({'record_version': 99, 'food_id': 'FOOD_X'}), encoding='utf-8')
-        self.assertIsNone(store.get('FOOD_X'))                 # 다른 버전 기록은 읽지 않음
+        with self.assertRaises(ps.RecordUnreadable):           # 다른 버전 기록은 읽지 않음
+            store.get('FOOD_X')
+        path.write_text(json.dumps({'record_version': 1, 'food_id': 'FOOD_Y'}), encoding='utf-8')
+        with self.assertRaises(ps.RecordUnreadable):           # 다른 음식의 기록을 이 음식으로 보여주지 않음
+            store.get('FOOD_X')
 
     def test_not_collected_differs_from_zero(self):
         empty = ps.api_data(REF, None)
@@ -161,6 +167,25 @@ class AppApiPublicSupply(unittest.TestCase):
         self.assertEqual((status, body['error']['code']), (400, 'INVALID_PARAMETER'))
         status, _, _ = self.api.handle('POST', '/api/v1/foods/FOOD_MOCK_DUJJONKU/public-supply', HOST)
         self.assertEqual(status, 405)
+
+    def test_unreadable_record_is_503_not_not_collected(self):
+        path = Path(self.temp.name) / 'by_food' / 'FOOD_MOCK_YAKGWA.json'
+        path.write_text('{broken', encoding='utf-8')
+        try:
+            status, body = self.get(self.api, 'FOOD_MOCK_YAKGWA')
+            self.assertEqual((status, body['error']['code'], body['error']['details'][0]['reason']),
+                             (503, 'DATA_UNAVAILABLE', 'public_supply_record_unreadable'))
+        finally:
+            path.unlink()
+
+    def test_legacy_record_without_report_no_answers_null(self):
+        ref = {'food_id': 'FOOD_X', 'canonical_name': '두쫀쿠', 'entity_kind': 'PRODUCT'}
+        record = ps.record_from_report(ref, dujjon_report())
+        for product in record['recent_products']:
+            del product['report_no']
+        data = ps.api_data(ref, record)
+        self.assertTrue(all(p['report_no'] is None for p in data['recent_products']))
+        self.assertEqual(contract.check(self.doc, data, {'$ref': '#/components/schemas/PublicSupply'}), [])
 
     def test_existing_food_detail_is_unchanged(self):
         status, body, _ = self.api.handle('GET', '/api/v1/foods/FOOD_MOCK_DUJJONKU', HOST)

@@ -15,9 +15,30 @@
 | 제품·재료 비교 | feature/foodsafety의 I1250/C002 JSON; PRDLST_REPORT_NO 연결 | JSON 어댑터로 제조업체·식품유형·원재료를 비교. 메뉴 문맥과 선택 이유 유지 | 음식 food_id ↔ 제품 report_no 매핑 및 제품 API. 현재는 파일·사용자 확인 |
 | 내 검토 | 현재 프론트엔드 localStorage | 관심 메뉴/후보/이유/메모/검토상태/다음 확인 관리; 음식과 제품 식별자를 구분 | B8에는 사용자·검토 쓰기 API가 없음. 기기 간 저장은 별도 계정/검토 API 필요 |
 
+## 연결 현황 (2026-11-30, PR #1·#2 통합)
+
+| 서비스 화면 | 상태 | 사용 API |
+| --- | --- | --- |
+| 메뉴 찾기(홈) | 연결됨 | `GET /api/v1/foods?sort=-last_observed_at&limit=20` + 커서 더 보기 |
+| 메뉴 검색 | 연결됨 | `GET /api/v1/foods?q=` |
+| 메뉴 상세 `#/menus/{FOOD_ID}` | 연결됨 | `/foods/{id}`(병합 ID는 대상으로 이동), `/timeline`, `/metrics`, `/public-supply` |
+| 제품·재료 비교(상세 안) | **API 미지원 표시** | public-supply에 제품별 원재료 원문이 없음 → 아래 계약안 |
+| 제품 자료(파일 가져오기) | 기존 동작 유지 | 식품안전나라 JSON 파일 |
+| 내 검토 | 브라우저 저장 유지 | localStorage. 기존 `butter`·`cookie` 기록과 알 수 없는 항목도 보존 |
+| 로그인·가입 | 시안 | 실제 인증 아님(화면에 표시) |
+
+### 제안: 제품별 원재료 계약 (미구현)
+
+`GET /api/v1/foods/{food_id}/public-supply/products?cursor=&limit=`
+
+- 응답 `data.items[]`: `report_no`(품목보고번호, 제품 식별자), `name`, `maker`, `food_type`, `permitted_on`, `match`(core/derived), `raw_materials`(C002 원문 문자열 또는 null), `usage`(I1250 용도 원문 또는 null)
+- `data.food`(FoodRef)·`data.state`(AVAILABLE/NOT_COLLECTED)·`data.fetched_at`·`provider`는 public-supply와 같게. 커서는 기존 목록과 같은 방식.
+- 서버는 sync가 만든 파일만 읽음(외부 호출 없음). sync 기록에 제품 목록 전체(현재는 최근 5개)를 저장해야 하므로 `record_version` 2가 필요.
+- 화면: 상세에서 두 제품을 골라 원재료 원문을 나란히 비교. 원재료 일치는 문자열 포함으로만 보여주고 동의어·함량을 추정하지 않음.
+
 ## 중요한 계약 차이
 
-- 현재 홈/검색은 butter, cookie 고정 키를 사용한다. 데이터 관측 화면에서 B8 응답을 읽는 것과 홈 전체가 실데이터로 동작하는 것은 다르다. 다음 구현은 목록·상세의 임의 food_id 지원부터 한다.
+- (해결, 2026-11-30) 홈/검색/상세는 B8 목록과 임의 food_id로 동작한다. butter·cookie는 기존 검토 기록용 시안으로만 남는다.
 - B8은 NAVER 지수를 저장/반환하지 않으며, YouTube는 비활성 상태다. 기존 0~100 가상 검색 관심 그래프를 B8 수치로 이름만 바꿔 사용하면 안 된다. 출처별 confirmed_items와 coverage를 별도로 보여준다.
 - null은 미관측, 0은 관측 후 0건이다. 출처별 수치를 합쳐 종합 유행 점수를 만들지 않는다.
 - food_id와 식품안전나라 품목보고번호는 다른 식별자다. 이름이 비슷하다는 이유만으로 같은 제품이라고 확정하지 않는다.

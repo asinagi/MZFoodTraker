@@ -216,6 +216,7 @@ def _schemas():
             'estimated': scalar('boolean', '식품유형 표기(예: 캔디류→마시멜로, 건면→카다이프)로 미루어 본 해석이면 true.')},
             '핵심 원재료.'),
         'PublicSupplyProduct': obj({
+            'report_no': text('품목보고번호(PRDLST_REPORT_NO). 제품 식별자이며 FOOD_ID와 다릅니다. 이 필드 이전 기록은 null.', nullable=True),
             'name': text('신고 제품명'), 'maker': text('제조사(신고 업체)'), 'food_type': text('식품유형'),
             'permitted_on': day('허가(신고)일. 실제 출시일과 다를 수 있습니다.', nullable=True),
             'match': enum(('core', 'derived', 'other'), 'core=음식 자체·변형, derived=다른 제품(이름 규칙 기반 추정)')},

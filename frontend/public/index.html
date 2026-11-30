@@ -610,7 +610,7 @@ body{background:var(--stage);color:var(--ink)}
  .auth-consent-row{align-items:flex-start}.auth-consent-row label{font-size:14px;line-height:20px;padding:4px 0}.auth-consent-row input{margin-top:1px}.auth-consent-row button{flex-shrink:0}.auth-signup-prompt{align-items:flex-start;gap:10px}.auth-signup-prompt>span{padding-top:12px}.auth-code-meta{flex-wrap:wrap;gap:0}.search-input-form{gap:6px}.search-input-wrap{padding-left:10px;gap:6px}.search-clear{min-width:44px;width:44px}.search-result{gap:12px}.search-result img{width:72px;height:80px}.sheet h2{font-size:26px;line-height:34px}
 }
 
-</style><link rel="stylesheet" href="data-ui.css"><link rel="stylesheet" href="mobile.css"><link rel="stylesheet" href="editorial.css"><link rel="stylesheet" href="brand.css"></head>
+</style><link rel="stylesheet" href="data-ui.css"><link rel="stylesheet" href="mobile.css"><link rel="stylesheet" href="editorial.css"><link rel="stylesheet" href="brand.css"><link rel="stylesheet" href="live.css"></head>
 <body class="mobile-app welcome-active">
 <svg class="sprite" aria-hidden="true"><defs>
 <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m15.5 15.5 4.5 4.5"></path></symbol>
@@ -679,7 +679,7 @@ body{background:var(--stage);color:var(--ink)}
         <div class="app-content" id="detail-scroll">
           <figure class="detail-hero"><img id="detail-photo" data-photo="butter" alt="버터떡 메뉴 연출 이미지"></figure>
           <section class="menu-heading pad"><div class="eyebrow">디저트</div><h1 id="detail-menu-name">버터떡</h1><p>검색 관심과 제품 기록을 함께 살펴봐요.</p></section>
-          <div class="pad app-data-link"><button data-app-observations>이 메뉴의 관측 기록 보기 <span aria-hidden="true">↗</span></button><small>가상 검색 그래프와 구분된 출처별 관측</small></div><nav class="section-tabs" aria-label="상세 정보"><a href="#interest" data-anchor="interest">검색 관심</a><a href="#products" data-anchor="products">관련 제품</a><a href="#checks" data-anchor="checks">확인할 것</a></nav>
+          <div class="pad app-data-link"><button data-app-observations>이 메뉴의 관측 기록 보기 <span aria-hidden="true">↗</span></button><small>음식 데이터 화면에서 기간·출처별로 자세히 보기</small></div><nav class="section-tabs" aria-label="상세 정보"><a href="#interest" data-anchor="interest">검색 관심</a><a href="#products" data-anchor="products">관련 제품</a><a href="#checks" data-anchor="checks">확인할 것</a></nav>
           <div class="pad">
             <section class="evidence" id="interest"><div class="section-head"><div class="section-title"><span class="round-icon" aria-hidden="true"><svg class="icon"><use href="#i-doc"></use></svg></span><h2>검색 관심 흐름</h2></div><span class="period">최근 3개월<svg class="icon tiny"><use href="#i-down"></use></svg></span></div><div class="metric-sub"><p>선택한 기간의 최고 관심도 = 100</p><span class="example-label">가상 데이터</span></div>
               <div class="block-state" id="source-load-error" hidden role="alert">검색 관심 자료를 불러오지 못했어요.<br>관련 제품은 아래에서 계속 볼 수 있어요.<button data-source-retry>검색 관심 다시 불러오기</button></div><svg class="chart" viewBox="0 0 346 131" role="img" aria-label="디자인 확인을 위한 가상 검색 관심 그래프. 실제 유행의 근거가 아닙니다."><line x1="27" y1="14" x2="337" y2="14"></line><line x1="27" y1="57" x2="337" y2="57"></line><line x1="27" y1="100" x2="337" y2="100"></line><text x="0" y="17">100</text><text x="6" y="60">50</text><text x="12" y="103">0</text><path d="M28 85 L54 77 L80 62 L105 54 L131 14 L157 28 L182 43 L208 54 L234 60 L260 63 L286 73 L312 68 L337 63" class="curve"></path><circle cx="337" cy="63" r="3.2" class="last-point"></circle><text x="27" y="121">8월</text><text x="172" y="121">9월</text><text x="319" y="121">10월</text></svg>
@@ -852,7 +852,7 @@ body{background:var(--stage);color:var(--ink)}
   <footer class="board-footer"><p>고충실도 디자인 시안 · 사진은 생성한 메뉴 연출 이미지 · 차트와 개인 기록은 가상 예시<br>제품 이름·제조업체·보고일은 초안 발표 자료의 사례를 사용했어요. 실서비스 데이터는 연결하지 않았어요.</p><span class="number">V2 / REVIEW</span></footer>
 </main>
 <script type="application/json" id="photo-assets">{"butter":"assets/asset-5.png","cookie":"assets/asset-6.png"}</script>
-<script src="app.js"></script><script src="data-core.js"></script><script src="integration.js"></script><script src="mobile-app.js"></script><script type="text/plain" id="font-license">Copyright (c) 2021, Kil Hyung-jin (https://github.com/orioncactus/pretendard),
+<script src="app.js"></script><script src="data-core.js"></script><script src="integration.js"></script><script src="live-menus.js"></script><script src="mobile-app.js"></script><script type="text/plain" id="font-license">Copyright (c) 2021, Kil Hyung-jin (https://github.com/orioncactus/pretendard),
 with Reserved Font Name Pretendard.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

@@ -216,8 +216,9 @@ def _mock_supply(suffix, name, months, ingredients, products):
             'ingredient_basis': 'core',
             'top_ingredients': [{'ingredient': i, 'products': n, 'share': round(n / core, 3), 'estimated': '추정' in i}
                                 for i, n in ingredients],
-            'recent_products': [{'name': '[MOCK] ' + n, 'maker': '[MOCK] ' + m, 'food_type': t, 'permitted_on': d, 'match': k}
-                                for n, m, t, d, k in products]}
+            'recent_products': [{'report_no': 'MOCK-%s-%02d' % (suffix, i), 'name': '[MOCK] ' + n, 'maker': '[MOCK] ' + m,
+                                 'food_type': t, 'permitted_on': d, 'match': k}
+                                for i, (n, m, t, d, k) in enumerate(products, 1)]}
 
 
 MOCK_SUPPLY = (

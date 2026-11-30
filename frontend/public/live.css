@@ -1,0 +1,34 @@
+/* Live B8 data in the mobile app (live-menus.js). Text cards: the API has no photos. */
+.mobile-app .live-mode{font-size:11px;line-height:1.5;color:var(--muted,#5b625b);margin:8px 0 0}
+.mobile-app .live-picture{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:var(--surface,#F5F6F3);border:1px solid var(--line,#dfe3dc)}
+.mobile-app .menu-card:first-child .live-picture{position:static;width:auto;height:98px}
+.mobile-app .live-picture span{font-size:30px;font-weight:700;line-height:1}
+.mobile-app .live-picture small{font-size:10px;color:var(--muted,#5b625b)}
+.mobile-app .menu-initial{display:inline-flex;align-items:center;justify-content:center;flex:none;width:64px;height:64px;background:var(--surface,#F5F6F3);border:1px solid var(--line,#dfe3dc);font-size:24px;font-weight:700}
+.mobile-app .live-more{margin:12px 0 0;width:100%}
+.mobile-app .live-error{display:block;padding:14px 0}
+.mobile-app .live-error p{margin:0 0 10px;font-size:13px;line-height:1.5}
+.mobile-app .live-period select{font:inherit;font-size:12px;padding:4px 6px}
+.mobile-app .live-aliases{font-size:11px;color:var(--muted,#5b625b)}
+.mobile-app .live-source-card{border-top:1px solid var(--line,#dfe3dc);padding:12px 0}
+.mobile-app .live-source-card header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mobile-app .live-source-card h3{font-size:14px;margin:0}
+.mobile-app .live-source-card .live-chart{display:flex;gap:4px;overflow-x:auto;padding:12px 6px;background:var(--surface,#F5F6F3)}
+.mobile-app .live-source-card .live-column{min-width:30px;flex:1 0 30px;text-align:center;font-size:10px}
+.mobile-app .live-source-card .bar-space{height:96px;display:flex;align-items:flex-end;justify-content:center}
+.mobile-app .live-metric{font-size:12px;margin:8px 0}
+.mobile-app .live-metric strong{font-size:20px;margin-right:4px}
+.mobile-app .supply-count{margin:10px 0 4px}
+.mobile-app .supply-count strong{font-size:26px}
+.mobile-app .supply-count small{display:block;font-size:11px;color:var(--muted,#5b625b)}
+.mobile-app .supply-months{display:flex;gap:4px;overflow-x:auto;padding:10px 6px;background:var(--surface,#F5F6F3)}
+.mobile-app .supply-months .live-column{min-width:34px;text-align:center;font-size:10px}
+.mobile-app .supply-months .bar-space{height:74px;display:flex;align-items:flex-end;justify-content:center}
+.mobile-app .live-sub{font-size:13px;margin:16px 0 6px}
+.mobile-app .live-ingredients{margin:0;padding-left:18px;font-size:12px;line-height:1.7}
+.mobile-app .live-provenance{display:grid;gap:4px;margin:10px 0;font-size:11px}
+.mobile-app .live-provenance div{display:grid;grid-template-columns:76px 1fr;gap:6px}
+.mobile-app .live-provenance dt{color:var(--muted,#5b625b)}
+.mobile-app .live-provenance dd{margin:0;word-break:break-all}
+.mobile-app .live-unsupported{margin:14px 0 0;padding:12px;border:1px dashed var(--line,#c9cec5);font-size:12px;line-height:1.5}
+.mobile-app .live-unsupported p{margin:4px 0 0}

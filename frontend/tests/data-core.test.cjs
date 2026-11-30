@@ -144,3 +144,63 @@ test('관측값·미관측 상태 스냅샷은 원본 변경 이후에도 유지
   assert.equal(snapshot.series.points[0].value,0);assert.equal(snapshot.series.points[1].value,null);
   assert.throws(()=>core.snapshotEvidence({food_id:'F'},body,'missing'));
 });
+
+// ---- live B8 data (live-menus.js helpers)
+const example = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, "../../docs/app-api/examples", name + ".json"), "utf8")).response;
+test("public-supply 경로는 허용하고 다른 하위 경로·긴 ID는 거부한다", () => {
+  assert.equal(core.validEndpoint("/api/v1/foods/FOOD_A/public-supply"), true);
+  assert.equal(core.validEndpoint("/api/v1/foods/FOOD_A/metrics?period=30d"), true);
+  ["/api/v1/foods/FOOD_A/public-supply/products", "/api/v1/foods/" + "x".repeat(129), "/api/v1/trends/rankings", "/api/v1/foods/../admin"]
+    .forEach((x) => assert.equal(core.validEndpoint(x), false, x));
+});
+test("FOOD_ID와 품목보고번호를 구분한다", () => {
+  assert.equal(core.validFoodId("FOOD_MOCK_DUJJONKU"), true);
+  assert.equal(core.validFoodId("2026001234-56/7"), false);
+  assert.equal(core.validFoodId(""), false);
+});
+test("미수집(NOT_COLLECTED)은 0건으로 표시하지 않는다", () => {
+  const v = core.supplyView(example("food-public-supply-not-collected").data);
+  assert.equal(v.collected, false);
+  assert.equal(v.counts, null);
+  assert.match(v.summary, /0건과 다릅니다/);
+  assert.equal(v.fetchedAt, null);
+});
+test("공공데이터 신고 건수에 출처·조회일·데이터 모드를 붙이고 판매량이 아니라고 밝힌다", () => {
+  const v = core.supplyView(example("food-public-supply").data);
+  assert.equal(v.collected, true);
+  assert.equal(v.mock, true);
+  assert.match(v.originLabel, /가상/);
+  assert.match(v.provider, /식품안전나라/);
+  assert.deepEqual(v.datasets, ["I1250", "C002"]);
+  assert.ok(v.fetchedAt);
+  assert.match(v.countLabel, /판매량·생산량이 아닙니다/);
+  const foodId = example("food-public-supply").data.food.food_id;
+  assert.ok(v.products.length > 0);
+  assert.ok(v.products.every((p) => typeof p.report_no === "string" && p.report_no !== foodId)); // 제품 식별자 ≠ FOOD_ID
+  assert.ok(v.ingredients.every((i) => /함량 아님/.test(i.share)));
+});
+test("실제 0건 신고 기록은 수집됨·0건이다", () => {
+  const zero = {...example("food-public-supply").data, counts: {products: 0, core_products: 0, derived_products: 0, with_raw_materials: 0},
+    monthly_permits: [], top_ingredients: [], recent_products: []};
+  const v = core.supplyView(zero);
+  assert.equal(v.collected, true);
+  assert.equal(v.counts.products, 0);
+});
+test("알 수 없는 공공데이터 상태는 조용히 처리하지 않는다", () =>
+  assert.throws(() => core.supplyView({state: "SOMETHING"}), /형식/));
+test("기간 통계: 미관측은 null, 관측 0은 0", () => {
+  const observedZero = core.metricView({current: {value: 0, value_state: "OBSERVED", coverage: "COMPLETE", day_counts: {observed: 7}}, change: {state: "COMPARABLE", absolute: 0}});
+  assert.equal(observedZero.value, 0);
+  assert.equal(observedZero.label, "0");
+  const missing = core.metricView({current: {value: null, value_state: "NOT_OBSERVED", coverage: "NONE", day_counts: {observed: 0}}, change: {state: "NOT_COMPARABLE", reason: "CURRENT_PERIOD_INSUFFICIENT"}});
+  assert.equal(missing.value, null);
+  assert.equal(missing.label, "미관측");
+  assert.match(missing.change, /비교 불가/);
+});
+test("API 오류는 코드와 상태를 보존한다", () => {
+  const e = core.apiError(404, example("error-food-not-found"));
+  assert.equal(e.status, 404);
+  assert.equal(e.code, "FOOD_NOT_FOUND");
+  assert.match(e.message, /FOOD_NOT_FOUND/);
+  assert.equal(core.apiError(502, {error: {message: "B8 서버에 연결하지 못했습니다."}}).code, null);
+});

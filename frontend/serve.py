@@ -9,7 +9,22 @@ from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHand
 from urllib.error import HTTPError, URLError
 
 ROOT = Path(__file__).resolve().parent / "public"
-API_PATH = re.compile(r'^/api/v1/(health|foods(?:/[A-Za-z0-9_-]+(?:/(?:timeline|metrics))?)?|sources/status)$')
+API_PATH = re.compile(r'^/api/v1/(health|foods(?:/[A-Za-z0-9_-]{1,128}(?:/(?:timeline|metrics|public-supply))?)?|sources/status)$')
+ERROR_BODY_LIMIT = 64 * 1024
+
+
+def b8_error_body(error):
+    """B8's own JSON error envelope ({error: {code, message, details}, meta}) or None. Anything else is not forwarded."""
+    try:
+        data = error.read(ERROR_BODY_LIMIT + 1)
+        if len(data) > ERROR_BODY_LIMIT:
+            return None
+        body = json.loads(data)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(body, dict) or not isinstance(body.get('error'), dict) or not isinstance(body['error'].get('code'), str):
+        return None
+    return json.dumps(body, ensure_ascii=False).encode()
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
@@ -58,7 +73,16 @@ class Handler(SimpleHTTPRequestHandler):
                     self.end_headers()
                     self.wfile.write(data)
             except HTTPError as error:
-                self.error_json(error.code if 400 <= error.code < 600 else 502, f'B8 응답 오류 {error.code}')
+                status = error.code if 400 <= error.code < 600 else 502
+                body = b8_error_body(error) if status != 502 else None
+                if body is None:
+                    return self.error_json(status, f'B8 응답 오류 {error.code}')
+                self.send_response(status)
+                self.send_header('Content-Type', 'application/json; charset=utf-8')
+                self.send_header('Cache-Control', 'no-store')
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
             except (URLError, TimeoutError, ValueError):
                 self.error_json(502, 'B8 서버에 연결하지 못했습니다. 같은 PC의 API 실행 상태를 확인하세요.')
             return

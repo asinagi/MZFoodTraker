@@ -1,0 +1,260 @@
+/* Live B8 data for the mobile app (index.html only): home list, search and menu detail.
+   Home/search: GET /api/v1/foods. Detail: /foods/{id}, /timeline, /metrics, /public-supply.
+   A failed request shows its error and a retry; it is never replaced by example numbers.
+   Social-media observations and 식품안전나라 신고 건수 are shown separately and never added together. */
+(() => {
+  "use strict";
+  if (!document.body.classList.contains("mobile-app")) return;
+  const app = window.MZApp, core = window.MZDataCore;
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);
+  const KINDS = {DISH: "요리", PRODUCT: "제품", INGREDIENT: "재료", FOOD_CONCEPT: "음식 개념"};
+  const COVERAGE = {COMPLETE: "전체 관측", LIMITED: "일부 출처 제한", PARTIAL: "일부 기간만 관측", NONE: "관측 없음"};
+  const PERIODS = {"7d": "7일", "30d": "30일", "90d": "90일 · 주 단위"};
+  const state = {meta: null, homeSeq: 0, searchSeq: 0, detailSeq: 0, period: "7d", cursor: null, homeFoods: [], detail: {}};
+  const plainName = (name) => String(name || "").replace(/^\[MOCK\]\s*/, "");
+  const when = (iso) => (iso ? String(iso).replace("T", " ").replace(/:\d\dZ$/, " UTC").replace(/Z$/, " UTC") : "기록 없음");
+
+  async function get(path) {
+    if (!core.validEndpoint(path)) throw Error("허용되지 않은 조회입니다.");
+    let response, body;
+    try {
+      response = await fetch(path, {credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(10000)});
+    } catch {
+      throw Error("API 서버에 연결하지 못했어요. frontend/serve.py를 --api-port 8020(실제 데이터) 또는 8030(Mock)으로 실행했는지 확인해 주세요.");
+    }
+    try { body = await response.json(); } catch {
+      throw Error("API 응답이 JSON이 아니에요 (HTTP " + response.status + "). frontend/serve.py로 실행해 주세요.");
+    }
+    if (!response.ok || body.error) throw core.apiError(response.status, body);
+    if (!body.data || !body.meta) throw Error("B8 응답 형식을 확인해 주세요.");
+    state.meta = body.meta;
+    return body;
+  }
+  const modeLine = (meta) => esc(core.modeLabel(meta)) + " · 응답 " + esc(when(meta?.generated_at)) + (meta?.notice ? " · " + esc(meta.notice) : "");
+  const errorBlock = (error, retry) => '<div class="block-state live-error" role="alert"><p>' + esc(error.message) + "</p>"
+    + (retry ? '<button type="button" data-live-retry="' + esc(retry) + '">다시 불러오기</button>' : "") + "</div>";
+
+  function register(food) {
+    app.registerMenu(food.food_id, {
+      name: food.canonical_name, photo: "", description: KINDS[food.entity_kind] || food.entity_kind,
+      keywords: [food.canonical_name, ...(food.aliases || [])].join(" "), food,
+    });
+  }
+  function card(food) {
+    return '<a class="menu-card live-card" href="#" data-open-detail="' + esc(food.food_id) + '"><div class="menu-picture live-picture" aria-hidden="true"><span>'
+      + esc(plainName(food.canonical_name).slice(0, 1)) + "</span><small>" + esc(KINDS[food.entity_kind] || food.entity_kind) + "</small></div>"
+      + '<h3 class="menu-card-title">' + esc(food.canonical_name) + '<svg class="icon small"><use href="#i-next"></use></svg></h3>'
+      + '<p class="menu-card-sub">마지막 관측 ' + esc(when(food.last_observed_at)) + "</p></a>";
+  }
+
+  // ---- home
+  const grid = document.querySelector("#phone-home .menu-grid");
+  const homeHead = document.querySelector("#phone-home .home-menu .section-head");
+  homeHead.insertAdjacentHTML("afterend", '<p class="live-mode" id="live-home-mode" role="status">B8 음식 목록을 불러오는 중…</p>');
+  grid.insertAdjacentHTML("afterend", '<button type="button" class="secondary-button live-more" id="live-home-more" hidden>음식 더 보기</button>');
+  document.querySelector("#phone-home .catalog-source").innerHTML = "<summary>자료 안내</summary><p>메뉴 목록은 B8 앱 API(GET /api/v1/foods)의 승인된 음식입니다. "
+    + "API에 사진이 없어 이름 카드로 표시합니다. 상세 화면에서 출처별 관측 기록과 식품안전나라 신고 제품을 따로 확인할 수 있어요. 데이터 모드와 응답 시각은 목록 위에 표시됩니다.</p>";
+  async function loadHome(more = false) {
+    const seq = ++state.homeSeq;
+    if (!more) { grid.innerHTML = '<p class="loading-caption">음식 목록을 불러오는 중…</p>'; state.homeFoods = []; }
+    try {
+      const qs = new URLSearchParams({limit: "20", sort: "-last_observed_at"});
+      if (more && state.cursor) qs.set("cursor", state.cursor);
+      const body = await get("/api/v1/foods?" + qs);
+      if (seq !== state.homeSeq) return;
+      body.data.items.forEach(register);
+      state.homeFoods = state.homeFoods.concat(body.data.items);
+      state.cursor = body.page?.next_cursor || null;
+      $("live-home-more").hidden = !state.cursor;
+      $("live-home-mode").innerHTML = modeLine(body.meta) + " · 승인 음식 " + esc(body.page?.total_items ?? "?") + "개 중 " + state.homeFoods.length + "개 표시 (최근 관측순)";
+      grid.innerHTML = state.homeFoods.length ? state.homeFoods.map(card).join("") : '<p class="empty-data">승인된 음식이 아직 없어요.</p>';
+      app.renderGlobal();
+    } catch (error) {
+      if (seq !== state.homeSeq) return;
+      $("live-home-mode").textContent = "음식 목록을 불러오지 못했어요. 예시 메뉴로 대신 보여주지 않습니다.";
+      grid.innerHTML = errorBlock(error, "home");
+      $("live-home-more").hidden = true;
+    }
+  }
+  $("live-home-more").onclick = () => loadHome(true);
+
+  // ---- search
+  async function search(query) {
+    const seq = ++state.searchSeq;
+    $("search-loading").hidden = false; $("search-error").hidden = true; $("search-results").hidden = true; $("search-empty").hidden = true;
+    try {
+      const qs = new URLSearchParams({limit: "50"});
+      if (query) qs.set("q", query);
+      const body = await get("/api/v1/foods?" + qs);
+      if (seq !== state.searchSeq) return;
+      const items = body.data.items;
+      items.forEach(register);
+      $("search-loading").hidden = true; $("search-results").hidden = false;
+      $("search-count").textContent = query ? "“" + query + "” 검색 결과 " + (body.page?.total_items ?? items.length) + "개" : "승인된 음식 " + (body.page?.total_items ?? items.length) + "개";
+      $("search-result-list").innerHTML = '<p class="live-mode">' + modeLine(body.meta) + " · 대표명·승인 별칭 기준</p>" + items.map((f) =>
+        '<button class="search-result" data-open-detail="' + esc(f.food_id) + '"><span class="menu-initial" aria-hidden="true">' + esc(plainName(f.canonical_name).slice(0, 1))
+        + "</span><span><strong>" + esc(f.canonical_name) + "</strong><small>" + esc(KINDS[f.entity_kind] || f.entity_kind)
+        + (f.match ? " · " + esc(f.match.matched_text || "") : "") + "</small></span>" + '<svg class="icon"><use href="#i-next"></use></svg></button>').join("");
+      $("search-empty").hidden = items.length !== 0; $("search-empty-query").textContent = query;
+    } catch (error) {
+      if (seq !== state.searchSeq) return;
+      $("search-loading").hidden = true; $("search-error").hidden = false;
+      let detail = $("search-error").querySelector(".live-error-detail");
+      if (!detail) { detail = document.createElement("p"); detail.className = "live-error-detail"; $("search-error").querySelector("h2").after(detail); }
+      detail.textContent = error.message;
+    }
+  }
+
+  // ---- detail
+  function placeholder(id, name) { app.registerMenu(id, {name: name || "불러오는 중…", photo: "", description: "", keywords: ""}); }
+  function renderDetail(id) {
+    const seq = ++state.detailSeq;
+    state.detail = {id, food: null, timeline: null, metrics: null, supply: null, meta: null};
+    document.querySelector("#phone-detail .menu-heading").innerHTML = '<div class="eyebrow" id="live-kind">B8 음식</div><h1 id="detail-menu-name">' + esc(app.menuName(id))
+      + '</h1><p>출처별 관측 기록과 공공데이터 신고 제품을 따로 보여드려요. 두 값은 서로 다른 지표라 합산하지 않습니다.</p><p class="live-mode" id="live-detail-mode">불러오는 중…</p><p class="live-aliases" id="live-aliases"></p>';
+    $("interest").innerHTML = '<div class="section-head"><div class="section-title"><span class="round-icon" aria-hidden="true"><svg class="icon"><use href="#i-doc"></use></svg></span><h2>출처별 관측 기록</h2></div>'
+      + '<label class="live-period"><span class="sr-only">기간</span><select id="live-period">' + Object.entries(PERIODS).map(([k, v]) => '<option value="' + k + '"' + (k === state.period ? " selected" : "") + ">" + v + "</option>").join("") + "</select></label></div>"
+      + '<p class="hint">확인된 고유 콘텐츠 수(게시물·트렌드 항목)입니다. 관심의 단서이며 판매량이 아니에요. 0은 관측 결과 0건, —는 미관측입니다.</p><div id="live-observations" aria-live="polite"><p class="loading-caption">관측 기록을 불러오는 중…</p></div>'
+      + '<button class="source-link" data-source="" style="width:100%"><span><svg class="icon tiny"><use href="#i-info"></use></svg>자료 출처 · 조회 조건</span><svg class="icon"><use href="#i-next"></use></svg></button>';
+    $("products").innerHTML = '<div class="section-head"><div class="section-title"><span class="round-icon" aria-hidden="true"><svg class="icon"><use href="#i-box"></use></svg></span><h2>공공데이터 신고 제품 <span class="count" id="product-count"></span></h2></div></div>'
+      + '<p class="hint">식품안전나라 품목제조보고에 신고된 제품이에요. 신고 건수는 판매량·생산량이 아니며, 관측 기록과 합산하지 않아요.</p><div id="live-supply" aria-live="polite"><p class="loading-caption">공공데이터를 불러오는 중…</p></div>'
+      + '<div class="live-unsupported" role="note"><strong>제품별 원재료 상세 비교 · 앱 API 미지원</strong><p>현재 public-supply 응답에는 제품별 원재료 원문이 없어 두 제품을 원재료로 비교할 수 없어요. '
+      + '위의 “제품 자료로 후보 비교하기”에서 식품안전나라 JSON 파일을 열면 비교할 수 있어요(파일은 서버로 보내지 않아요).</p></div>';
+    $("live-period").onchange = (e) => { state.period = e.target.value; loadObservations(id, ++state.detailSeq); };
+    loadFood(id, seq);
+    loadObservations(id, seq);
+    loadSupply(id, seq);
+  }
+  const current = (id, seq) => seq === state.detailSeq && state.detail.id === id;
+  async function loadFood(id, seq) {
+    try {
+      const body = await get("/api/v1/foods/" + encodeURIComponent(id));
+      if (state.detail.id !== id) return; // another menu was opened meanwhile
+      const food = body.data;
+      if (food.food_id !== id) { // merged ID: the API answers with the target food; show and route to it
+        register({...food, aliases: food.aliases.map((a) => a.text)});
+        app.openDetail(food.food_id, {preserveOrigin: true});
+        return;
+      }
+      register({...food, aliases: food.aliases.map((a) => a.text)});
+      state.detail.food = food; state.detail.meta = body.meta;
+      $("detail-menu-name").textContent = food.canonical_name;
+      $("live-kind").textContent = (KINDS[food.entity_kind] || food.entity_kind) + " · " + food.food_id;
+      $("live-detail-mode").innerHTML = modeLine(body.meta);
+      $("live-aliases").textContent = "검색 별칭: " + (food.aliases.map((a) => a.text).join(" · ") || "없음");
+      app.renderGlobal();
+    } catch (error) {
+      if (state.detail.id !== id) return;
+      $("live-detail-mode").innerHTML = errorBlock(error, "detail");
+      if (error.code === "FOOD_NOT_FOUND") $("detail-menu-name").textContent = "음식을 찾을 수 없어요";
+    }
+  }
+  async function loadObservations(id, seq) {
+    const box = () => $("live-observations");
+    const period = state.period;
+    box().innerHTML = '<p class="loading-caption">관측 기록을 불러오는 중…</p>';
+    const enc = encodeURIComponent(id);
+    const [timeline, metrics] = await Promise.allSettled([
+      get("/api/v1/foods/" + enc + "/timeline?" + new URLSearchParams({period, granularity: period === "90d" ? "week" : "day"})),
+      get("/api/v1/foods/" + enc + "/metrics?" + new URLSearchParams({period})),
+    ]);
+    if (!current(id, seq) || !box()) return;
+    if (timeline.status === "rejected") { box().innerHTML = errorBlock(timeline.reason, "observations"); return; }
+    state.detail.timeline = timeline.value;
+    state.detail.metrics = metrics.status === "fulfilled" ? metrics.value : null;
+    const data = timeline.value.data;
+    const metricBy = {};
+    (state.detail.metrics?.data.sources || []).forEach((s) => { metricBy[s.source_code] = s; });
+    box().innerHTML = '<p class="live-mode">' + esc(data.period.start_date) + " ~ " + esc(data.period.end_date) + " · " + esc(data.period.timezone) + " · " + modeLine(timeline.value.meta) + "</p>"
+      + (metrics.status === "rejected" ? '<p class="data-error">기간 통계를 불러오지 못했어요: ' + esc(metrics.reason.message) + "</p>" : "")
+      + data.series.map((series) => sourceCard(series, metricBy[series.source_code])).join("");
+  }
+  function sourceCard(series, metricSource) {
+    let html = '<article class="live-source-card"><header><h3>' + esc(series.source_name) + "</h3>";
+    if (series.availability !== "INCLUDED")
+      return html + '<span class="source-mode">제공 안 함</span></header><p class="hint">' + esc(series.availability_reason || series.availability) + "</p></article>";
+    const metric = metricSource?.metrics?.[0];
+    const view = metric ? core.metricView(metric) : null;
+    html += '<span class="source-mode">' + esc(series.metric.item_label) + "</span></header>";
+    if (view) html += '<p class="live-metric"><strong>' + esc(view.label) + "</strong> 기간 전체 고유 " + esc(series.metric.item_label)
+      + " <small>· " + esc(COVERAGE[view.coverage] || view.coverage) + (view.observedDays != null ? " · 관측일 " + esc(view.observedDays) : "") + " · " + esc(view.change) + "</small></p>";
+    const points = series.points;
+    const max = Math.max(1, ...points.map((p) => core.pointValue(p) ?? 0));
+    html += '<div class="live-chart" role="img" aria-label="' + esc(series.source_name) + ' 기간별 관측 막대그래프. 값이 없는 칸은 미관측">' + points.map((p) => {
+      const v = core.pointValue(p);
+      return '<div class="live-column"><strong>' + esc(core.pointLabel(p)) + '</strong><div class="bar-space">'
+        + (v === null ? '<span class="missing-mark" aria-label="미관측 또는 계산 불가">—</span>' : '<div class="live-bar" style="height:' + Math.max(v === 0 ? 2 : 4, (v / max) * 90) + 'px"></div>')
+        + "</div><span>" + esc(p.start_date.slice(5)) + "</span></div>";
+    }).join("") + "</div>";
+    const missing = points.filter((p) => core.pointValue(p) === null).length, zero = points.filter((p) => core.pointValue(p) === 0).length;
+    return html + '<p class="hint">관측 0건 ' + zero + "칸 · 미관측 " + missing + "칸" + (metricSource?.last_observed_at ? " · 마지막 관측 " + esc(when(metricSource.last_observed_at)) : "") + "</p></article>";
+  }
+  async function loadSupply(id, seq) {
+    const box = () => $("live-supply");
+    try {
+      const body = await get("/api/v1/foods/" + encodeURIComponent(id) + "/public-supply");
+      if (state.detail.id !== id || !box()) return;
+      const view = core.supplyView(body.data);
+      state.detail.supply = {view, meta: body.meta};
+      const meta = '<dl class="live-provenance"><div><dt>제공기관</dt><dd>' + esc(view.provider) + "</dd></div><div><dt>데이터</dt><dd>" + esc(view.datasets.join(" · ") || "미기재")
+        + " (I1250 품목제조보고, C002 원재료)</dd></div><div><dt>조회일</dt><dd>" + esc(view.fetchedAt ? when(view.fetchedAt) : "조회 전") + "</dd></div><div><dt>데이터 모드</dt><dd>" + esc(view.originLabel) + "</dd></div></dl>";
+      const notes = view.notes.length ? '<details class="source-guide"><summary>해석할 때 주의할 점</summary><ul>' + view.notes.map((n) => "<li>" + esc(n) + "</li>").join("") + "</ul></details>" : "";
+      if (!view.collected) {
+        $("product-count").textContent = "";
+        box().innerHTML = '<p class="empty-data">' + esc(view.summary) + "</p>" + meta
+          + '<p class="hint">조회는 관리자가 python -m food_trends.public_supply로 실행해요(외부 API 호출, 별도 승인 필요). 이 화면은 저장된 기록만 읽어요.</p>' + notes;
+        return;
+      }
+      const c = view.counts;
+      $("product-count").textContent = String(view.products.length);
+      const peak = Math.max(1, ...view.months.map((m) => m.products));
+      box().innerHTML = '<p class="supply-count"><strong>' + esc(c.products) + "</strong>건 <small>" + esc(view.countLabel) + "</small></p>"
+        + "<p>" + esc(view.summary) + " · 원재료 기재 " + esc(c.with_raw_materials) + "건 · 허가(신고)일 " + esc(view.range[0] || "?") + " ~ " + esc(view.range[1] || "?") + "</p>" + meta
+        + (view.months.length ? '<h3 class="live-sub">월별 신고 건수</h3><div class="live-chart supply-months" role="img" aria-label="월별 신고 건수. 신고가 없는 달은 표시하지 않음">' + view.months.map((m) =>
+          '<div class="live-column"><strong>' + esc(m.products) + '</strong><div class="bar-space"><div class="live-bar" style="height:' + Math.max(4, (m.products / peak) * 70) + 'px"></div></div><span>' + esc(m.month.slice(2)) + "</span></div>").join("") + "</div>" : "")
+        + (view.ingredients.length ? '<h3 class="live-sub">자주 기재된 원재료 <small>(' + esc(view.basis) + ")</small></h3><ul class=\"live-ingredients\">" + view.ingredients.map((i) =>
+          "<li><strong>" + esc(i.name) + "</strong> " + esc(i.products) + "개 제품 · " + esc(i.share) + (i.estimated ? " · 식품유형으로 추정" : "") + "</li>").join("") + "</ul>" : "")
+        + '<h3 class="live-sub">최근 신고 제품</h3><div class="product-list">' + view.products.map((p, i) => {
+          const key = "ps:" + id + ":" + (p.report_no || "row" + i);
+          app.registerProduct(key, {
+            name: p.name, maker: p.maker, type: p.food_type, report_no: p.report_no, source: view.provider + " I1250 · 조회 " + (view.fetchedAt || "?"),
+            ingredients: "제품별 원재료 원문은 현재 앱 API에서 제공하지 않아요. 제품 자료 화면에서 식품안전나라 JSON 파일로 확인할 수 있어요.",
+            date: (p.permitted_on || "미기재") + " (허가·신고일, 출시일과 다를 수 있음)",
+            hint: "식품안전나라 I1250 품목제조보고 · 품목보고번호 " + esc(p.report_no || "미제공") + "<br>조회 " + esc(when(view.fetchedAt)) + " · " + esc(view.originLabel)
+              + "<br>신고된 제품이며 판매·구매 가능 여부를 뜻하지 않아요.",
+          });
+          return '<button class="product-row" data-product="' + esc(key) + '"><span class="product-icon"><svg class="icon"><use href="#i-box"></use></svg></span><span class="product-copy"><strong>'
+            + esc(p.name || "제품명 미제공") + "</strong><span>" + esc(p.maker || "제조사 미기재") + " · " + esc(p.food_type || "유형 미기재") + " · " + (p.match === "core" ? "음식 자체·변형 후보" : "파생 제품 후보") + "</span></span>"
+            + '<svg class="icon"><use href="#i-next"></use></svg></button>';
+        }).join("") + "</div>" + notes;
+    } catch (error) {
+      if (state.detail.id !== id || !box()) return;
+      $("product-count").textContent = "";
+      box().innerHTML = errorBlock(error, "supply");
+    }
+  }
+  function sourceSheet(id) {
+    const d = state.detail.id === id ? state.detail : {};
+    const series = d.timeline?.data.series || [];
+    const supply = d.supply?.view;
+    return {title: "자료 출처와 조회 조건", html:
+      "<p><strong>관측 기록 (B8 앱 API)</strong><br>" + esc(d.timeline ? core.modeLabel(d.timeline.meta) : "아직 불러오지 않음") + "<br>응답 시각 " + esc(when(d.timeline?.meta.generated_at))
+      + " · 기간 " + esc(d.timeline ? d.timeline.data.period.start_date + " ~ " + d.timeline.data.period.end_date + " (" + d.timeline.data.period.timezone + ")" : "-") + "</p><ul>"
+      + series.map((s) => "<li>" + esc(s.source_name) + ": " + esc(s.availability === "INCLUDED" ? "포함 · " + s.metric.item_label + " 고유 수" : (s.availability_reason || s.availability)) + "</li>").join("") + "</ul>"
+      + "<p><strong>공공데이터 (식품안전나라)</strong><br>" + (supply ? esc(supply.provider) + " · " + esc(supply.datasets.join(", ")) + " · 조회일 " + esc(supply.fetchedAt ? when(supply.fetchedAt) : "조회 전") + " · " + esc(supply.originLabel) : "아직 불러오지 않음") + "</p>"
+      + "<p>관측 기록(관심의 단서)과 품목제조보고 신고 건수는 서로 다른 지표라 합산하지 않아요. 신고 건수는 판매량·생산량이 아니에요.</p>"};
+  }
+
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-live-retry]");
+    if (!b) return;
+    const what = b.dataset.liveRetry, id = state.detail.id;
+    if (what === "home") loadHome();
+    else if (id && what === "detail") renderDetail(id);
+    else if (id && what === "observations") loadObservations(id, state.detailSeq);
+    else if (id && what === "supply") loadSupply(id, state.detailSeq);
+  });
+  window.MZLive = {enabled: true, placeholder, renderDetail, search, sourceSheet, reloadHome: () => loadHome()};
+  loadHome();
+})();

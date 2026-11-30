@@ -176,6 +176,9 @@ HTTP 상태 코드로 **큰 분류**(요청 문제인지 서버 문제인지, �
 - `monthly_permits`는 신고가 있는 달만 들어 있습니다. 그래프에서 빠진 달은 0으로 그리세요.
 - `top_ingredients[].share`는 그 재료를 쓴 제품 비율(0~1)이며 함량이 아닙니다. `estimated=true`(예: 마시멜로·카다이프 추정)는 화면에 '추정'으로 표시하세요.
 - `notes`는 해석 주의사항입니다. 상세 화면 하단에 함께 보여주세요.
+- `recent_products[].report_no`는 식품안전나라 품목보고번호(제품 식별자)입니다. `food_id`와 다른 값이니 섞어 저장하지 마세요. 이 필드 이전에 만든 기록은 `null`입니다.
+- 기록 파일이 깨졌거나 다른 버전·다른 음식의 기록이면 `NOT_COLLECTED`가 아니라 **503 `DATA_UNAVAILABLE`**(`details[0].reason`: `public_supply_record_unreadable`·`public_supply_record_version`·`public_supply_record_food_mismatch`)입니다. 다시 sync하면 복구됩니다.
+- 신고 건수는 판매량·생산량이 아닙니다. 제품별 원재료 원문은 이 응답에 없습니다(제안: `frontend/SERVICE_FLOW.md`의 제품 원재료 계약안).
 - 실제 서버는 미리 조회해 둔 파일(`python -m food_trends.public_supply`)만 읽고 외부 호출을 하지 않습니다. Mock 서버는 `FOOD_MOCK_DUJJONKU`·`FOOD_MOCK_YAKGWA`에 가상 값을 줍니다.
 
 ### 파라미터

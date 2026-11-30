@@ -240,14 +240,17 @@ class AppApi:
         return {'data': self.analytics.metrics(food_id, days, end, self._choice(params, 'source', list(contract.SOURCE_CODES)))}
 
     def _public_supply(self, food_id, params):
-        from .public_supply import api_data
+        from .public_supply import RecordUnreadable, api_data
         food = self.analytics.food(self._food_id(food_id))  # FoodNotFound -> 404; a merged ID resolves to its target
         supply = self.public_supply
         if supply is None and self.data_mode == 'mock':  # every mock-mode server (SQLite or target) serves the same synthetic records
             from .app_mock import MOCK_SUPPLY
             from .public_supply import StaticPublicSupply
             supply = StaticPublicSupply(MOCK_SUPPLY)
-        record = supply.get(food['food_id']) if supply else None
+        try:
+            record = supply.get(food['food_id']) if supply else None
+        except RecordUnreadable as error:  # a broken record is an error, not NOT_COLLECTED
+            raise AnalyticsUnavailable(error.reason) from None
         return {'data': api_data(food, record, origin='mock' if self.data_mode == 'mock' else 'live_api')}
 
     def _rankings(self, params):
