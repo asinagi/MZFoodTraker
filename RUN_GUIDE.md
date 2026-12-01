@@ -59,7 +59,23 @@ http://127.0.0.1:8088 에서 `[MOCK]` 음식이 보입니다(화면에 “Mock �
 
 ## 5. 실제 데이터 수집 (승인 필요)
 
-수집은 외부 API를 부르고 운영 DB에 쓰므로 **매번 담당자 승인 후** 소량만 실행합니다. 자동 수집은 별도 승인 전까지 꺼져 있습니다.
+**자동 수집(2026-12-01 승인)**: `powershell -ExecutionPolicy Bypass -File scripts\ops\start-all.ps1 -Collect`. RSS 30분, Instagram 1시간(음식당 3쪽), YouTube 6시간, 식품안전나라 하루 1회(50회 상한), 1시간마다 보존 정리와 신규 음식 발견. NAVER는 상세 화면·관리자 화면에서 누를 때만 조회합니다. `-Collect` 없이 켜면 수집기 없이 조회만 합니다.
+
+- 일시 중지·재개: 관리자 화면 → 추적 실행 관리 → "자동 수집 일시 중지/재개" (수동 실행은 계속 가능).
+- 신규 음식 후보: 관리자 화면 → 음식 검토 목록. 근거(음식명 식별·유행 판단·출처)를 보고 승인/거절. "NAVER 뉴스·블로그 확인"으로 독립 출처를 실시간 확인(저장 안 함), "승인 후 Instagram 추적 시작"으로 바로 추적. 거절한 후보는 다시 등록되지 않습니다.
+- 식품안전나라 신규 신고 음식명: 실행 관리 패널 목록(제조사 3곳 이상). 신고는 유행 지표가 아니라 자동 등록하지 않고 "후보로 등록"을 눌러야 대기열에 올라갑니다.
+
+**유료 전환·약관 변경 공지가 오면(특히 NAVER API HUB "한시적 무료")**: 그 수집원의 호출을 즉시 멈춥니다.
+1. 관리자 화면 → 추적 대상에서 그 수집원의 대상을 모두 "일시 중지".
+2. NAVER: `.env`의 `NAVER_DATALAB_CLIENT_ID`/`SECRET`을 비우고 `stop-backend.ps1` → `start-backend.ps1 -Collect`(다른 수집은 유지, 상세 화면 조회·후보 확인만 "인증 정보 없음"). 모든 수집을 멈추려면 `-Collect` 없이 켭니다.
+3. 식품안전나라: `FOODSAFETY_DAILY_LIMIT=0`. YouTube·Instagram: 해당 추적 대상 일시 중지(무료 한도 초과 시에는 과금이 아니라 차단됨).
+
+**클라우드 서버로 옮길 때(배포 담당 세션 진행, 단계마다 사용자 승인)**: 같은 키로 두 곳이 동시에 수집하면 안 됩니다.
+1. 이 PC의 자동 수집 일시 중지 → `stop-backend.ps1`(마지막 수집 시각 기록).
+2. 운영 DB 내보내기(Data Pump) → 클라우드에 가져오기.
+3. 클라우드 수집기 시작, 이 PC는 `-Collect` 없이만 켬. 일일 예산 기록(`data\ops-prod\run\*.json`)은 날짜·횟수만 들어 있으니 같은 날 전환하면 함께 옮겨 한도를 이어 갑니다.
+
+수동 소량 수집도 가능합니다(아래).
 
 - 음식 등록·별칭 승인: 관리자 화면(외부 API 호출 없음).
 - 수동 소량 수집(RSS 1·Instagram 5·YouTube 2·NAVER 1회 상한): `reports\development-oracle-production-cutover-2026-11-07\PRODUCTION_RUNBOOK.md` 4절의 `live_pilot.py` 명령.
@@ -89,6 +105,7 @@ http://127.0.0.1:8088 에서 `[MOCK]` 음식이 보입니다(화면에 “Mock �
 
 | 증상 | 확인 |
 | --- | --- |
+| 테스트가 "Oracle test schema is in use by another process"로 멈춤 | 다른 세션이 MZ_TEST로 회귀 중입니다(보유자 pid·폴더 표시). 끝날 때까지 기다리며, 남의 스키마를 초기화하지 않습니다. 잠금 파일: `%LOCALAPPDATA%\MZFoodTraker\oracle-test-MZ_TEST.lock` |
 | `start-all`이 Oracle에서 오래 멈춤 | 처음 켤 때 최대 5분. `status.ps1`에서 `ready=True`인지 확인 |
 | 사용자 화면에 “연결하지 못했습니다” | `status.ps1`에서 `app /api/v1/health: 200`인지. 아니면 `start-all.ps1` 다시 실행 |
 | “port 8088 is in use” | 이미 켜져 있음. `status.ps1` 확인 후 필요하면 `stop-frontend.ps1` |
