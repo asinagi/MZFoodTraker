@@ -60,7 +60,7 @@
 | NAVER DataLab | **정상** | 실제 호출 200 (`mz-57`, 2026-11-30). 응답은 저장하지 않음(정책) |
 | YouTube | **정상** | search·videos 200, 약 101 할당량 단위. 음식 지표는 정책상 비활성 |
 | Google 트렌드 RSS | **정상** | 200 |
-| Instagram | **차단(토큰 만료)** | 2026-11-30 13:00 KST 단기 토큰 만료. 토큰 유효 시 전체 경로 통과. 장기 토큰 재발급 전 재검증 불가 |
+| Instagram | **정상(장기 토큰)** | 2026-11-30 15:19 KST 장기 토큰으로 교체, 만료 2027-01-29(그 전에 갱신). 같은 날 실시간 확인: 유효·필요 권한 3개. #두쫀쿠 재수집 통과(요청 20, 반환 60, 중복 제거 43, 신규 17, 7일 고유 해시태그 검색 1/30). 이 재수집은 API 검증 세션의 임시 SQLite에 저장 — MZ_APP의 Instagram 관측은 여전히 2026-11-07까지 |
 | 식품안전나라 | **정상(1개 음식 실제 수집)** | 사용자 키로 I1250 1 + C002 1회(각 42건, 품목보고번호 42/42 연결). 0건 상태 확인 2회, 잘못된 키 확인 1회(INFO-100 → 기록 안 씀) |
 
 - 인증 실패(401·403) 시 그 수집원 계정만 `execution_blocks`에 차단되고 작업은 `BLOCKED`, 다른 수집원은 계속 동작(`test_authentication_blocks_entire_account`, `test_authentication_blocks_the_account` 통과). 자격 증명은 실행 상태에 남지 않음.
@@ -80,7 +80,7 @@ powershell -ExecutionPolicy Bypass -File scripts\ops\start-frontend.ps1 -Mock   
 
 ## 8. 남은 미구현·보류
 
-1. Instagram 장기 토큰 재발급(사용자) 후 재검증.
+1. Instagram 장기 토큰 만료(2027-01-29) 전 갱신. 새 관측을 MZ_APP에 넣으려면 승인된 수동 수집(RUN_GUIDE 5절)이 필요.
 2. 지속 자동 수집: 별도 승인·예산 필요(현재 꺼짐).
 3. 공공데이터: 두쫀쿠 외 음식은 미수집. 갱신은 승인 후 수동 실행. 기록 파일은 Git에 없어 다른 PC에서는 재조회 필요.
 4. 제품별 원재료 비교 API(계약안: `frontend/SERVICE_FLOW.md`) 미구현 — 제품 자료 화면의 JSON 파일로만 비교.
