@@ -15,7 +15,7 @@ if ($Collect) {
     $env:INSTAGRAM_SEARCH_SOFT_LIMIT = '28'         # new unique hashtags per 7 days (provider limit 30)
     $env:YOUTUBE_DAILY_SEARCH_LIMIT = '40'; $env:YOUTUBE_MAX_PAGES = '1'
     $env:NAVER_DATALAB_DAILY_LIMIT = '100'
-    $adminArgs = @('-B', '-m', 'food_trends', '--backend', 'oracle-production', '--execution-mode', 'live', '--execution-registry', $registry, '--execution-automatic')
+    $adminArgs = @('-B', '-m', 'food_trends', '--backend', 'oracle-production', '--execution-mode', 'live', '--execution-registry', ('"{0}"' -f $registry), '--execution-automatic')  # quoted: the path may hold a space
 }
 foreach ($name in 'admin', 'app') { if (Get-Pid $name) { Write-Output "backend: $name already running (pid $(Get-Pid $name)); not started twice"; exit 2 } }
 foreach ($port in $AdminPort, $AppPort) {
