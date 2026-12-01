@@ -24,10 +24,11 @@ printf "create or replace directory MZ_BACKUP as '/backup';\n" | "$MZ" exec -T -
     python -B scripts/ops/integrity_snapshot.py --env-file /dev/null --output /backup/integrity_$STAMP.json
   tar -C /data -czf /backup/app-data_$STAMP.tgz ."
 cd "$BACKUP_DIR"
-sha256sum "mz_app_$STAMP.dmp" "integrity_$STAMP.json" "app-data_$STAMP.tgz" >> SHA256SUMS
-ls -1t mz_app_*.dmp 2>/dev/null | tail -n +"$((KEEP + 1))" | while read -r old; do
+# One checksum file per set: nothing shared to append to (a root-owned SHA256SUMS once stopped the whole run here).
+sha256sum "mz_app_$STAMP.dmp" "integrity_$STAMP.json" "app-data_$STAMP.tgz" > "SHA256SUMS-$STAMP"
+ls -1t mz_app_*T*Z.dmp 2>/dev/null | tail -n +"$((KEEP + 1))" | while read -r old; do
   s="${old#mz_app_}"; s="${s%.dmp}"
-  rm -f "mz_app_$s.dmp" "mz_app_$s.exp.log" "integrity_$s.json" "app-data_$s.tgz"
+  rm -f "mz_app_$s.dmp" "mz_app_$s.exp.log" "integrity_$s.json" "app-data_$s.tgz" "SHA256SUMS-$s"
 done
 echo "backup: $BACKUP_DIR (stamp $STAMP)"
 ls -la "$BACKUP_DIR" | tail -n 12
