@@ -123,11 +123,22 @@ class HashtagAnalysis:
             purged = self.purge_expired(db)
         return {'processed': count, 'raw_captions_purged': purged, 'extractor_version': VERSION}
 
-    def purge_expired(self, db):
-        cutoff = (datetime.now(timezone.utc)-timedelta(days=self.retention_days)).isoformat()
+    def purge_expired(self, db, now=None):
+        """Drop raw captions older than the retention window, measured from `now`.
+
+        `now` defaults to the real clock. A write passes its own observation time (a datetime or an ISO
+        string) so the cutoff and the purge stamp share the clock the rows were written with."""
+        if now is None:
+            now = datetime.now(timezone.utc)
+        elif isinstance(now, str):
+            now = datetime.fromisoformat(now.replace('Z', '+00:00'))
+        if now.tzinfo is None:
+            raise ValueError('purge_expired needs an aware time')
+        now = now.astimezone(timezone.utc)
+        cutoff = (now-timedelta(days=self.retention_days)).isoformat()
         return db.execute('''UPDATE instagram_media SET caption=NULL,caption_purged_at=?
                              WHERE caption IS NOT NULL AND coalesce(caption_captured_at,first_seen)<?''',
-                          (utcnow(), cutoff)).rowcount
+                          (now.isoformat(), cutoff)).rowcount
 
     def summary(self, tag, days=7, limit=30):
         now = datetime.now(timezone.utc)

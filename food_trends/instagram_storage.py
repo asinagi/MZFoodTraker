@@ -160,7 +160,8 @@ class InstagramStorage:
                                   new_count=new_count+excluded.new_count,run_count=run_count+1,
                                   successful_runs=successful_runs+excluded.successful_runs''',
                                (tag_id, grain, bucket, new, int(not error and not truncated)))
-            self.analysis.purge_expired(db)
+            # Retention is measured on the clock of this write (the run's observation time), not the wall clock.
+            self.analysis.purge_expired(db, now=seen)
             if connection is not None:
                 return dict(db.execute('SELECT * FROM instagram_runs WHERE id=?', (run_id,)).fetchone())
         return self.run(run_id)
