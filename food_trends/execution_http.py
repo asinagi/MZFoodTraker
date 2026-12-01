@@ -26,13 +26,16 @@ def post(handler, controller):
         if handler.headers.get('Content-Type','').split(';')[0]!='application/json':raise FoodError('JSON을 사용하세요.',415)
         body=json.loads(handler.rfile.read(size))
         operation=handler.path.removeprefix('/api/execution/')
-        allowed={'enqueue':{'plan_ids','mode'},'schedule':{'options','mode'},'run':{'job_id'},'tick':{'options','mode','max_jobs'},'recover-rss':{'limit'},'automatic':{'action'}}
+        allowed={'enqueue':{'plan_ids','mode'},'schedule':{'options','mode'},'run':{'job_id'},'tick':{'options','mode','max_jobs'},'recover-rss':{'limit'},'automatic':{'action'},'discover':{'submit'}}
         if operation not in allowed or not isinstance(body,dict) or set(body)-allowed[operation]:
             raise FoodError('실행 요청을 확인하세요.')
         if operation=='enqueue':result={'items':controller.execution.enqueue(body.get('plan_ids'),body.get('mode','mock'))}
         elif operation=='schedule':result={'items':controller.execution.schedule(body.get('options'),body.get('mode','mock'))}
         elif operation=='tick':result=controller.tick(body.get('options'),body.get('mode','mock'),body.get('max_jobs',10))
         elif operation=='recover-rss':result=controller.recover_rss(body.get('limit',100))
+        elif operation=='discover':
+            if not isinstance(body.get('submit',True),bool):raise FoodError('submit은 true/false입니다.')
+            controller.discover(body.get('submit',True));result={'discovery':controller.last_discovery}
         elif operation=='automatic':
             if body.get('action') not in ('pause','resume'):raise FoodError('action은 pause 또는 resume입니다.')
             result={'automatic':controller.pause(body['action']=='pause')}

@@ -298,6 +298,7 @@ class FoodService:
         review = {'approved', 'actor_ref', 'reason', 'expected_revision'}
         fields = {
             'submit': {'name', 'aliases', 'entity_kind', 'description', 'relations', 'scope'},
+            'discover': {'name', 'evidence', 'relations'},
             'import': {'source_code', 'source_item_id'},
             'resolve': {'candidate_id', 'expected_revision'},
             'review': review | {'candidate_id', 'action', 'canonical_name', 'food_id', 'entity_kind', 'aliases',
@@ -313,13 +314,14 @@ class FoodService:
         ctx = dict(body)
         key = text(ctx.get('request_key'), 128)
         ctx['request_key'] = key
-        if operation not in ('submit', 'import', 'resolve'):
+        if operation not in ('submit', 'import', 'resolve', 'discover'):
             if ctx.get('approved') is not True:
                 raise FoodError('검토자의 명시적 승인이 필요합니다.')
             ctx['actor_ref'] = text(ctx.get('actor_ref'), 100)
             ctx['reason'] = text(ctx.get('reason'), 1000)
         else:
-            ctx.update(actor_ref='local-user' if operation == 'submit' else 'resolver', reason='명시적 후보 등록·정확 별칭 확인')
+            ctx.update(actor_ref={'submit': 'local-user', 'discover': 'discovery'}.get(operation, 'resolver'),
+                       reason='명시적 후보 등록·정확 별칭 확인' if operation != 'discover' else 'Instagram 공동 해시태그 발견(자동 승인 없음)')
         fingerprint = hashlib.sha256(dump(body).encode()).hexdigest()
         with self._writer() as db:
             prior = self._command(db, key)
@@ -382,6 +384,21 @@ class FoodService:
                             fields={k: ctx[k] for k in ('name', 'aliases', 'entity_kind', 'description', 'relations') if k in ctx})
         return self._submit(db, ctx, source='user_input', item_id=None, origin='user', name=name, kind=kind,
                             aliases=aliases, description=description, relations=relations, scope=scope, contract=contract)
+
+    def _do_discover(self, db, ctx):
+        """A co-hashtag proposal (food_trends.discovery): a review candidate with its evidence, never approved here."""
+        from .discovery import VERSION, summary
+        require_operation('instagram_graph', 'existing_caption_hashtags')  # derived only from caption hashtags already held
+        name = text(ctx.get('name'), 60)
+        evidence = ctx.get('evidence')
+        if not isinstance(evidence, dict) or evidence.get('kind') not in ('NEW_FOOD', 'ALIAS', 'VARIANT'):
+            raise FoodError('발견 근거를 확인하세요.')
+        relations = self._relations(ctx.get('relations', []))
+        if (evidence['kind'] == 'VARIANT') != bool(relations):
+            raise FoodError('변형 후보에는 VARIANT_OF 관계가 하나 필요합니다.')
+        contract = envelope('instagram_graph', 'live_api', utcnow(), observation={'discovery_version': VERSION, 'evidence': evidence})
+        return self._submit(db, ctx, source='instagram_cotag', item_id=None, origin='live_api', name=name, kind='PRODUCT', aliases=[],
+                            description=summary(dict(evidence, tag=name)), relations=relations, scope=DEFAULT_SCOPE, contract=contract)
 
     def _do_import(self, db, ctx):
         source = ctx.get('source_code')

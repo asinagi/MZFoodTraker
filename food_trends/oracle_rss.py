@@ -463,6 +463,14 @@ class OracleExecutionController(ExecutionController):
     def _unimported_rss_runs(self, limit):
         return OracleRssStore(self.execution).unimported_runs(limit)
 
+    def discover(self, submit=True):
+        from .discovery import run
+        report = run(self.execution.db, self._rss_foods(), now=self.execution.now(), submit=submit)
+        self.last_discovery = {k: report[k] for k in ('at', 'posts', 'tags', 'dropped', 'over_limit')} | {
+            'proposals': [{k: p[k] for k in ('tag', 'kind', 'posts', 'previous_posts', 'last_24h', 'foods', 'score')} for p in report['proposals']],
+            'submitted': report['submitted']}
+        return report
+
     def _rss_foods(self):
         from .oracle_foods import OracleFoodService
         return self.rss.foods if self.rss is not None else OracleFoodService(self.execution)
