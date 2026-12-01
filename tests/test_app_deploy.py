@@ -233,6 +233,8 @@ class SupervisorTests(unittest.TestCase):
         self.assertNotIn('--no-schedulers', argv)
         self.assertTrue(auto_env['FOODSAFETY_LEDGER'].endswith('foodsafety-daily.json'))
         self.assertTrue(auto_env['MZ_RETENTION_LOG'].endswith('retention.jsonl'))
+        self.assertTrue(auto_env['NAVER_SEARCH_LEDGER'].endswith('naver-search-daily.json'))
+        self.assertEqual(auto_env['NAVER_SEARCH_DAILY_LIMIT'], '100')
         self.assertNotIn('FOODSAFETY_LEDGER', admin_env)  # the daily 식품안전나라 refresh belongs to automatic collection only
 
     def test_live_modes_run_on_the_approved_budget_whatever_the_env_file_says(self):

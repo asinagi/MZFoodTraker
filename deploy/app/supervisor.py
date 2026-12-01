@@ -42,7 +42,7 @@ STOP_GRACE = 25  # seconds between SIGINT and SIGKILL (the compose file's stop_g
 # The owner-approved operating budget of scripts/ops/start-backend.ps1 -Collect (2026-12-01); the providers' limits still win.
 APPROVED_BUDGET = {'COLLECT_INTERVAL_SECONDS': '1800', 'INSTAGRAM_MAX_PAGES': '3', 'INSTAGRAM_SEARCH_SOFT_LIMIT': '28',
                    'YOUTUBE_DAILY_SEARCH_LIMIT': '40', 'YOUTUBE_MAX_PAGES': '1', 'NAVER_DATALAB_DAILY_LIMIT': '100',
-                   'FOODSAFETY_DAILY_LIMIT': '50'}
+                   'FOODSAFETY_DAILY_LIMIT': '50', 'NAVER_SEARCH_DAILY_LIMIT': '100'}
 
 
 class ConfigError(Exception):
@@ -171,6 +171,7 @@ def admin_command(env, check=readiness):
     if automatic:  # as start-backend.ps1 -Collect: the daily 식품안전나라 ledger and the retention log, on the volume
         data = Path(env.get('MZ_DATA_DIR', '/data'))
         live_env.update(FOODSAFETY_LEDGER=str(data / 'run' / 'foodsafety-daily.json'),
+                        NAVER_SEARCH_LEDGER=str(data / 'run' / 'naver-search-daily.json'),
                         MZ_RETENTION_LOG=str(data / 'logs' / 'retention.jsonl'))
     # Without automatic runs nothing is scheduled at all: the live RSS schedule is held back too (--no-schedulers).
     argv.append('--execution-automatic' if automatic else '--no-schedulers')
