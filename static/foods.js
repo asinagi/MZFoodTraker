@@ -84,7 +84,7 @@
     body.append(el('p', `${sourceLabel} · ${c.proposed_kind} · ${c.origin} · ${c.scope}`), el('p', c.description), check, checkOut, el('p', '제안 별칭: ' + (c.proposed_aliases.join(', ') || '없음')));
     if (c.resolution) body.append(el('p', '연결된 FOOD_ID: ' + c.resolution.food_id));
     if (c.status === 'NEEDS_REVIEW') {
-      let action, canonical, target, kind, aliases, approveAliases;
+      let action, canonical, target, kind, aliases, approveAliases, track;
       const form = approvalForm('검토 결과 저장', async run => {
         const data = {candidate_id: c.candidate_id, expected_revision: c.revision, action: action.value};
         if (action.value !== 'reject') {
@@ -93,7 +93,17 @@
           else { data.canonical_name = canonical.value; data.aliases = splitAliases(aliases.value); }
           if (action.value === 'create_variant') data.parent_food_id = target.value;
         }
-        await run('review', data);
+        const result = await run('review', data);
+        const foodId = result && result.resolution && result.resolution.food_id;
+        if (track && track.checked && foodId && action.value !== 'reject' && action.value !== 'link') {
+          // Approval and tracking stay two recorded decisions; this only saves the reviewer a second form.
+          const accounts = await request('/api/tracking/accounts');
+          const account = (accounts.items || []).find(a => a.source_id === 'instagram_graph' && a.mode === 'live');
+          if (!account) throw Error('승인은 저장했지만 Instagram 운영 계정이 없어 추적을 시작하지 못했습니다.');
+          const meta = {actor_ref: data.actor_ref || 'local-reviewer', reason: '후보 승인과 함께 Instagram 추적 시작'};
+          const target = await request('/api/tracking/register', {...meta, request_key: crypto.randomUUID(), food_id: foodId, source_id: 'instagram_graph', account_scope: account.account_scope});
+          await request('/api/tracking/activate', {...meta, request_key: crypto.randomUUID(), target_id: target.target_id, expected_revision: target.revision, approved: true});
+        }
       });
       action = field(form, '검토 작업', 'action', 'create', [['create', '신규 음식 생성·제안 별칭 승인'], ['link', '기존 음식에 연결'], ['create_variant', '별도 파생 음식 생성'], ['reject', '비음식·부적절 후보 거절']]);
       canonical = field(form, '신규 음식 대표명', 'canonical_name', c.surface_form);
@@ -102,6 +112,7 @@
       target = field(form, '연결할 음식 / 파생의 원본 음식', 'food_id', '', [['', '음식 선택'], ...entities.filter(f => f.entity_status === 'ACTIVE').map(f => [f.food_id, `${f.canonical_name} (${f.food_id.slice(0, 13)}…)`])]);
       aliases = field(form, '추가 승인 별칭 (쉼표 구분)', 'aliases');
       const l = el('label', '기존 음식 연결 시 제안 별칭도 승인 '); approveAliases = el('input'); approveAliases.type = 'checkbox'; l.append(approveAliases); form.append(l);
+      const t = el('label', '승인 후 Instagram 추적 시작(1시간 주기, 신규 고유 해시태그 7일 28개 한도 중 1개 사용) '); track = el('input'); track.type = 'checkbox'; t.append(track); form.append(t);
       body.append(el('p', '신규 생성은 후보명·대표명·제안 별칭을 함께 승인합니다. 브랜드·매장은 음식 승인 대상이 아닙니다.', 'note'));
       body.append(button('승인된 정확 별칭으로 다시 확인', async () => {
         await request('/api/foods/resolve', {request_key: crypto.randomUUID(), candidate_id: c.candidate_id, expected_revision: c.revision});
