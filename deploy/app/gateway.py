@@ -29,6 +29,7 @@ from urllib.request import ProxyHandler, Request, build_opener
 ROOT = Path(__file__).resolve().parents[2]
 ADMIN_PREFIX = '/admin'
 HEALTH_PATH = '/healthz'
+ASSET_PREFIX = '/assets/'
 HIDDEN_PAGES = {'developer.html', 'mobile-check.html'}  # the same files build_static.py leaves out of a presentation host
 ADMIN_BODY_LIMIT = 1 << 20
 ADMIN_TIMEOUT = 180  # an approved live run started from the admin page may wait on provider requests
@@ -129,7 +130,16 @@ class Gateway(frontend.Handler):
         forwarded = self.headers.get('X-Forwarded-For', '').split(',')[0].strip()
         return real or forwarded or self.client_address[0]
 
+    extensions_map = {**frontend.Handler.extensions_map, '.woff2': 'font/woff2'}
+
+    def send_response(self, code, message=None):
+        self._status = code
+        super().send_response(code, message)
+
     def end_headers(self):
+        if self.path.startswith(ASSET_PREFIX) and getattr(self, '_status', 200) == 200:
+            # Fonts and photos (3 MB of the first page) are fixed files: one download per browser for a week.
+            self.send_header('Cache-Control', 'public, max-age=604800, immutable')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Referrer-Policy', 'same-origin')
         self.send_header('X-Frame-Options', 'DENY' if self.path.startswith(ADMIN_PREFIX) else 'SAMEORIGIN')

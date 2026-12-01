@@ -110,6 +110,17 @@ class GatewayTests(unittest.TestCase):
         FakeBackend.healthy = False
         self.assertEqual(self.call('/healthz', host='healthcheck.local')[0], 503)
 
+    def test_fixed_assets_are_cached_and_pages_are_not(self):
+        lower = lambda h: {k.lower(): v for k, v in h.items()}  # http.server writes 'Content-type'
+        status, headers, _ = self.call('/assets/asset-1.woff2')
+        headers = lower(headers)
+        self.assertEqual((status, headers['content-type']), (200, 'font/woff2'))
+        self.assertIn('max-age=604800', headers['cache-control'])
+        self.assertNotIn('cache-control', lower(self.call('/')[1]))  # the page itself is revalidated (its API data is no-store)
+        status, headers, _ = self.call('/assets/missing.png')
+        self.assertEqual(status, 404)
+        self.assertNotIn('max-age', lower(headers).get('cache-control', ''))
+
     def test_several_public_hosts_may_be_named(self):
         self.start({'MZ_PUBLIC_HOSTS': 'a.example.app, 34-64-236-178.sslip.io'})
         self.assertEqual(self.call('/', host='34-64-236-178.sslip.io')[0], 200)
