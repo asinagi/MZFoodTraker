@@ -55,6 +55,10 @@ def main():
                 raise RuntimeError('Production database disabled for fixture tests')
         return original_db(path, *args, **kwargs)
 
+    sys.path.insert(0, str(root / 'tests'))
+    from oracle_support import ORACLE_READY, acquire_test_schema
+    if ORACLE_READY:
+        print('waiting for / holding the Oracle test schema lock: %s' % acquire_test_schema(), flush=True)  # whole run
     socket.socket.connect, socket.socket.connect_ex, socket.getaddrinfo = connect, connect_ex, resolve
     sqlite3.connect = database
     output = root / args.output
