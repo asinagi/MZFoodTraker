@@ -71,7 +71,8 @@
   async function showCandidate(id) {
     const c = await request('/api/food-candidates/' + encodeURIComponent(id));
     open(c.surface_form + ' · ' + c.status);
-    body.append(el('p', `${c.proposed_kind} · ${c.origin} · ${c.scope}`), el('p', c.description), el('p', '제안 별칭: ' + (c.proposed_aliases.join(', ') || '없음')));
+    const sourceLabel = {instagram_cotag: 'Instagram 공동 해시태그 발견', google_trends_rss: 'Google 급상승 RSS', user_input: '직접 등록'}[c.source_code] || c.source_code;
+    body.append(el('p', `${sourceLabel} · ${c.proposed_kind} · ${c.origin} · ${c.scope}`), el('p', c.description), el('p', '제안 별칭: ' + (c.proposed_aliases.join(', ') || '없음')));
     if (c.resolution) body.append(el('p', '연결된 FOOD_ID: ' + c.resolution.food_id));
     if (c.status === 'NEEDS_REVIEW') {
       let action, canonical, target, kind, aliases, approveAliases;
