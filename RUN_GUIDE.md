@@ -73,7 +73,7 @@ http://127.0.0.1:8088 에서 `[MOCK]` 음식이 보입니다(화면에 “Mock �
 **클라우드 서버로 옮길 때(배포 담당 세션 진행, 단계마다 사용자 승인)**: 같은 키로 두 곳이 동시에 수집하면 안 됩니다.
 1. 이 PC의 자동 수집 일시 중지 → `stop-backend.ps1`(마지막 수집 시각 기록).
 2. 운영 DB 내보내기(Data Pump) → 클라우드에 가져오기.
-3. 클라우드 수집기 시작, 이 PC는 `-Collect` 없이만 켬. 일일 예산 기록(`data\ops-prod\run\*.json`)은 날짜·횟수만 들어 있으니 같은 날 전환하면 함께 옮겨 한도를 이어 갑니다.
+3. 클라우드 수집기 시작, 이 PC는 `-Collect` 없이만 켬. `data\ops-prod\run\collection-moved-to-cloud` 파일이 있으면 `start-backend.ps1 -Collect`(`start-all.ps1 -Collect` 포함)가 거부합니다. 수동 소량 수집(`live_pilot.py`)도 이 PC에서는 하지 않습니다. 일일 예산 기록(`data\ops-prod\run\*.json`)은 날짜·횟수만 들어 있으니 같은 날 전환하면 함께 옮겨 한도를 이어 갑니다.
 
 수동 소량 수집도 가능합니다(아래).
 

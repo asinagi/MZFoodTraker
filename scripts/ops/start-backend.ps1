@@ -2,6 +2,15 @@
 # -Collect: owner-approved continuous collection (RSS every 30 min, due tracking targets, budgets below). Without it: no collector.
 param([int]$AdminPort = 8000, [int]$AppPort = 8020, [switch]$Collect)
 . "$PSScriptRoot\common.ps1"
+if ($Collect) {
+    # After the cloud cutover the same keys must never collect from two places: this marker blocks -Collect here for good.
+    $moved = Join-Path $RunDir 'collection-moved-to-cloud'
+    if (Test-Path -LiteralPath $moved) {
+        Write-Output 'backend: collection now runs on the cloud server (data\ops-prod\run\collection-moved-to-cloud). Not starting a local collector.'
+        Write-Output 'backend: start without -Collect for a read-only local view; remove the marker only if the owner moves collection back.'
+        exit 3
+    }
+}
 Import-ProductionEnv
 $adminArgs = @('-B', '-m', 'food_trends', '--backend', 'oracle-production', '--no-schedulers')
 if ($Collect) {
