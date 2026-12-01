@@ -1,6 +1,6 @@
 # 프론트엔드 인계서
 
-기준: 2026-12-01. 처음 작성 `d0c0356`, 앱 API의 YouTube 영상·NAVER 검색 관심도 추가(`3da8800`)에 맞춰 갱신. 대상: `frontend/`(모바일 웹)를 맡는 팀원.
+기준: 2026-12-01. 처음 작성 `d0c0356`, 앱 API의 YouTube 영상·NAVER 검색 관심도 추가(`3da8800`)와 Mock 서버의 가상 영상·NAVER 응답(`bb7a731`)에 맞춰 갱신. 대상: `frontend/`(모바일 웹)를 맡는 팀원.
 
 이 문서만 보고 clone부터 화면 개발·검증까지 할 수 있게 쓰는 것이 목표입니다. 운영 DB 접속 정보나 외부 API 토큰은 **필요 없습니다**.
 
@@ -158,8 +158,8 @@ macOS는 `export NODE_PATH=~/mz-test-tools/node_modules`, `PYTHON=python3.12`, `
 | 관측 | 시나리오별로 고르게 채움, 7일 순위 있음 | 대부분 `NOT_OBSERVED`, 7일 순위 비어 있음 |
 | 공공데이터 | `FOOD_MOCK_DUJJONKU`·`FOOD_MOCK_YAKGWA`만 `AVAILABLE`(가상) | 두쫀쿠만 `AVAILABLE`(42건, 2026-12-01 조회), 나머지 `NOT_COLLECTED` |
 | 오류 재현 | `X-Mock-Error` 헤더 | 없음 |
-| YouTube 영상 `/videos` | 항상 `NOT_COLLECTED`(가상 영상 없음) | 자동 수집이 모은 영상(29일 보관) |
-| NAVER `/search-interest` | 항상 `503`, reason `not_available_in_mock` | NAVER 데이터랩 실시간 조회(일일 한도) |
+| YouTube 영상 `/videos` | `FOOD_MOCK_DUJJONKU`·`FOOD_MOCK_YAKGWA`만 `AVAILABLE`: 가상 영상 5개("[MOCK] … 영상 N", "[MOCK] 가상 채널 N", 썸네일 없음, 영상 2는 `view_count:null`, 영상 4는 `like_count:null`). 나머지 음식은 `NOT_COLLECTED`. `provider.origin: "mock"`, 출처 문구 "[MOCK] 가상 영상입니다…" | 수집한 영상(29일 보관). `provider.origin: "live_api"` |
+| NAVER `/search-interest` | 모든 음식 200 가상 응답: 2026-11-02까지 오르는 상대값, `provider {name: "NAVER 데이터랩 (Mock)", stored: false, origin: "mock"}`, `budget.used_today: 0`, `notes[0]` "가상 데이터입니다. NAVER에 조회하지 않았습니다." **외부 호출 없음** | NAVER 데이터랩 실시간 조회(일일 한도), `provider.origin: "live_api"` |
 
 ### 오류 처리
 
@@ -170,11 +170,11 @@ macOS는 `export NODE_PATH=~/mz-test-tools/node_modules`, `PYTHON=python3.12`, `
 | 저장소 사용 불가 | `503 DATA_UNAVAILABLE` | "데이터 저장소를 지금 읽을 수 없어요." |
 | 없는 음식 | `404 FOOD_NOT_FOUND` | "음식을 찾을 수 없어요" |
 | 잘못된 입력 | `400 INVALID_PARAMETER` (`details[].reason`) | 서버 메시지 그대로 (검색어 100자 초과 등 → 개선 대상 FE-P1-05) |
-| NAVER 조회 실패 | `503 DATA_UNAVAILABLE`, `details[0].reason`: `naver_not_configured`, `naver_daily_budget`, `naver_debounced`(10초), `naver_authentication`, `naver_rate_limited`, `naver_upstream`, `not_available_in_mock` | 사유별 문구로 표시 (`apiError`가 `error.reason`으로 사유를 넘김, `e3b58c5`). 저장소 장애(`storage_unavailable`)만 "데이터 저장소…" |
+| NAVER 조회 실패 (실제 서버) | `503 DATA_UNAVAILABLE`, `details[0].reason`: `naver_not_configured`, `naver_daily_budget`, `naver_debounced`(10초), `naver_authentication`, `naver_rate_limited`, `naver_upstream` (`not_available_in_mock`은 호환용으로 남아 있지만 `bb7a731`부터 Mock은 가상 응답을 줌) | 사유별 문구로 표시 (`apiError`가 `error.reason`으로 사유를 넘김, `e3b58c5`). 저장소 장애(`storage_unavailable`)만 "데이터 저장소…" |
 
 분기는 `error.code`로(필요하면 `details[0].reason`까지), 문구는 `error.message`로 합니다(`data-core.js` `apiError`). 전체 코드는 [ERRORS.md](../app-api/ERRORS.md).
 
-**Mock에서 YouTube·NAVER 화면 만들기**: Mock 서버는 영상이 없고 NAVER는 503이라 데이터가 있는 상태를 볼 수 없습니다. 백엔드에 Mock 데이터 추가를 요청해 두었습니다(FRONTEND_TASKS.md "백엔드" 표). 그때까지는 `frontend/tests/live-dom.cjs`의 `fakeApi`에 있는 합성 응답(`/videos`, `/search-interest`)을 쓰세요. Chrome 개발자 도구 Network 탭의 **Override content**로 이 JSON을 응답에 덮어쓰거나, Playwright `page.route`로 돌려주면 됩니다. 응답 구조는 [openapi.yaml](../app-api/openapi.yaml)의 `FoodVideosResponse`·`SearchInterestResponse`가 기준입니다.
+**Mock에서 YouTube·NAVER 화면 만들기**: Mock 서버만으로 됩니다(`bb7a731`부터). 영상이 있는 상태는 `[MOCK] 두쫀쿠`·`[MOCK] 약과`, "아직 검색 결과 없음" 상태는 그 밖의 음식(예: `[MOCK] 마라탕`)으로 봅니다. `null` 조회수·좋아요 표시는 두쫀쿠의 영상 2·4로 확인합니다. NAVER는 아무 음식에서나 "조회하기"를 누르면 가상 그래프가 나옵니다(외부 호출 없음). 실패 문구(일일 한도·10초 제한 등)는 Mock으로 재현되지 않으니 Chrome 개발자 도구 Network 탭의 **Override content**나 Playwright `page.route`로 503 응답을 돌려주세요(`frontend/tests/live-dom.cjs`의 `fakeApi` 참고). 응답 예시: [food-videos.json](../app-api/examples/food-videos.json), [food-videos-not-collected.json](../app-api/examples/food-videos-not-collected.json), [food-search-interest.json](../app-api/examples/food-search-interest.json). 응답 구조의 기준은 [openapi.yaml](../app-api/openapi.yaml)의 `FoodVideosResponse`·`SearchInterestResponse`입니다. **화면은 `provider.origin`이 `mock`이면 가상 데이터임을 머리말에 표시해야 합니다**(현재 미흡, FE-P1-12).
 
 ## 7. 현재 API로 할 수 없는 것 (백엔드 추가 개발 필요)
 
@@ -226,8 +226,8 @@ macOS는 `export NODE_PATH=~/mz-test-tools/node_modules`, `PYTHON=python3.12`, `
 | Windows에서 `python3`가 Microsoft Store를 염 | `py -3.12` 사용. 테스트는 `$env:PYTHON="py"` |
 | `Cannot find module 'jsdom'` / `'playwright'` | 5절처럼 저장소 밖에 설치하고 `NODE_PATH` 지정 |
 | Playwright가 브라우저를 못 찾음 | `CHROMIUM_PATH`에 설치된 Chrome 경로 지정(브라우저 별도 다운로드 불필요) |
-| 상세 "NAVER 검색 관심도"에서 조회하기를 누르면 오류 | Mock 서버는 NAVER를 지원하지 않음(`not_available_in_mock`) — 정상. 실제 서버에서는 일일 한도·10초 재요청 제한·키 미설정일 수 있음(`details[0].reason`) |
-| 상세 "최근 YouTube 영상"이 비어 있음 | Mock에는 영상이 없음 — 정상. 실제 서버도 자동 수집 전 음식은 `NOT_COLLECTED` |
+| 상세 "NAVER 검색 관심도"에서 조회하기를 누르면 오류 | Mock에서 "Mock 서버에서는 NAVER 실시간 조회를 하지 않아요"가 나오면 `bb7a731` 이전 코드 → 최신 `main`을 받고 Mock 서버를 다시 시작. 실제 서버에서는 일일 한도·10초 재요청 제한·키 미설정일 수 있음(`details[0].reason`) |
+| 상세 "최근 YouTube 영상"이 비어 있음 | Mock은 두쫀쿠·약과만 영상이 있음 — 다른 음식은 정상. 실제 서버도 영상이 수집되지 않은 음식은 `NOT_COLLECTED` |
 | 저장한 검토가 사라짐 | 시크릿 창·다른 브라우저·다른 포트(출처가 다르면 저장소가 다름)인지 확인. `?session=member` 같은 미리보기 주소를 열면 시안 기록으로 덮어씀(FE-P1-01) |
 
 ## 11. 문의할 곳

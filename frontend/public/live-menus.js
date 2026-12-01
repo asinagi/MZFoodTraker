@@ -314,6 +314,9 @@
 
   // ---- YouTube: recent videos of this food's own search, values exactly as the API returned them (no sum, no ranking)
   const count = (n) => (typeof n === "number" ? n.toLocaleString("ko-KR") : "비공개");
+  // provider.origin "mock" (older answers without origin: meta.data_mode) = the Mock server's synthetic answer, marked in the header
+  const isMock = (body) => { const o = body?.data?.provider?.origin; return o ? o === "mock" : body?.meta?.data_mode === "mock"; };
+  const originBadge = (body) => (isMock(body) ? '<span class="live-mock-badge">Mock · 가상 데이터</span> ' : "");
   async function loadVideos(id) {
     const box = () => $("live-videos-body");
     try {
@@ -323,10 +326,10 @@
       const links = '<p class="hint">' + esc(d.provider.attribution) + ' <a href="' + esc(d.provider.terms_url) + '" target="_blank" rel="noopener noreferrer">YouTube 이용약관</a> · '
         + '<a href="' + esc(d.provider.privacy_url) + '" target="_blank" rel="noopener noreferrer">Google 개인정보처리방침</a></p>';
       if (d.state !== "AVAILABLE") {
-        box().innerHTML = '<p class="empty-data">아직 이 음식의 YouTube 검색 결과가 없어요. 0개라는 뜻이 아니에요.</p>' + links;
+        box().innerHTML = originBadge(body) + '<p class="empty-data">아직 이 음식의 YouTube 검색 결과가 없어요. 0개라는 뜻이 아니에요.</p>' + links;
         return;
       }
-      box().innerHTML = '<p class="live-mode">YouTube · 조회 ' + esc(when(d.fetched_at)) + " · 보관 중 " + esc(d.total_held) + "개 중 최근 " + esc(d.items.length) + "개</p>"
+      box().innerHTML = '<p class="live-mode">' + originBadge(body) + 'YouTube · 조회 시각 ' + esc(when(d.fetched_at)) + " · 보관 중 " + esc(d.total_held) + "개 중 최근 " + esc(d.items.length) + "개</p>"
         + '<div class="live-videos">' + d.items.map((v) =>
           '<a class="live-video" href="' + esc(v.video_url) + '" target="_blank" rel="noopener noreferrer">'
           + (v.thumbnail_url ? '<img src="' + esc(v.thumbnail_url) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : "")
@@ -347,7 +350,8 @@
       const body = await get("/api/v1/foods/" + encodeURIComponent(id) + "/search-interest?" + new URLSearchParams({period}));
       if (state.detail.id !== id) return;
       const d = body.data;
-      box.innerHTML = '<p class="live-mode">' + esc(d.period.start_date) + " ~ " + esc(d.period.end_date) + " · 실제 조회 " + esc(when(d.queried_at))
+      box.innerHTML = '<p class="live-mode">' + originBadge(body) + esc(d.period.start_date) + " ~ " + esc(d.period.end_date)
+        + (isMock(body) ? " · 가상 응답 · NAVER에 조회하지 않음" : " · 조회 시각 " + esc(when(d.queried_at)))
         + " · 검색어 " + esc(d.keywords.join(", ")) + " · 오늘 " + esc(d.budget.used_today) + "/" + esc(d.budget.daily_limit) + "회</p>"
         + '<div class="live-chart naver-chart" role="img" aria-label="NAVER 상대 검색 관심도, 이 기간 최댓값 100">' + d.points.map((p) =>
           '<div class="live-column"><strong>' + esc(Math.round(p.ratio)) + '</strong><div class="bar-space"><div class="live-bar" style="height:'

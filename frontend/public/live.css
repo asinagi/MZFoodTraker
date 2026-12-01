@@ -1,5 +1,6 @@
 /* Live B8 data in the mobile app (live-menus.js). Text cards: the API has no photos. */
 .mobile-app .live-mode{font-size:11px;line-height:1.5;color:var(--muted,#5b625b);margin:8px 0 0}
+.mobile-app .live-mock-badge{display:inline-block;padding:1px 6px;margin-right:4px;border-radius:999px;font-size:11px;font-weight:700;line-height:1.5;color:#7a4b00;background:#fff1cc;border:1px solid #e6c46a}
 .mobile-app .menu-card .menu-picture.live-picture,.mobile-app .menu-card:first-child .menu-picture.live-picture{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;position:static;width:100%;height:64px;aspect-ratio:auto;padding:0 16px;background:var(--surface,#F5F6F3);border:1px solid var(--line,#dfe3dc)}
 .mobile-app .live-picture span{font-size:28px;font-weight:700;line-height:1}
 .mobile-app .live-picture small{font-size:12px;color:var(--muted,#5b625b)}
