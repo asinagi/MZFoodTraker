@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# VM-DEPLOY-1: deploy a revision of the deploy/vm branch (default: the newest on GitHub) and roll back by itself when the
+# VM-DEPLOY-1: deploy a revision of main (default: the newest origin/main) and roll back by itself when the
 # new app does not become healthy. Data lives in the volumes and is not touched. Manual rollback: update.sh <commit>.
 set -euo pipefail
 # The checkout below replaces this very file; run from a private copy so bash never reads a half-changed script.
@@ -13,7 +13,7 @@ MZ="$HERE/mz"
 cd "$REPO"
 PREVIOUS="$(git rev-parse HEAD)"
 git fetch -q origin
-TARGET="${1:-origin/deploy/gcp}"
+TARGET="${1:-origin/main}"
 deploy() {
   git checkout -q --detach "$1"
   "$MZ" build app

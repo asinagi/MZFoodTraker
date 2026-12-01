@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # VM-DEPLOY-1: prepare a fresh Ubuntu 24.04 VM (x86-64 or aarch64) once, as the login user:
 #
-#   curl -fsSL https://raw.githubusercontent.com/asinagi/MZFoodTraker/deploy/gcp/deploy/vm/bootstrap.sh -o bootstrap.sh
+#   curl -fsSL https://raw.githubusercontent.com/asinagi/MZFoodTraker/main/deploy/vm/bootstrap.sh -o bootstrap.sh
 #   sudo bash bootstrap.sh --site <host name>      # e.g. 34-64-236-178.sslip.io (the VM's public IP with dashes) or a domain
 #
 # Installs Docker from Ubuntu's own packages, opens only 80/443 besides SSH in the host firewall, keeps SSH key-only,
@@ -10,7 +10,7 @@
 # by the next steps in docs/deploy/GCP.md. Safe to run again (it keeps an existing compose.env and checkout).
 set -euo pipefail
 SITE=""
-BRANCH="deploy/gcp"
+BRANCH="main"
 REPO_URL="https://github.com/asinagi/MZFoodTraker.git"
 while [ $# -gt 0 ]; do
   case "$1" in
