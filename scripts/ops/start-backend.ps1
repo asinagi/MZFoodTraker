@@ -31,7 +31,9 @@ $env:PORT = [string]$AdminPort
 $admin = Start-Process -FilePath $Python -ArgumentList $adminArgs -WorkingDirectory $Root `
     -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $LogDir 'admin.log') -RedirectStandardError (Join-Path $LogDir 'admin.err.log')
 Set-Content -LiteralPath (Join-Path $RunDir 'admin.pid') -Value $admin.Id
-$app = Start-Process -FilePath $Python -ArgumentList '-B', '-m', 'food_trends.app_api', '--store', 'oracle-production', '--port', "$AppPort" `
+$appArgs = @('-B', '-m', 'food_trends.app_api', '--store', 'oracle-production', '--port', "$AppPort")
+if ($Collect) { $appArgs += '--naver-ondemand' }  # the detail screen's NAVER button (no storage, daily limit)
+$app = Start-Process -FilePath $Python -ArgumentList $appArgs `
     -WorkingDirectory $Root -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $LogDir 'app.log') -RedirectStandardError (Join-Path $LogDir 'app.err.log')
 Set-Content -LiteralPath (Join-Path $RunDir 'app.pid') -Value $app.Id
 $deadline = (Get-Date).AddSeconds(90)

@@ -45,7 +45,9 @@ ERRORS = {
 DETAIL_REASONS = ('unknown_parameter', 'repeated_parameter', 'required', 'unsupported_value', 'invalid_format', 'out_of_range',
                   'requires_parameter', 'malformed', 'mismatched_query', 'forbidden_header', 'not_ip_or_localhost', 'not_found',
                   'unknown_route', 'method_not_allowed', 'policy_blocked', 'not_stored', 'schema_not_ready', 'storage_unavailable',
-                  'internal', 'mock_simulated')
+                  'internal', 'mock_simulated', 'not_available_in_mock', 'naver_not_configured', 'naver_daily_budget', 'naver_debounced',
+                  'naver_authentication', 'naver_rate_limited', 'naver_upstream', 'public_supply_record_unreadable',
+                  'public_supply_record_version', 'public_supply_record_food_mismatch')
 DATE_TIME = re.compile(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z')
 
 
@@ -252,6 +254,16 @@ def _schemas():
                            'items': array(ref('FoodVideo'), '최근 게시 순'), 'notes': array(text(), '해석 주의사항')},
                           '음식 이름으로 검색한 최근 YouTube 영상. 영상별 값만 제공하며 합산·순위·점수는 만들지 않습니다.'),
         'FoodVideosResponse': obj({'data': ref('FoodVideos'), 'meta': ref('Meta')}),
+        'SearchInterestPoint': obj({'date': day('기간 시작일'), 'ratio': scalar('number', '상대 검색 관심도(이 조회의 최댓값=100)', minimum=0, maximum=100)},
+                                   '상대 관심도 한 점.'),
+        'SearchInterest': obj({'food': ref('FoodRef'), 'period': ref('Period'), 'keywords': array(text(), '함께 조회한 대표명·승인 별칭(최대 5개)'),
+                               'queried_at': moment('NAVER에 실제로 조회한 시각'), 'scale': enum(('RELATIVE_0_100_WITHIN_REQUEST',), '상대값 기준'),
+                               'points': array(ref('SearchInterestPoint'), '날짜순'),
+                               'budget': obj({'daily_limit': count('하루 최대 조회 수'), 'used_today': count('오늘 사용한 조회 수')}),
+                               'provider': obj({'name': text('제공자'), 'stored': scalar('boolean', '저장 여부(항상 false)')}),
+                               'notes': array(text(), '해석 주의사항')},
+                              'NAVER 데이터랩 상대 검색 관심도. 검색량이 아니며, 따로 조회한 음식끼리 비교할 수 없습니다. 저장하지 않습니다.'),
+        'SearchInterestResponse': obj({'data': ref('SearchInterest'), 'meta': ref('Meta')}),
         'RunCounts': obj({'successful': count('성공(관측) 회차 수'), 'failed': count('실패(미관측) 회차 수')}, '해당 구간의 관측 범위 회차.'),
         'TimelinePoint': obj({
             'start_date': day('구간 시작일(KST)'), 'end_date': day('구간 종료일(KST). 일 단위면 start_date와 같습니다.'),
@@ -353,6 +365,7 @@ PARAMETERS = {
                     '대표 음식명·승인 별칭 검색어. 공백과 대소문자를 무시한 부분 일치.'),
     'Sort': _param('sort', 'query', {'type': 'string', 'enum': list(SORTS)},
                    '정렬. 기본값은 q가 있으면 relevance, 없으면 name. -last_observed_at=최근 관측순.'),
+    'InterestPeriod': _param('period', 'query', {'type': 'string', 'enum': ['7d', '30d', '90d'], 'default': '30d'}, '조회 기간'),
     'Limit': _param('limit', 'query', {'type': 'integer', 'minimum': 1, 'maximum': 100, 'default': 20}, '페이지 크기'),
     'Cursor': _param('cursor', 'query', {'type': 'string', 'maxLength': 512}, '이전 응답의 page.next_cursor'),
     'IncludeZero': _param('include_zero', 'query', {'type': 'string', 'enum': ['true', 'false'], 'default': 'false'},
@@ -406,6 +419,11 @@ OPERATIONS = {
         '식품안전나라(식약처) 품목제조보고·원재료로 본 신고 제품 수, 월별 신고 건수, 핵심 원재료, 최근 신고 제품. '
         '서버는 미리 조회해 둔 기록만 읽으며(외부 호출 없음) 아직 조회하지 않은 음식은 state=NOT_COLLECTED입니다.',
         ('FoodId',), 'PublicSupplyResponse', (('404', 'FoodNotFound'),)),
+    BASE_PATH + '/foods/{food_id}/search-interest': _operation(
+        'getFoodSearchInterest', 'PublicData', '음식별 NAVER 검색 관심도(사용자 요청 시 조회)',
+        '이 엔드포인트만 외부 API를 부릅니다: 사용자가 상세 화면에서 요청할 때 NAVER 데이터랩에 1회 조회하고 결과를 저장·캐시하지 않습니다. '
+        '하루 조회 수 한도와 같은 요청의 연속 호출 차단이 있으며, 한도·설정 문제는 503 DATA_UNAVAILABLE의 details.reason으로 알립니다.',
+        ('FoodId', 'InterestPeriod'), 'SearchInterestResponse', (('404', 'FoodNotFound'),)),
     BASE_PATH + '/foods/{food_id}/videos': _operation(
         'getFoodVideos', 'PublicData', '음식별 최근 YouTube 영상',
         '이 음식의 YouTube 추적 검색이 반환한 공개 영상(29일 보관). 제목·채널·게시일·썸네일·영상별 조회수·좋아요·링크를 API 값 그대로 줍니다.',

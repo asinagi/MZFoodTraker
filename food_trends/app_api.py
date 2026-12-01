@@ -35,6 +35,7 @@ ROUTES = ((re.compile(r'/api/v1/health'), 'health', ()),
           (re.compile(r'/api/v1/foods/([^/]+)/metrics'), 'metrics', ('period', 'end_date', 'source')),
           (re.compile(r'/api/v1/foods/([^/]+)/public-supply'), 'public_supply', ()),
           (re.compile(r'/api/v1/foods/([^/]+)/videos'), 'videos', ('limit',)),
+          (re.compile(r'/api/v1/foods/([^/]+)/search-interest'), 'search_interest', ('period',)),
           (re.compile(r'/api/v1/trends/rankings'), 'rankings', ('source', 'metric', 'period', 'end_date', 'kind', 'include_zero', 'limit', 'cursor')),
           (re.compile(r'/api/v1/sources/status'), 'status', ('period',)))
 MOCK_NOTICE = '가상 데이터입니다. 실제 유행 분석 결과가 아닙니다.'
@@ -70,11 +71,12 @@ def host_allowed(host):
 
 
 class AppApi:
-    def __init__(self, analytics, data_mode='database', public_supply=None):
+    def __init__(self, analytics, data_mode='database', public_supply=None, naver=None):
         """public_supply: get(food_id) -> 식품안전나라 기록 또는 None (public_supply.FilePublicSupply). 없으면 모두 NOT_COLLECTED."""
         if data_mode not in ('database', 'mock'):
             raise ValueError('data_mode must be database or mock')
         self.analytics, self.data_mode, self.public_supply = analytics, data_mode, public_supply
+        self.naver = naver  # naver_ondemand.NaverOnDemand: the only route that calls an external API, on a user's request
 
     def meta(self):
         notice = None
@@ -240,6 +242,20 @@ class AppApi:
         days, end = self._period(params, '7d'), self._end(params)
         return {'data': self.analytics.metrics(food_id, days, end, self._choice(params, 'source', list(contract.SOURCE_CODES)))}
 
+    def _search_interest(self, food_id, params):
+        """One NAVER DataLab request for this food, made because the user asked (detail screen). Nothing is stored."""
+        from .naver_datalab import NaverError
+        period = self._choice(params, 'period', ['7d', '30d', '90d'], '30d')
+        detail_food = self.analytics.food(self._food_id(food_id))
+        if self.data_mode == 'mock' or self.naver is None:
+            raise AnalyticsUnavailable('not_available_in_mock' if self.data_mode == 'mock' else 'naver_not_configured')
+        ref = {k: detail_food[k] for k in ('food_id', 'canonical_name', 'entity_kind')}
+        try:
+            return {'data': self.naver.trend(ref, [a['text'] for a in detail_food['aliases']], period)}
+        except NaverError as error:
+            reasons = {'not_configured': 'naver_not_configured', 'budget': 'naver_daily_budget', 'duplicate': 'naver_debounced', 'authentication': 'naver_authentication', 'rate_limit': 'naver_rate_limited'}
+            raise AnalyticsUnavailable(reasons.get(error.kind, 'naver_upstream')) from None
+
     def _videos(self, food_id, params):
         limit = self._limit(params) if 'limit' in params else 10
         return {'data': self.analytics.videos(self._food_id(food_id), limit)}
@@ -388,6 +404,10 @@ def main(argv=None):
     parser.add_argument('--cors-origin', action='append', default=[], help='브라우저 웹앱 개발 Origin 허용 (여러 번 지정 가능)')
     parser.add_argument('--public-supply-dir', default=str(PUBLIC_SUPPLY_DIR),
                         help='식품안전나라 기록 폴더 (python -m food_trends.public_supply가 만든 파일, 읽기만 함)')
+    parser.add_argument('--naver-ondemand', action='store_true',
+                        help='상세 화면의 NAVER 검색 관심도 조회 허용(사용자 요청 시 1회 외부 호출, 응답 저장 안 함, 일일 한도)')
+    parser.add_argument('--naver-ledger', default=str(PUBLIC_SUPPLY_DIR.parents[1] / 'ops-prod' / 'run' / 'naver-ondemand.json'),
+                        help='NAVER 일일 호출 수만 기록하는 파일(날짜와 횟수, 응답 없음)')
     args = parser.parse_args(argv)
     from pathlib import Path
     if args.store == 'sqlite':
@@ -404,7 +424,13 @@ def main(argv=None):
         return 2
     try:
         from .public_supply import FilePublicSupply
-        api = AppApi(FoodAnalytics(store, origin=args.observation_origin), public_supply=FilePublicSupply(args.public_supply_dir))
+        naver = None
+        if args.naver_ondemand:
+            from .config import load_env
+            from .naver_ondemand import from_env
+            load_env()  # NAVER_DATALAB_* from .env (process variables first); never printed
+            naver = from_env(args.naver_ledger)
+        api = AppApi(FoodAnalytics(store, origin=args.observation_origin), public_supply=FilePublicSupply(args.public_supply_dir), naver=naver)
         server = make_app_server(api, port=args.port, cors_origins=args.cors_origin)
         print('App API (read-only, %s): http://127.0.0.1:%d/api/v1/health' % (args.store, server.server_port), flush=True)
         try:

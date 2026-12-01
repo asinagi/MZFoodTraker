@@ -168,7 +168,15 @@ HTTP 상태 코드로 **큰 분류**(요청 문제인지 서버 문제인지, �
 | 플랫폼별 지표 | `GET /api/v1/foods/{food_id}/metrics?period=7d` | `sources[].metrics[].current/previous/change`, `provider_values` |
 | 데이터 갱신 상태 | `GET /api/v1/sources/status` | `data_through`, `sources[].last_successful_run_at`, `window_stats` |
 | 공공데이터 공급·원재료 (음식 상세 하위) | `GET /api/v1/foods/{food_id}/public-supply` | `state`, `counts`, `monthly_permits[]`, `top_ingredients[]`, `recent_products[]` |
+| NAVER 검색 관심도 (음식 상세, 사용자 요청 시) | `GET /api/v1/foods/{food_id}/search-interest?period=30d` | `points[]`(상대값 0~100), `queried_at`, `keywords`, `budget` |
 | 최근 YouTube 영상 (음식 상세 하위) | `GET /api/v1/foods/{food_id}/videos?limit=10` | `state`, `items[]`(제목·채널·게시일·썸네일·영상별 조회수·좋아요·링크), `provider`(출처·약관 링크), `notes` |
+
+### NAVER 검색 관심도 (사용자 요청 시 조회)
+
+- 이 경로만 외부 API를 부릅니다. 화면을 열 때 자동으로 부르지 말고 사용자가 '조회'를 누를 때만 요청하세요.
+- 결과는 서버가 저장·캐시하지 않습니다(NAVER API HUB 약관 7.3③). 앱도 저장하지 마세요.
+- `ratio`는 이 조회 기간의 최댓값을 100으로 둔 상대값입니다. 검색량으로 표시하지 말고, 따로 조회한 음식끼리 비교하지 마세요.
+- 하루 한도(`budget`)와 같은 요청 연속 차단이 있습니다. 실패 사유는 503 `details[0].reason`(`naver_*`)으로 옵니다.
 
 ### 최근 YouTube 영상
 

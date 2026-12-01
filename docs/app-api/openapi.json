@@ -2460,6 +2460,51 @@
         }
       }
     },
+    "/api/v1/foods/{food_id}/search-interest": {
+      "get": {
+        "operationId": "getFoodSearchInterest",
+        "tags": [
+          "PublicData"
+        ],
+        "summary": "음식별 NAVER 검색 관심도(사용자 요청 시 조회)",
+        "description": "이 엔드포인트만 외부 API를 부릅니다: 사용자가 상세 화면에서 요청할 때 NAVER 데이터랩에 1회 조회하고 결과를 저장·캐시하지 않습니다. 하루 조회 수 한도와 같은 요청의 연속 호출 차단이 있으며, 한도·설정 문제는 503 DATA_UNAVAILABLE의 details.reason으로 알립니다.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FoodId"
+          },
+          {
+            "$ref": "#/components/parameters/InterestPeriod"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchInterestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/FoodNotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/foods/{food_id}/videos": {
       "get": {
         "operationId": "getFoodVideos",
@@ -3327,7 +3372,7 @@
           },
           "reason": {
             "type": "string",
-            "description": "기계 판독용 사유: unknown_parameter, repeated_parameter, required, unsupported_value, invalid_format, out_of_range, requires_parameter, malformed, mismatched_query, forbidden_header, not_ip_or_localhost, not_found, unknown_route, method_not_allowed, policy_blocked, not_stored, schema_not_ready, storage_unavailable, internal, mock_simulated"
+            "description": "기계 판독용 사유: unknown_parameter, repeated_parameter, required, unsupported_value, invalid_format, out_of_range, requires_parameter, malformed, mismatched_query, forbidden_header, not_ip_or_localhost, not_found, unknown_route, method_not_allowed, policy_blocked, not_stored, schema_not_ready, storage_unavailable, internal, mock_simulated, not_available_in_mock, naver_not_configured, naver_daily_budget, naver_debounced, naver_authentication, naver_rate_limited, naver_upstream, public_supply_record_unreadable, public_supply_record_version, public_supply_record_food_mismatch"
           },
           "allowed": {
             "type": "array",
@@ -4575,6 +4620,134 @@
           }
         }
       },
+      "SearchInterestPoint": {
+        "type": "object",
+        "required": [
+          "date",
+          "ratio"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "기간 시작일"
+          },
+          "ratio": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "상대 검색 관심도(이 조회의 최댓값=100)"
+          }
+        },
+        "description": "상대 관심도 한 점."
+      },
+      "SearchInterest": {
+        "type": "object",
+        "required": [
+          "budget",
+          "food",
+          "keywords",
+          "notes",
+          "period",
+          "points",
+          "provider",
+          "queried_at",
+          "scale"
+        ],
+        "properties": {
+          "food": {
+            "$ref": "#/components/schemas/FoodRef"
+          },
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "함께 조회한 대표명·승인 별칭(최대 5개)"
+          },
+          "queried_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "NAVER에 실제로 조회한 시각 UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
+          },
+          "scale": {
+            "type": "string",
+            "enum": [
+              "RELATIVE_0_100_WITHIN_REQUEST"
+            ],
+            "description": "상대값 기준"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchInterestPoint"
+            },
+            "description": "날짜순"
+          },
+          "budget": {
+            "type": "object",
+            "required": [
+              "daily_limit",
+              "used_today"
+            ],
+            "properties": {
+              "daily_limit": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "하루 최대 조회 수"
+              },
+              "used_today": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "오늘 사용한 조회 수"
+              }
+            }
+          },
+          "provider": {
+            "type": "object",
+            "required": [
+              "name",
+              "stored"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "제공자"
+              },
+              "stored": {
+                "type": "boolean",
+                "description": "저장 여부(항상 false)"
+              }
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "해석 주의사항"
+          }
+        },
+        "description": "NAVER 데이터랩 상대 검색 관심도. 검색량이 아니며, 따로 조회한 음식끼리 비교할 수 없습니다. 저장하지 않습니다."
+      },
+      "SearchInterestResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SearchInterest"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        }
+      },
       "RunCounts": {
         "type": "object",
         "required": [
@@ -5634,6 +5807,21 @@
             "name",
             "-last_observed_at"
           ]
+        }
+      },
+      "InterestPeriod": {
+        "name": "period",
+        "in": "query",
+        "required": false,
+        "description": "조회 기간",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "7d",
+            "30d",
+            "90d"
+          ],
+          "default": "30d"
         }
       },
       "Limit": {

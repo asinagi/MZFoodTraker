@@ -47,6 +47,12 @@
 | `unknown_route`, `method_not_allowed` | 경로·메서드 오류 |
 | `policy_blocked`, `not_stored` | 순위를 만들 수 없는 출처 (`allowed`에 순위 가능 출처) |
 | `schema_not_ready`, `storage_unavailable` | 저장소 사용 불가 |
+| `public_supply_record_unreadable`, `public_supply_record_version`, `public_supply_record_food_mismatch` | 식품안전나라 기록 파일을 읽을 수 없음(미수집과 다름) |
+| `not_available_in_mock` | Mock 서버에서는 NAVER 실시간 조회를 하지 않음 |
+| `naver_not_configured` | NAVER 실시간 조회가 꺼져 있거나 인증 정보가 없음 |
+| `naver_daily_budget` | 오늘 NAVER 조회 한도를 다 씀(내일 다시) |
+| `naver_debounced` | 같은 음식·기간을 방금 조회함(몇 초 뒤 다시) |
+| `naver_authentication`, `naver_rate_limited`, `naver_upstream` | NAVER 인증 실패·호출 제한·응답 오류 |
 | `internal` | 내부 오류 (세부 내용은 응답에 넣지 않습니다) |
 | `mock_simulated` | Mock 서버에서 오류 화면 개발용으로 일부러 만든 오류 |
 
