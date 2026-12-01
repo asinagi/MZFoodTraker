@@ -99,6 +99,29 @@ class Sync(unittest.TestCase):
         self.assertEqual(store.get('FOOD_X')['counts']['products'], 3)   # 별칭 두 개로 찾은 같은 제품은 한 번만
         self.assertEqual(store.get('FOOD_Y')['counts']['products'], 0)
 
+    def test_daily_refresh_covers_every_food_within_the_budget_and_keeps_only_counts(self):
+        from datetime import datetime, timezone
+        api = FakeAPI({('I1250', '두쫀쿠'): DUJJON_PRODUCTS, ('C002', '두쫀쿠'): DUJJON_MATERIALS})
+        foods = [dict(REF, aliases=['두쫀쿠']), {'food_id': 'FOOD_Y', 'canonical_name': '마라탕', 'entity_kind': 'DISH', 'aliases': ['마라탕']},
+                 {'food_id': 'FOOD_Z', 'canonical_name': '약과', 'entity_kind': 'PRODUCT', 'aliases': ['약과']}]
+        store, ledger = ps.FilePublicSupply(Path(self.tmp.name) / 'by_food'), Path(self.tmp.name) / 'daily.json'
+        client = foodsafety.FoodSafetyClient(self.keys, fetch_json=api)
+        now = datetime(2026, 12, 1, 8, tzinfo=timezone.utc)
+        report = ps.daily_refresh(FakeAnalytics(foods), store, ledger, client=client, now=now, daily_limit=5,
+                                  cache_dir=Path(self.tmp.name) / 'cache')
+        self.assertEqual((len(report['refreshed']), len(report['skipped_for_budget']), report['requests']), (2, 1, 4))
+        self.assertEqual(json.loads(ledger.read_text(encoding='utf-8')), {'day': '2026-12-01', 'requests': 4})   # no response kept
+        again = ps.daily_refresh(FakeAnalytics(foods), store, ledger, client=client, now=now, daily_limit=5,
+                                 cache_dir=Path(self.tmp.name) / 'cache')
+        self.assertEqual((again['refreshed'], again['requests']), ([], 0))                 # fetched today + budget nearly spent
+        self.assertEqual(len(api.calls), 4)
+        nxt = ps.daily_refresh(FakeAnalytics(foods), store, ledger, client=client, now=now.replace(day=2), daily_limit=5,
+                               cache_dir=Path(self.tmp.name) / 'cache')
+        self.assertEqual(len(nxt['refreshed']), 2)                                         # next day: oldest records first
+        from unittest.mock import patch
+        with patch.object(foodsafety, 'load_keys', return_value={'I1250': '', 'C002': ''}):   # never the real .env
+            self.assertIsNone(ps.daily_refresh(FakeAnalytics(foods), store, ledger, now=now))  # no key: nothing at all
+
     def test_one_failing_food_does_not_stop_the_rest(self):
         def flaky(url, timeout):
             if '%EB%A7%88%EB%9D%BC%ED%83%95' in url:       # 마라탕

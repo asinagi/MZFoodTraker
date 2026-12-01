@@ -164,6 +164,69 @@ def sync(analytics, store, client=None, food_ids=None, refresh=False, max_rows=f
     return results
 
 
+def daily_refresh(analytics, store, ledger_path, *, client=None, now=None, daily_limit=50, max_rows=1000, cache_dir=foodsafety.CACHE_DIR):
+    """The automatic loop's 식품안전나라 refresh: every approved food once a day, within a daily request budget.
+
+    Each food costs at least two requests (I1250 + C002) per approved name, one page each at max_rows=1000. Foods are
+    refreshed oldest record first; the run stops before a food whose requests could pass the day's budget. Only the
+    date and the request count are kept in the ledger (no response): the records themselves go to the usual files.
+    Returns {'refreshed': [...], 'skipped_for_budget': [...], 'requests': n} or None when the key is missing."""
+    from datetime import timedelta, timezone as tz
+    now = now or datetime.now(timezone.utc)
+    keys = foodsafety.load_keys()
+    if client is None and not all(keys.values()):
+        return None
+    ledger = Path(ledger_path)
+    day = (now.astimezone(tz(timedelta(hours=9)))).date().isoformat()
+    try:
+        state = json.loads(ledger.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        state = {}
+    used = state.get('requests', 0) if state.get('day') == day else 0
+    foods = approved_foods(analytics)
+    def age(food):
+        record = None
+        try:
+            record = store.get(food['food_id'])
+        except RecordUnreadable:
+            pass
+        return record['fetched_at'] if record else ''
+    due = [f for f in sorted(foods, key=age) if age(f)[:10] != now.date().isoformat()]  # a record fetched today (UTC) is fresh
+    report = {'refreshed': [], 'skipped_for_budget': [], 'failed': [], 'requests': 0, 'day': day}
+    client = client or foodsafety.FoodSafetyClient(keys)
+    counting = _Counting(client)
+    for food in due:
+        names = 1 + len([a for a in food['aliases'] if a != food['canonical_name']])
+        if used + counting.count + 2 * names > daily_limit:
+            report['skipped_for_budget'].append(food['food_id'])
+            continue
+        result = sync(analytics, store, client=counting, food_ids=[food['food_id']], refresh=True, max_rows=max_rows, cache_dir=cache_dir)
+        (report['refreshed'] if result and result[0]['ok'] else report['failed']).append(food['food_id'])
+    report['requests'] = counting.count
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    ledger.write_text(json.dumps({'day': day, 'requests': used + counting.count}), encoding='utf-8')
+    return report
+
+
+class _Counting:
+    """Counts the requests a FoodSafetyClient sends (one search call may page)."""
+
+    def __init__(self, client):
+        self.client, self.count = client, 0
+
+    def search(self, service, name, max_rows=foodsafety.DEFAULT_MAX_ROWS):
+        fetch = self.client.fetch_json
+
+        def counted(url, timeout):
+            self.count += 1
+            return fetch(url, timeout)
+        self.client.fetch_json = counted
+        try:
+            return self.client.search(service, name, max_rows)
+        finally:
+            self.client.fetch_json = fetch
+
+
 def main(argv=None):
     from .analytics_service import FoodAnalytics
     from .app_api import STORES, StartRefused, open_store

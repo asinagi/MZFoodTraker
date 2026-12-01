@@ -15,6 +15,7 @@ if ($Collect) {
     $env:INSTAGRAM_SEARCH_SOFT_LIMIT = '28'         # new unique hashtags per 7 days (provider limit 30)
     $env:YOUTUBE_DAILY_SEARCH_LIMIT = '40'; $env:YOUTUBE_MAX_PAGES = '1'
     $env:NAVER_DATALAB_DAILY_LIMIT = '100'
+    $env:FOODSAFETY_LEDGER = (Join-Path $RunDir 'foodsafety-daily.json'); $env:FOODSAFETY_DAILY_LIMIT = '50'  # daily refresh of every approved food
     $env:MZ_RETENTION_LOG = (Join-Path $LogDir 'retention.jsonl')  # hourly retention runs: counts, reason, retention days, basis time
     $adminArgs = @('-B', '-m', 'food_trends', '--backend', 'oracle-production', '--execution-mode', 'live', '--execution-registry', ('"{0}"' -f $registry), '--execution-automatic')  # quoted: the path may hold a space
 }

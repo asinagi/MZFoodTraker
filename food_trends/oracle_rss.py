@@ -483,6 +483,23 @@ class OracleExecutionController(ExecutionController):
         self.last_maintenance = record
         return record
 
+    def refresh_supply(self):
+        """식품안전나라 for every approved food once a day (budget FOODSAFETY_DAILY_LIMIT, default 50 requests)."""
+        import os
+        from .analytics_reader import TargetAnalyticsStore
+        from .analytics_service import FoodAnalytics
+        from .public_supply import RECORD_DIR, FilePublicSupply, daily_refresh
+        if self.last_supply and self.last_supply.get('day') == self.execution.now().astimezone(__import__('datetime').timezone(__import__('datetime').timedelta(hours=9))).date().isoformat():
+            return self.last_supply
+        ledger = os.environ.get('FOODSAFETY_LEDGER')
+        if not ledger:
+            return None  # only the collecting backend (start-backend.ps1 -Collect) refreshes
+        report = daily_refresh(FoodAnalytics(TargetAnalyticsStore(self.execution.repo)), FilePublicSupply(RECORD_DIR), ledger,
+                               now=self.execution.now(), daily_limit=int(os.environ.get('FOODSAFETY_DAILY_LIMIT', '50')))
+        if report is not None:
+            self.last_supply = report
+        return report
+
     def discover(self, submit=True):
         from .discovery import run
         report = run(self.execution.db, self._rss_foods(), now=self.execution.now(), submit=submit)

@@ -23,6 +23,7 @@ class ExecutionController:
         self.last_discovery=None
         self.last_maintenance=None
         self.maintenance_interval=3600  # seconds between retention runs of the automatic loop
+        self.last_supply=None
 
     def _after(self, result):
         """B4 staging after a terminal job; a staging failure stays pending and never alters the job."""
@@ -41,7 +42,7 @@ class ExecutionController:
         result['worker_started']=bool(self.thread and self.thread.is_alive())
         result['automatic']={'configured':bool(self.execution.settings.automatic and self.execution.settings.live_enabled),
                              'running':result['worker_started'],'paused':self.paused.is_set(),'last_tick_at':self.last_tick,
-                             'last_discovery':self.last_discovery,'last_maintenance':self.last_maintenance}
+                             'last_discovery':self.last_discovery,'last_maintenance':self.last_maintenance,'last_supply':self.last_supply}
         return result
 
     def run_once(self, job_id=None):
@@ -87,6 +88,10 @@ class ExecutionController:
         """Retention and expiry (no external request). The Oracle runtime implements it; elsewhere --maintenance does."""
         raise FoodError('정리는 Oracle 런타임에서만 실행합니다.',409)
 
+    def refresh_supply(self):
+        """Daily 식품안전나라 refresh. The Oracle runtime implements it."""
+        return None
+
     def discover(self, submit=True):
         """New-food discovery from collected co-hashtags. The Oracle runtime implements it; elsewhere there is none."""
         raise FoodError('발견은 Oracle 런타임에서만 실행합니다.',409)
@@ -108,6 +113,8 @@ class ExecutionController:
                     due=self.last_maintenance is None or (datetime.now(timezone.utc)-datetime.fromisoformat(self.last_maintenance['at'])).total_seconds()>=self.maintenance_interval
                     if due:
                         try:self.maintain()  # source retention keeps running while collection is automatic
+                        except Exception:pass
+                        try:self.refresh_supply()  # 식품안전나라 once a day (the call is a no-op until a day has passed)
                         except Exception:pass
                     try:
                         # Tracking targets only. RSS discovery has its own schedule; the generic YouTube discovery searches
