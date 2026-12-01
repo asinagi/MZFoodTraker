@@ -135,3 +135,17 @@ P1·P2 목록과 재현 절차는 [docs/handoff/FRONTEND_AUDIT.md](../../docs/ha
 
 - 브랜치 `docs/frontend-handoff`에 커밋해 `origin`에 푸시했다(커밋 SHA는 푸시 결과 참조). `main`에는 직접 푸시하지 않았다. 자동 수집 세션이 로컬 `main`에 푸시 전 커밋 2~3개를 갖고 있고, 그 세션이 전체 회귀 후 이 브랜치를 병합하기로 했다.
 - 병합 전 `origin/main`: `a2c3eb8`. 병합 후 SHA는 병합 시 기록한다.
+
+## 9. 후속 (같은 날)
+
+- 자동 수집 세션이 `docs/frontend-handoff`(`d0c0356`)를 자기 브랜치에 병합했다(병합 커밋 `fa3a57c`). `serverToday` 수정은 유지됐고, FE-P1-02(`/metrics`의 `end_date`)도 그 세션이 고쳤다.
+- 그 세션은 이어서 `3da8800`까지 다음을 추가했다:
+  - 앱 API `GET /api/v1/foods/{id}/videos`(YouTube 최근 영상, 영상별 값)
+  - `GET /api/v1/foods/{id}/search-interest`(NAVER 실시간 조회, 버튼을 눌렀을 때만)
+  - 상세 화면의 두 구역
+  - 공공데이터 "1,000건 이상" 표시
+- 인계 문서는 브랜치 `docs/handoff-api-update`(기준 `3da8800`)에서 새 계약에 맞춰 갱신했다. 그 커밋에서 프론트 테스트를 다시 돌려 통과했다(32/17/12/12). Mock 화면에서 새 구역도 확인했다([FRONTEND_AUDIT.md 4절](../../docs/handoff/FRONTEND_AUDIT.md)).
+- 새로 찾은 문제:
+  - FE-P1-11: NAVER 실패 사유가 모두 "데이터 저장소를 지금 읽을 수 없어요"로 표시된다.
+  - Mock에 영상·NAVER 데이터가 없어, 데이터가 있는 상태를 Mock으로 개발할 수 없다. 백엔드에 Mock 데이터를 요청했다.
+- `docs/app-api/README.md`의 "아직 제공하지 않는 기능" 표에는 "NAVER … 앱 API로 실시간 조회도 제공하지 않습니다"가 아직 남아 있다. 이 파일은 백엔드 영역이라 고치지 않고 백엔드 세션에 알렸다.

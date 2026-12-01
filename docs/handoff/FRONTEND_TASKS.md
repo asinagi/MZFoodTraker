@@ -27,7 +27,9 @@
 - 검증: 기록 1개 저장 → `/?session=member#/reviews` → 새 창에서 `#/reviews`를 열어 원래 기록 확인. `browser_check.cjs`의 "RISK CHECK" 통과. `live-dom.cjs`에 같은 검사 추가.
 - 완료 조건: 위 시나리오에서 저장 기록 유지, 기존 테스트 통과.
 
-### FE-P1-02 기간 합계가 항상 "관측 부족"
+### FE-P1-02 기간 합계가 항상 "관측 부족" — **완료** (`3da8800`, 백엔드 담당이 `/metrics`의 `end_date` 제거)
+아래는 기록용. 남은 부분: 그래프의 오늘(`complete:false`) 칸을 "진행 중"으로 구분하는 표시는 FE-P1-08과 함께 진행.
+
 - 대상: `live-menus.js` `loadObservations`, `sourceCard`
 - 현재 문제: `/metrics`에 `end_date`=오늘을 보내 진행 중인 오늘이 기간에 포함 → 기간 값이 늘 `INSUFFICIENT_COVERAGE`, 이전 기간 대비가 늘 "비교 불가".
 - 개선 목표: 완결된 기간의 합계·증감이 숫자로 보이고, 오늘 수집분은 그래프에서 "진행 중"으로 구분된다.
@@ -91,6 +93,15 @@
 - API 의존성: 없음 · 난이도 M · 우선순위 9
 - 완료 조건: 390px 첫 화면에 음식 이름과 관측 요약이 보임, Mock 표시는 유지.
 
+### FE-P1-11 NAVER 조회 실패 사유별 문구
+- 대상: `data-core.js` `apiError`, `live-menus.js` NAVER 구역(`loadNaver`)
+- 현재 문제: `503 DATA_UNAVAILABLE`이면 사유와 관계없이 "데이터 저장소를 지금 읽을 수 없어요"로 표시된다. NAVER 실패는 저장소 문제가 아니다.
+- 개선 목표: 사용자가 다시 누를지, 기다릴지, 안 되는 환경인지 알 수 있다.
+- 변경 요구사항: `apiError`가 `details[0].reason`을 보존(예: `error.reason`)하고, NAVER 구역에서 사유별 문구를 쓴다. 예: `naver_debounced` → "10초 뒤에 다시 조회할 수 있어요", `naver_daily_budget` → "오늘 조회 한도를 다 썼어요(내일 다시)", `not_available_in_mock` → "Mock 서버에서는 NAVER 조회를 지원하지 않아요", `naver_not_configured`·`naver_authentication` → "지금은 NAVER 조회를 쓸 수 없어요(관리자 확인 필요)", `naver_rate_limited`·`naver_upstream` → "NAVER 응답이 없어요. 잠시 후 다시 시도해 주세요". 다른 화면의 `DATA_UNAVAILABLE` 문구는 그대로.
+- API 의존성: 기존 `/search-interest` · 난이도 S · 우선순위 2
+- 검증: `data-core.test.cjs`에 사유별 매핑 테스트. Mock에서 조회하기 → Mock 미지원 문구. `live-dom.cjs`의 `fakeApi`에 503 사유 응답 추가.
+- 완료 조건: 7개 사유가 각각 다른 안내로 보이고 버튼 잠금(10초)은 유지.
+
 ### FE-P1-10 "지금 뜨는 음식" 대체 순위 표시
 - 대상: `data-core.js` `latestObserved`, `live-menus.js` `loadTrending`
 - 현재 문제: 7일 순위가 없을 때 쪽수 상한(하한값) 값과 전체 관측 값, 진행 중인 오늘 값을 한 순위로 정렬.
@@ -120,6 +131,7 @@
 | 상세 안 제품별 원재료 비교 | `GET /api/v1/foods/{food_id}/public-supply/products` ([계약안](../../frontend/SERVICE_FLOW.md)) | "앱 API 미지원" 안내 유지, 제품 자료(JSON 파일) 화면 사용 |
 | 실제 로그인·회원가입 | 인증 서버·계정 저장·메일 | "시안" 표시 유지 |
 | 검토 기록 서버 저장·기기 간 동기화 | 사용자·검토 쓰기 API | 브라우저 저장 유지 |
-| 다른 공공데이터 음식 | 백엔드 담당의 식품안전나라 조회(외부 호출 승인) | `NOT_COLLECTED` 표시 |
-| YouTube·NAVER 지표 | 소유자의 정책 결정 | 제외 사유 표시 |
+| Mock 서버의 YouTube 영상·NAVER 데이터, `docs/app-api/examples`의 `videos`·`search-interest` 예시 | `food_trends/app_mock.py`에 가상 영상과 가상 NAVER 응답 추가 (외부 호출 없음, `[MOCK]` 표시) | `live-dom.cjs`의 합성 응답으로 개발 (FRONTEND_HANDOFF.md 6절) |
+| YouTube 음식별 집계(영상 수 합계·순위), NAVER 지수 저장·추이 | 소유자의 정책 결정 | 영상 목록(영상별 값)·NAVER 버튼 조회만 |
+| 신규 음식 발견 후보를 사용자 화면에 노출 | 앱 API (현재 관리자 화면 전용) | 노출하지 않음 |
 | 인터넷 공개 주소 | 공개 읽기 API·HTTPS | 로컬 실행 |

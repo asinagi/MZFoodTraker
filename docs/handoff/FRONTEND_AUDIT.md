@@ -1,6 +1,6 @@
 # 프론트엔드 감사 (화면별 구현 현황과 문제)
 
-기준: 2026-12-01, `main` `a2c3eb8` + 브랜치 `docs/frontend-handoff`의 P0 수정 2건. 대상 `frontend/public/` 모바일 웹. `static/`(관리자 화면)은 범위 밖입니다.
+기준: 2026-12-01, `main` `a2c3eb8` + 브랜치 `docs/frontend-handoff`의 P0 수정 2건(`d0c0356`). **추가 확인(`3da8800`)**: 백엔드가 상세에 YouTube 영상·NAVER 검색 관심도 구역을 넣고 FE-P1-02를 고친 뒤 이 문서를 갱신했다. 아래 수치 중 브라우저 점검 53/44개는 `d0c0356` 기준이며, 새 구역은 [4절](#4-추가-확인-3da8800-youtube-영상naver-검색-관심도)에서 따로 확인했다. 대상 `frontend/public/` 모바일 웹. `static/`(관리자 화면)은 범위 밖입니다.
 
 ## 검증 방법
 
@@ -27,6 +27,8 @@
 | 검색 `#/search` | 부분 | `foods?q=&limit=50` | 일치·결과 없음·초기화·뒤로 가기 후 검색어 유지 정상. 100자 초과 시 `요청 파라미터를 확인하세요. [INVALID_PARAMETER]`(FE-P1-05). 50개 초과 결과는 더 보기 없음(FE-P2-06) |
 | 상세 · 머리말/별칭 | 완료 | `foods/{id}` | 병합 ID → 대상 음식으로 이동, 없는 ID → "음식을 찾을 수 없어요" |
 | 상세 · 출처별 관측 기록 | 부분 | `timeline`, `metrics` | **P0 수정됨**(FE-P0-01). null/0 구분, 미관측 `—`, 7/30/90일 전환, 빠른 음식 전환 시 이전 응답 무시 정상. 기간 합계가 항상 "관측 부족"(FE-P1-02), 내부 코드 노출(FE-P1-03), UTC 시각(FE-P1-04), 30일 그래프 가독성(FE-P1-08) |
+| 상세 · 최근 YouTube 영상 | 완료 (`3da8800`) | `videos?limit=6` | 영상별 값 그대로, 출처·약관·개인정보 링크 표시, `NOT_COLLECTED`를 "0개 아님"으로 표시. Mock에는 영상 데이터 없음 |
+| 상세 · NAVER 검색 관심도 | 부분 (`3da8800`) | `search-interest` (버튼) | 화면을 열 때 호출하지 않고 버튼으로만 조회, 10초 버튼 잠금, "검색량 아님" 문구. 실패 사유가 모두 "데이터 저장소를 지금 읽을 수 없어요"로 보임(FE-P1-11). Mock은 항상 503 |
 | 상세 · 공공데이터 신고 제품 | 완료 | `public-supply` | `NOT_COLLECTED`를 0건과 구분, 신고 건수 ≠ 판매량 문구, 월별 그래프, 원재료 비율(함량 아님), 품목보고번호 ≠ food_id |
 | 상세 · 제품별 원재료 비교 | 미구현 (API 없음) | — | "앱 API 미지원" 안내가 화면에 있음. 백엔드 API 필요 |
 | 상세 · 도입 전 확인할 것 | 시안 | 고정 문구 | 체크 항목 3개는 고정 텍스트. 하단 문구가 "검색 관심은…"(FE-P1-06) |
@@ -53,7 +55,7 @@
 | ID | 화면·파일 | 문제 | 재현 / 근거 |
 | --- | --- | --- | --- |
 | FE-P1-01 | 내 검토 · `app.js` `seedMember`, `persistMobile` | **저장한 검토 기록 손실**: 디자인 미리보기용 주소 파라미터(`?session=member`, `?session=new`, `?state=resume`, `?state=empty`, `?error=edit` 등)를 열면 시안 기록(butter·cookie)이 실제 저장 기록을 덮어쓰고 localStorage에 저장됨 | 음식 하나를 검토에 담은 뒤 `http://127.0.0.1:8088/?session=member#/reviews` → 저장 기록이 `butter, cookie`로 바뀜 (Mock·실제 둘 다 재현) |
-| FE-P1-02 | 상세 · `live-menus.js` `loadObservations` | 기간 합계가 항상 "관측 부족", 이전 기간 대비가 항상 "비교 불가" | `/metrics`에도 `end_date`=오늘을 보내 진행 중인 오늘이 기간에 들어감 → `INSUFFICIENT_COVERAGE`. 실제 데이터 "약과" 7일, Mock "두쫀쿠" 7일 모두 "관측 부족" ([캡처](../../reports/integration-audit-2026-12-01/browser/sections/real-390-detail-interest.png)) |
+| ~~FE-P1-02~~ **해결(`3da8800`)** | 상세 · `live-menus.js` `loadObservations` | 기간 합계가 항상 "관측 부족", 이전 기간 대비가 항상 "비교 불가" — `/metrics`가 `end_date`를 보내지 않도록 수정됨 | `/metrics`에도 `end_date`=오늘을 보내 진행 중인 오늘이 기간에 들어감 → `INSUFFICIENT_COVERAGE`. 실제 데이터 "약과" 7일, Mock "두쫀쿠" 7일 모두 "관측 부족" ([캡처](../../reports/integration-audit-2026-12-01/browser/sections/real-390-detail-interest.png)) |
 | FE-P1-03 | 상세, 관측 패널 · `data-core.js` `metricView`, `integration.js` 상태표 | 내부 코드가 사용자에게 그대로 보임 | "비교 불가 · CURRENT_PERIOD_INSUFFICIENT", 관측 범위 열의 `COMPLETE`/`LIMITED`, `availability_reason`이 없을 때 `POLICY_BLOCKED` |
 | FE-P1-04 | 홈·상세·검색 · `live-menus.js` `when()` | 시각을 UTC로 표시 ("응답 2026-12-01 07:17 UTC", "마지막 관측 2026-11-03 00:00 UTC") | API 가이드는 기기 시간대 변환을 요구. 사용자는 KST로 읽음 |
 | FE-P1-05 | 검색 · `index.html` `#search-query`, `live-menus.js` `get()` | 개발자용·원문 오류 문구 | 120자 검색 → "요청 파라미터를 확인하세요. [INVALID_PARAMETER]". 연결 실패 → "frontend/serve.py를 --api-port 8020…으로 실행했는지 확인해 주세요" |
@@ -61,6 +63,7 @@
 | FE-P1-07 | 내 검토 · `app.js` / `integration.js` | 검토 저장소가 둘(`mz-maker:mobile-demo:v1`, `mz-maker:data-reviews:v1`)이고 서로 연결되지 않음 | "내 검토"에 담은 메뉴와 "저장한 데이터 근거"의 제품 후보가 따로 보임 |
 | FE-P1-08 | 상세 그래프 · `live-menus.js` `sourceCard`, `data-ui.css` | 30일 그래프가 막대 30px × 30개로 가로 스크롤(1028px/350px). 첫 10일만 보이고 최근 날짜는 숨음, 스크롤 표시 없음 | 390px에서 30일 선택 ([캡처](../../reports/integration-audit-2026-12-01/browser/sections/mock-390-detail-30d.png)) |
 | FE-P1-09 | 상세 머리말 · `live-menus.js` `renderDetail` | 첫 화면에 데이터가 없음: 데이터 모드·응답 시각·Mock 안내 문장이 머리말·관측 블록·출처에서 반복되고 그래프는 스크롤 아래 | 390px 상세 첫 화면 ([캡처](../../reports/integration-audit-2026-12-01/browser/mock/390-2-detail.png)) |
+| FE-P1-11 | 상세 NAVER · `data-core.js` `apiError`, `live-menus.js` NAVER 구역 | NAVER 실패 사유를 구분하지 않음 | Mock에서 "조회하기" → "데이터 저장소를 지금 읽을 수 없어요. [DATA_UNAVAILABLE]". 실제 사유는 `details[0].reason=not_available_in_mock`. 일일 한도·10초 재요청·키 미설정도 같은 문구가 됨 |
 | FE-P1-10 | 홈 지금 뜨는 음식 · `data-core.js` `latestObserved` | 대체 순위가 쪽수 상한(LIMITED, 하한값) 값과 전체 관측 값을 한 순위로 섞고, 진행 중인 오늘 값(`complete:false`)을 정렬에 씀 | 실제 데이터: 두쫀쿠 56(쪽수 상한) · 피자설기 36(전체 관측) — 줄마다 표시는 있으나 순서는 직접 비교 |
 
 ### P2 — 후속 고도화
@@ -94,3 +97,16 @@
 | 터치 조작 | 390px 홈 32px 미만 대상 없음, `touch-action: manipulation` |
 | 오류 후 복구 | 블록별 "다시 불러오기" 있음, 장애 해소 후 다시 불러오기로 복구 확인 |
 | 저장 기록 손실 | FE-P1-01. 그 밖에는 알 수 없는 항목도 보존하고, 저장 실패 시 경고 |
+
+## 4. 추가 확인 (`3da8800`): YouTube 영상·NAVER 검색 관심도
+
+백엔드 담당 세션이 `d0c0356`을 병합한 뒤 상세 화면에 두 구역을 추가했다. 같은 커밋에서 확인한 내용이다.
+
+| 항목 | 결과 |
+| --- | --- |
+| 프론트 테스트 | `data-core.test.cjs` 32/32, `test_server.py` 17/17, `live-dom.cjs`·`product-dom.cjs` 각 12검사 통과. `live-dom`에 영상·NAVER 검사 추가(버튼 전에는 NAVER를 호출하지 않음, 영상별 값과 약관 링크 표시) |
+| Mock 서버 응답 | `/videos` → 200 `state=NOT_COLLECTED`(영상 0). `/search-interest` → 503 `not_available_in_mock`. `limit=0` → 400 |
+| 실제 Chrome 390px (Mock) | 두 구역 모두 표시, 페이지 오류 0 ([캡처](../../reports/integration-audit-2026-12-01/browser/sections/mock-390-detail-videos-naver.png)). 영상: "아직 이 음식의 YouTube 검색 결과가 없어요. 0개라는 뜻이 아니에요." + YouTube 출처·약관 링크. NAVER: 조회하기 → "데이터 저장소를 지금 읽을 수 없어요. [DATA_UNAVAILABLE]"(FE-P1-11) |
+| 개발 환경 문제 | Mock에 영상·NAVER 데이터가 없어 "데이터가 있는 상태"의 UI를 Mock으로 만들 수 없다. 예시 응답(`docs/app-api/examples`)도 없다 → 백엔드에 Mock 데이터·예시 추가 요청 |
+| 실제 데이터 | 이번 갱신에서는 브라우저로 확인하지 않았다(NAVER 버튼은 외부 API를 호출하므로 소유자 승인 없이 누르지 않음) |
+

@@ -1,6 +1,6 @@
 # 프론트엔드 인계서
 
-기준: 2026-12-01, `main` `a2c3eb8` + 이 문서가 들어간 커밋. 대상: `frontend/`(모바일 웹)를 맡는 팀원.
+기준: 2026-12-01. 처음 작성 `d0c0356`, 앱 API의 YouTube 영상·NAVER 검색 관심도 추가(`3da8800`)에 맞춰 갱신. 대상: `frontend/`(모바일 웹)를 맡는 팀원.
 
 이 문서만 보고 clone부터 화면 개발·검증까지 할 수 있게 쓰는 것이 목표입니다. 운영 DB 접속 정보나 외부 API 토큰은 **필요 없습니다**.
 
@@ -110,7 +110,7 @@ Mock 음식별 시나리오(미관측, 관측 0, 병합 ID, 하락, 신규 등�
 저장소 루트에서:
 
 ```powershell
-node --test frontend/tests/data-core.test.cjs        # 순수 함수 31개
+node --test frontend/tests/data-core.test.cjs        # 순수 함수 32개
 py -3.12 -B frontend/tests/test_server.py            # 프록시 서버 17개
 ```
 
@@ -142,9 +142,11 @@ macOS는 `export NODE_PATH=~/mz-test-tools/node_modules`, `PYTHON=python3.12`, `
 | `/api/v1/trends/rankings` | 홈 "지금 뜨는 음식" | `source=instagram_graph`(필수), `period=7d`, `limit` | 출처별 순위만. 출처를 합친 종합 점수 금지. `youtube`·`naver_datalab`은 422 |
 | `/api/v1/foods/{food_id}` | 상세 머리말, 별칭 | — | 응답 `food_id`가 요청과 다르면 병합된 ID → 응답 ID로 이동(구현됨) |
 | `/api/v1/foods/{food_id}/timeline` | 상세 "출처별 관측 기록" 막대그래프 | `period` 7d/30d/90d, `granularity=week`(90d), `end_date`=`serverToday(meta)` | `value:null` = 미관측(—), `0` = 관측 0건. 선·막대를 0으로 이어 그리지 않기 |
-| `/api/v1/foods/{food_id}/metrics` | 상세 기간 합계·이전 기간 대비 | `period`, `end_date` | `change.state == "COMPARABLE"`일 때만 증감 표시 |
+| `/api/v1/foods/{food_id}/metrics` | 상세 기간 합계·이전 기간 대비 | `period` (`end_date` 생략 = 어제까지 완결된 기간) | `change.state == "COMPARABLE"`일 때만 증감 표시 |
 | `/api/v1/foods/{food_id}/public-supply` | 상세 "공공데이터 신고 제품" | — | `NOT_COLLECTED`(조회 전)는 0건과 다름. 신고 건수는 판매량·생산량이 아님. `report_no`(품목보고번호)는 `food_id`가 아님 |
-| `/api/v1/sources/status` | 홈 "출처별 수집 상태" | `period` | YouTube `POLICY_BLOCKED`, NAVER `NOT_STORED` 사유를 그대로 표시 |
+| `/api/v1/sources/status` | 홈 "출처별 수집 상태" | `period` | YouTube `POLICY_BLOCKED`, NAVER `NOT_STORED` 사유를 그대로 표시 (관측 집계에서 빠진다는 뜻. 아래 두 API와 별개) |
+| `/api/v1/foods/{food_id}/videos` | 상세 "최근 YouTube 영상" (`#live-videos`) | `limit` 1~100 (기본 10, 화면은 6) | 영상마다 API가 준 값(`view_count`·`like_count`, 비공개면 `null`) 그대로. **영상끼리 합산·순위·점수 금지**. `provider.attribution`과 `terms_url`·`privacy_url` 링크를 반드시 표시, 영상은 `video_url`(YouTube)로 연결. `state=NOT_COLLECTED`는 "0개"가 아니라 "아직 검색 결과 없음". 29일 지나면 목록에서 빠짐 |
+| `/api/v1/foods/{food_id}/search-interest` | 상세 "NAVER 검색 관심도" (`#live-naver`, 버튼 `#live-naver-go`) | `period` 7d/30d/90d (기본 30d) | **외부 API를 부르는 유일한 경로**: 화면을 열 때가 아니라 사용자가 버튼을 눌렀을 때만 호출. 같은 음식 10초 내 재요청은 서버가 거절. `ratio`는 요청 안에서의 상대값(최댓값 100, `scale: RELATIVE_0_100_WITHIN_REQUEST`)이며 **검색량이 아님**. 결과를 저장·캐시하지 않음(`provider.stored: false`, localStorage 포함). 실패는 `503 DATA_UNAVAILABLE` + `details[0].reason` |
 
 ### Mock과 실제 응답의 차이
 
@@ -156,6 +158,8 @@ macOS는 `export NODE_PATH=~/mz-test-tools/node_modules`, `PYTHON=python3.12`, `
 | 관측 | 시나리오별로 고르게 채움, 7일 순위 있음 | 대부분 `NOT_OBSERVED`, 7일 순위 비어 있음 |
 | 공공데이터 | `FOOD_MOCK_DUJJONKU`·`FOOD_MOCK_YAKGWA`만 `AVAILABLE`(가상) | 두쫀쿠만 `AVAILABLE`(42건, 2026-12-01 조회), 나머지 `NOT_COLLECTED` |
 | 오류 재현 | `X-Mock-Error` 헤더 | 없음 |
+| YouTube 영상 `/videos` | 항상 `NOT_COLLECTED`(가상 영상 없음) | 자동 수집이 모은 영상(29일 보관) |
+| NAVER `/search-interest` | 항상 `503`, reason `not_available_in_mock` | NAVER 데이터랩 실시간 조회(일일 한도) |
 
 ### 오류 처리
 
@@ -166,8 +170,11 @@ macOS는 `export NODE_PATH=~/mz-test-tools/node_modules`, `PYTHON=python3.12`, `
 | 저장소 사용 불가 | `503 DATA_UNAVAILABLE` | "데이터 저장소를 지금 읽을 수 없어요." |
 | 없는 음식 | `404 FOOD_NOT_FOUND` | "음식을 찾을 수 없어요" |
 | 잘못된 입력 | `400 INVALID_PARAMETER` (`details[].reason`) | 서버 메시지 그대로 (검색어 100자 초과 등 → 개선 대상 FE-P1-05) |
+| NAVER 조회 실패 | `503 DATA_UNAVAILABLE`, `details[0].reason`: `naver_not_configured`, `naver_daily_budget`, `naver_debounced`(10초), `naver_authentication`, `naver_rate_limited`, `naver_upstream`, `not_available_in_mock` | 지금은 사유와 관계없이 "데이터 저장소를 지금 읽을 수 없어요"로 표시됨 → 사유별 문구로 바꾸기(FE-P1-11) |
 
-분기는 `error.code`로, 문구는 `error.message`로 합니다(`data-core.js` `apiError`). 전체 코드는 [ERRORS.md](../app-api/ERRORS.md).
+분기는 `error.code`로(필요하면 `details[0].reason`까지), 문구는 `error.message`로 합니다(`data-core.js` `apiError`). 전체 코드는 [ERRORS.md](../app-api/ERRORS.md).
+
+**Mock에서 YouTube·NAVER 화면 만들기**: Mock 서버는 영상이 없고 NAVER는 503이라 데이터가 있는 상태를 볼 수 없습니다. 백엔드에 Mock 데이터 추가를 요청해 두었습니다(FRONTEND_TASKS.md "백엔드" 표). 그때까지는 `frontend/tests/live-dom.cjs`의 `fakeApi`에 있는 합성 응답(`/videos`, `/search-interest`)을 쓰세요. Chrome 개발자 도구 Network 탭의 **Override content**로 이 JSON을 응답에 덮어쓰거나, Playwright `page.route`로 돌려주면 됩니다. 응답 구조는 [openapi.yaml](../app-api/openapi.yaml)의 `FoodVideosResponse`·`SearchInterestResponse`가 기준입니다.
 
 ## 7. 현재 API로 할 수 없는 것 (백엔드 추가 개발 필요)
 
@@ -179,7 +186,8 @@ macOS는 `export NODE_PATH=~/mz-test-tools/node_modules`, `PYTHON=python3.12`, `
 | 로그인·회원가입·비밀번호 재설정·탈퇴 | **시안**. 아무 이메일로 "로그인"되며 계정 생성·비밀번호 저장·전송 없음. 확인 코드 `123456` 고정 | 인증 서버, 계정 저장소, 메일 발송 (현재 범위 밖) |
 | 검토 기록 서버 저장·기기 간 동기화 | 브라우저 `localStorage`만 | 사용자·검토 쓰기 API (앱 API는 읽기 전용) |
 | 음식 사진·설명문 | 없음. 이름 첫 글자 카드로 표시 | 편집 데이터 또는 이미지 저장소 |
-| YouTube 음식 지표 / NAVER 검색 지수 | 정책상 미제공 (`POLICY_BLOCKED` / `NOT_STORED`) | 소유자 정책 결정 후 백엔드 구현 |
+| YouTube 음식별 **집계 지표**(영상 수 합계·순위) / NAVER 지수 **저장·추이 집계** | 미제공 (관측 집계에서 `POLICY_BLOCKED` / `NOT_STORED`). 대신 영상 목록(`/videos`, 영상별 값)과 NAVER 실시간 조회(`/search-interest`, 버튼)는 제공 | 정책 변경은 소유자 결정 |
+| 신규 음식 발견 후보 | 관리자 화면 전용(출처 "Instagram 공동 해시태그 발견"). 앱 API 없음 | 사용자 화면에 노출하려면 API 요청 |
 | 출처 합산 종합 유행 점수 | 제공하지 않음 | 공식 확정 전 활성화하지 않음 |
 | 인터넷 공개 주소 | 없음 (루프백 전용). `dist/` 정적 배포본은 API가 없어 오류 상태로 보임 | 공개 읽기 API·HTTPS ([ACCESS.md](../app-api/ACCESS.md) §6) |
 
@@ -191,8 +199,10 @@ macOS는 `export NODE_PATH=~/mz-test-tools/node_modules`, `PYTHON=python3.12`, `
 4. 출처(Instagram, Google 트렌드 RSS)별로 따로 보여 주고 합산·평균하지 않습니다.
 5. 관측 수치는 "확인된 게시물·트렌드 항목 수"이며 판매량이 아닙니다. 식품안전나라 신고 건수도 판매량·생산량이 아닙니다.
 6. `food_id`(음식)와 `report_no`(식품안전나라 품목보고번호)는 다른 식별자입니다. 어떤 `food_id`도 코드에 고정하지 않습니다(목록·검색 응답에서 받기).
-7. `coverage`가 `LIMITED`·`PARTIAL`이면 하한값입니다. `complete:false`(오늘·진행 중)는 다른 날과 높이를 직접 비교하지 않게 표시합니다.
-8. 버터떡·두바이 쫀득 쿠키(`butter`, `cookie`)는 **디자인 시안 메뉴**입니다(하드코딩된 사진·제품 2개). 홈에서는 빠졌고, 예전에 저장한 검토 기록을 열 때만 보입니다. 새 기능의 데이터로 쓰지 마세요.
+7. YouTube 영상의 조회수·좋아요는 영상별 값 그대로만 보여 주고 합산·순위·점수를 만들지 않습니다. YouTube 출처 문구와 이용약관·개인정보처리방침 링크를 지우지 않습니다. NAVER 값은 "상대값(최댓값 100)"이며 검색량이 아니고, 버튼을 눌렀을 때만 조회하며 저장하지 않습니다.
+8. 공공데이터 신고 건수가 1,000건(요청 상한)에 닿으면 "1,000건 이상"으로 표시합니다(`supplyView().capped`).
+9. `coverage`가 `LIMITED`·`PARTIAL`이면 하한값입니다. `complete:false`(오늘·진행 중)는 다른 날과 높이를 직접 비교하지 않게 표시합니다.
+10. 버터떡·두바이 쫀득 쿠키(`butter`, `cookie`)는 **디자인 시안 메뉴**입니다(하드코딩된 사진·제품 2개). 홈에서는 빠졌고, 예전에 저장한 검토 기록을 열 때만 보입니다. 새 기능의 데이터로 쓰지 마세요.
 
 ## 9. 브라우저 저장소
 
@@ -216,6 +226,8 @@ macOS는 `export NODE_PATH=~/mz-test-tools/node_modules`, `PYTHON=python3.12`, `
 | Windows에서 `python3`가 Microsoft Store를 염 | `py -3.12` 사용. 테스트는 `$env:PYTHON="py"` |
 | `Cannot find module 'jsdom'` / `'playwright'` | 5절처럼 저장소 밖에 설치하고 `NODE_PATH` 지정 |
 | Playwright가 브라우저를 못 찾음 | `CHROMIUM_PATH`에 설치된 Chrome 경로 지정(브라우저 별도 다운로드 불필요) |
+| 상세 "NAVER 검색 관심도"에서 조회하기를 누르면 오류 | Mock 서버는 NAVER를 지원하지 않음(`not_available_in_mock`) — 정상. 실제 서버에서는 일일 한도·10초 재요청 제한·키 미설정일 수 있음(`details[0].reason`) |
+| 상세 "최근 YouTube 영상"이 비어 있음 | Mock에는 영상이 없음 — 정상. 실제 서버도 자동 수집 전 음식은 `NOT_COLLECTED` |
 | 저장한 검토가 사라짐 | 시크릿 창·다른 브라우저·다른 포트(출처가 다르면 저장소가 다름)인지 확인. `?session=member` 같은 미리보기 주소를 열면 시안 기록으로 덮어씀(FE-P1-01) |
 
 ## 11. 문의할 곳
