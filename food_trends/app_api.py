@@ -34,6 +34,7 @@ ROUTES = ((re.compile(r'/api/v1/health'), 'health', ()),
           (re.compile(r'/api/v1/foods/([^/]+)/timeline'), 'timeline', ('period', 'end_date', 'granularity', 'source')),
           (re.compile(r'/api/v1/foods/([^/]+)/metrics'), 'metrics', ('period', 'end_date', 'source')),
           (re.compile(r'/api/v1/foods/([^/]+)/public-supply'), 'public_supply', ()),
+          (re.compile(r'/api/v1/foods/([^/]+)/videos'), 'videos', ('limit',)),
           (re.compile(r'/api/v1/trends/rankings'), 'rankings', ('source', 'metric', 'period', 'end_date', 'kind', 'include_zero', 'limit', 'cursor')),
           (re.compile(r'/api/v1/sources/status'), 'status', ('period',)))
 MOCK_NOTICE = '가상 데이터입니다. 실제 유행 분석 결과가 아닙니다.'
@@ -238,6 +239,10 @@ class AppApi:
         food_id = self._food_id(food_id)
         days, end = self._period(params, '7d'), self._end(params)
         return {'data': self.analytics.metrics(food_id, days, end, self._choice(params, 'source', list(contract.SOURCE_CODES)))}
+
+    def _videos(self, food_id, params):
+        limit = self._limit(params) if 'limit' in params else 10
+        return {'data': self.analytics.videos(self._food_id(food_id), limit)}
 
     def _public_supply(self, food_id, params):
         from .public_supply import RecordUnreadable, api_data

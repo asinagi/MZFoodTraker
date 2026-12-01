@@ -150,6 +150,40 @@ class DiscoveryStandInTests(test_oracle_live.OracleLiveStandInTests):
         self.assertEqual(backend.controller.status()['automatic']['last_maintenance']['at'], later['at'])
         self.assertEqual(backend.controller.discover(submit=False)['posts'], 0)     # discovery never reads a purged caption
 
+    def test_videos_endpoint_lists_a_foods_youtube_results_as_returned(self):
+        from food_trends import app_contract as contract
+        from food_trends.analytics_reader import TargetAnalyticsStore
+        from food_trends.analytics_service import FoodAnalytics
+        from food_trends.app_api import AppApi
+        from oracle_support import settle_after_ddl
+        self.transfer_all()
+        backend = self.live()
+        food = self.food(backend, '두쫀쿠')
+        api = AppApi(FoodAnalytics(TargetAnalyticsStore(self.repo), clock=lambda: self.now, origin='live_api'), data_mode='database')
+        host = {'Host': '127.0.0.1:8020'}
+        settle_after_ddl(self.target)
+        status, before, _ = api.handle('GET', '/api/v1/foods/%s/videos' % food['food_id'], host)
+        self.assertEqual((status, before['data']['state'], before['data']['items']), (200, 'NOT_COLLECTED', []))
+        self.activate(backend, food['food_id'], 'youtube')
+        backend.execution.schedule(mode='live')
+        results = self.run_all(backend)
+        self.assertTrue(any(r['source_id'] == 'youtube' and r['status'] in ('SUCCEEDED', 'LIMITED') for r in results), results)
+        status, body, _ = api.handle('GET', '/api/v1/foods/%s/videos?limit=5' % food['food_id'], host)
+        self.assertEqual(status, 200, body)
+        doc = contract.openapi()
+        _, op = contract.operation_for(doc, '/api/v1/foods/%s/videos' % food['food_id'])
+        self.assertEqual(contract.check(doc, body, contract.response_schema(doc, op, '200')), [])
+        data = body['data']
+        self.assertEqual(data['state'], 'AVAILABLE')
+        self.assertTrue(data['items'] and all(v['video_url'].startswith('https://www.youtube.com/watch?v=') for v in data['items']))
+        self.assertIn('합산', data['notes'][0])
+        self.assertNotIn('total_views', json.dumps(data))
+        status, bad, _ = api.handle('GET', '/api/v1/foods/FOOD_NOPE/videos', host)
+        self.assertEqual(status, 404)
+        self.now = self.now + timedelta(days=30)                                  # past the 29-day window: nothing is shown
+        status, later, _ = api.handle('GET', '/api/v1/foods/%s/videos' % food['food_id'], host)
+        self.assertEqual(later['data']['items'], [])
+
     def test_the_command_refuses_malformed_evidence(self):
         from food_trends.food_service import FoodError
         self.transfer_all()

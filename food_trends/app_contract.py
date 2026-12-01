@@ -239,6 +239,19 @@ def _schemas():
             'notes': array(text(), '화면에 함께 표시할 해석 주의사항')},
             '식품안전나라 공공데이터로 본 공급(업체 신고 제품)과 원재료. 관심도(관측) 수치와 합산하지 않습니다.'),
         'PublicSupplyResponse': obj({'data': ref('PublicSupply'), 'meta': ref('Meta')}),
+        'FoodVideo': obj({'video_id': text('YouTube 영상 ID'), 'title': text('영상 제목(원문 그대로)'), 'channel_title': text('채널명'),
+                          'published_at': moment('게시 시각', nullable=True), 'thumbnail_url': text('썸네일 URL', nullable=True),
+                          'view_count': count('조회수(이 영상의 API 값 그대로, 숨김이면 null)', nullable=True),
+                          'like_count': count('좋아요 수(이 영상의 API 값 그대로, 숨김이면 null)', nullable=True),
+                          'video_url': text('YouTube 영상 링크'), 'refreshed_at': moment('이 값을 조회한 시각', nullable=True)}, 'YouTube 영상.'),
+        'FoodVideoProvider': obj({'name': text('제공 플랫폼'), 'attribution': text('출처 표시 문구'), 'terms_url': text('YouTube 이용약관'),
+                                  'privacy_url': text('Google 개인정보처리방침')}, '출처.'),
+        'FoodVideos': obj({'food': ref('FoodRef'), 'state': enum(('AVAILABLE', 'NOT_COLLECTED'), 'NOT_COLLECTED=이 음식의 YouTube 검색 결과가 아직 없음'),
+                           'fetched_at': moment('가장 최근 조회 시각', nullable=True), 'provider': ref('FoodVideoProvider'),
+                           'retention_days': count('보관 일수'), 'total_held': count('보관 중인 영상 수(이 음식 검색 결과, 전체 영상 수 아님)'),
+                           'items': array(ref('FoodVideo'), '최근 게시 순'), 'notes': array(text(), '해석 주의사항')},
+                          '음식 이름으로 검색한 최근 YouTube 영상. 영상별 값만 제공하며 합산·순위·점수는 만들지 않습니다.'),
+        'FoodVideosResponse': obj({'data': ref('FoodVideos'), 'meta': ref('Meta')}),
         'RunCounts': obj({'successful': count('성공(관측) 회차 수'), 'failed': count('실패(미관측) 회차 수')}, '해당 구간의 관측 범위 회차.'),
         'TimelinePoint': obj({
             'start_date': day('구간 시작일(KST)'), 'end_date': day('구간 종료일(KST). 일 단위면 start_date와 같습니다.'),
@@ -393,6 +406,10 @@ OPERATIONS = {
         '식품안전나라(식약처) 품목제조보고·원재료로 본 신고 제품 수, 월별 신고 건수, 핵심 원재료, 최근 신고 제품. '
         '서버는 미리 조회해 둔 기록만 읽으며(외부 호출 없음) 아직 조회하지 않은 음식은 state=NOT_COLLECTED입니다.',
         ('FoodId',), 'PublicSupplyResponse', (('404', 'FoodNotFound'),)),
+    BASE_PATH + '/foods/{food_id}/videos': _operation(
+        'getFoodVideos', 'PublicData', '음식별 최근 YouTube 영상',
+        '이 음식의 YouTube 추적 검색이 반환한 공개 영상(29일 보관). 제목·채널·게시일·썸네일·영상별 조회수·좋아요·링크를 API 값 그대로 줍니다.',
+        ('FoodId', 'Limit'), 'FoodVideosResponse', (('404', 'FoodNotFound'),)),
     BASE_PATH + '/trends/rankings': _operation(
         'listRankings', 'Rankings', '출처별 관측 기준 순위',
         '한 출처·한 지표·한 기간의 값으로만 순위를 만듭니다. 기간 전체가 관측된 음식만 포함하며 종합 유행 점수는 제공하지 않습니다.',

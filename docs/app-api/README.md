@@ -168,6 +168,14 @@ HTTP 상태 코드로 **큰 분류**(요청 문제인지 서버 문제인지, �
 | 플랫폼별 지표 | `GET /api/v1/foods/{food_id}/metrics?period=7d` | `sources[].metrics[].current/previous/change`, `provider_values` |
 | 데이터 갱신 상태 | `GET /api/v1/sources/status` | `data_through`, `sources[].last_successful_run_at`, `window_stats` |
 | 공공데이터 공급·원재료 (음식 상세 하위) | `GET /api/v1/foods/{food_id}/public-supply` | `state`, `counts`, `monthly_permits[]`, `top_ingredients[]`, `recent_products[]` |
+| 최근 YouTube 영상 (음식 상세 하위) | `GET /api/v1/foods/{food_id}/videos?limit=10` | `state`, `items[]`(제목·채널·게시일·썸네일·영상별 조회수·좋아요·링크), `provider`(출처·약관 링크), `notes` |
+
+### 최근 YouTube 영상
+
+- 이 음식의 YouTube 추적 검색(대표명·승인 별칭)이 반환한 공개 영상입니다. 조회 후 29일이 지나면 삭제되어 목록에서 빠집니다.
+- 조회수·좋아요는 영상마다 API가 준 값 그대로입니다. 영상끼리 합산하거나 순위·점수로 쓰지 마세요(YouTube API 정책 III.E.2·III.E.4).
+- 화면에 YouTube가 출처임을 표시하고, 영상은 `video_url`(YouTube)로 연결하며, `provider.terms_url`·`privacy_url` 링크를 함께 보여주세요.
+- 검색 결과라 음식과 관계없는 영상이 섞일 수 있습니다. `NOT_COLLECTED`는 아직 검색 결과가 없다는 뜻입니다(0건과 다름).
 
 ### 공공데이터 공급·원재료 (식품안전나라)
 

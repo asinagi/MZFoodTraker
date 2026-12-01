@@ -1813,6 +1813,33 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/Unavailable"
+  "/api/v1/foods/{food_id}/videos":
+    get:
+      operationId: "getFoodVideos"
+      tags:
+        - "PublicData"
+      summary: "음식별 최근 YouTube 영상"
+      description: "이 음식의 YouTube 추적 검색이 반환한 공개 영상(29일 보관). 제목·채널·게시일·썸네일·영상별 조회수·좋아요·링크를 API 값 그대로 줍니다."
+      parameters:
+        - $ref: "#/components/parameters/FoodId"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: "성공"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/FoodVideosResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/FoodNotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   "/api/v1/trends/rankings":
     get:
       operationId: "listRankings"
@@ -3239,6 +3266,133 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/PublicSupply"
+        meta:
+          $ref: "#/components/schemas/Meta"
+    FoodVideo:
+      type: "object"
+      required:
+        - "channel_title"
+        - "like_count"
+        - "published_at"
+        - "refreshed_at"
+        - "thumbnail_url"
+        - "title"
+        - "video_id"
+        - "video_url"
+        - "view_count"
+      properties:
+        video_id:
+          type: "string"
+          description: "YouTube 영상 ID"
+        title:
+          type: "string"
+          description: "영상 제목(원문 그대로)"
+        channel_title:
+          type: "string"
+          description: "채널명"
+        published_at:
+          type: "string"
+          format: "date-time"
+          description: "게시 시각 UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
+          nullable: true
+        thumbnail_url:
+          type: "string"
+          description: "썸네일 URL"
+          nullable: true
+        view_count:
+          type: "integer"
+          minimum: 0
+          description: "조회수(이 영상의 API 값 그대로, 숨김이면 null)"
+          nullable: true
+        like_count:
+          type: "integer"
+          minimum: 0
+          description: "좋아요 수(이 영상의 API 값 그대로, 숨김이면 null)"
+          nullable: true
+        video_url:
+          type: "string"
+          description: "YouTube 영상 링크"
+        refreshed_at:
+          type: "string"
+          format: "date-time"
+          description: "이 값을 조회한 시각 UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
+          nullable: true
+      description: "YouTube 영상."
+    FoodVideoProvider:
+      type: "object"
+      required:
+        - "attribution"
+        - "name"
+        - "privacy_url"
+        - "terms_url"
+      properties:
+        name:
+          type: "string"
+          description: "제공 플랫폼"
+        attribution:
+          type: "string"
+          description: "출처 표시 문구"
+        terms_url:
+          type: "string"
+          description: "YouTube 이용약관"
+        privacy_url:
+          type: "string"
+          description: "Google 개인정보처리방침"
+      description: "출처."
+    FoodVideos:
+      type: "object"
+      required:
+        - "fetched_at"
+        - "food"
+        - "items"
+        - "notes"
+        - "provider"
+        - "retention_days"
+        - "state"
+        - "total_held"
+      properties:
+        food:
+          $ref: "#/components/schemas/FoodRef"
+        state:
+          type: "string"
+          enum:
+            - "AVAILABLE"
+            - "NOT_COLLECTED"
+          description: "NOT_COLLECTED=이 음식의 YouTube 검색 결과가 아직 없음"
+        fetched_at:
+          type: "string"
+          format: "date-time"
+          description: "가장 최근 조회 시각 UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
+          nullable: true
+        provider:
+          $ref: "#/components/schemas/FoodVideoProvider"
+        retention_days:
+          type: "integer"
+          minimum: 0
+          description: "보관 일수"
+        total_held:
+          type: "integer"
+          minimum: 0
+          description: "보관 중인 영상 수(이 음식 검색 결과, 전체 영상 수 아님)"
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/FoodVideo"
+          description: "최근 게시 순"
+        notes:
+          type: "array"
+          items:
+            type: "string"
+          description: "해석 주의사항"
+      description: "음식 이름으로 검색한 최근 YouTube 영상. 영상별 값만 제공하며 합산·순위·점수는 만들지 않습니다."
+    FoodVideosResponse:
+      type: "object"
+      required:
+        - "data"
+        - "meta"
+      properties:
+        data:
+          $ref: "#/components/schemas/FoodVideos"
         meta:
           $ref: "#/components/schemas/Meta"
     RunCounts:

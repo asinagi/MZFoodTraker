@@ -66,6 +66,15 @@ class ReadSession:
     def aliases(self):
         return self._query("SELECT alias_id,food_id,surface_form,normalized_form,scope FROM food_aliases WHERE status='ACTIVE'")
 
+    def food_videos(self, food_ids):
+        """YouTube videos that a food's own tracking search returned and the runtime still holds (29-day window)."""
+        clause, binds = _in('t.food_id', food_ids, 'f')
+        return self._query("SELECT t.food_id, c.content_json, c.refreshed_at, c.expires_at FROM tracking_targets t "
+                           "JOIN planner_query_targets q ON q.target_id = t.target_id "
+                           "JOIN item_query_matches m ON m.query_id = q.query_id AND m.status = 'ACTIVE' "
+                           "JOIN source_contents c ON c.item_key = m.item_key AND c.source_code = 'youtube' "
+                           "WHERE t.source_id = 'youtube'" + clause, binds, times=('refreshed_at', 'expires_at'), texts=('content_json',))
+
     def relations(self):
         return self._query("SELECT from_food_id,to_food_id,relation_type FROM food_relations WHERE status='ACTIVE'")
 
@@ -125,6 +134,7 @@ class ReadSession:
 
 class SQLiteAnalyticsStore:
     """The application's SQLite database through Storage's read-only connection (mode=ro, query_only)."""
+    supports_videos = False  # the legacy SQLite schema keeps no per-food YouTube search results
 
     def __init__(self, storage):
         self.storage = storage
@@ -148,6 +158,7 @@ class SQLiteAnalyticsStore:
 
 
 class TargetAnalyticsStore:
+    supports_videos = True
     """The B6 target schema through TargetRepository's adapter: Oracle (read-only transaction) or the SQLite stand-in.
 
     On Oracle every request, its schema version check included, is one transaction whose first statement is

@@ -383,6 +383,38 @@ class FoodAnalytics:
                            'legacy_unknown_value': len(extras['legacy']) or None})
         return points
 
+    def videos(self, food_id, limit=10):
+        """Recent YouTube videos of a food's own tracking search: per-video values exactly as the API returned them.
+        Nothing is summed, ranked or scored across videos or channels (YouTube API policy III.E.2, III.E.4)."""
+        import json as _json
+        now = self.now()
+        with self.store.session() as session:
+            catalog = Catalog(session)
+            root = catalog.resolve(food_id)
+            rows = session.food_videos(sorted(catalog.members[root])) if getattr(self.store, 'supports_videos', False) else []
+        videos = {}
+        for row in rows:
+            if row['expires_at'] is not None and row['expires_at'] <= now:
+                continue
+            body = _json.loads(row['content_json']) if isinstance(row['content_json'], str) else (row['content_json'] or {})
+            vid = body.get('video_id')
+            if not vid or body.get('privacy_status') not in (None, 'public'):
+                continue
+            count = lambda v: int(v) if str(v or '').isdigit() else None
+            videos[vid] = {'video_id': vid, 'title': body.get('title') or '', 'channel_title': body.get('channel_title') or '',
+                           'published_at': body.get('published_at'), 'thumbnail_url': body.get('thumbnail_url'),
+                           'view_count': count(body.get('view_count')), 'like_count': count(body.get('like_count')),
+                           'video_url': 'https://www.youtube.com/watch?v=' + vid, 'refreshed_at': stamp(row['refreshed_at'])}
+        items = sorted(videos.values(), key=lambda v: (v['published_at'] or '', v['video_id']), reverse=True)
+        fetched = max((v['refreshed_at'] for v in items if v['refreshed_at']), default=None)
+        return {'food': catalog.ref(root), 'state': 'AVAILABLE' if items else 'NOT_COLLECTED', 'fetched_at': fetched,
+                'provider': {'name': 'YouTube', 'attribution': 'YouTube Data API로 조회한 공개 영상 정보입니다.',
+                             'terms_url': 'https://www.youtube.com/t/terms', 'privacy_url': 'https://policies.google.com/privacy'},
+                'retention_days': 29, 'total_held': len(items), 'items': items[:limit],
+                'notes': ['조회수·좋아요는 영상마다 YouTube API가 준 값 그대로이며, 합산하거나 순위·점수로 쓰지 않습니다.',
+                          '음식 이름 검색 결과라 음식과 관계없는 영상이 섞일 수 있습니다.',
+                          '영상 정보는 조회 후 29일이 지나면 삭제됩니다.']}
+
     def metrics(self, food_id, days, end, source=None):
         today, current_days = self.today(), days_ending(end, days)
         previous_days = days_ending(current_days[0] - timedelta(days=1), days)
