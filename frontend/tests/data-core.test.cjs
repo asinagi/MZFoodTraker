@@ -226,3 +226,8 @@ test("end_date는 기기 날짜가 아니라 API 시계(meta.generated_at) 기�
   assert.equal(core.serverToday(null, device), "2026-12-01");
   assert.equal(core.serverToday({generated_at: "not-a-date"}, device), "2026-12-01");
 });
+test("조회 상한(1,000건)에 걸린 신고 수는 상한으로 표시한다", () => {
+  const base = JSON.parse(fs.readFileSync(path.join(__dirname, "../../docs/app-api/examples/food-public-supply.json"), "utf8")).response.data;
+  assert.equal(core.supplyView({...base, counts: {...base.counts, products: 1000}}).capped, true);
+  assert.equal(core.supplyView(base).capped, false);
+});

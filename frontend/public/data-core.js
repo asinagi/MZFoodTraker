@@ -104,6 +104,7 @@
     return {
       ...base, collected: true, counts: c,
       summary: "신고 제품 " + c.products + "건 (음식 자체 " + c.core_products + " · 파생 " + c.derived_products + ")",
+      capped: c.products >= 1000,  // one request returns at most 1,000 rows: the real number can be larger
       range: [data.first_permitted_on, data.latest_permitted_on],
       months: (data.monthly_permits || []).map((m) => ({ month: m.month, products: m.products })),
       basis: data.ingredient_basis === "core" ? "음식 자체 제품 기준" : "전체 신고 제품 기준",
