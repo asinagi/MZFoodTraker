@@ -1,161 +1,117 @@
-# Oracle Cloud(OCI) 배포 가이드 (14일 시연 운영, Always Free)
+# Google Cloud 배포 가이드 (14일 시연 운영)
 
-VM-DEPLOY-1. 브랜치 `deploy/vm`. 실제 인증정보 값은 이 문서와 Git에 없습니다.
+GCP-DEPLOY-1. 브랜치 `deploy/gcp`. 실제 인증정보 값은 이 문서와 Git에 없습니다.
 
 ## 1. 구조
 
 ```
-[브라우저] ──HTTPS(443)──> VM 공인 IP (Ampere A1, Ubuntu 24.04 aarch64)
-                            caddy   80/443만 공개. 인증서 자동 발급·갱신, HTTP→HTTPS
-                              └─> app (8080, 비공개)  Railway와 같은 이미지: gateway + 관리 서버 + B8 앱 API
-                                    └─> oracle (1521, 비공개 내부망, 인터넷 차단)  Oracle AI Database 26ai Free, MZ_APP
-                            볼륨: oracle-data(DB), app-data(식품안전나라·승인 기록), caddy-data(인증서)
-                            백업: /srv/mzfoodtraker/backup (Data Pump + 무결성 스냅샷 + 앱 볼륨)
+[브라우저] ──HTTPS(443)──> 34.64.236.178 (고정 IP)  https://34-64-236-178.sslip.io
+   GCE VM mzfoodtraker (asia-northeast3-a, e2-standard-2 2 vCPU / 8 GB, Ubuntu 24.04 x86-64, pd-balanced 100 GB, 일반 VM)
+     caddy   80/443만 공개. 인증서 자동 발급·갱신, HTTP→HTTPS
+       └─> app (8080, 비공개)  gateway + 관리 서버 + B8 앱 API (deploy/app)
+             └─> oracle (1521, 비공개 내부망, 인터넷 차단)  Oracle AI Database 26ai Free, MZ_APP, NOARCHIVELOG
+     볼륨: oracle-data(DB), app-data(식품안전나라·승인 기록·수집 원장), caddy-data(인증서)
+     백업: /srv/mzfoodtraker/backup (Data Pump + 무결성 스냅샷 + 앱 볼륨)
 ```
 
-- Oracle은 로컬과 같은 공식 이미지 `container-registry.oracle.com/database/free`(26ai Free, 23.26.x)입니다. 이 이미지는 amd64와 arm64를 모두 제공합니다.
-- 데이터는 Data Pump(논리 형식, CPU 아키텍처 무관)로만 옮깁니다. 데이터 파일은 복사하지 않습니다.
-- 관리 화면은 `https://<주소>/admin/`(HTTP Basic 인증)입니다. DB 포트와 내부 앱 포트는 인터넷에 공개되지 않습니다.
+| 항목 | 값 |
+| --- | --- |
+| 프로젝트 | `mzfoodtraker-5622` (결제 계정: 무료 체험) |
+| 방화벽 | `mz-allow-web` tcp:80,443 → 태그 `mz-web`; `default-allow-ssh` tcp:22; RDP 규칙 삭제. 1521·8000·8020·8080 규칙 없음 |
+| 서비스 계정 | 없음(`--no-service-account`): VM에서 Google API 권한 없음 |
+| 예산 알림 | `mzfoodtraker-50k` 50,000원, 50%·90%·100% 이메일 |
+| 관리 화면 | `https://34-64-236-178.sslip.io/admin/` (HTTP Basic, HTTPS에서만; HTTP는 HTTPS로 이동) |
 
-## 2. OCI 콘솔에서 직접 하는 작업
-
-화면 이름은 2026-12 기준입니다.
-
-### 2-1. 가입 (Free Tier)
-1. https://www.oracle.com/cloud/free/ → **Start for free**
-2. 국가 `South Korea`, 이름·이메일 입력 → 이메일 인증
-3. **Home Region**: `South Korea North (Chuncheon)` 또는 `South Korea Central (Seoul)`. 가입 후에는 바꿀 수 없고, Always Free VM은 홈 리전에만 만들 수 있습니다.
-4. 카드 인증(본인 확인용 소액 승인 후 취소). 체험판 $300 크레딧(30일)이 함께 지급됩니다.
-5. **Upgrade to Pay As You Go는 누르지 마세요.** 업그레이드하지 않으면 과금되지 않습니다.
-
-### 2-2. 과금 알림(안전장치)
-☰ → **Billing & Cost Management** → **Budgets** → **Create Budget** → 이름 `mz-guard`, 금액 `1`(USD), 알림 이메일 → **Create**
-
-### 2-3. VM 만들기
-1. ☰ → **Compute** → **Instances** → **Create instance**
-2. Name `mzfoodtraker`
-3. **Image and shape** → **Change image** → `Canonical Ubuntu` 24.04 → **Change shape** → **Ampere** → `VM.Standard.A1.Flex` → OCPU `2`, Memory `8` GB. "Always Free-eligible" 표시를 확인합니다.
-4. **Networking**: Create new virtual cloud network(기본값) / **Assign a public IPv4 address** 체크
-5. **Add SSH keys**: **Generate a key pair for me** → **Save private key**(`ssh-key-*.key` 저장. 잃어버리면 접속할 수 없음)
-6. **Boot volume**: 기본값(약 47~50GB, Always Free 블록 스토리지 200GB 안)
-7. **Create** → 상태가 RUNNING이 되면 **Public IP address**를 적어 둡니다(예: `203.0.113.10`).
-   - "Out of capacity"가 나오면 다른 Availability Domain을 고르거나, 시간을 두고 다시 시도하거나, `1 OCPU / 6 GB`로 줄입니다.
-
-### 2-4. 방화벽(보안 목록)
-인스턴스 화면 → **Subnet** 링크 → **Security Lists** → `Default Security List…` → **Add Ingress Rules**:
-- Source CIDR `0.0.0.0/0`, TCP, Destination port `80`
-- Source CIDR `0.0.0.0/0`, TCP, Destination port `443`
-
-22(SSH)는 기본으로 열려 있습니다. 가능하면 SSH 규칙의 Source를 내 IP(`x.x.x.x/32`)로 바꿉니다. **1521은 추가하지 마세요.**
-
-### 2-5. 접속 주소
-도메인이 없으면 `<IP의 점을 하이픈으로>.sslip.io`를 씁니다(예: `203-0-113-10.sslip.io`). 별도 가입 없이 IP로 풀리는 이름이며, Caddy가 이 이름으로 HTTPS 인증서를 받습니다. 자기 도메인이 있으면 A 레코드를 VM IP로 지정하고 그 이름을 씁니다.
-
-## 3. 이 PC에서 준비 (PowerShell)
-
-운영 데이터를 옮길 때는 먼저 로컬 자동 수집을 멈춥니다(관리 화면 → 추적 실행 관리 → 자동 수집 일시 중지). 내보낸 뒤 로컬에 새로 쌓이는 행은 서버로 넘어가지 않기 때문입니다.
+## 2. 관리 명령 (이 PC, PowerShell)
 
 ```powershell
-cd "D:\mz 제조기"
-$site = "203-0-113-10.sslip.io"     # 2-5의 주소
-.venv\Scripts\python.exe -B deploy\railway\make_variables.py --target oci --public-host $site   # data\deploy-oci\app.env
-.venv\Scripts\python.exe -B scripts\ops\integrity_snapshot.py --env-file data\oracle-prod\oracle-prod.env --output data\deploy-oci\integrity-source.json
-wsl -d Ubuntu-24.04 -u root -- bash "/mnt/d/mz 제조기/deploy/vm/export-local.sh"   # → data\deploy-oci\mz_app_<시각>.dmp (읽기 전용)
+$g = "$env:LOCALAPPDATA\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd"
+& $g compute ssh mzfoodtraker --zone asia-northeast3-a --project mzfoodtraker-5622            # 접속
+& $g compute ssh mzfoodtraker --zone asia-northeast3-a --project mzfoodtraker-5622 --command "cd /srv/mzfoodtraker/repo && deploy/vm/mz ps"
+& $g compute scp <파일> mzfoodtraker:~/ --zone asia-northeast3-a --project mzfoodtraker-5622   # 파일 전송
 ```
 
-`app.env`에는 관리자 비밀번호(`MZ_ADMIN_PASSWORD`, 새로 생성)와 API 키가 들어 있습니다. 메신저로 보내지 말고 `scp`로만 옮기세요.
+서버의 명령은 모두 `/srv/mzfoodtraker/repo`에서 `deploy/vm/mz <docker compose 명령>`으로 실행합니다(`ps`, `logs --tail 50 app`, `up -d`, `restart app`).
 
-파일 전송(Windows 기본 OpenSSH):
+## 3. 처음 배포 (수행 완료, 재현용)
 
 ```powershell
-$key = "C:\Users\<사용자>\Downloads\ssh-key-2026-12-01.key"
-$ip = "203.0.113.10"
-scp -i $key data\deploy-oci\app.env data\deploy-oci\integrity-source.json data\deploy-oci\mz_app_<시각>.dmp ubuntu@${ip}:~/
-scp -i $key -r data\foodsafety ubuntu@${ip}:~/foodsafety
-ssh -i $key ubuntu@$ip
+# 1) 프로젝트·결제·API
+& $g projects create mzfoodtraker-5622 --name MZFoodTraker
+& $g billing projects link mzfoodtraker-5622 --billing-account <결제 계정 ID>
+& $g services enable compute.googleapis.com cloudbilling.googleapis.com billingbudgets.googleapis.com
+# 2) 고정 IP, 방화벽, VM
+& $g compute addresses create mz-ip --region asia-northeast3
+& $g compute firewall-rules create mz-allow-web --network default --rules tcp:80,tcp:443 --source-ranges 0.0.0.0/0 --target-tags mz-web
+& $g compute firewall-rules delete default-allow-rdp --quiet
+& $g compute instances create mzfoodtraker --zone asia-northeast3-a --machine-type e2-standard-2 --provisioning-model STANDARD `
+    --image-family ubuntu-2404-lts-amd64 --image-project ubuntu-os-cloud --boot-disk-size 100GB --boot-disk-type pd-balanced `
+    --address 34.64.236.178 --tags mz-web --no-service-account --no-scopes --shielded-secure-boot --shielded-vtpm --shielded-integrity-monitoring
+# 3) 예산 알림
+& $g billing budgets create --billing-account <결제 계정 ID> --display-name mzfoodtraker-50k --budget-amount 50000KRW `
+    --filter-projects projects/mzfoodtraker-5622 --threshold-rule percent=0.5 --threshold-rule percent=0.9 --threshold-rule percent=1.0
 ```
 
-## 4. SSH 접속 후 실행 명령
+서버 준비(SSH):
 
 ```bash
-# 1) 서버 준비 (Docker, 방화벽 80/443, SSH 키 전용, 로그 제한, 코드 받기)
 curl -fsSL https://raw.githubusercontent.com/asinagi/MZFoodTraker/deploy/gcp/deploy/vm/bootstrap.sh -o bootstrap.sh
-sudo bash bootstrap.sh --site 203-0-113-10.sslip.io
-exit                                   # docker 그룹 적용을 위해 한 번 재접속
-ssh -i <key> ubuntu@<ip>
-
-# 2) 설정과 이전 파일 배치
-sudo install -m 600 ~/app.env /etc/mzfoodtraker/app.env
-sudo install -m 640 -g ubuntu ~/mz_app_<시각>.dmp ~/integrity-source.json /srv/mzfoodtraker/backup/
+sudo bash bootstrap.sh --site 34-64-236-178.sslip.io
+sudo install -m 600 ~/app.env /etc/mzfoodtraker/app.env          # 이 PC에서 deploy/app/make_variables.py로 만든 파일
 cd /srv/mzfoodtraker/repo
-
-# 3) DB 시작 → 가져오기 → 검증 (첫 시작은 DB 생성에 수 분)
 deploy/vm/mz up -d oracle
-deploy/vm/import.sh /srv/mzfoodtraker/backup/mz_app_<시각>.dmp /srv/mzfoodtraker/backup/integrity-source.json
-#   마지막 줄 {"tables": 52, ..., "equal": true, "differences": []} 이어야 합니다. MZ_APP이 이미 있으면 거부(exit 3).
-
-# 4) 식품안전나라 기록을 앱 볼륨으로
-deploy/vm/mz build app
-deploy/vm/mz run --rm --no-deps -v ~/foodsafety:/src:ro app sh -c 'mkdir -p /data/foodsafety && cp -a /src/. /data/foodsafety/'
-
-# 5) 전체 시작
-deploy/vm/mz up -d
-deploy/vm/mz ps
-deploy/vm/mz logs --tail 20 app       # {"gateway": "listening" ...}, collection_mode off
+deploy/vm/import.sh /srv/mzfoodtraker/backup/<덤프>.dmp /srv/mzfoodtraker/backup/integrity-source.json   # 마지막 줄 "equal": true
+deploy/vm/mz build app && deploy/vm/mz up -d
 ```
 
-재부팅하면 Docker가 세 컨테이너를 자동으로 다시 시작합니다(`restart: unless-stopped`).
+## 4. 운영 데이터 전환 (사용자 승인 후)
 
-## 5. 접속과 검증
+현재 서버에는 리허설 덤프(2026-12-01 07:35 UTC)가 들어 있습니다. 운영 전환은 최신 데이터를 **새 볼륨**에 넣으므로, 리허설 DB를 지우지 않습니다.
 
-| 확인 | 방법 | 기대값 |
-| --- | --- | --- |
-| HTTPS·헬스 | `https://203-0-113-10.sslip.io/healthz` | `{"status": "ok"}`, 자물쇠 표시 |
-| 홈·검색·상세 | `/` → 메뉴 탐색 → `두쫀` → 상세 30일 | 실제 음식 목록, 출처별 관측 |
-| 출처별 상태 | 자료 안내 | RSS·Instagram 마지막 성공 시각, YouTube 정책 비활성, NAVER 비저장 |
-| 식품안전나라 | 두쫀쿠 → 공공데이터 신고 제품 | 42건 |
-| 관리 | `/admin/` | 로그인 창 → `app.env`의 `MZ_ADMIN_USER`/`MZ_ADMIN_PASSWORD` |
-| 비공개 확인 | 내 PC에서 `Test-NetConnection <ip> -Port 1521` | 실패해야 정상 |
-| 데이터 일치 | `deploy/vm/verify.sh /srv/mzfoodtraker/backup/integrity-source.json` | `equal: true`(수집을 켜기 전) |
+1. 로컬 자동 수집 중지: 관리 화면 → 추적 실행 관리 → 자동 수집 일시 중지 → 진행 중 작업이 없을 때까지 확인 → `scripts\ops\stop-backend.ps1`
+2. 이 PC에서 최신 스냅샷과 덤프(읽기 전용):
+   ```powershell
+   .venv\Scripts\python.exe -B scripts\ops\integrity_snapshot.py --env-file data\oracle-prod\oracle-prod.env --output data\deploy-gcp\integrity-source.json
+   wsl -d Ubuntu-24.04 -u root -- bash "/mnt/d/mz 제조기/deploy/vm/export-local.sh"
+   ```
+3. 전송: `gcloud compute scp data\deploy-gcp\mz_app_<시각>.dmp data\deploy-gcp\integrity-source.json mzfoodtraker:~/` → 서버에서 `/srv/mzfoodtraker/backup/`로 옮김
+4. 서버: 앱 정지 → 새 볼륨으로 Oracle 시작 → 가져오기·검증 → 앱 시작
+   ```bash
+   deploy/vm/mz stop app
+   echo MZ_ORACLE_VOLUME=mzfoodtraker_oracle-prod | sudo tee -a /etc/mzfoodtraker/compose.env
+   deploy/vm/mz up -d oracle
+   deploy/vm/import.sh /srv/mzfoodtraker/backup/mz_app_<시각>.dmp /srv/mzfoodtraker/backup/integrity-source.json
+   deploy/vm/mz up -d
+   ```
+5. 식품안전나라 파일: `gcloud compute scp --recurse data\foodsafety mzfoodtraker:~/foodsafety` → `deploy/vm/mz run --rm --no-deps -v ~/foodsafety:/src:ro app sh -c 'cp -a /src/. /data/foodsafety/'`
+6. 원본 보존: 로컬 Oracle `MZ_APP`은 그대로 둡니다. 실패하면 `compose.env`에서 `MZ_ORACLE_VOLUME` 줄을 지워 리허설 볼륨으로 되돌리거나, 로컬 `start-all.ps1`로 돌아갑니다.
 
-## 6. 자동 수집 활성화 (사용자 승인 후)
+## 5. 자동 수집 활성화 (별도 승인 후)
 
-이 서버와 로컬 PC가 같은 계정으로 동시에 수집하면 안 됩니다. 로컬 수집을 끈 상태에서 진행합니다.
+로컬 자동 수집이 꺼진 것을 먼저 확인합니다(한쪽만 수집).
 
 ```bash
-sudo nano /etc/mzfoodtraker/app.env
-#   MZ_COLLECTION_MODE=live
-#   B3_LIVE_ENABLED=true
-#   B3_AUTOMATIC_ENABLED=true        # 먼저 false로 두면 live-manual(요청이 자동으로 나가지 않음)
-#   MZ_FOODSAFETY_AUTO=true          # 선택: 승인 음식마다 1회 조회 후 캐시
+sudo nano /etc/mzfoodtraker/app.env     # MZ_COLLECTION_MODE=live, B3_LIVE_ENABLED=true, B3_AUTOMATIC_ENABLED=true
 deploy/vm/mz up -d app
-deploy/vm/mz logs --tail 30 app | grep supervisor   # collection_mode live-automatic, 제외된 수집원과 사유
+deploy/vm/mz logs --tail 30 app | grep supervisor   # collection_mode live-automatic / 제외된 수집원과 사유
 ```
 
-- 예산과 주기는 코드와 `app.env`의 값 그대로입니다(RSS 30분, Instagram 7일 신규 해시태그 28개, YouTube·NAVER 일일 한도).
-- 일시 중지: 관리 화면 → 추적 실행 관리 → 자동 수집 일시 중지.
-- 끄기: `B3_AUTOMATIC_ENABLED=false` 후 `deploy/vm/mz up -d app`.
+예산은 `start-backend.ps1 -Collect`와 같습니다(RSS 30분, Instagram 음식당 3페이지·7일 신규 해시태그 28개, YouTube 하루 40회, NAVER 하루 100회, 식품안전나라 하루 50회). 상세 화면의 NAVER 즉석 조회도 이때 켜집니다. 일시 중지는 관리 화면 → 추적 실행 관리에서 합니다.
 
-## 7. 업데이트와 롤백
+## 6. 업데이트·롤백·백업·종료
 
 ```bash
-cd /srv/mzfoodtraker/repo
-deploy/vm/update.sh               # GitHub의 최신 deploy/vm로 빌드·재시작. 헬스체크 실패 시 이전 커밋으로 자동 복귀
-deploy/vm/update.sh <commit>      # 특정 커밋으로 되돌리기
+deploy/vm/update.sh              # 최신 origin/deploy/gcp로 빌드·재시작, 비정상이면 이전 커밋으로 자동 복귀
+deploy/vm/update.sh <commit>     # 특정 커밋으로 되돌리기
+deploy/vm/backup.sh              # 덤프 + 스냅샷 + 앱 볼륨, 최근 7세트
 ```
-
-데이터는 볼륨에 있어 업데이트나 롤백의 영향을 받지 않습니다. GitHub Actions 자동 배포는 검토했지만 채택하지 않았습니다. 14일 운영에는 서버 SSH를 GitHub 러너 전체 IP에 열어야 하는 위험이 이점보다 큽니다.
-
-## 8. 백업, 운영 종료
-
-```bash
-deploy/vm/backup.sh               # /srv/mzfoodtraker/backup 에 mz_app_<시각>.dmp, integrity_<시각>.json, app-data_<시각>.tgz (최근 7세트 유지)
-```
-
-매일 자동 백업(선택): `crontab -e` → `30 18 * * * /srv/mzfoodtraker/repo/deploy/vm/backup.sh >> /srv/mzfoodtraker/backup/cron.log 2>&1`(매일 03:30 KST)
 
 종료 순서:
-1. 자동 수집 끄기(6절) → `deploy/vm/backup.sh`
-2. 이 PC로 받기: `scp -i $key "ubuntu@${ip}:/srv/mzfoodtraker/backup/*_<시각>*" D:\mz-backup\`, `SHA256SUMS`로 확인
-3. (선택) 로컬 Oracle로 되돌릴 때는 별도 승인 후 진행합니다. 로컬 `MZ_APP`을 바꾸는 작업입니다.
-4. 백업을 확인한 뒤에만: `deploy/vm/mz down`(컨테이너만 제거) → OCI 콘솔 → Instance → **More actions → Terminate** → "Permanently delete the attached boot volume" 체크. 이 단계는 되돌릴 수 없습니다.
+1. 자동 수집 끄기 → `deploy/vm/backup.sh`
+2. 이 PC로 받기: `gcloud compute scp "mzfoodtraker:/srv/mzfoodtraker/backup/*_<시각>*" D:\mz-backup\ --zone asia-northeast3-a` → `SHA256SUMS` 확인
+3. 백업을 확인한 뒤에만:
+   ```powershell
+   & $g compute instances delete mzfoodtraker --zone asia-northeast3-a --delete-disks all
+   & $g compute addresses delete mz-ip --region asia-northeast3
+   ```
+   (선택) 프로젝트 전체 종료: `& $g projects delete mzfoodtraker-5622`. 이 단계는 되돌릴 수 없습니다.
