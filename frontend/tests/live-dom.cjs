@@ -18,6 +18,7 @@ function fakeApi(url, mode) {
     doc.response.page.total_items = doc.response.data.items.length;
     return reply(doc);
   }
+  if (p === "/api/v1/health") return reply(ex("health"));
   if (p === "/api/v1/sources/status") return reply(ex("sources-status"));
   if (p === "/api/v1/trends/rankings") {
     const doc = ex("rankings-instagram-7d");
@@ -165,10 +166,17 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.match(d.getElementById("live-trending").textContent, /최근 관측일 기준 \(7일 순위 아님\)/);
   assert.match(d.getElementById("live-trending").textContent, /7일 연속 관측/);
   assert.equal(d.querySelector('#live-trending [data-open-detail="FOOD_MOCK_HEUGIMJA"]'), null, "not observed is not ranked");
-  assert.ok(calls.some((c) => c.includes("/timeline?") && c.includes("end_date=")));
+  // end_date comes from the API clock (examples: generated_at 2026-11-03), never the device date (the mock answers 400 to later dates)
+  assert.ok(calls.some((c) => c.includes("/timeline?") && c.includes("end_date=2026-11-03")));
+  assert.ok(!calls.some((c) => c.includes("end_date=") && !c.includes("end_date=2026-11-03")), "every end_date is the API date");
   d.querySelector("#live-trending .live-trend").click();
   assert.match(w.location.hash, /^#\/menus\/FOOD_MOCK_/);
   await until(() => d.querySelectorAll("#interest .live-source-card").length === 4 && !/불러오는 중/.test(d.getElementById("live-supply").textContent) && d.getElementById("live-aliases").textContent, "detail from trending");
+  // "이 메뉴의 관측 기록 보기" from an API food reads the app API, not the bundled Mock example files
+  d.querySelector("[data-app-observations]").click();
+  await until(() => d.querySelector("[data-food-index]"), "observations pane from an API food");
+  assert.equal(d.getElementById("api-source").value, "local");
+  assert.ok(calls.some((c) => c.startsWith("/api/v1/foods?") && c.includes("q=")), "pane searched through the API");
   dom.window.close();
 
   // 12. API down: errors and retry, never example menus or example numbers

@@ -127,6 +127,12 @@
     }).filter(Boolean).sort((a, b) => b.value - a.value || (a.date < b.date ? 1 : -1));
   }
   function kstToday(now = new Date()) { return new Date(now.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10); }
+  // "Today" (KST) on the API's clock, from a response's meta.generated_at. Use it for end_date, never the device date:
+  // the mock API runs on a fixed clock (2026-11-03) and answers 400 out_of_range to a later end_date.
+  function serverToday(meta, now = new Date()) {
+    const t = Date.parse(meta?.generated_at);
+    return kstToday(Number.isFinite(t) ? new Date(t) : now);
+  }
   function apiError(status, body) {
     const e = body?.error;
     const known = {
@@ -214,7 +220,7 @@
   const api = {
     reportChoices, reportOrigin, relationLabel, reportSummary, ingredientEvidence, snapshotEvidence,
     validateReport,
-    validFoodId, metricView, supplyView, apiError, latestObserved, kstToday,
+    validFoodId, metricView, supplyView, apiError, latestObserved, kstToday, serverToday,
     modeLabel,
     validEndpoint,
     pointValue,

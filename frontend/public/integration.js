@@ -48,7 +48,8 @@
   host.className = "data-workspace";
   host.hidden = true;
   window.MZDataApp = {
-    open(next, initialQuery = "") {
+    open(next, initialQuery = "", from = "") {
+      if (next === "api" && from === "api") source = "local"; // opened from an API food: read the app API, not the bundled Mock examples
       switchPane(next);
       if (next === "api") { el("data-query").value = initialQuery; connect(); }
     },

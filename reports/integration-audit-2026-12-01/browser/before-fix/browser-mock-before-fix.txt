@@ -1,0 +1,31 @@
+﻿PASS | 360px first visit shows the welcome screen
+PASS | 360px home lists foods from the API | {"cards":8,"mode":"Mock · 가상 관측 데이터 · 응답 2026-11-03 03:00 UTC · 가상 데이터입니다. 실제 유행 분석 결과가 아닙니다. · 승인 음식 8개 중 8개"}
+FAIL | 360px detail renders observations and public data | locator.waitFor: Timeout 20000ms exceeded.
+PASS | 360px search screen
+PASS | 360px my reviews (signed out) and login prototype
+PASS | 375px first visit shows the welcome screen
+PASS | 375px home lists foods from the API | {"cards":8,"mode":"Mock · 가상 관측 데이터 · 응답 2026-11-03 03:00 UTC · 가상 데이터입니다. 실제 유행 분석 결과가 아닙니다. · 승인 음식 8개 중 8개"}
+FAIL | 375px detail renders observations and public data | locator.waitFor: Timeout 20000ms exceeded.
+PASS | 375px search screen
+PASS | 375px my reviews (signed out) and login prototype
+PASS | 390px first visit shows the welcome screen
+PASS | 390px home lists foods from the API | {"cards":8,"mode":"Mock · 가상 관측 데이터 · 응답 2026-11-03 03:00 UTC · 가상 데이터입니다. 실제 유행 분석 결과가 아닙니다. · 승인 음식 8개 중 8개"}
+FAIL | 390px detail renders observations and public data | locator.waitFor: Timeout 20000ms exceeded.
+PASS | 390px search screen
+PASS | 390px my reviews (signed out) and login prototype
+PASS | 390px touch targets smaller than 32px on home | []
+PASS | 430px first visit shows the welcome screen
+PASS | 430px home lists foods from the API | {"cards":8,"mode":"Mock · 가상 관측 데이터 · 응답 2026-11-03 03:00 UTC · 가상 데이터입니다. 실제 유행 분석 결과가 아닙니다. · 승인 음식 8개 중 8개"}
+FAIL | 430px detail renders observations and public data | locator.waitFor: Timeout 20000ms exceeded.
+PASS | 430px search screen
+PASS | 430px my reviews (signed out) and login prototype
+PASS | 768px first visit shows the welcome screen
+PASS | 768px home lists foods from the API | {"cards":8,"mode":"Mock · 가상 관측 데이터 · 응답 2026-11-03 03:00 UTC · 가상 데이터입니다. 실제 유행 분석 결과가 아닙니다. · 승인 음식 8개 중 8개"}
+FAIL | 768px detail renders observations and public data | locator.waitFor: Timeout 20000ms exceeded.
+PASS | 768px search screen
+PASS | 768px my reviews (signed out) and login prototype
+PASS | 1280px first visit shows the welcome screen
+PASS | 1280px home lists foods from the API | {"cards":8,"mode":"Mock · 가상 관측 데이터 · 응답 2026-11-03 03:00 UTC · 가상 데이터입니다. 실제 유행 분석 결과가 아닙니다. · 승인 음식 8개 중 8개"}
+FAIL | 1280px detail renders observations and public data | locator.waitFor: Timeout 20000ms exceeded.
+PASS | 1280px search screen
+PASS | 1280px my reviews (signed out) and login prototype

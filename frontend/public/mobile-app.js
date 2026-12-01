@@ -72,7 +72,7 @@
         requestAnimationFrame(()=>document.getElementById('welcome-title').focus({preventScroll:true}));
       } else if (['observations','product-evidence','evidence-reviews'].includes(route[0])) {
         const pane = {'observations':'api','product-evidence':'products','evidence-reviews':'reviews'}[route[0]];
-        data.open(pane,query.get('q') || '');
+        data.open(pane,query.get('q') || '',query.get('src') || '');
       } else {
         data.hide();lastAppRoute = raw;
         if (route[0] === 'menus' && MENU_KEY.test(route[1] || '')) {
@@ -107,7 +107,7 @@
     if (e.target.closest('[data-app-observations]')) {
       lastAppRoute = '/menus/' + app.state().menu;
       const m = app.state().menu;
-      navigate('/observations?q=' + encodeURIComponent(app.isLive(m) ? app.menuName(m).replace(/^\[MOCK\]\s*/, '') : m === 'butter' ? '버터떡' : '두바이쫀득'));
+      navigate('/observations?q=' + encodeURIComponent(app.isLive(m) ? app.menuName(m).replace(/^\[MOCK\]\s*/, '') : m === 'butter' ? '버터떡' : '두바이쫀득') + (app.isLive(m) ? '&src=api' : ''));
     }
     if (e.target.closest('[data-app-products]')) {
       const key=app.state().menu; lastAppRoute='/menus/'+key;

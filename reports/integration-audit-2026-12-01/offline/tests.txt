@@ -1,0 +1,1213 @@
+test_a_refusal_reaches_the_client_even_over_a_large_body (test_admin_oracle.AdminOracleStandInTests.test_a_refusal_reaches_the_client_even_over_a_large_body)
+The server reads a POST body before answering: an answer sent over unread request bytes made Windows reset the ... 127.0.0.1 - - [01/Dec/2026 15:56:06] "POST /api/foods/submit HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:56:06] "POST /api/foods/submit HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:56:06] "POST /api/foods/submit HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:56:06] "POST /api/foods/submit HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:56:06] "POST /api/foods/submit HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:56:06] "POST /api/foods/submit HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:56:06] "POST /api/foods/submit HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:56:06] "POST /api/foods/submit HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:56:06] "POST /api/foods/submit HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:56:06] "POST /api/foods/submit HTTP/1.1" 401 -
+ok
+test_every_ui_route_reads_and_writes_the_target_alone (test_admin_oracle.AdminOracleStandInTests.test_every_ui_route_reads_and_writes_the_target_alone) ... 127.0.0.1 - - [01/Dec/2026 15:56:07] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:07] "GET /app.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:07] "GET /admin.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:07] "GET /style.css HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:07] "GET /foods.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:07] "GET /tracking.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:07] "GET /planner.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:07] "GET /execution.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:07] "GET /instagram.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:07] "GET /naver.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:07] "GET /youtube.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:07] "POST /api/collect HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:07] "GET /api/status HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:07] "GET /api/trends?classification=ALL&q= HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:07] "GET /api/trends?classification=FOOD&q= HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:07] "GET /api/trends?classification=ALL&q=%EC%AB%80%EB%93%9D HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:07] "GET /api/trends/1 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:07] "GET /api/trends/99 HTTP/1.1" 404 -
+127.0.0.1 - - [01/Dec/2026 15:56:07] "GET /api/trends/abc HTTP/1.1" 400 -
+127.0.0.1 - - [01/Dec/2026 15:56:07] "GET /api/trends?classification=BAD HTTP/1.1" 400 -
+127.0.0.1 - - [01/Dec/2026 15:56:07] "GET /api/export HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:07] "GET /api/food-candidates HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:07] "POST /api/foods/review HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:07] "GET /api/food-candidates/CAND_37850b81492b4fa6a6732c94d10fccd2 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "GET /api/foods/resolve?name=%EB%91%90%EB%B0%94%EC%9D%B4%20%EC%AB%80%EB%93%9D%EC%BF%A0%ED%82%A4 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "GET /api/foods/FOOD_c18d8ae675154699b7fd26d98a6c8557 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "POST /api/foods/alias HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "POST /api/foods/alias HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "GET /api/food-events?subject_id=ALIAS_b9088f2f4bdf4711ba2a2b908c16a861 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "POST /api/foods/revert-alias HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "GET /api/foods/FOOD_c18d8ae675154699b7fd26d98a6c8557 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "POST /api/foods/rename HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "POST /api/foods/submit HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "POST /api/foods/review HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "POST /api/foods/submit HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "POST /api/foods/review HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "POST /api/foods/submit HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "POST /api/foods/review HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "POST /api/foods/relate HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "GET /api/foods/FOOD_c18d8ae675154699b7fd26d98a6c8557 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "POST /api/foods/merge HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "GET /api/foods/FOOD_6dbe63358d374a828ba62a713558e0fc HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "POST /api/foods/import HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "POST /api/foods/resolve HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "POST /api/foods/review HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "GET /api/foods HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "GET /api/tracking/accounts HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "POST /api/tracking/register HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "POST /api/tracking/activate HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "GET /api/tracking/targets?food_id=FOOD_c18d8ae675154699b7fd26d98a6c8557 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "GET /api/tracking/due HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "GET /api/planner/preview?target_id=TARGET_6f626a36100f4b238b45300371a1686e HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "POST /api/planner/preview HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "POST /api/planner/commit HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "GET /api/planner/history?target_id=TARGET_6f626a36100f4b238b45300371a1686e HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "GET /api/planner/plans/PLAN_ac5d316e99c680ae6d0ab610d907c23bb76d58e0b36414acf9058777bda0fb22 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "POST /api/execution/schedule HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "POST /api/execution/enqueue HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "POST /api/execution/run HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:08] "GET /api/execution/jobs/JOB_60c42d71dff0403bbdcc63420be14982 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:09] "POST /api/execution/tick HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:09] "GET /api/execution/status HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:09] "POST /api/execution/recover-rss HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:09] "GET /api/tracking/targets?food_id=FOOD_c18d8ae675154699b7fd26d98a6c8557 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:09] "POST /api/tracking/interval HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:09] "POST /api/tracking/pause HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:09] "POST /api/tracking/resume HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:09] "POST /api/tracking/stop HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:09] "GET /api/tracking/events?target_id=TARGET_6f626a36100f4b238b45300371a1686e HTTP/1.1" 200 -
+ok
+test_per_source_status_reports_collection_failure_and_budget (test_admin_oracle.AdminOracleStandInTests.test_per_source_status_reports_collection_failure_and_budget) ... ERROR:root:Collection failed
+Traceback (most recent call last):
+  File "D:\mz-wt-handoff\food_trends\oracle_rss.py", line 406, in collect
+    raw, status = self.fetcher(self.timeout)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\mz-wt-handoff\tests\test_admin_oracle.py", line 91, in fetch
+    raise self.xml
+urllib.error.URLError: <urlopen error fixture outage>
+127.0.0.1 - - [01/Dec/2026 15:56:10] "POST /api/collect HTTP/1.1" 502 -
+127.0.0.1 - - [01/Dec/2026 15:56:10] "POST /api/collect HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:10] "GET /api/food-candidates HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:10] "POST /api/foods/review HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:10] "POST /api/tracking/register HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:10] "POST /api/tracking/activate HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:10] "POST /api/tracking/register HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:10] "POST /api/tracking/activate HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:10] "POST /api/execution/tick HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:10] "GET /api/execution/status HTTP/1.1" 200 -
+ok
+test_state_changes_stay_guarded_and_errors_are_reported (test_admin_oracle.AdminOracleStandInTests.test_state_changes_stay_guarded_and_errors_are_reported) ... 127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/foods/submit HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/foods/submit HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/foods/submit HTTP/1.1" 403 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/foods/submit HTTP/1.1" 403 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/collect HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/execution/schedule HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "GET /api/foods HTTP/1.1" 403 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/foods/submit HTTP/1.1" 415 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/foods/submit HTTP/1.1" 413 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/foods/submit HTTP/1.1" 400 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/foods/submit HTTP/1.1" 400 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/foods/review HTTP/1.1" 404 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "GET /api/foods/FOOD_missing HTTP/1.1" 404 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/collect HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "GET /api/food-candidates HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/foods/review HTTP/1.1" 409 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/foods/review HTTP/1.1" 409 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/tracking/register HTTP/1.1" 404 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/tracking/launch HTTP/1.1" 400 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/planner/commit HTTP/1.1" 400 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/execution/run HTTP/1.1" 400 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/execution/drop HTTP/1.1" 400 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/execution/recover-rss HTTP/1.1" 400 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "GET /api/planner/plans/PLAN_missing HTTP/1.1" 404 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "GET /api/execution/jobs/JOB_missing HTTP/1.1" 404 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "GET /api/nowhere HTTP/1.1" 404 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/nowhere HTTP/1.1" 404 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "GET /api/youtube HTTP/1.1" 503 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "GET /api/naver HTTP/1.1" 503 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "GET /api/instagram HTTP/1.1" 503 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "GET /api/instagram/media?hashtag_id=1 HTTP/1.1" 503 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/youtube/collect HTTP/1.1" 503 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/naver/collect HTTP/1.1" 503 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/instagram/check HTTP/1.1" 503 -
+127.0.0.1 - - [01/Dec/2026 15:56:11] "POST /api/collect HTTP/1.1" 409 -
+ok
+test_the_cli_refuses_production_and_mixed_sqlite_commands (test_admin_oracle.AdminOracleStandInTests.test_the_cli_refuses_production_and_mixed_sqlite_commands) ... ok
+test_a_refusal_reaches_the_client_even_over_a_large_body (test_admin_oracle.AdminOracleTests.test_a_refusal_reaches_the_client_even_over_a_large_body)
+The server reads a POST body before answering: an answer sent over unread request bytes made Windows reset the ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_every_ui_route_reads_and_writes_the_target_alone (test_admin_oracle.AdminOracleTests.test_every_ui_route_reads_and_writes_the_target_alone) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_per_source_status_reports_collection_failure_and_budget (test_admin_oracle.AdminOracleTests.test_per_source_status_reports_collection_failure_and_budget) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_state_changes_stay_guarded_and_errors_are_reported (test_admin_oracle.AdminOracleTests.test_state_changes_stay_guarded_and_errors_are_reported) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_the_cli_refuses_production_and_mixed_sqlite_commands (test_admin_oracle.AdminOracleTests.test_the_cli_refuses_production_and_mixed_sqlite_commands) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_ranking_cursor_keeps_its_end_date_across_midnight (test_app_api.AnalyticsEndpoints.test_ranking_cursor_keeps_its_end_date_across_midnight) ... ok
+test_rankings_metrics_and_live_origin (test_app_api.AnalyticsEndpoints.test_rankings_metrics_and_live_origin) ... ok
+test_timeline_meta_and_notices (test_app_api.AnalyticsEndpoints.test_timeline_meta_and_notices) ... ok
+test_list_search_and_detail (test_app_api.FoodsEndpoint.test_list_search_and_detail) ... ok
+test_parameter_errors_are_explicit (test_app_api.FoodsEndpoint.test_parameter_errors_are_explicit) ... ok
+test_sorting_and_cursor_pagination (test_app_api.FoodsEndpoint.test_sorting_and_cursor_pagination) ... ok
+test_database_server_binds_loopback_only_and_cli_refuses_unready_databases (test_app_api.HttpBoundary.test_database_server_binds_loopback_only_and_cli_refuses_unready_databases) ... ok
+test_methods_hosts_and_admin_token (test_app_api.HttpBoundary.test_methods_hosts_and_admin_token) ... ok
+test_real_http_round_trip_and_cors (test_app_api.HttpBoundary.test_real_http_round_trip_and_cors) ... ok
+test_database_responses_are_not_mock (test_app_contract.DatabaseServerContract.test_database_responses_are_not_mock) ... ok
+test_real_responses_follow_the_document (test_app_contract.DatabaseServerContract.test_real_responses_follow_the_document) ... ok
+test_requests_change_nothing_in_the_database (test_app_contract.DatabaseServerContract.test_requests_change_nothing_in_the_database) ... ok
+test_requests_make_no_outbound_connections (test_app_contract.DatabaseServerContract.test_requests_make_no_outbound_connections) ... ok
+test_examples_are_the_mock_server_output (test_app_contract.MockServerContract.test_examples_are_the_mock_server_output) ... ok
+test_mock_data_is_always_marked_as_mock (test_app_contract.MockServerContract.test_mock_data_is_always_marked_as_mock) ... ok
+test_mock_server_over_http_allows_any_origin (test_app_contract.MockServerContract.test_mock_server_over_http_allows_any_origin) ... ok
+test_contract_has_no_composite_score (test_app_contract.OpenApiDocument.test_contract_has_no_composite_score) ... ok
+test_document_is_structurally_valid (test_app_contract.OpenApiDocument.test_document_is_structurally_valid) ... ok
+test_error_codes_and_reasons_are_documented (test_app_contract.OpenApiDocument.test_error_codes_and_reasons_are_documented) ... ok
+test_published_files_are_current_and_equivalent (test_app_contract.OpenApiDocument.test_published_files_are_current_and_equivalent) ... ok
+test_yaml_emitter_keeps_tricky_values (test_app_contract.OpenApiDocument.test_yaml_emitter_keeps_tricky_values) ... ok
+test_every_operation_and_status_matches_sqlite_and_the_document (test_app_oracle.LiveFixtureLoadedAfterExpiry.test_every_operation_and_status_matches_sqlite_and_the_document) ... ok
+test_expired_evidence_arrives_as_contentless_tombstones (test_app_oracle.LiveFixtureLoadedAfterExpiry.test_expired_evidence_arrives_as_contentless_tombstones) ... ok
+test_http_server_matches_and_makes_no_outbound_connection (test_app_oracle.LiveFixtureLoadedAfterExpiry.test_http_server_matches_and_makes_no_outbound_connection) ... ok
+test_load_excludes_nothing (test_app_oracle.LiveFixtureLoadedAfterExpiry.test_load_excludes_nothing) ... ok
+test_parameter_matrix_matches_sqlite (test_app_oracle.LiveFixtureLoadedAfterExpiry.test_parameter_matrix_matches_sqlite) ... ok
+test_reads_change_nothing_on_the_target (test_app_oracle.LiveFixtureLoadedAfterExpiry.test_reads_change_nothing_on_the_target) ... ok
+test_reads_continue_under_every_ownership_mode (test_app_oracle.LiveFixtureLoadedAfterExpiry.test_reads_continue_under_every_ownership_mode) ... ok
+test_runtime_retention_has_nothing_left_to_expire (test_app_oracle.LiveFixtureLoadedAfterExpiry.test_runtime_retention_has_nothing_left_to_expire) ... ok
+test_target_answers_cover_merges_variants_gaps_expiry_and_pending_changes (test_app_oracle.LiveFixtureLoadedAfterExpiry.test_target_answers_cover_merges_variants_gaps_expiry_and_pending_changes) ... ok
+test_unready_target_schema_is_unavailable (test_app_oracle.LiveFixtureLoadedAfterExpiry.test_unready_target_schema_is_unavailable) ... ok
+test_every_operation_and_status_matches_sqlite_and_the_document (test_app_oracle.LiveFixtureOnTarget.test_every_operation_and_status_matches_sqlite_and_the_document) ... ok
+test_http_server_matches_and_makes_no_outbound_connection (test_app_oracle.LiveFixtureOnTarget.test_http_server_matches_and_makes_no_outbound_connection) ... ok
+test_load_excludes_nothing (test_app_oracle.LiveFixtureOnTarget.test_load_excludes_nothing) ... ok
+test_parameter_matrix_matches_sqlite (test_app_oracle.LiveFixtureOnTarget.test_parameter_matrix_matches_sqlite) ... ok
+test_reads_change_nothing_on_the_target (test_app_oracle.LiveFixtureOnTarget.test_reads_change_nothing_on_the_target) ... ok
+test_reads_continue_under_every_ownership_mode (test_app_oracle.LiveFixtureOnTarget.test_reads_continue_under_every_ownership_mode) ... ok
+test_runtime_retention_has_nothing_left_to_expire (test_app_oracle.LiveFixtureOnTarget.test_runtime_retention_has_nothing_left_to_expire) ... ok
+test_target_answers_cover_merges_variants_gaps_expiry_and_pending_changes (test_app_oracle.LiveFixtureOnTarget.test_target_answers_cover_merges_variants_gaps_expiry_and_pending_changes) ... ok
+test_unready_target_schema_is_unavailable (test_app_oracle.LiveFixtureOnTarget.test_unready_target_schema_is_unavailable) ... ok
+test_every_food_ranking_and_page_matches_sqlite (test_app_oracle.MockDatasetOnTarget.test_every_food_ranking_and_page_matches_sqlite) ... ok
+test_load_excludes_nothing (test_app_oracle.MockDatasetOnTarget.test_load_excludes_nothing) ... ok
+test_runtime_retention_has_nothing_left_to_expire (test_app_oracle.MockDatasetOnTarget.test_runtime_retention_has_nothing_left_to_expire) ... ok
+test_target_reproduces_the_committed_examples (test_app_oracle.MockDatasetOnTarget.test_target_reproduces_the_committed_examples) ... ok
+test_every_operation_and_status_matches_sqlite_and_the_document (test_app_oracle.OracleLiveFixtureLoadedAfterExpiry.test_every_operation_and_status_matches_sqlite_and_the_document) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_expired_evidence_arrives_as_contentless_tombstones (test_app_oracle.OracleLiveFixtureLoadedAfterExpiry.test_expired_evidence_arrives_as_contentless_tombstones) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_http_server_matches_and_makes_no_outbound_connection (test_app_oracle.OracleLiveFixtureLoadedAfterExpiry.test_http_server_matches_and_makes_no_outbound_connection) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_load_excludes_nothing (test_app_oracle.OracleLiveFixtureLoadedAfterExpiry.test_load_excludes_nothing) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_parameter_matrix_matches_sqlite (test_app_oracle.OracleLiveFixtureLoadedAfterExpiry.test_parameter_matrix_matches_sqlite) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_reads_change_nothing_on_the_target (test_app_oracle.OracleLiveFixtureLoadedAfterExpiry.test_reads_change_nothing_on_the_target) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_reads_continue_under_every_ownership_mode (test_app_oracle.OracleLiveFixtureLoadedAfterExpiry.test_reads_continue_under_every_ownership_mode) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_runtime_retention_has_nothing_left_to_expire (test_app_oracle.OracleLiveFixtureLoadedAfterExpiry.test_runtime_retention_has_nothing_left_to_expire) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_target_answers_cover_merges_variants_gaps_expiry_and_pending_changes (test_app_oracle.OracleLiveFixtureLoadedAfterExpiry.test_target_answers_cover_merges_variants_gaps_expiry_and_pending_changes) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_unready_target_schema_is_unavailable (test_app_oracle.OracleLiveFixtureLoadedAfterExpiry.test_unready_target_schema_is_unavailable) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_answers_do_not_depend_on_the_session_time_zone (test_app_oracle.OracleLiveFixtureOnTarget.test_answers_do_not_depend_on_the_session_time_zone) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_cli_store_opens_the_test_schema_read_only (test_app_oracle.OracleLiveFixtureOnTarget.test_cli_store_opens_the_test_schema_read_only) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_every_operation_and_status_matches_sqlite_and_the_document (test_app_oracle.OracleLiveFixtureOnTarget.test_every_operation_and_status_matches_sqlite_and_the_document) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_http_server_matches_and_makes_no_outbound_connection (test_app_oracle.OracleLiveFixtureOnTarget.test_http_server_matches_and_makes_no_outbound_connection) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_load_excludes_nothing (test_app_oracle.OracleLiveFixtureOnTarget.test_load_excludes_nothing) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_parameter_matrix_matches_sqlite (test_app_oracle.OracleLiveFixtureOnTarget.test_parameter_matrix_matches_sqlite) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_read_transaction_refuses_writes (test_app_oracle.OracleLiveFixtureOnTarget.test_read_transaction_refuses_writes) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_reads_change_nothing_on_the_target (test_app_oracle.OracleLiveFixtureOnTarget.test_reads_change_nothing_on_the_target) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_reads_continue_under_every_ownership_mode (test_app_oracle.OracleLiveFixtureOnTarget.test_reads_continue_under_every_ownership_mode) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_runtime_retention_has_nothing_left_to_expire (test_app_oracle.OracleLiveFixtureOnTarget.test_runtime_retention_has_nothing_left_to_expire) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_target_answers_cover_merges_variants_gaps_expiry_and_pending_changes (test_app_oracle.OracleLiveFixtureOnTarget.test_target_answers_cover_merges_variants_gaps_expiry_and_pending_changes) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_unready_target_schema_is_unavailable (test_app_oracle.OracleLiveFixtureOnTarget.test_unready_target_schema_is_unavailable) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_every_food_ranking_and_page_matches_sqlite (test_app_oracle.OracleMockDatasetOnTarget.test_every_food_ranking_and_page_matches_sqlite) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_load_excludes_nothing (test_app_oracle.OracleMockDatasetOnTarget.test_load_excludes_nothing) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_runtime_retention_has_nothing_left_to_expire (test_app_oracle.OracleMockDatasetOnTarget.test_runtime_retention_has_nothing_left_to_expire) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_target_reproduces_the_committed_examples (test_app_oracle.OracleMockDatasetOnTarget.test_target_reproduces_the_committed_examples) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_cli_selects_storage_explicitly_and_refuses_production (test_app_oracle.StoreSelection.test_cli_selects_storage_explicitly_and_refuses_production) ... ok
+test_unreachable_target_is_unavailable_not_an_internal_error (test_app_oracle.StoreSelection.test_unreachable_target_is_unavailable_not_an_internal_error) ... ok
+test_agent_labels_cannot_be_used_as_ground_truth (test_audit_improvements.AuditStorageTests.test_agent_labels_cannot_be_used_as_ground_truth) ... ok
+test_export_api_and_audit_integrity (test_audit_improvements.AuditStorageTests.test_export_api_and_audit_integrity) ... 127.0.0.1 - - [01/Dec/2026 15:57:39] "GET /api/export HTTP/1.1" 200 -
+ok
+test_legacy_migration_preserves_raw_and_old_classification (test_audit_improvements.AuditStorageTests.test_legacy_migration_preserves_raw_and_old_classification) ... ok
+test_recent_stats_dedup_failure_and_export (test_audit_improvements.AuditStorageTests.test_recent_stats_dedup_failure_and_export) ... ERROR:root:Collection failed
+Traceback (most recent call last):
+  File "D:\mz-wt-handoff\food_trends\service.py", line 23, in collect
+    raw, status = self.fetcher(self.timeout)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\mz-wt-handoff\tests\test_audit_improvements.py", line 110, in fail
+    raise TimeoutError('offline')
+TimeoutError: offline
+ok
+test_second_server_cannot_bind_same_port (test_audit_improvements.AuditStorageTests.test_second_server_cannot_bind_same_port) ... ok
+test_regressions_and_novel_names (test_audit_improvements.TargetEvidenceTests.test_regressions_and_novel_names) ... ok
+test_a_write_keeps_the_caption_it_just_captured_at_its_own_time (test_caption_retention_clock.CaptionRetentionClockTests.test_a_write_keeps_the_caption_it_just_captured_at_its_own_time) ... ok
+test_cutoff_and_purge_stamp_use_the_same_given_clock (test_caption_retention_clock.CaptionRetentionClockTests.test_cutoff_and_purge_stamp_use_the_same_given_clock) ... ok
+test_default_is_still_the_real_clock (test_caption_retention_clock.CaptionRetentionClockTests.test_default_is_still_the_real_clock) ... ok
+test_missing_capture_time_falls_back_to_first_seen (test_caption_retention_clock.CaptionRetentionClockTests.test_missing_capture_time_falls_back_to_first_seen) ... ok
+test_naive_time_is_rejected (test_caption_retention_clock.CaptionRetentionClockTests.test_naive_time_is_rejected) ... ok
+test_retention_boundary_is_pinned_to_the_second (test_caption_retention_clock.CaptionRetentionClockTests.test_retention_boundary_is_pinned_to_the_second) ... ok
+test_load_reconcile_and_recovery_commands (test_cutover.CutoverCommandTests.test_load_reconcile_and_recovery_commands) ... ok
+test_a_later_load_drops_expired_content_and_closed_captions (test_cutover.CutoverRehearsalTests.test_a_later_load_drops_expired_content_and_closed_captions) ... ok
+test_inspection_and_copy_leave_the_source_untouched (test_cutover.CutoverRehearsalTests.test_inspection_and_copy_leave_the_source_untouched) ... ok
+test_load_reconciles_answers_alike_and_a_rerun_writes_nothing (test_cutover.CutoverRehearsalTests.test_load_reconciles_answers_alike_and_a_rerun_writes_nothing) ... ok
+test_prepare_keeps_originals_and_reports_what_has_no_staging_path (test_cutover.CutoverRehearsalTests.test_prepare_keeps_originals_and_reports_what_has_no_staging_path) ... ok
+test_the_guard_refuses_writes_to_the_operational_file_and_the_network (test_cutover.CutoverRehearsalTests.test_the_guard_refuses_writes_to_the_operational_file_and_the_network) ... ok
+test_a_later_load_drops_expired_content_and_closed_captions (test_cutover.OracleCutoverRehearsalTests.test_a_later_load_drops_expired_content_and_closed_captions) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_inspection_and_copy_leave_the_source_untouched (test_cutover.OracleCutoverRehearsalTests.test_inspection_and_copy_leave_the_source_untouched) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_load_reconciles_answers_alike_and_a_rerun_writes_nothing (test_cutover.OracleCutoverRehearsalTests.test_load_reconciles_answers_alike_and_a_rerun_writes_nothing) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_prepare_keeps_originals_and_reports_what_has_no_staging_path (test_cutover.OracleCutoverRehearsalTests.test_prepare_keeps_originals_and_reports_what_has_no_staging_path) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_the_guard_refuses_writes_to_the_operational_file_and_the_network (test_cutover.OracleCutoverRehearsalTests.test_the_guard_refuses_writes_to_the_operational_file_and_the_network) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_every_source_variable_is_declared (test_env_template.EnvTemplateTest.test_every_source_variable_is_declared) ... ok
+test_template_holds_no_credential_values (test_env_template.EnvTemplateTest.test_template_holds_no_credential_values) ... ok
+test_authentication_blocks_entire_account (test_execution.ExecutionTests.test_authentication_blocks_entire_account) ... ok
+test_claim_crash_resumes_without_http (test_execution.ExecutionTests.test_claim_crash_resumes_without_http) ... ok
+test_database_commit_failure_rolls_back_page_then_recovers (test_execution.ExecutionTests.test_database_commit_failure_rolls_back_page_then_recovers) ... ok
+test_enqueue_same_plan_and_outbox_delivery_do_not_repeat_http (test_execution.ExecutionTests.test_enqueue_same_plan_and_outbox_delivery_do_not_repeat_http) ... ok
+test_final_attempt_crash_after_clean_failures_keeps_uncertainty (test_execution.ExecutionTests.test_final_attempt_crash_after_clean_failures_keeps_uncertainty) ... ok
+test_http_response_crash_is_explicitly_uncertain (test_execution.ExecutionTests.test_http_response_crash_is_explicitly_uncertain) ... ok
+test_interrupted_send_on_final_attempt_is_not_hidden_when_job_fails (test_execution.ExecutionTests.test_interrupted_send_on_final_attempt_is_not_hidden_when_job_fails) ... ok
+test_lease_expiry_rejects_old_owner_renew_and_finish (test_execution.ExecutionTests.test_lease_expiry_rejects_old_owner_renew_and_finish) ... ok
+test_live_execution_default_disabled_and_rss_remains_legacy_owned (test_execution.ExecutionTests.test_live_execution_default_disabled_and_rss_remains_legacy_owned) ... ok
+test_migration_six_reexecution_and_relational_checks (test_execution.ExecutionTests.test_migration_six_reexecution_and_relational_checks) ... ok
+test_page_commit_then_crash_reuses_checkpoint_without_http_or_quota (test_execution.ExecutionTests.test_page_commit_then_crash_reuses_checkpoint_without_http_or_quota) ... ok
+test_pause_before_claim_cancels_without_budget_or_http (test_execution.ExecutionTests.test_pause_before_claim_cancels_without_budget_or_http) ... ok
+test_policy_change_blocks_before_http (test_execution.ExecutionTests.test_policy_change_blocks_before_http) ... ok
+test_read_status_and_preview_do_not_write (test_execution.ExecutionTests.test_read_status_and_preview_do_not_write) ... ok
+test_retry_after_is_not_clamped (test_execution.ExecutionTests.test_retry_after_is_not_clamped) ... ok
+test_retry_exhaustion_and_unknown_network_are_not_success (test_execution.ExecutionTests.test_retry_exhaustion_and_unknown_network_are_not_success) ... ok
+test_schedule_creates_atomic_job_outbox_and_advances_due (test_execution.ExecutionTests.test_schedule_creates_atomic_job_outbox_and_advances_due) ... ok
+test_send_intent_crash_retains_unknown_debit_and_retries_new_reservation (test_execution.ExecutionTests.test_send_intent_crash_retains_unknown_debit_and_retries_new_reservation) ... ok
+test_shared_query_stop_one_target_keeps_other_result_mapping (test_execution.ExecutionTests.test_shared_query_stop_one_target_keeps_other_result_mapping) ... ok
+test_worker_claim_is_atomic_across_connections (test_execution.ExecutionTests.test_worker_claim_is_atomic_across_connections) ... ok
+test_cli_mode_selection_refuses_unsafe_live_configuration (test_execution_handoff.HandoffTests.test_cli_mode_selection_refuses_unsafe_live_configuration) ... ok
+test_failed_usage_check_is_not_cached (test_execution_handoff.HandoffTests.test_failed_usage_check_is_not_cached) ... ok
+test_failure_before_any_page_reports_no_committed_data (test_execution_handoff.HandoffTests.test_failure_before_any_page_reports_no_committed_data) ... ok
+test_limited_and_complete_coverage_are_distinct_from_status (test_execution_handoff.HandoffTests.test_limited_and_complete_coverage_are_distinct_from_status) ... ok
+test_live_readiness_is_fail_closed_and_read_only (test_execution_handoff.HandoffTests.test_live_readiness_is_fail_closed_and_read_only) ... ok
+test_lookup_retry_reuses_fresh_check_and_rechecks_after_expiry (test_execution_handoff.HandoffTests.test_lookup_retry_reuses_fresh_check_and_rechecks_after_expiry) ... ok
+test_partial_pages_then_repeated_worker_crash_keeps_committed_data_and_lineage (test_execution_handoff.HandoffTests.test_partial_pages_then_repeated_worker_crash_keeps_committed_data_and_lineage) ... ok
+test_resume_after_lookup_does_not_repeat_usage_check (test_execution_handoff.HandoffTests.test_resume_after_lookup_does_not_repeat_usage_check) ... ok
+test_server_refuses_non_loopback_bind_and_weak_tokens (test_execution_handoff.HandoffTests.test_server_refuses_non_loopback_bind_and_weak_tokens) ... ok
+test_state_changing_requests_need_the_process_admin_token (test_execution_handoff.HandoffTests.test_state_changing_requests_need_the_process_admin_token) ... 127.0.0.1 - - [01/Dec/2026 15:58:05] "POST /api/foods/submit HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:58:05] "POST /api/foods/submit HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:58:05] "POST /api/tracking/register HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:58:05] "POST /api/tracking/register HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:58:05] "POST /api/planner/commit HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:58:05] "POST /api/planner/commit HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:58:05] "POST /api/execution/schedule HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:58:05] "POST /api/execution/schedule HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:58:05] "POST /api/execution/run HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:58:05] "POST /api/execution/run HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:58:05] "POST /api/collect HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:58:05] "POST /api/collect HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:58:05] "POST /api/instagram/check HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:58:05] "POST /api/instagram/check HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:58:05] "POST /api/naver/query HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:58:05] "POST /api/naver/query HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:58:05] "POST /api/youtube/collect HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:58:05] "POST /api/youtube/collect HTTP/1.1" 401 -
+127.0.0.1 - - [01/Dec/2026 15:58:05] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:58:05] "GET /api/status HTTP/1.1" 403 -
+127.0.0.1 - - [01/Dec/2026 15:58:05] "POST /api/execution/schedule HTTP/1.1" 200 -
+ok
+test_usage_check_decision_rules (test_execution_handoff.HandoffTests.test_usage_check_decision_rules) ... ok
+test_default_live_runtime_is_closed (test_execution_sources.SourceTests.test_default_live_runtime_is_closed) ... ok
+test_duplicate_video_pages_have_one_item_and_one_job_receipt (test_execution_sources.SourceTests.test_duplicate_video_pages_have_one_item_and_one_job_receipt) ... ok
+test_execution_http_reads_use_only_reader_and_do_not_reserve (test_execution_sources.SourceTests.test_execution_http_reads_use_only_reader_and_do_not_reserve) ... 127.0.0.1 - - [01/Dec/2026 15:58:06] "GET /api/execution/status HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:58:06] "GET /api/execution/jobs/JOB_30028bd8702e4b3ebb075c2a014ef022 HTTP/1.1" 200 -
+ok
+test_existing_clients_honor_retry_after_without_internal_b3_retry (test_execution_sources.SourceTests.test_existing_clients_honor_retry_after_without_internal_b3_retry) ... ok
+test_expired_checkpoint_does_not_restore_api_data (test_execution_sources.SourceTests.test_expired_checkpoint_does_not_restore_api_data) ... ok
+test_explicit_expiry_maintenance_removes_ids_and_keeps_nonreplayable_tombstone (test_execution_sources.SourceTests.test_explicit_expiry_maintenance_removes_ids_and_keeps_nonreplayable_tombstone) ... ok
+test_http_cannot_grant_live_or_policy_permissions (test_execution_sources.SourceTests.test_http_cannot_grant_live_or_policy_permissions) ... 127.0.0.1 - - [01/Dec/2026 15:58:08] "POST /api/execution/enqueue HTTP/1.1" 400 -
+ok
+test_instagram_duplicate_items_have_one_analysis_observation_per_job (test_execution_sources.SourceTests.test_instagram_duplicate_items_have_one_analysis_observation_per_job) ... ok
+test_instagram_page_cap_and_no_related_tag_tracking (test_execution_sources.SourceTests.test_instagram_page_cap_and_no_related_tag_tracking) ... ok
+test_invalid_provider_schema_is_failed_without_source_rows (test_execution_sources.SourceTests.test_invalid_provider_schema_is_failed_without_source_rows) ... ok
+test_late_source_response_cannot_commit_after_lease_takeover (test_execution_sources.SourceTests.test_late_source_response_cannot_commit_after_lease_takeover) ... ok
+test_limited_page_preserves_results_and_checkpoints (test_execution_sources.SourceTests.test_limited_page_preserves_results_and_checkpoints) ... ok
+test_mode_specific_tick_does_not_claim_other_mode_job (test_execution_sources.SourceTests.test_mode_specific_tick_does_not_claim_other_mode_job) ... ok
+test_naver_ratio_body_and_series_never_persist (test_execution_sources.SourceTests.test_naver_ratio_body_and_series_never_persist) ... ok
+test_normal_zero_results_succeeds_and_creates_no_video (test_execution_sources.SourceTests.test_normal_zero_results_succeeds_and_creates_no_video) ... ok
+test_ownership_is_read_only_and_default_legacy (test_execution_sources.SourceTests.test_ownership_is_read_only_and_default_legacy) ... ok
+test_partial_page_failure_recovers_from_committed_cursor_without_repeating_page (test_execution_sources.SourceTests.test_partial_page_failure_recovers_from_committed_cursor_without_repeating_page) ... ok
+test_partial_result_has_contract_when_retries_exhausted (test_execution_sources.SourceTests.test_partial_result_has_contract_when_retries_exhausted) ... ok
+test_quota_shortage_sends_no_http_and_waits_for_reset (test_execution_sources.SourceTests.test_quota_shortage_sends_no_http_and_waits_for_reset) ... ok
+test_response_crash_then_retry_has_one_durable_source_item (test_execution_sources.SourceTests.test_response_crash_then_retry_has_one_durable_source_item) ... ok
+test_rss_identity_bridge_failure_is_recoverable_without_fetch_or_original_changes (test_execution_sources.SourceTests.test_rss_identity_bridge_failure_is_recoverable_without_fetch_or_original_changes) ... WARNING:root:RSS entity resolution pending retry; source collection is preserved
+ok
+test_shared_actual_query_searches_once_and_filters_stopped_target (test_execution_sources.SourceTests.test_shared_actual_query_searches_once_and_filters_stopped_target) ... ok
+test_stopped_then_resumed_target_uses_new_generation_and_preserves_old_job (test_execution_sources.SourceTests.test_stopped_then_resumed_target_uses_new_generation_and_preserves_old_job) ... ok
+test_three_existing_clients_execute_and_persist_only_allowed_results (test_execution_sources.SourceTests.test_three_existing_clients_execute_and_persist_only_allowed_results) ... ok
+test_transport_error_text_and_credentials_are_not_in_execution_state (test_execution_sources.SourceTests.test_transport_error_text_and_credentials_are_not_in_execution_state) ... ok
+test_youtube_public_snapshot_ttl_and_unverified_query_evidence (test_execution_sources.SourceTests.test_youtube_public_snapshot_ttl_and_unverified_query_evidence) ... ok
+test_daily_values_repeat_and_week_and_period_recompute_the_set (test_food_analytics.CountingRules.test_daily_values_repeat_and_week_and_period_recompute_the_set) ... ok
+test_kst_day_boundaries (test_food_analytics.CountingRules.test_kst_day_boundaries) ... ok
+test_multi_alias_post_once_and_search_only_hits_excluded (test_food_analytics.CountingRules.test_multi_alias_post_once_and_search_only_hits_excluded) ... ok
+test_unapproved_names_and_variants_are_not_counted_for_the_food (test_food_analytics.CountingRules.test_unapproved_names_and_variants_are_not_counted_for_the_food) ... ok
+test_pending_entity_change_is_flagged_until_reprocessed (test_food_analytics.IdentityAndSafety.test_pending_entity_change_is_flagged_until_reprocessed) ... ok
+test_reads_do_not_change_the_database (test_food_analytics.IdentityAndSafety.test_reads_do_not_change_the_database) ... ok
+test_search_detail_and_merge_redirect (test_food_analytics.IdentityAndSafety.test_search_detail_and_merge_redirect) ... ok
+test_target_schema_store_matches_sqlite_store (test_food_analytics.IdentityAndSafety.test_target_schema_store_matches_sqlite_store) ... ok
+test_expired_evidence_day_is_not_recounted (test_food_analytics.ObservationStates.test_expired_evidence_day_is_not_recounted) ... ok
+test_legacy_unknown_is_reported_separately (test_food_analytics.ObservationStates.test_legacy_unknown_is_reported_separately) ... ok
+test_origin_filter_keeps_mock_rows_out_of_live_values (test_food_analytics.ObservationStates.test_origin_filter_keeps_mock_rows_out_of_live_values) ... ok
+test_partial_and_limited_coverage_are_labelled (test_food_analytics.ObservationStates.test_partial_and_limited_coverage_are_labelled) ... ok
+test_period_including_today_is_insufficient_but_timeline_shows_today (test_food_analytics.ObservationStates.test_period_including_today_is_insufficient_but_timeline_shows_today) ... ok
+test_unobserved_is_null_and_observed_zero_is_zero (test_food_analytics.ObservationStates.test_unobserved_is_null_and_observed_zero_is_zero) ... ok
+test_blocked_sources_have_no_values (test_food_analytics.PolicyAndComparisons.test_blocked_sources_have_no_values) ... ok
+test_growth_needs_two_complete_periods (test_food_analytics.PolicyAndComparisons.test_growth_needs_two_complete_periods) ... ok
+test_rankings_are_single_source_with_competition_ranks (test_food_analytics.PolicyAndComparisons.test_rankings_are_single_source_with_competition_ranks) ... ok
+test_alias_correction_invalidates_automatic_links_and_can_be_reverted (test_food_entities.FoodEntityTests.test_alias_correction_invalidates_automatic_links_and_can_be_reverted) ... ok
+test_all_thirty_original_tables_unchanged_by_registration_and_review (test_food_entities.FoodEntityTests.test_all_thirty_original_tables_unchanged_by_registration_and_review) ... ok
+test_approval_and_rejection_events_are_append_only (test_food_entities.FoodEntityTests.test_approval_and_rejection_events_are_append_only) ... ok
+test_approval_requires_human_reason_and_optimistic_revision (test_food_entities.FoodEntityTests.test_approval_requires_human_reason_and_optimistic_revision) ... ok
+test_audit_append_order_is_stable_when_timestamps_tie (test_food_entities.FoodEntityTests.test_audit_append_order_is_stable_when_timestamps_tie) ... ok
+test_brand_store_gate_and_separate_brand_product (test_food_entities.FoodEntityTests.test_brand_store_gate_and_separate_brand_product) ... ok
+test_concurrent_same_name_registration_and_same_request_replay (test_food_entities.FoodEntityTests.test_concurrent_same_name_registration_and_same_request_replay) ... ok
+test_existing_brand_classification_is_preserved_and_legacy_targets_are_filtered (test_food_entities.FoodEntityTests.test_existing_brand_classification_is_preserved_and_legacy_targets_are_filtered) ... ok
+test_explicit_rss_import_reuses_common_resolution_and_preserves_origin_history (test_food_entities.FoodEntityTests.test_explicit_rss_import_reuses_common_resolution_and_preserves_origin_history) ... ok
+test_forbidden_extraction_remains_disabled_and_provider_policy_unchanged (test_food_entities.FoodEntityTests.test_forbidden_extraction_remains_disabled_and_provider_policy_unchanged) ... ok
+test_get_routes_and_ui_do_not_open_write_connections_or_create_candidates (test_food_entities.FoodEntityTests.test_get_routes_and_ui_do_not_open_write_connections_or_create_candidates) ... 127.0.0.1 - - [01/Dec/2026 15:58:37] "GET /api/foods HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:58:37] "GET /api/food-candidates HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:58:37] "GET /api/foods/FOOD_9f1e8144166a4d9bbb14c68694bcd7e5 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:58:37] "GET /api/food-candidates/CAND_19db35bad97243fb9f5cbb5cfc6001bf HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:58:37] "GET /api/food-events?subject_id=CAND_19db35bad97243fb9f5cbb5cfc6001bf HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:58:37] "GET /api/foods/resolve?name=%EC%97%86%EB%8A%94+%EC%9D%8C%EC%8B%9D HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:58:37] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:58:37] "GET /foods.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:58:37] "GET /style.css HTTP/1.1" 200 -
+ok
+test_homonyms_need_explicit_scopes_canonical_names_can_duplicate (test_food_entities.FoodEntityTests.test_homonyms_need_explicit_scopes_canonical_names_can_duplicate) ... ok
+test_http_origin_content_type_unknown_fields_and_approval_validation (test_food_entities.FoodEntityTests.test_http_origin_content_type_unknown_fields_and_approval_validation) ... 127.0.0.1 - - [01/Dec/2026 15:58:38] "POST /api/foods/submit HTTP/1.1" 403 -
+127.0.0.1 - - [01/Dec/2026 15:58:38] "POST /api/foods/submit HTTP/1.1" 403 -
+127.0.0.1 - - [01/Dec/2026 15:58:38] "POST /api/foods/submit HTTP/1.1" 415 -
+127.0.0.1 - - [01/Dec/2026 15:58:38] "POST /api/foods/submit HTTP/1.1" 400 -
+127.0.0.1 - - [01/Dec/2026 15:58:38] "POST /api/foods/submit HTTP/1.1" 400 -
+127.0.0.1 - - [01/Dec/2026 15:58:38] "POST /api/foods/submit HTTP/1.1" 400 -
+ok
+test_http_registration_review_and_exact_lookup_end_to_end (test_food_entities.FoodEntityTests.test_http_registration_review_and_exact_lookup_end_to_end) ... 127.0.0.1 - - [01/Dec/2026 15:58:38] "POST /api/foods/submit HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:58:38] "POST /api/foods/review HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:58:38] "GET /api/foods/resolve?name=%EB%91%90%EC%AB%80%EC%BF%A0 HTTP/1.1" 200 -
+ok
+test_human_link_does_not_implicitly_approve_proposed_aliases (test_food_entities.FoodEntityTests.test_human_link_does_not_implicitly_approve_proposed_aliases) ... ok
+test_human_merge_preserves_ids_and_audit_and_blocks_related_foods (test_food_entities.FoodEntityTests.test_human_merge_preserves_ids_and_audit_and_blocks_related_foods) ... ok
+test_nfc_whitespace_normalization_does_not_remove_spaces_or_case (test_food_entities.FoodEntityTests.test_nfc_whitespace_normalization_does_not_remove_spaces_or_case) ... ok
+test_proposed_alias_fuzzy_spacing_and_variant_are_not_automatic (test_food_entities.FoodEntityTests.test_proposed_alias_fuzzy_spacing_and_variant_are_not_automatic) ... ok
+test_rename_preserves_id_and_old_alias_and_audit (test_food_entities.FoodEntityTests.test_rename_preserves_id_and_old_alias_and_audit) ... ok
+test_repeated_name_and_request_idempotency_and_conflicting_replay (test_food_entities.FoodEntityTests.test_repeated_name_and_request_idempotency_and_conflicting_replay) ... ok
+test_review_alias_collision_rolls_back_food_alias_events_and_command (test_food_entities.FoodEntityTests.test_review_alias_collision_rolls_back_food_alias_events_and_command) ... ok
+test_revoke_restore_and_stale_revert_cannot_overwrite_later_approvals (test_food_entities.FoodEntityTests.test_revoke_restore_and_stale_revert_cannot_overwrite_later_approvals) ... ok
+test_unknown_detected_type_requires_human_type_confirmation (test_food_entities.FoodEntityTests.test_unknown_detected_type_requires_human_type_confirmation) ... ok
+test_unknown_legacy_origin_is_never_promoted (test_food_entities.FoodEntityTests.test_unknown_legacy_origin_is_never_promoted) ... ok
+test_v2_migration_preserves_original_columns_and_is_idempotent (test_food_entities.FoodEntityTests.test_v2_migration_preserves_original_columns_and_is_idempotent) ... ok
+test_variant_is_distinct_and_cycles_self_edges_and_duplicates_are_guarded (test_food_entities.FoodEntityTests.test_variant_is_distinct_and_cycles_self_edges_and_duplicates_are_guarded) ... ok
+test_zero_rss_food_manual_registration_and_required_descriptor (test_food_entities.FoodEntityTests.test_zero_rss_food_manual_registration_and_required_descriptor) ... ok
+test_alias_approval_and_revocation_reprocess_mentions (test_food_observations.FoodObservationTests.test_alias_approval_and_revocation_reprocess_mentions) ... ok
+test_expired_caption_evidence_is_not_regenerated (test_food_observations.FoodObservationTests.test_expired_caption_evidence_is_not_regenerated) ... ok
+test_failed_day_is_not_observed_and_empty_success_is_zero (test_food_observations.FoodObservationTests.test_failed_day_is_not_observed_and_empty_success_is_zero) ... ok
+test_instagram_search_hit_needs_the_caption_tag_for_a_mention (test_food_observations.FoodObservationTests.test_instagram_search_hit_needs_the_caption_tag_for_a_mention) ... ok
+test_linking_is_idempotent (test_food_observations.FoodObservationTests.test_linking_is_idempotent) ... ok
+test_merge_and_split_move_mentions_and_list_affected_foods (test_food_observations.FoodObservationTests.test_merge_and_split_move_mentions_and_list_affected_foods) ... ok
+test_multiple_foods_and_variant_food_are_separate (test_food_observations.FoodObservationTests.test_multiple_foods_and_variant_food_are_separate) ... ok
+test_same_video_two_queries_one_item_and_no_youtube_mention_or_metric (test_food_observations.FoodObservationTests.test_same_video_two_queries_one_item_and_no_youtube_mention_or_metric) ... ok
+test_two_aliases_one_food_and_one_item_counted_once (test_food_observations.FoodObservationTests.test_two_aliases_one_food_and_one_item_counted_once) ... ok
+test_units_contexts_failure_and_zero_are_distinct (test_food_observations.FoodObservationTests.test_units_contexts_failure_and_zero_are_distinct) ... ok
+test_core_vs_derived_match (test_foodsafety.FoodSafetyTests.test_core_vs_derived_match) ... ok
+test_errors_never_contain_key (test_foodsafety.FoodSafetyTests.test_errors_never_contain_key) ... ok
+test_ingredient_use_filters_finished_desserts (test_foodsafety.FoodSafetyTests.test_ingredient_use_filters_finished_desserts) ... ok
+test_keys_from_env (test_foodsafety.FoodSafetyTests.test_keys_from_env) ... ok
+test_lookup_dedupes_aliases_paginates_and_caches (test_foodsafety.FoodSafetyTests.test_lookup_dedupes_aliases_paginates_and_caches) ... ok
+test_max_rows_caps_requests (test_foodsafety.FoodSafetyTests.test_max_rows_caps_requests) ... ok
+test_multi_term_ingredient_and_excluded_types (test_foodsafety.FoodSafetyTests.test_multi_term_ingredient_and_excluded_types) ... ok
+test_no_data_and_api_error_codes (test_foodsafety.FoodSafetyTests.test_no_data_and_api_error_codes) ... ok
+test_recent_months_fills_gaps (test_foodsafety.FoodSafetyTests.test_recent_months_fills_gaps) ... ok
+test_report_joins_by_report_no_and_ranks_ingredients (test_foodsafety.FoodSafetyTests.test_report_joins_by_report_no_and_ranks_ingredients) ... ok
+test_search_terms_and_supplier_lookup_cache (test_foodsafety.FoodSafetyTests.test_search_terms_and_supplier_lookup_cache) ... ok
+test_split_keeps_commas_inside_parentheses (test_foodsafety.FoodSafetyTests.test_split_keeps_commas_inside_parentheses) ... ok
+test_summary_text (test_foodsafety.FoodSafetyTests.test_summary_text) ... ok
+test_contract_rejects_credentials_unknown_origins_and_naive_times (test_foundations.ContractTests.test_contract_rejects_credentials_unknown_origins_and_naive_times) ... ok
+test_field_absence_null_empty_and_metric_units_are_distinct (test_foundations.ContractTests.test_field_absence_null_empty_and_metric_units_are_distinct) ... ok
+test_policy_is_copied_and_unapproved_operations_are_disabled (test_foundations.ContractTests.test_policy_is_copied_and_unapproved_operations_are_disabled) ... ok
+test_a1_new_candidate_still_created (test_foundations.FoundationTests.test_a1_new_candidate_still_created) ... ok
+test_a1_repeated_collection_and_reanalysis_preserve_links (test_foundations.FoundationTests.test_a1_repeated_collection_and_reanalysis_preserve_links) ... ok
+test_a1_version_and_classification_changes_keep_id_and_history (test_foundations.FoundationTests.test_a1_version_and_classification_changes_keep_id_and_history) ... ok
+test_all_constructors_and_direct_status_are_pure_reads (test_foundations.FoundationTests.test_all_constructors_and_direct_status_are_pure_reads) ... ok
+test_all_get_routes_are_readonly_even_with_pending_targets_and_expired_data (test_foundations.FoundationTests.test_all_get_routes_are_readonly_even_with_pending_targets_and_expired_data) ... 127.0.0.1 - - [01/Dec/2026 15:58:49] "GET /api/status HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:58:49] "GET /api/trends HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:58:49] "GET /api/trends/1 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:58:49] "GET /api/export HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:58:49] "GET /api/instagram HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:58:49] "GET /api/instagram/media?hashtag_id=1 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:58:49] "GET /api/naver HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:58:49] "GET /api/youtube HTTP/1.1" 200 -
+ok
+test_changed_credentials_status_is_local_without_state_reset (test_foundations.FoundationTests.test_changed_credentials_status_is_local_without_state_reset) ... ok
+test_cli_migration_commands_are_explicit_and_status_does_not_write (test_foundations.FoundationTests.test_cli_migration_commands_are_explicit_and_status_does_not_write) ... ok
+test_expired_caption_is_hidden_on_read_and_legacy_cleanup_needs_no_reprocessing (test_foundations.FoundationTests.test_expired_caption_is_hidden_on_read_and_legacy_cleanup_needs_no_reprocessing) ... ok
+test_explicit_maintenance_purges_without_network (test_foundations.FoundationTests.test_explicit_maintenance_purges_without_network) ... ok
+test_explicit_migration_is_idempotent_and_rolls_back_failed_step (test_foundations.FoundationTests.test_explicit_migration_is_idempotent_and_rolls_back_failed_step) ... ok
+test_local_maintenance_thread_runs_with_automatic_collection_disabled (test_foundations.FoundationTests.test_local_maintenance_thread_runs_with_automatic_collection_disabled) ... ok
+test_new_contracts_are_mock_and_naver_never_persists_response_values (test_foundations.FoundationTests.test_new_contracts_are_mock_and_naver_never_persists_response_values) ... ok
+test_readers_reject_writes_and_constructor_does_not_create_database (test_foundations.FoundationTests.test_readers_reject_writes_and_constructor_does_not_create_database) ... ok
+test_youtube_legacy_origin_remains_unknown_on_read (test_foundations.FoundationTests.test_youtube_legacy_origin_remains_unknown_on_read) ... ok
+test_changed_content_creates_a_new_snapshot_of_the_same_item (test_ingestion.IngestionTests.test_changed_content_creates_a_new_snapshot_of_the_same_item) ... ok
+test_expired_and_deleted_content_propagate_and_are_not_revived (test_ingestion.IngestionTests.test_expired_and_deleted_content_propagate_and_are_not_revived) ... ok
+test_failed_rss_run_is_not_observed_not_zero (test_ingestion.IngestionTests.test_failed_rss_run_is_not_observed_not_zero) ... ERROR:root:Collection failed
+Traceback (most recent call last):
+  File "D:\mz-wt-handoff\food_trends\service.py", line 24, in collect
+    items, warnings = collector.parse(raw)
+                      ^^^^^^^^^^^^^^^^^^^^
+  File "D:\mz-wt-handoff\food_trends\collector.py", line 29, in parse
+    raise ValueError('지원하는 RSS/channel 형식이 아닙니다')
+ValueError: 지원하는 RSS/channel 형식이 아닙니다
+ok
+test_field_states_and_lifecycle_states_are_distinct (test_ingestion.IngestionTests.test_field_states_and_lifecycle_states_are_distinct) ... ok
+test_four_sources_share_the_envelope_and_naver_stays_transient (test_ingestion.IngestionTests.test_four_sources_share_the_envelope_and_naver_stays_transient) ... ok
+test_item_keys_are_deterministic_per_source (test_ingestion.IngestionTests.test_item_keys_are_deterministic_per_source) ... ok
+test_legacy_rows_stay_origin_unknown_in_a_labelled_logical_run (test_ingestion.IngestionTests.test_legacy_rows_stay_origin_unknown_in_a_labelled_logical_run) ... ok
+test_malformed_ids_times_types_and_text_are_quarantined_without_values (test_ingestion.IngestionTests.test_malformed_ids_times_types_and_text_are_quarantined_without_values) ... ok
+test_metric_values_units_and_periods_are_checked (test_ingestion.IngestionTests.test_metric_values_units_and_periods_are_checked) ... ok
+test_naver_transient_metrics_keep_whole_request_context (test_ingestion.IngestionTests.test_naver_transient_metrics_keep_whole_request_context) ... ok
+test_partial_execution_is_staged_with_partial_coverage (test_ingestion.IngestionTests.test_partial_execution_is_staged_with_partial_coverage) ... ok
+test_policy_gate_refuses_naver_content_and_credential_metadata (test_ingestion.IngestionTests.test_policy_gate_refuses_naver_content_and_credential_metadata) ... ok
+test_reobservation_keeps_history_and_reprocessing_is_idempotent (test_ingestion.IngestionTests.test_reobservation_keeps_history_and_reprocessing_is_idempotent) ... ok
+test_same_video_from_three_alias_queries_is_one_item_with_three_run_links (test_ingestion.IngestionTests.test_same_video_from_three_alias_queries_is_one_item_with_three_run_links) ... ok
+test_api_approval_and_validation_and_no_secret_status (test_instagram.InstagramTests.test_api_approval_and_validation_and_no_secret_status) ... 127.0.0.1 - - [01/Dec/2026 15:59:01] "POST /api/instagram/start HTTP/1.1" 400 -
+127.0.0.1 - - [01/Dec/2026 15:59:01] "POST /api/instagram/start HTTP/1.1" 400 -
+127.0.0.1 - - [01/Dec/2026 15:59:02] "POST /api/instagram/start HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:02] "GET /api/instagram?days=30 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:02] "POST /api/instagram/collect HTTP/1.1" 403 -
+127.0.0.1 - - [01/Dec/2026 15:59:02] "GET /instagram.js HTTP/1.1" 200 -
+ok
+test_budget_remote_near_limit_blocks_new_search_but_allows_current (test_instagram.InstagramTests.test_budget_remote_near_limit_blocks_new_search_but_allows_current) ... ok
+test_budget_window_does_not_slide_and_cached_id_reuse_after_expiry (test_instagram.InstagramTests.test_budget_window_does_not_slide_and_cached_id_reuse_after_expiry) ... ok
+test_caption_migration_and_growth_rates (test_instagram.InstagramTests.test_caption_migration_and_growth_rates) ... ok
+test_connection_error_and_token_change_clear_stale_expiry (test_instagram.InstagramTests.test_connection_error_and_token_change_clear_stale_expiry) ... ok
+test_connection_token_check_and_exchange_never_replace_env (test_instagram.InstagramTests.test_connection_token_check_and_exchange_never_replace_env) ... ok
+test_discovery_never_calls_instagram_without_approval (test_instagram.InstagramTests.test_discovery_never_calls_instagram_without_approval) ... ok
+test_env_loading_preserves_process_and_existing_file (test_instagram.InstagramTests.test_env_loading_preserves_process_and_existing_file) ... ok
+test_failure_empty_does_not_manufacture_zero_metric (test_instagram.InstagramTests.test_failure_empty_does_not_manufacture_zero_metric) ... ok
+test_http_error_payload_is_sanitized (test_instagram.InstagramTests.test_http_error_payload_is_sanitized) ... ok
+test_invalid_media_is_not_miscounted_as_duplicate (test_instagram.InstagramTests.test_invalid_media_is_not_miscounted_as_duplicate) ... ok
+test_leases_cross_process_and_crash_recovery (test_instagram.InstagramTests.test_leases_cross_process_and_crash_recovery) ... ok
+test_live_verifier_uses_one_target_and_no_calls_when_unconfigured (test_instagram.InstagramTests.test_live_verifier_uses_one_target_and_no_calls_when_unconfigured) ... ok
+test_many_to_many_and_candidate_reuse (test_instagram.InstagramTests.test_many_to_many_and_candidate_reuse) ... ok
+test_metrics_gaps_and_zero_are_different_and_config_is_finite (test_instagram.InstagramTests.test_metrics_gaps_and_zero_are_different_and_config_is_finite) ... ok
+test_no_token_no_requests_and_rss_unaffected (test_instagram.InstagramTests.test_no_token_no_requests_and_rss_unaffected) ... ok
+test_pagination_dedup_cache_metrics_and_privacy (test_instagram.InstagramTests.test_pagination_dedup_cache_metrics_and_privacy) ... ok
+test_partial_page_failure_and_page_cap_preserve_observations (test_instagram.InstagramTests.test_partial_page_failure_and_page_cap_preserve_observations) ... ok
+test_retries_auth_permission_and_safe_errors (test_instagram.InstagramTests.test_retries_auth_permission_and_safe_errors) ... ok
+test_scheduler_due_pause_resume_and_no_duplicate_thread (test_instagram.InstagramTests.test_scheduler_due_pause_resume_and_no_duplicate_thread) ... ok
+test_sensitive_requests_have_no_credentials_in_http_urls (test_instagram.InstagramTests.test_sensitive_requests_have_no_credentials_in_http_urls) ... ok
+test_token_expiry_warning_is_local_and_tracks_time (test_instagram.InstagramTests.test_token_expiry_warning_is_local_and_tracks_time) ... ok
+test_token_mismatch_missing_permissions_and_expiry_block_exchange (test_instagram.InstagramTests.test_token_mismatch_missing_permissions_and_expiry_block_exchange) ... ok
+test_caption_edit_keeps_true_observation_history (test_instagram_analysis.AnalysisTests.test_caption_edit_keeps_true_observation_history) ... ok
+test_exchange_with_omitted_issue_date_is_checked_and_never_applied (test_instagram_analysis.AnalysisTests.test_exchange_with_omitted_issue_date_is_checked_and_never_applied) ... ok
+test_failed_and_success_empty_runs_have_different_coverage (test_instagram_analysis.AnalysisTests.test_failed_and_success_empty_runs_have_different_coverage) ... ok
+test_legacy_reprocess_only_seeds_last_snapshot_once (test_instagram_analysis.AnalysisTests.test_legacy_reprocess_only_seeds_last_snapshot_once) ... ok
+test_missing_later_caption_does_not_reconfirm_old_tag (test_instagram_analysis.AnalysisTests.test_missing_later_caption_does_not_reconfirm_old_tag) ... ok
+test_period_denominator_is_observed_unique_posts_not_new_posts (test_instagram_analysis.AnalysisTests.test_period_denominator_is_observed_unique_posts_not_new_posts) ... ok
+test_rates_quality_raw_privacy_dedup_and_no_tag_search (test_instagram_analysis.AnalysisTests.test_rates_quality_raw_privacy_dedup_and_no_tag_search) ... ok
+test_retention_preserves_tags_and_does_not_turn_purged_into_missing (test_instagram_analysis.AnalysisTests.test_retention_preserves_tags_and_does_not_turn_purged_into_missing) ... ok
+test_missing_blank_punctuation_and_url_fragment (test_instagram_analysis.ExtractionTests.test_missing_blank_punctuation_and_url_fragment) ... ok
+test_unicode_duplicates_original_forms_and_separate_food_names (test_instagram_analysis.ExtractionTests.test_unicode_duplicates_original_forms_and_separate_food_names) ... ok
+test_isolate_reads_the_source_only_and_prepares_a_marked_v11_copy (test_isolated_copy.IsolatedCopyTests.test_isolate_reads_the_source_only_and_prepares_a_marked_v11_copy) ... ok
+test_no_write_path_reaches_the_operational_file (test_isolated_copy.IsolatedCopyTests.test_no_write_path_reaches_the_operational_file) ... ok
+test_the_documented_load_lets_each_configured_account_be_transferred (test_isolated_copy.IsolatedCopyTests.test_the_documented_load_lets_each_configured_account_be_transferred)
+The legacy usage import of --target-load also marks the configured Instagram account: a copy whose last Instagram search ... ok
+test_the_rehearsal_commands_write_the_marked_copy_and_never_the_operational_file (test_isolated_copy.IsolatedCopyTests.test_the_rehearsal_commands_write_the_marked_copy_and_never_the_operational_file) ... ok
+test_caps_scale_with_foods_and_pages (test_live_round.LiveRoundOracleTests.test_caps_scale_with_foods_and_pages) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_round_takes_approved_pending_and_new_foods (test_live_round.LiveRoundOracleTests.test_round_takes_approved_pending_and_new_foods) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_caps_scale_with_foods_and_pages (test_live_round.LiveRoundStandInTests.test_caps_scale_with_foods_and_pages) ... ok
+test_round_takes_approved_pending_and_new_foods (test_live_round.LiveRoundStandInTests.test_round_takes_approved_pending_and_new_foods) ... 127.0.0.1 - - [01/Dec/2026 15:59:32] "POST /api/collect HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:32] "GET /api/foods HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:32] "GET /api/tracking/targets?food_id=FOOD_eff30d1f65bb407eb049ec7af1196734 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:32] "GET /api/foods HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:32] "GET /api/food-candidates HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:32] "POST /api/foods/review HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:32] "GET /api/tracking/targets?food_id=FOOD_ca54360a1dbf4c5f8ae7d42334e9edb3 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:32] "POST /api/tracking/register HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:32] "POST /api/tracking/activate HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:32] "GET /api/foods HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:32] "GET /api/food-candidates HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:32] "POST /api/foods/submit HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:32] "POST /api/foods/review HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:32] "GET /api/tracking/targets?food_id=FOOD_b05cf9ba1feb4659972311fccfd6937b HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:32] "POST /api/tracking/register HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:32] "POST /api/tracking/activate HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:32] "POST /api/planner/commit HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:33] "POST /api/execution/tick HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:33] "POST /api/execution/tick HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:33] "POST /api/collect HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:33] "GET /api/foods HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:33] "GET /api/tracking/targets?food_id=FOOD_eff30d1f65bb407eb049ec7af1196734 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:33] "GET /api/foods HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:33] "GET /api/tracking/targets?food_id=FOOD_ca54360a1dbf4c5f8ae7d42334e9edb3 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:33] "GET /api/foods HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:33] "GET /api/tracking/targets?food_id=FOOD_b05cf9ba1feb4659972311fccfd6937b HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:33] "POST /api/planner/commit HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:33] "POST /api/execution/tick HTTP/1.1" 200 -
+ok
+test_api_and_manual_collection (test_mvp.MVPTests.test_api_and_manual_collection) ... 127.0.0.1 - - [01/Dec/2026 15:59:33] "POST /api/collect HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:33] "GET /api/trends?classification=REVIEW HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:33] "GET /api/trends/1 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:33] "GET /api/status HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:33] "GET / HTTP/1.1" 200 -
+ok
+test_classifier_new_names_and_mixed_context (test_mvp.MVPTests.test_classifier_new_names_and_mixed_context) ... ok
+test_concurrent_collection (test_mvp.MVPTests.test_concurrent_collection) ... ok
+test_dedup_and_reappearance_and_reanalysis (test_mvp.MVPTests.test_dedup_and_reappearance_and_reanalysis) ... ok
+test_failures_keep_existing_data_and_raw (test_mvp.MVPTests.test_failures_keep_existing_data_and_raw) ... ERROR:root:Collection failed
+Traceback (most recent call last):
+  File "D:\mz-wt-handoff\food_trends\service.py", line 23, in collect
+    raw, status = self.fetcher(self.timeout)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\mz-wt-handoff\tests\test_mvp.py", line 65, in fail
+    raise error
+TimeoutError: timeout
+ERROR:root:Collection failed
+Traceback (most recent call last):
+  File "D:\mz-wt-handoff\food_trends\service.py", line 23, in collect
+    raw, status = self.fetcher(self.timeout)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\mz-wt-handoff\tests\test_mvp.py", line 65, in fail
+    raise error
+urllib.error.HTTPError: HTTP Error 503: unavailable
+ERROR:root:Collection failed
+Traceback (most recent call last):
+  File "D:\mz-wt-handoff\food_trends\service.py", line 24, in collect
+    items, warnings = collector.parse(raw)
+                      ^^^^^^^^^^^^^^^^^^^^
+  File "D:\mz-wt-handoff\food_trends\collector.py", line 29, in parse
+    raise ValueError('지원하는 RSS/channel 형식이 아닙니다')
+ValueError: 지원하는 RSS/channel 형식이 아닙니다
+ok
+test_parser_fields_and_missing (test_mvp.MVPTests.test_parser_fields_and_missing) ... ok
+test_429_backoff_and_global_cooldown (test_naver.NaverTests.test_429_backoff_and_global_cooldown) ... ok
+test_aliases_exact_dedup_and_food_only (test_naver.NaverTests.test_aliases_exact_dedup_and_food_only) ... ok
+test_api_validation_no_store_errors_and_rss_regression (test_naver.NaverTests.test_api_validation_no_store_errors_and_rss_regression) ... 127.0.0.1 - - [01/Dec/2026 15:59:36] "POST /api/naver/query HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:36] "POST /api/naver/query HTTP/1.1" 400 -
+127.0.0.1 - - [01/Dec/2026 15:59:36] "POST /api/naver/query HTTP/1.1" 400 -
+127.0.0.1 - - [01/Dec/2026 15:59:36] "POST /api/naver/query HTTP/1.1" 400 -
+127.0.0.1 - - [01/Dec/2026 15:59:36] "POST /api/naver/query HTTP/1.1" 403 -
+127.0.0.1 - - [01/Dec/2026 15:59:36] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:36] "GET /naver.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:36] "GET /api/status HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:36] "GET /api/trends HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:36] "GET /api/export HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:36] "GET /api/naver HTTP/1.1" 200 -
+ok
+test_authentication_no_retry (test_naver.NaverTests.test_authentication_no_retry) ... ok
+test_batching_maximum_five_and_daily_schedule (test_naver.NaverTests.test_batching_maximum_five_and_daily_schedule) ... ok
+test_concurrent_query_is_not_duplicated (test_naver.NaverTests.test_concurrent_query_is_not_duplicated) ... ok
+test_daily_budget_includes_retries_and_survives_restart (test_naver.NaverTests.test_daily_budget_includes_retries_and_survives_restart) ... ok
+test_date_range_and_filters_validation (test_naver.NaverTests.test_date_range_and_filters_validation) ... ok
+test_duplicate_persists_across_service_instances (test_naver.NaverTests.test_duplicate_persists_across_service_instances) ... ok
+test_empty_response_and_last_success_retained_after_failure (test_naver.NaverTests.test_empty_response_and_last_success_retained_after_failure) ... ok
+test_endpoint_headers_body_and_parse (test_naver.NaverTests.test_endpoint_headers_body_and_parse) ... ok
+test_explicit_keyword_validation (test_naver.NaverTests.test_explicit_keyword_validation) ... ok
+test_explicit_keywords_without_rss_food_and_alias_dedup (test_naver.NaverTests.test_explicit_keywords_without_rss_food_and_alias_dedup) ... ok
+test_group_limits (test_naver.NaverTests.test_group_limits) ... ok
+test_invalid_response_does_not_become_chart_data (test_naver.NaverTests.test_invalid_response_does_not_become_chart_data) ... ok
+test_network_and_5xx_bounded_retries (test_naver.NaverTests.test_network_and_5xx_bounded_retries) ... ok
+test_no_keys_no_requests_and_rss_unaffected (test_naver.NaverTests.test_no_keys_no_requests_and_rss_unaffected) ... ok
+test_no_response_secrets_or_series_in_database_status_or_export (test_naver.NaverTests.test_no_response_secrets_or_series_in_database_status_or_export) ... ok
+test_retry_after_is_not_shortened (test_naver.NaverTests.test_retry_after_is_not_shortened) ... ok
+test_scheduler_starts_once_and_disabled_is_manual_only (test_naver.NaverTests.test_scheduler_starts_once_and_disabled_is_manual_only) ... ok
+test_identity_and_tracking_commands_decide_as_the_sqlite_services (test_oracle_backend.IdentityParityStandInTests.test_identity_and_tracking_commands_decide_as_the_sqlite_services) ... ok
+test_failure_partial_pages_and_expiry_are_labelled (test_oracle_backend.OracleBackendStandInTests.test_failure_partial_pages_and_expiry_are_labelled) ... ok
+test_openapi_operations_keep_their_contract_on_the_target (test_oracle_backend.OracleBackendStandInTests.test_openapi_operations_keep_their_contract_on_the_target) ... ok
+test_policy_blocked_sources_stay_blocked (test_oracle_backend.OracleBackendStandInTests.test_policy_blocked_sources_stay_blocked) ... ok
+test_replays_and_retries_add_nothing (test_oracle_backend.OracleBackendStandInTests.test_replays_and_retries_add_nothing) ... ok
+test_the_whole_backend_runs_on_the_target_alone (test_oracle_backend.OracleBackendStandInTests.test_the_whole_backend_runs_on_the_target_alone) ... ok
+test_writes_go_only_to_the_selected_store (test_oracle_backend.OracleBackendStandInTests.test_writes_go_only_to_the_selected_store) ... ok
+test_failure_partial_pages_and_expiry_are_labelled (test_oracle_backend.OracleBackendTests.test_failure_partial_pages_and_expiry_are_labelled) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_openapi_operations_keep_their_contract_on_the_target (test_oracle_backend.OracleBackendTests.test_openapi_operations_keep_their_contract_on_the_target) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_policy_blocked_sources_stay_blocked (test_oracle_backend.OracleBackendTests.test_policy_blocked_sources_stay_blocked) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_replays_and_retries_add_nothing (test_oracle_backend.OracleBackendTests.test_replays_and_retries_add_nothing) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_the_whole_backend_runs_on_the_target_alone (test_oracle_backend.OracleBackendTests.test_the_whole_backend_runs_on_the_target_alone) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_writes_go_only_to_the_selected_store (test_oracle_backend.OracleBackendTests.test_writes_go_only_to_the_selected_store) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_identity_and_tracking_commands_decide_as_the_sqlite_services (test_oracle_backend.OracleIdentityParityTests.test_identity_and_tracking_commands_decide_as_the_sqlite_services) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_rss_discovery_to_b8_analytics_on_one_backend (test_oracle_e2e.OracleEndToEndStandInTests.test_rss_discovery_to_b8_analytics_on_one_backend) ... 127.0.0.1 - - [01/Dec/2026 15:59:51] "POST /api/collect HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:51] "GET /api/food-candidates HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:51] "POST /api/foods/review HTTP/1.1" 409 -
+127.0.0.1 - - [01/Dec/2026 15:59:51] "POST /api/foods/review HTTP/1.1" 404 -
+127.0.0.1 - - [01/Dec/2026 15:59:51] "POST /api/foods/review HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:51] "GET /api/foods/FOOD_1a5d360027014ab6a2a4f7db2b40740f HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:51] "POST /api/foods/alias HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:51] "GET /api/foods/resolve?name=%EB%91%90%EB%B0%94%EC%9D%B4%EC%AB%80%EB%93%9D%EC%BF%A0%ED%82%A4 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:51] "POST /api/tracking/register HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:51] "POST /api/tracking/activate HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:51] "POST /api/tracking/register HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:51] "POST /api/tracking/activate HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:51] "GET /api/planner/preview HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:51] "POST /api/planner/commit HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:51] "POST /api/execution/schedule HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:52] "POST /api/execution/tick HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:52] "POST /api/execution/tick HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:53] "POST /api/collect HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:53] "POST /api/execution/run HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:53] "POST /api/execution/tick HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:53] "GET /api/foods/FOOD_1a5d360027014ab6a2a4f7db2b40740f HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:53] "POST /api/foods/alias HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:53] "POST /api/foods/alias HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:53] "GET /api/foods/FOOD_1a5d360027014ab6a2a4f7db2b40740f HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:53] "POST /api/foods/alias HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:53] "GET /api/tracking/targets?food_id=FOOD_1a5d360027014ab6a2a4f7db2b40740f HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:53] "POST /api/tracking/pause HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:53] "POST /api/execution/schedule HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:53] "POST /api/tracking/refresh HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:53] "POST /api/tracking/resume HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:53] "POST /api/execution/schedule HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:53] "POST /api/execution/tick HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:53] "POST /api/execution/tick HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:53] "GET /api/tracking/events?target_id=TARGET_6e0f6ce7d85d4ea39af4b5c7bea059b9 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:54] "POST /api/execution/schedule HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:54] "POST /api/execution/run HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:54] "POST /api/execution/run HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:54] "POST /api/execution/run HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:54] "POST /api/execution/run HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:54] "POST /api/execution/run HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:54] "POST /api/execution/run HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:54] "GET /api/execution/jobs/JOB_274b11df6b7344478b03df196b297ac0 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:54] "POST /api/execution/schedule HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 15:59:55] "POST /api/execution/run HTTP/1.1" 200 -
+ok
+test_rss_discovery_to_b8_analytics_on_one_backend (test_oracle_e2e.OracleEndToEndTests.test_rss_discovery_to_b8_analytics_on_one_backend) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_authentication_blocks_the_account (test_oracle_execution.OracleExecutionStandInTests.test_authentication_blocks_the_account) ... ok
+test_budget_shortage_defers_without_http (test_oracle_execution.OracleExecutionStandInTests.test_budget_shortage_defers_without_http) ... ok
+test_crash_after_http_is_uncertain_and_resumes (test_oracle_execution.OracleExecutionStandInTests.test_crash_after_http_is_uncertain_and_resumes) ... ok
+test_crash_after_page_commit_reuses_checkpoint (test_oracle_execution.OracleExecutionStandInTests.test_crash_after_page_commit_reuses_checkpoint) ... ok
+test_duplicate_pages_have_one_receipt (test_oracle_execution.OracleExecutionStandInTests.test_duplicate_pages_have_one_receipt) ... ok
+test_enqueue_is_idempotent_and_atomic (test_oracle_execution.OracleExecutionStandInTests.test_enqueue_is_idempotent_and_atomic) ... ok
+test_limited_page_cap (test_oracle_execution.OracleExecutionStandInTests.test_limited_page_cap) ... ok
+test_lost_lease_during_page_is_rejected_without_commit (test_oracle_execution.OracleExecutionStandInTests.test_lost_lease_during_page_is_rejected_without_commit) ... ok
+test_mock_execution_matches_sqlite_for_three_sources (test_oracle_execution.OracleExecutionStandInTests.test_mock_execution_matches_sqlite_for_three_sources) ... ok
+test_network_retry_exhaustion_fails_with_uncertainty (test_oracle_execution.OracleExecutionStandInTests.test_network_retry_exhaustion_fails_with_uncertainty) ... ok
+test_oracle_run_writes_nothing_to_sqlite (test_oracle_execution.OracleExecutionStandInTests.test_oracle_run_writes_nothing_to_sqlite) ... ok
+test_parallel_workers_drain_distinct_jobs (test_oracle_execution.OracleExecutionStandInTests.test_parallel_workers_drain_distinct_jobs) ... ok
+test_partial_coverage_when_retries_exhaust_after_committed_page (test_oracle_execution.OracleExecutionStandInTests.test_partial_coverage_when_retries_exhaust_after_committed_page) ... ok
+test_paused_target_cancels_before_budget_or_http (test_oracle_execution.OracleExecutionStandInTests.test_paused_target_cancels_before_budget_or_http) ... ok
+test_redelivery_after_completion_sends_nothing (test_oracle_execution.OracleExecutionStandInTests.test_redelivery_after_completion_sends_nothing) ... ok
+test_retry_after_and_account_blocks (test_oracle_execution.OracleExecutionStandInTests.test_retry_after_and_account_blocks) ... ok
+test_runtime_never_runs_ddl_and_refuses_unsafe_modes (test_oracle_execution.OracleExecutionStandInTests.test_runtime_never_runs_ddl_and_refuses_unsafe_modes) ... ok
+test_schema_v1_upgrades_explicitly (test_oracle_execution.OracleExecutionStandInTests.test_schema_v1_upgrades_explicitly) ... ok
+test_send_intent_crash_on_final_attempt_fails_with_uncertainty (test_oracle_execution.OracleExecutionStandInTests.test_send_intent_crash_on_final_attempt_fails_with_uncertainty) ... ok
+test_source_contents_match_the_sqlite_source_stores (test_oracle_execution.OracleExecutionStandInTests.test_source_contents_match_the_sqlite_source_stores) ... ok
+test_stale_owner_cannot_renew_or_finish (test_oracle_execution.OracleExecutionStandInTests.test_stale_owner_cannot_renew_or_finish) ... ok
+test_two_workers_claim_the_same_job_once (test_oracle_execution.OracleExecutionStandInTests.test_two_workers_claim_the_same_job_once) ... ok
+test_authentication_blocks_the_account (test_oracle_execution.OracleExecutionTests.test_authentication_blocks_the_account) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_budget_shortage_defers_without_http (test_oracle_execution.OracleExecutionTests.test_budget_shortage_defers_without_http) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_crash_after_http_is_uncertain_and_resumes (test_oracle_execution.OracleExecutionTests.test_crash_after_http_is_uncertain_and_resumes) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_crash_after_page_commit_reuses_checkpoint (test_oracle_execution.OracleExecutionTests.test_crash_after_page_commit_reuses_checkpoint) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_duplicate_pages_have_one_receipt (test_oracle_execution.OracleExecutionTests.test_duplicate_pages_have_one_receipt) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_enqueue_is_idempotent_and_atomic (test_oracle_execution.OracleExecutionTests.test_enqueue_is_idempotent_and_atomic) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_limited_page_cap (test_oracle_execution.OracleExecutionTests.test_limited_page_cap) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_lost_lease_during_page_is_rejected_without_commit (test_oracle_execution.OracleExecutionTests.test_lost_lease_during_page_is_rejected_without_commit) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_mock_execution_matches_sqlite_for_three_sources (test_oracle_execution.OracleExecutionTests.test_mock_execution_matches_sqlite_for_three_sources) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_network_retry_exhaustion_fails_with_uncertainty (test_oracle_execution.OracleExecutionTests.test_network_retry_exhaustion_fails_with_uncertainty) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_oracle_run_writes_nothing_to_sqlite (test_oracle_execution.OracleExecutionTests.test_oracle_run_writes_nothing_to_sqlite) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_parallel_workers_drain_distinct_jobs (test_oracle_execution.OracleExecutionTests.test_parallel_workers_drain_distinct_jobs) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_partial_coverage_when_retries_exhaust_after_committed_page (test_oracle_execution.OracleExecutionTests.test_partial_coverage_when_retries_exhaust_after_committed_page) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_paused_target_cancels_before_budget_or_http (test_oracle_execution.OracleExecutionTests.test_paused_target_cancels_before_budget_or_http) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_redelivery_after_completion_sends_nothing (test_oracle_execution.OracleExecutionTests.test_redelivery_after_completion_sends_nothing) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_retry_after_and_account_blocks (test_oracle_execution.OracleExecutionTests.test_retry_after_and_account_blocks) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_runtime_never_runs_ddl_and_refuses_unsafe_modes (test_oracle_execution.OracleExecutionTests.test_runtime_never_runs_ddl_and_refuses_unsafe_modes) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_schema_v1_upgrades_explicitly (test_oracle_execution.OracleExecutionTests.test_schema_v1_upgrades_explicitly) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_send_intent_crash_on_final_attempt_fails_with_uncertainty (test_oracle_execution.OracleExecutionTests.test_send_intent_crash_on_final_attempt_fails_with_uncertainty) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_source_contents_match_the_sqlite_source_stores (test_oracle_execution.OracleExecutionTests.test_source_contents_match_the_sqlite_source_stores) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_stale_owner_cannot_renew_or_finish (test_oracle_execution.OracleExecutionTests.test_stale_owner_cannot_renew_or_finish) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_two_workers_claim_the_same_job_once (test_oracle_execution.OracleExecutionTests.test_two_workers_claim_the_same_job_once) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_duplicate_pages_and_items_stage_once (test_oracle_ingestion.OracleIngestionStandInTests.test_duplicate_pages_and_items_stage_once) ... ok
+test_expiry_propagates (test_oracle_ingestion.OracleIngestionStandInTests.test_expiry_propagates) ... ok
+test_failed_collection_and_measured_zero_are_distinct (test_oracle_ingestion.OracleIngestionStandInTests.test_failed_collection_and_measured_zero_are_distinct) ... ok
+test_measured_zero_is_complete_coverage (test_oracle_ingestion.OracleIngestionStandInTests.test_measured_zero_is_complete_coverage) ... ok
+test_mock_runs_stage_identically_on_both_databases (test_oracle_ingestion.OracleIngestionStandInTests.test_mock_runs_stage_identically_on_both_databases) ... ok
+test_partial_collection_is_recorded_as_partial (test_oracle_ingestion.OracleIngestionStandInTests.test_partial_collection_is_recorded_as_partial) ... ok
+test_policy_refusals (test_oracle_ingestion.OracleIngestionStandInTests.test_policy_refusals) ... ok
+test_reingest_is_idempotent (test_oracle_ingestion.OracleIngestionStandInTests.test_reingest_is_idempotent) ... ok
+test_same_source_envelope_gives_same_rows_for_rss_and_naver (test_oracle_ingestion.OracleIngestionStandInTests.test_same_source_envelope_gives_same_rows_for_rss_and_naver) ... ok
+test_sqlite_only_adapters_are_refused_on_the_target (test_oracle_ingestion.OracleIngestionStandInTests.test_sqlite_only_adapters_are_refused_on_the_target) ... ok
+test_upstream_deletion_propagates (test_oracle_ingestion.OracleIngestionStandInTests.test_upstream_deletion_propagates) ... ok
+test_duplicate_pages_and_items_stage_once (test_oracle_ingestion.OracleIngestionTests.test_duplicate_pages_and_items_stage_once) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_expiry_propagates (test_oracle_ingestion.OracleIngestionTests.test_expiry_propagates) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_failed_collection_and_measured_zero_are_distinct (test_oracle_ingestion.OracleIngestionTests.test_failed_collection_and_measured_zero_are_distinct) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_measured_zero_is_complete_coverage (test_oracle_ingestion.OracleIngestionTests.test_measured_zero_is_complete_coverage) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_mock_runs_stage_identically_on_both_databases (test_oracle_ingestion.OracleIngestionTests.test_mock_runs_stage_identically_on_both_databases) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_partial_collection_is_recorded_as_partial (test_oracle_ingestion.OracleIngestionTests.test_partial_collection_is_recorded_as_partial) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_policy_refusals (test_oracle_ingestion.OracleIngestionTests.test_policy_refusals) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_reingest_is_idempotent (test_oracle_ingestion.OracleIngestionTests.test_reingest_is_idempotent) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_same_source_envelope_gives_same_rows_for_rss_and_naver (test_oracle_ingestion.OracleIngestionTests.test_same_source_envelope_gives_same_rows_for_rss_and_naver) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_sqlite_only_adapters_are_refused_on_the_target (test_oracle_ingestion.OracleIngestionTests.test_sqlite_only_adapters_are_refused_on_the_target) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_upstream_deletion_propagates (test_oracle_ingestion.OracleIngestionTests.test_upstream_deletion_propagates) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_a_spent_budget_sends_nothing_and_provider_errors_block_or_retry (test_oracle_live.OracleLiveStandInTests.test_a_spent_budget_sends_nothing_and_provider_errors_block_or_retry) ... ok
+test_automatic_live_execution_needs_its_own_switch (test_oracle_live.OracleLiveStandInTests.test_automatic_live_execution_needs_its_own_switch) ... ok
+test_live_collection_runs_the_existing_clients_on_the_target_alone (test_oracle_live.OracleLiveStandInTests.test_live_collection_runs_the_existing_clients_on_the_target_alone) ... ok
+test_live_stays_closed_until_every_gate_passes (test_oracle_live.OracleLiveStandInTests.test_live_stays_closed_until_every_gate_passes) ... ok
+test_mock_and_live_origins_never_mix (test_oracle_live.OracleLiveStandInTests.test_mock_and_live_origins_never_mix) ... ok
+test_rss_schedule_revocation_and_interrupted_runs (test_oracle_live.OracleLiveStandInTests.test_rss_schedule_revocation_and_interrupted_runs) ... ok
+test_the_cli_keeps_live_closed (test_oracle_live.OracleLiveStandInTests.test_the_cli_keeps_live_closed) ... ok
+test_unmet_gates_create_no_job_and_send_nothing (test_oracle_live.OracleLiveStandInTests.test_unmet_gates_create_no_job_and_send_nothing)
+Where a live request could start (the assembly, the enqueue, a queued job's start), an unmet gate creates no job and sends ... ok
+test_a_spent_budget_sends_nothing_and_provider_errors_block_or_retry (test_oracle_live.OracleLiveTests.test_a_spent_budget_sends_nothing_and_provider_errors_block_or_retry) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_automatic_live_execution_needs_its_own_switch (test_oracle_live.OracleLiveTests.test_automatic_live_execution_needs_its_own_switch) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_live_collection_runs_the_existing_clients_on_the_target_alone (test_oracle_live.OracleLiveTests.test_live_collection_runs_the_existing_clients_on_the_target_alone) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_live_stays_closed_until_every_gate_passes (test_oracle_live.OracleLiveTests.test_live_stays_closed_until_every_gate_passes) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_mock_and_live_origins_never_mix (test_oracle_live.OracleLiveTests.test_mock_and_live_origins_never_mix) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_rss_schedule_revocation_and_interrupted_runs (test_oracle_live.OracleLiveTests.test_rss_schedule_revocation_and_interrupted_runs) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_the_cli_keeps_live_closed (test_oracle_live.OracleLiveTests.test_the_cli_keeps_live_closed) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_unmet_gates_create_no_job_and_send_nothing (test_oracle_live.OracleLiveTests.test_unmet_gates_create_no_job_and_send_nothing)
+Where a live request could start (the assembly, the enqueue, a queued job's start), an unmet gate creates no job and sends ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_live_discovery_to_b8_and_back_to_sqlite (test_oracle_live_e2e.OracleLiveEndToEndStandInTests.test_live_discovery_to_b8_and_back_to_sqlite) ... 127.0.0.1 - - [01/Dec/2026 16:00:50] "POST /api/collect HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:50] "GET /api/status HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:50] "GET /api/food-candidates HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:50] "POST /api/foods/review HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:50] "GET /api/foods/FOOD_69a6e8ecb4684de59ca5ff11e315a193 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:50] "POST /api/foods/alias HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:50] "GET /api/foods/resolve?name=%EB%91%90%EB%B0%94%EC%9D%B4%EC%AB%80%EB%93%9D%EC%BF%A0%ED%82%A4 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:50] "POST /api/tracking/register HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:50] "POST /api/tracking/activate HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:50] "POST /api/tracking/register HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:50] "POST /api/tracking/activate HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:50] "POST /api/tracking/register HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:50] "POST /api/tracking/activate HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:50] "GET /api/planner/preview HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:50] "POST /api/planner/commit HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:50] "POST /api/execution/schedule HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:51] "POST /api/execution/tick HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:51] "POST /api/execution/tick HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:52] "POST /api/execution/tick HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:52] "POST /api/execution/tick HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:53] "POST /api/execution/tick HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:53] "POST /api/execution/tick HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:53] "POST /api/collect HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:53] "POST /api/execution/run HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:53] "POST /api/execution/schedule HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:53] "POST /api/execution/tick HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:53] "POST /api/execution/tick HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:54] "POST /api/execution/tick HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:54] "POST /api/execution/tick HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:54] "GET /api/tracking/targets?food_id=FOOD_69a6e8ecb4684de59ca5ff11e315a193 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:54] "POST /api/tracking/stop HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:54] "POST /api/tracking/stop HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:54] "POST /api/execution/tick HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:00:54] "POST /api/execution/tick HTTP/1.1" 200 -
+ok
+test_live_discovery_to_b8_and_back_to_sqlite (test_oracle_live_e2e.OracleLiveEndToEndTests.test_live_discovery_to_b8_and_back_to_sqlite) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_alias_approval_and_revocation_reprocess_identically (test_oracle_observations.OracleObservationStandInTests.test_alias_approval_and_revocation_reprocess_identically) ... ok
+test_cross_database_reconciliation (test_oracle_observations.OracleObservationStandInTests.test_cross_database_reconciliation) ... ok
+test_empty_instagram_run_is_an_observed_zero (test_oracle_observations.OracleObservationStandInTests.test_empty_instagram_run_is_an_observed_zero) ... ok
+test_expired_caption_evidence_is_not_regenerated (test_oracle_observations.OracleObservationStandInTests.test_expired_caption_evidence_is_not_regenerated) ... ok
+test_failed_and_empty_instagram_runs_are_distinct (test_oracle_observations.OracleObservationStandInTests.test_failed_and_empty_instagram_runs_are_distinct) ... ok
+test_merge_and_split_reprocess_identically (test_oracle_observations.OracleObservationStandInTests.test_merge_and_split_reprocess_identically) ... ok
+test_mock_runs_link_identically (test_oracle_observations.OracleObservationStandInTests.test_mock_runs_link_identically) ... ok
+test_rss_evidence_relinks_identically_on_the_target (test_oracle_observations.OracleObservationStandInTests.test_rss_evidence_relinks_identically_on_the_target) ... ok
+test_target_refuses_blocked_links_and_origin_upgrades (test_oracle_observations.OracleObservationStandInTests.test_target_refuses_blocked_links_and_origin_upgrades) ... ok
+test_alias_approval_and_revocation_reprocess_identically (test_oracle_observations.OracleObservationTests.test_alias_approval_and_revocation_reprocess_identically) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_cross_database_reconciliation (test_oracle_observations.OracleObservationTests.test_cross_database_reconciliation) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_empty_instagram_run_is_an_observed_zero (test_oracle_observations.OracleObservationTests.test_empty_instagram_run_is_an_observed_zero) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_expired_caption_evidence_is_not_regenerated (test_oracle_observations.OracleObservationTests.test_expired_caption_evidence_is_not_regenerated) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_failed_and_empty_instagram_runs_are_distinct (test_oracle_observations.OracleObservationTests.test_failed_and_empty_instagram_runs_are_distinct) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_merge_and_split_reprocess_identically (test_oracle_observations.OracleObservationTests.test_merge_and_split_reprocess_identically) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_mock_runs_link_identically (test_oracle_observations.OracleObservationTests.test_mock_runs_link_identically) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_rss_evidence_relinks_identically_on_the_target (test_oracle_observations.OracleObservationTests.test_rss_evidence_relinks_identically_on_the_target) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_target_refuses_blocked_links_and_origin_upgrades (test_oracle_observations.OracleObservationTests.test_target_refuses_blocked_links_and_origin_upgrades) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_modes (test_oracle_observations.RuntimeStorageSelectionTests.test_modes) ... ok
+test_oracle_runtime_runs_the_whole_path_alone (test_oracle_pipeline.OraclePipelineStandInTests.test_oracle_runtime_runs_the_whole_path_alone) ... ok
+test_oracle_runtime_runs_the_whole_path_alone (test_oracle_pipeline.OraclePipelineTests.test_oracle_runtime_runs_the_whole_path_alone) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_alias_revocation_needs_refresh_and_keeps_old_plan (test_oracle_planner.OraclePlannerStandInTests.test_alias_revocation_needs_refresh_and_keeps_old_plan) ... ok
+test_commit_matches_sqlite_for_every_source_and_shared_query (test_oracle_planner.OraclePlannerStandInTests.test_commit_matches_sqlite_for_every_source_and_shared_query) ... ok
+test_invalidated_targets_are_not_planned_or_executed (test_oracle_planner.OraclePlannerStandInTests.test_invalidated_targets_are_not_planned_or_executed) ... ok
+test_preview_is_read_only (test_oracle_planner.OraclePlannerStandInTests.test_preview_is_read_only) ... ok
+test_previews_match_including_budget_and_policy_rejections (test_oracle_planner.OraclePlannerStandInTests.test_previews_match_including_budget_and_policy_rejections) ... ok
+test_unapproved_and_rejected_requests_match (test_oracle_planner.OraclePlannerStandInTests.test_unapproved_and_rejected_requests_match) ... ok
+test_version_change_invalidates_old_plan (test_oracle_planner.OraclePlannerStandInTests.test_version_change_invalidates_old_plan) ... ok
+test_alias_revocation_needs_refresh_and_keeps_old_plan (test_oracle_planner.OraclePlannerTests.test_alias_revocation_needs_refresh_and_keeps_old_plan) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_commit_matches_sqlite_for_every_source_and_shared_query (test_oracle_planner.OraclePlannerTests.test_commit_matches_sqlite_for_every_source_and_shared_query) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_invalidated_targets_are_not_planned_or_executed (test_oracle_planner.OraclePlannerTests.test_invalidated_targets_are_not_planned_or_executed) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_preview_is_read_only (test_oracle_planner.OraclePlannerTests.test_preview_is_read_only) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_previews_match_including_budget_and_policy_rejections (test_oracle_planner.OraclePlannerTests.test_previews_match_including_budget_and_policy_rejections) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_unapproved_and_rejected_requests_match (test_oracle_planner.OraclePlannerTests.test_unapproved_and_rejected_requests_match) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_version_change_invalidates_old_plan (test_oracle_planner.OraclePlannerTests.test_version_change_invalidates_old_plan) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_account_scopes_keep_separate_budgets (test_oracle_quota.OracleQuotaStandInTests.test_account_scopes_keep_separate_budgets) ... ok
+test_full_budget_defers_without_http (test_oracle_quota.OracleQuotaStandInTests.test_full_budget_defers_without_http) ... ok
+test_imports_and_reservations_are_not_duplicated (test_oracle_quota.OracleQuotaStandInTests.test_imports_and_reservations_are_not_duplicated) ... ok
+test_legacy_usage_and_new_reservations_match_sqlite (test_oracle_quota.OracleQuotaStandInTests.test_legacy_usage_and_new_reservations_match_sqlite) ... ok
+test_no_debit_is_ever_confirmed (test_oracle_quota.OracleQuotaStandInTests.test_no_debit_is_ever_confirmed) ... ok
+test_unverified_or_stale_usage_blocks_execution_without_http (test_oracle_quota.OracleQuotaStandInTests.test_unverified_or_stale_usage_blocks_execution_without_http) ... ok
+test_account_scopes_keep_separate_budgets (test_oracle_quota.OracleQuotaTests.test_account_scopes_keep_separate_budgets) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_full_budget_defers_without_http (test_oracle_quota.OracleQuotaTests.test_full_budget_defers_without_http) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_imports_and_reservations_are_not_duplicated (test_oracle_quota.OracleQuotaTests.test_imports_and_reservations_are_not_duplicated) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_legacy_usage_and_new_reservations_match_sqlite (test_oracle_quota.OracleQuotaTests.test_legacy_usage_and_new_reservations_match_sqlite) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_no_debit_is_ever_confirmed (test_oracle_quota.OracleQuotaTests.test_no_debit_is_ever_confirmed) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_unverified_or_stale_usage_blocks_execution_without_http (test_oracle_quota.OracleQuotaTests.test_unverified_or_stale_usage_blocks_execution_without_http) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_an_approved_alias_resolves_new_candidates_and_links_mentions (test_oracle_rss.OracleRssStandInTests.test_an_approved_alias_resolves_new_candidates_and_links_mentions) ... ok
+test_brands_are_not_approved_as_foods_and_a_run_without_food_is_normal (test_oracle_rss.OracleRssStandInTests.test_brands_are_not_approved_as_foods_and_a_run_without_food_is_normal) ... ok
+test_collection_writes_the_target_alone_and_matches_the_sqlite_store (test_oracle_rss.OracleRssStandInTests.test_collection_writes_the_target_alone_and_matches_the_sqlite_store) ... ok
+test_failures_are_recorded_as_failures_and_live_fetching_is_refused (test_oracle_rss.OracleRssStandInTests.test_failures_are_recorded_as_failures_and_live_fetching_is_refused) ... ERROR:root:Collection failed
+Traceback (most recent call last):
+  File "D:\mz-wt-handoff\food_trends\oracle_rss.py", line 406, in collect
+    raw, status = self.fetcher(self.timeout)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\mz-wt-handoff\tests\test_oracle_rss.py", line 92, in fetch
+    raise self.xml
+urllib.error.URLError: <urlopen error fixture outage>
+ERROR:root:Collection failed
+Traceback (most recent call last):
+  File "D:\mz-wt-handoff\food_trends\oracle_rss.py", line 407, in collect
+    items, warnings = collector.parse(raw)
+                      ^^^^^^^^^^^^^^^^^^^^
+  File "D:\mz-wt-handoff\food_trends\collector.py", line 34, in parse
+    raise ValueError('검색어 title이 없는 RSS 항목: 응답 형식을 확인하세요')
+ValueError: 검색어 title이 없는 RSS 항목: 응답 형식을 확인하세요
+ok
+test_reclassification_keeps_history_and_the_bridge_retries_locally (test_oracle_rss.OracleRssStandInTests.test_reclassification_keeps_history_and_the_bridge_retries_locally) ... WARNING:root:RSS entity resolution pending retry; source collection is preserved
+ok
+test_reruns_and_duplicate_entries_add_nothing (test_oracle_rss.OracleRssStandInTests.test_reruns_and_duplicate_entries_add_nothing) ... ok
+test_runs_and_items_continue_after_a_loaded_sqlite_period_and_shadow_blocks_collection (test_oracle_rss.OracleRssStandInTests.test_runs_and_items_continue_after_a_loaded_sqlite_period_and_shadow_blocks_collection) ... ERROR:root:Collection failed
+Traceback (most recent call last):
+  File "D:\mz-wt-handoff\food_trends\oracle_rss.py", line 401, in collect
+    run_id = self.storage.start(origin=self.origin)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\mz-wt-handoff\food_trends\oracle_rss.py", line 136, in start
+    with self.execution.transaction() as t:
+  File "C:\Users\gjgjs\AppData\Local\Programs\Python\Python312\Lib\contextlib.py", line 137, in __enter__
+    return next(self.gen)
+           ^^^^^^^^^^^^^^
+  File "D:\mz-wt-handoff\food_trends\oracle_execution.py", line 371, in transaction
+    lease = self._owned()
+            ^^^^^^^^^^^^^
+  File "D:\mz-wt-handoff\food_trends\oracle_execution.py", line 340, in _owned
+    self.lease = self.ownership.acquire(self.ownership.runtime_mode(), self.participant_id)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\mz-wt-handoff\food_trends\runtime_ownership.py", line 148, in acquire
+    raise OwnershipRefused('ownership_held_by_' + row['owner_mode'])
+food_trends.runtime_ownership.OwnershipRefused: ownership_held_by_SHADOW
+ok
+test_an_approved_alias_resolves_new_candidates_and_links_mentions (test_oracle_rss.OracleRssTests.test_an_approved_alias_resolves_new_candidates_and_links_mentions) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_brands_are_not_approved_as_foods_and_a_run_without_food_is_normal (test_oracle_rss.OracleRssTests.test_brands_are_not_approved_as_foods_and_a_run_without_food_is_normal) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_collection_writes_the_target_alone_and_matches_the_sqlite_store (test_oracle_rss.OracleRssTests.test_collection_writes_the_target_alone_and_matches_the_sqlite_store) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_failures_are_recorded_as_failures_and_live_fetching_is_refused (test_oracle_rss.OracleRssTests.test_failures_are_recorded_as_failures_and_live_fetching_is_refused) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_reclassification_keeps_history_and_the_bridge_retries_locally (test_oracle_rss.OracleRssTests.test_reclassification_keeps_history_and_the_bridge_retries_locally) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_reruns_and_duplicate_entries_add_nothing (test_oracle_rss.OracleRssTests.test_reruns_and_duplicate_entries_add_nothing) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_runs_and_items_continue_after_a_loaded_sqlite_period_and_shadow_blocks_collection (test_oracle_rss.OracleRssTests.test_runs_and_items_continue_after_a_loaded_sqlite_period_and_shadow_blocks_collection) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_alias_change_and_stale_generation_invalidate_existing_plans (test_oracle_scheduling.OracleSchedulingStandInTests.test_alias_change_and_stale_generation_invalidate_existing_plans) ... ok
+test_concurrent_schedulers_create_one_slot_and_job (test_oracle_scheduling.OracleSchedulingStandInTests.test_concurrent_schedulers_create_one_slot_and_job) ... ok
+test_failed_scheduling_transaction_rolls_back_everything (test_oracle_scheduling.OracleSchedulingStandInTests.test_failed_scheduling_transaction_rolls_back_everything) ... ok
+test_kst_midnight_and_los_angeles_dst_boundaries (test_oracle_scheduling.OracleSchedulingStandInTests.test_kst_midnight_and_los_angeles_dst_boundaries) ... ok
+test_pause_cancels_open_slot_and_resume_schedules_a_new_generation (test_oracle_scheduling.OracleSchedulingStandInTests.test_pause_cancels_open_slot_and_resume_schedules_a_new_generation) ... ok
+test_schedule_matches_sqlite_and_is_not_repeated (test_oracle_scheduling.OracleSchedulingStandInTests.test_schedule_matches_sqlite_and_is_not_repeated) ... ok
+test_alias_change_and_stale_generation_invalidate_existing_plans (test_oracle_scheduling.OracleSchedulingTests.test_alias_change_and_stale_generation_invalidate_existing_plans) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_concurrent_schedulers_create_one_slot_and_job (test_oracle_scheduling.OracleSchedulingTests.test_concurrent_schedulers_create_one_slot_and_job) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_failed_scheduling_transaction_rolls_back_everything (test_oracle_scheduling.OracleSchedulingTests.test_failed_scheduling_transaction_rolls_back_everything) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_kst_midnight_and_los_angeles_dst_boundaries (test_oracle_scheduling.OracleSchedulingTests.test_kst_midnight_and_los_angeles_dst_boundaries) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_pause_cancels_open_slot_and_resume_schedules_a_new_generation (test_oracle_scheduling.OracleSchedulingTests.test_pause_cancels_open_slot_and_resume_schedules_a_new_generation) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_schedule_matches_sqlite_and_is_not_repeated (test_oracle_scheduling.OracleSchedulingTests.test_schedule_matches_sqlite_and_is_not_repeated) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_cli_creates_a_new_database_only_when_asked (test_paths.PathTests.test_cli_creates_a_new_database_only_when_asked) ... ok
+test_cli_refuses_to_create_a_missing_database_implicitly (test_paths.PathTests.test_cli_refuses_to_create_a_missing_database_implicitly) ... ok
+test_default_database_is_the_same_from_any_working_directory (test_paths.PathTests.test_default_database_is_the_same_from_any_working_directory) ... ok
+test_env_file_is_read_from_the_project_not_the_working_directory (test_paths.PathTests.test_env_file_is_read_from_the_project_not_the_working_directory) ... ok
+test_explicit_absolute_and_relative_paths (test_paths.PathTests.test_explicit_absolute_and_relative_paths) ... ok
+test_library_creation_is_explicit_too (test_paths.PathTests.test_library_creation_is_explicit_too) ... ok
+test_only_the_declared_schema_with_a_valid_approval_is_production (test_production_access.ProductionAccessTests.test_only_the_declared_schema_with_a_valid_approval_is_production) ... ok
+test_ownership_modes_follow_the_target_and_its_approval (test_production_access.ProductionAccessTests.test_ownership_modes_follow_the_target_and_its_approval) ... ok
+test_selection_cli_and_test_reset_keep_test_and_production_apart (test_production_access.ProductionAccessTests.test_selection_cli_and_test_reset_keep_test_and_production_apart) ... ok
+test_the_production_runtime_writes_under_its_own_mode_and_never_runs_mock_jobs (test_production_access.ProductionAccessTests.test_the_production_runtime_writes_under_its_own_mode_and_never_runs_mock_jobs) ... ok
+test_available_record_follows_the_contract (test_public_supply.AppApiPublicSupply.test_available_record_follows_the_contract) ... ok
+test_errors (test_public_supply.AppApiPublicSupply.test_errors) ... ok
+test_existing_food_detail_is_unchanged (test_public_supply.AppApiPublicSupply.test_existing_food_detail_is_unchanged) ... ok
+test_legacy_record_without_report_no_answers_null (test_public_supply.AppApiPublicSupply.test_legacy_record_without_report_no_answers_null) ... ok
+test_merged_id_reads_the_target_food_record (test_public_supply.AppApiPublicSupply.test_merged_id_reads_the_target_food_record) ... ok
+test_not_collected_and_no_store (test_public_supply.AppApiPublicSupply.test_not_collected_and_no_store) ... ok
+test_unreadable_record_is_503_not_not_collected (test_public_supply.AppApiPublicSupply.test_unreadable_record_is_503_not_not_collected) ... ok
+test_file_store_round_trip_and_rejects_bad_ids_and_stale_files (test_public_supply.Records.test_file_store_round_trip_and_rejects_bad_ids_and_stale_files) ... ok
+test_not_collected_differs_from_zero (test_public_supply.Records.test_not_collected_differs_from_zero) ... ok
+test_record_keeps_supply_and_ingredients_in_api_shape (test_public_supply.Records.test_record_keeps_supply_and_ingredients_in_api_shape) ... ok
+test_food_filter (test_public_supply.Sync.test_food_filter) ... ok
+test_one_failing_food_does_not_stop_the_rest (test_public_supply.Sync.test_one_failing_food_does_not_stop_the_rest) ... ok
+test_sync_uses_approved_names_and_aliases_per_food_id (test_public_supply.Sync.test_sync_uses_approved_names_and_aliases_per_food_id) ... ok
+test_account_scope_and_period_region_are_part_of_spec_hash (test_query_planner.PlannerTests.test_account_scope_and_period_region_are_part_of_spec_hash) ... ok
+test_aggregate_preview_defers_excess_requests_in_same_batch (test_query_planner.PlannerTests.test_aggregate_preview_defers_excess_requests_in_same_batch) ... ok
+test_alias_revoke_refresh_creates_new_mapping_version_preserving_old_plan (test_query_planner.PlannerTests.test_alias_revoke_refresh_creates_new_mapping_version_preserving_old_plan) ... ok
+test_approved_aliases_generate_source_queries_without_space_removal_or_or (test_query_planner.PlannerTests.test_approved_aliases_generate_source_queries_without_space_removal_or_or) ... ok
+test_atomic_reservation_idempotence_and_double_reservation_prevention (test_query_planner.PlannerTests.test_atomic_reservation_idempotence_and_double_reservation_prevention) ... ok
+test_attempts_keep_usage_even_on_unknown_remote_debit_and_no_refund (test_query_planner.PlannerTests.test_attempts_keep_usage_even_on_unknown_remote_debit_and_no_refund) ... ok
+test_canonical_serialization_and_repeated_plan_commit_are_idempotent (test_query_planner.PlannerTests.test_canonical_serialization_and_repeated_plan_commit_are_idempotent) ... ok
+test_concurrent_reservation_budget_race_prevents_overspending (test_query_planner.PlannerTests.test_concurrent_reservation_budget_race_prevents_overspending) ... ok
+test_concurrent_same_physical_query_reservation_creates_one_attempt (test_query_planner.PlannerTests.test_concurrent_same_physical_query_reservation_creates_one_attempt) ... ok
+test_cost_or_adapter_version_change_invalidates_old_plan_and_changes_spec (test_query_planner.PlannerTests.test_cost_or_adapter_version_change_invalidates_old_plan_and_changes_spec) ... ok
+test_existing_legacy_calls_consume_same_local_daily_budget (test_query_planner.PlannerTests.test_existing_legacy_calls_consume_same_local_daily_budget) ... ok
+test_expiry_and_daily_reset_require_fresh_reservation (test_query_planner.PlannerTests.test_expiry_and_daily_reset_require_fresh_reservation) ... ok
+test_future_due_is_previewed_without_executable_reservation (test_query_planner.PlannerTests.test_future_due_is_previewed_without_executable_reservation) ... ok
+test_http_policy_extraction_and_permission_override_options_are_rejected (test_query_planner.PlannerTests.test_http_policy_extraction_and_permission_override_options_are_rejected) ... 127.0.0.1 - - [01/Dec/2026 16:01:50] "GET /api/planner/preview?operation=food_extraction HTTP/1.1" 403 -
+127.0.0.1 - - [01/Dec/2026 16:01:50] "GET /api/planner/preview?policy_allowed=true HTTP/1.1" 400 -
+ok
+test_http_preview_and_history_open_only_read_connections (test_query_planner.PlannerTests.test_http_preview_and_history_open_only_read_connections) ... 127.0.0.1 - - [01/Dec/2026 16:01:51] "GET /api/planner/preview HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:01:51] "GET /api/planner/history HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:01:51] "GET /api/planner/plans/PLAN_9f9c3d32e5e3916e37d566a3b615ea6c6851b717ba5089975a43f9de2a90684a HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:01:51] "POST /api/planner/preview HTTP/1.1" 200 -
+ok
+test_instagram_legacy_rolling_usage_keeps_existing_tag_and_defers_new_tag (test_query_planner.PlannerTests.test_instagram_legacy_rolling_usage_keeps_existing_tag_and_defers_new_tag) ... ok
+test_instagram_repeating_tag_does_not_extend_first_seven_day_window (test_query_planner.PlannerTests.test_instagram_repeating_tag_does_not_extend_first_seven_day_window) ... ok
+test_instagram_soft_limit_counts_unique_tags_and_distinguishes_page_calls (test_query_planner.PlannerTests.test_instagram_soft_limit_counts_unique_tags_and_distinguishes_page_calls) ... ok
+test_more_than_five_naver_aliases_is_blocked_not_truncated (test_query_planner.PlannerTests.test_more_than_five_naver_aliases_is_blocked_not_truncated) ... ok
+test_mutating_preview_cannot_change_server_limits (test_query_planner.PlannerTests.test_mutating_preview_cannot_change_server_limits) ... ok
+test_naver_5_group_batches_and_no_duplicate_terms_inside_group (test_query_planner.PlannerTests.test_naver_5_group_batches_and_no_duplicate_terms_inside_group) ... ok
+test_naver_cross_group_overlap_is_blocked_without_silent_assignment (test_query_planner.PlannerTests.test_naver_cross_group_overlap_is_blocked_without_silent_assignment) ... ok
+test_naver_kst_date_boundary_and_context_separation (test_query_planner.PlannerTests.test_naver_kst_date_boundary_and_context_separation) ... ok
+test_naver_response_storage_policy_and_metadata_only_tables_remain (test_query_planner.PlannerTests.test_naver_response_storage_policy_and_metadata_only_tables_remain) ... ok
+test_pause_after_reservation_blocks_attempt_and_late_result_attachment (test_query_planner.PlannerTests.test_pause_after_reservation_blocks_attempt_and_late_result_attachment) ... ok
+test_persisted_specs_and_old_plan_versions_are_immutable (test_query_planner.PlannerTests.test_persisted_specs_and_old_plan_versions_are_immutable) ... ok
+test_policy_blocked_operations_and_user_override_options_are_rejected (test_query_planner.PlannerTests.test_policy_blocked_operations_and_user_override_options_are_rejected) ... ok
+test_preview_never_creates_usage_reservations_or_writes (test_query_planner.PlannerTests.test_preview_never_creates_usage_reservations_or_writes) ... ok
+test_pt_dst_calendar_windows_and_fallback_are_correct (test_query_planner.PlannerTests.test_pt_dst_calendar_windows_and_fallback_are_correct) ... ok
+test_query_shared_between_two_foods_and_pause_keeps_other_mapping (test_query_planner.PlannerTests.test_query_shared_between_two_foods_and_pause_keeps_other_mapping) ... ok
+test_released_shared_tag_reservation_is_rechecked_before_attempt (test_query_planner.PlannerTests.test_released_shared_tag_reservation_is_rechecked_before_attempt) ... ok
+test_reservation_racing_pause_cannot_authorize_stale_attempt (test_query_planner.PlannerTests.test_reservation_racing_pause_cannot_authorize_stale_attempt) ... ok
+test_reserved_snapshot_excludes_target_not_due_at_attempt (test_query_planner.PlannerTests.test_reserved_snapshot_excludes_target_not_due_at_attempt) ... ok
+test_rss_collection_bridges_new_food_candidates_through_exact_resolution (test_query_planner.PlannerTests.test_rss_collection_bridges_new_food_candidates_through_exact_resolution) ... ok
+test_rss_feed_is_one_shared_discovery_without_food_targets_or_fake_foods (test_query_planner.PlannerTests.test_rss_feed_is_one_shared_discovery_without_food_targets_or_fake_foods) ... ok
+test_rss_resolution_failure_does_not_rewrite_successful_source_run (test_query_planner.PlannerTests.test_rss_resolution_failure_does_not_rewrite_successful_source_run) ... WARNING:root:RSS entity resolution pending retry; source collection is preserved
+ok
+test_rss_zero_food_is_success_without_fake_common_candidates (test_query_planner.PlannerTests.test_rss_zero_food_is_success_without_fake_common_candidates) ... ok
+test_unapproved_alias_proposals_and_related_foods_are_not_search_terms (test_query_planner.PlannerTests.test_unapproved_alias_proposals_and_related_foods_are_not_search_terms) ... ok
+test_youtube_discovery_preserved_and_identical_transport_can_share_tracking (test_query_planner.PlannerTests.test_youtube_discovery_preserved_and_identical_transport_can_share_tracking) ... ok
+test_youtube_search_and_video_costs_and_dependent_template_are_separate (test_query_planner.PlannerTests.test_youtube_search_and_video_costs_and_dependent_template_are_separate) ... ok
+test_a_busy_target_is_refused (test_reverse_recovery.OracleRecoveryTests.test_a_busy_target_is_refused) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_a_changed_destination_is_never_overwritten (test_reverse_recovery.OracleRecoveryTests.test_a_changed_destination_is_never_overwritten) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_a_failure_mid_run_resumes_and_converges (test_reverse_recovery.OracleRecoveryTests.test_a_failure_mid_run_resumes_and_converges) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_dry_run_classifies_and_writes_nothing (test_reverse_recovery.OracleRecoveryTests.test_dry_run_classifies_and_writes_nothing) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_expired_target_content_is_not_brought_back (test_reverse_recovery.OracleRecoveryTests.test_expired_target_content_is_not_brought_back) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_recovery_brings_back_the_oracle_period_and_reruns_write_nothing (test_reverse_recovery.OracleRecoveryTests.test_recovery_brings_back_the_oracle_period_and_reruns_write_nothing) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_retention_holds_on_the_way_back (test_reverse_recovery.OracleRecoveryTests.test_retention_holds_on_the_way_back) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_rss_discovered_on_the_target_comes_back_to_sqlite (test_reverse_recovery.OracleRecoveryTests.test_rss_discovered_on_the_target_comes_back_to_sqlite) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_rss_numbers_taken_by_a_later_sqlite_run_stay_conflicts (test_reverse_recovery.OracleRecoveryTests.test_rss_numbers_taken_by_a_later_sqlite_run_stay_conflicts) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_rss_recovery_resumes_and_never_attaches_to_other_sqlite_rows (test_reverse_recovery.OracleRecoveryTests.test_rss_recovery_resumes_and_never_attaches_to_other_sqlite_rows) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_the_operational_database_is_refused (test_reverse_recovery.OracleRecoveryTests.test_the_operational_database_is_refused) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_a_busy_target_is_refused (test_reverse_recovery.RecoveryStandInTests.test_a_busy_target_is_refused) ... ok
+test_a_changed_destination_is_never_overwritten (test_reverse_recovery.RecoveryStandInTests.test_a_changed_destination_is_never_overwritten) ... ok
+test_a_failure_mid_run_resumes_and_converges (test_reverse_recovery.RecoveryStandInTests.test_a_failure_mid_run_resumes_and_converges) ... ok
+test_dry_run_classifies_and_writes_nothing (test_reverse_recovery.RecoveryStandInTests.test_dry_run_classifies_and_writes_nothing) ... ok
+test_expired_target_content_is_not_brought_back (test_reverse_recovery.RecoveryStandInTests.test_expired_target_content_is_not_brought_back) ... ok
+test_recovery_brings_back_the_oracle_period_and_reruns_write_nothing (test_reverse_recovery.RecoveryStandInTests.test_recovery_brings_back_the_oracle_period_and_reruns_write_nothing) ... ok
+test_retention_holds_on_the_way_back (test_reverse_recovery.RecoveryStandInTests.test_retention_holds_on_the_way_back) ... ok
+test_rss_discovered_on_the_target_comes_back_to_sqlite (test_reverse_recovery.RecoveryStandInTests.test_rss_discovered_on_the_target_comes_back_to_sqlite) ... ok
+test_rss_numbers_taken_by_a_later_sqlite_run_stay_conflicts (test_reverse_recovery.RecoveryStandInTests.test_rss_numbers_taken_by_a_later_sqlite_run_stay_conflicts) ... ok
+test_rss_recovery_resumes_and_never_attaches_to_other_sqlite_rows (test_reverse_recovery.RecoveryStandInTests.test_rss_recovery_resumes_and_never_attaches_to_other_sqlite_rows) ... ok
+test_the_operational_database_is_refused (test_reverse_recovery.RecoveryStandInTests.test_the_operational_database_is_refused) ... ok
+test_abandoned_runtime_without_jobs_can_be_taken_over (test_runtime_ownership.OwnershipOracleTests.test_abandoned_runtime_without_jobs_can_be_taken_over) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_failed_mode_switch_changes_nothing (test_runtime_ownership.OwnershipOracleTests.test_failed_mode_switch_changes_nothing) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_idle_runtime_rejoins_with_a_new_lease_in_the_same_mode (test_runtime_ownership.OwnershipOracleTests.test_idle_runtime_rejoins_with_a_new_lease_in_the_same_mode) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_killed_runtime_recovers_without_handing_unfinished_jobs_to_shadow (test_runtime_ownership.OwnershipOracleTests.test_killed_runtime_recovers_without_handing_unfinished_jobs_to_shadow) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_late_worker_result_is_refused (test_runtime_ownership.OwnershipOracleTests.test_late_worker_result_is_refused) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_long_shadow_delivery_keeps_its_lease (test_runtime_ownership.OwnershipOracleTests.test_long_shadow_delivery_keeps_its_lease) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_refusals (test_runtime_ownership.OwnershipOracleTests.test_refusals) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_runtime_write_refused_while_shadow_owns_the_target (test_runtime_ownership.OwnershipOracleTests.test_runtime_write_refused_while_shadow_owns_the_target) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_shadow_refused_while_runtime_owns_the_target (test_runtime_ownership.OwnershipOracleTests.test_shadow_refused_while_runtime_owns_the_target) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_switch_waits_for_an_open_runtime_transaction (test_runtime_ownership.OwnershipOracleTests.test_switch_waits_for_an_open_runtime_transaction) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_abandoned_runtime_without_jobs_can_be_taken_over (test_runtime_ownership.OwnershipStandInTests.test_abandoned_runtime_without_jobs_can_be_taken_over) ... ok
+test_failed_mode_switch_changes_nothing (test_runtime_ownership.OwnershipStandInTests.test_failed_mode_switch_changes_nothing) ... ok
+test_idle_runtime_rejoins_with_a_new_lease_in_the_same_mode (test_runtime_ownership.OwnershipStandInTests.test_idle_runtime_rejoins_with_a_new_lease_in_the_same_mode) ... ok
+test_killed_runtime_recovers_without_handing_unfinished_jobs_to_shadow (test_runtime_ownership.OwnershipStandInTests.test_killed_runtime_recovers_without_handing_unfinished_jobs_to_shadow) ... ok
+test_late_worker_result_is_refused (test_runtime_ownership.OwnershipStandInTests.test_late_worker_result_is_refused) ... ok
+test_long_shadow_delivery_keeps_its_lease (test_runtime_ownership.OwnershipStandInTests.test_long_shadow_delivery_keeps_its_lease) ... ok
+test_refusals (test_runtime_ownership.OwnershipStandInTests.test_refusals) ... ok
+test_runtime_write_refused_while_shadow_owns_the_target (test_runtime_ownership.OwnershipStandInTests.test_runtime_write_refused_while_shadow_owns_the_target) ... ok
+test_shadow_refused_while_runtime_owns_the_target (test_runtime_ownership.OwnershipStandInTests.test_shadow_refused_while_runtime_owns_the_target) ... ok
+test_switch_waits_for_an_open_runtime_transaction (test_runtime_ownership.OwnershipStandInTests.test_switch_waits_for_an_open_runtime_transaction) ... ok
+test_capture_is_disabled_by_default (test_shadow.OracleShadowTests.test_capture_is_disabled_by_default) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_child_delivered_before_parent_retries_until_parent_arrives (test_shadow.OracleShadowTests.test_child_delivered_before_parent_retries_until_parent_arrives) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_drift_is_detected_and_repaired_from_the_record (test_shadow.OracleShadowTests.test_drift_is_detected_and_repaired_from_the_record) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_evidence_expiry_reaches_the_target_as_a_tombstone (test_shadow.OracleShadowTests.test_evidence_expiry_reaches_the_target_as_a_tombstone) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_lost_acknowledgement_after_target_commit_converges (test_shadow.OracleShadowTests.test_lost_acknowledgement_after_target_commit_converges) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_new_activity_converges_without_any_provider_call (test_shadow.OracleShadowTests.test_new_activity_converges_without_any_provider_call) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_redelivery_is_idempotent (test_shadow.OracleShadowTests.test_redelivery_is_idempotent) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_target_outage_leaves_events_pending_and_recovers (test_shadow.OracleShadowTests.test_target_outage_leaves_events_pending_and_recovers) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_upstream_deletion_and_expiry_propagate (test_shadow.OracleShadowTests.test_upstream_deletion_and_expiry_propagate) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_capture_is_disabled_by_default (test_shadow.ShadowTests.test_capture_is_disabled_by_default) ... ok
+test_child_delivered_before_parent_retries_until_parent_arrives (test_shadow.ShadowTests.test_child_delivered_before_parent_retries_until_parent_arrives) ... ok
+test_drift_is_detected_and_repaired_from_the_record (test_shadow.ShadowTests.test_drift_is_detected_and_repaired_from_the_record) ... ok
+test_evidence_expiry_reaches_the_target_as_a_tombstone (test_shadow.ShadowTests.test_evidence_expiry_reaches_the_target_as_a_tombstone) ... ok
+test_lost_acknowledgement_after_target_commit_converges (test_shadow.ShadowTests.test_lost_acknowledgement_after_target_commit_converges) ... ok
+test_new_activity_converges_without_any_provider_call (test_shadow.ShadowTests.test_new_activity_converges_without_any_provider_call) ... ok
+test_redelivery_is_idempotent (test_shadow.ShadowTests.test_redelivery_is_idempotent) ... ok
+test_target_outage_leaves_events_pending_and_recovers (test_shadow.ShadowTests.test_target_outage_leaves_events_pending_and_recovers) ... ok
+test_upstream_deletion_and_expiry_propagate (test_shadow.ShadowTests.test_upstream_deletion_and_expiry_propagate) ... ok
+test_commit_and_rollback (test_target_compat.OracleContractTests.test_commit_and_rollback) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_concurrent_upserts_store_one_row (test_target_compat.OracleContractTests.test_concurrent_upserts_store_one_row) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_constraints_are_enforced_by_the_database (test_target_compat.OracleContractTests.test_constraints_are_enforced_by_the_database) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_empty_string_and_null_keep_their_meaning (test_target_compat.OracleContractTests.test_empty_string_and_null_keep_their_meaning) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_expired_content_and_immutable_changes_are_refused (test_target_compat.OracleContractTests.test_expired_content_and_immutable_changes_are_refused) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_food_view_reads_through_the_repository (test_target_compat.OracleContractTests.test_food_view_reads_through_the_repository) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_invalid_or_upgraded_origin_is_refused (test_target_compat.OracleContractTests.test_invalid_or_upgraded_origin_is_refused) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_json_is_validated_and_canonical (test_target_compat.OracleContractTests.test_json_is_validated_and_canonical) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_korean_emoji_and_combining_characters_round_trip (test_target_compat.OracleContractTests.test_korean_emoji_and_combining_characters_round_trip) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_large_integers_and_exact_count_strings (test_target_compat.OracleContractTests.test_large_integers_and_exact_count_strings) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_migration_repeat_is_a_no_op (test_target_compat.OracleContractTests.test_migration_repeat_is_a_no_op) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_naver_and_youtube_metrics_and_mentions_are_blocked (test_target_compat.OracleContractTests.test_naver_and_youtube_metrics_and_mentions_are_blocked) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_redelivered_state_is_idempotent (test_target_compat.OracleContractTests.test_redelivered_state_is_idempotent) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_stored_instant_is_utc_whatever_the_session_time_zone (test_target_compat.OracleContractTests.test_stored_instant_is_utc_whatever_the_session_time_zone)
+A Python round trip alone cannot catch a shifted instant; check what the database holds. ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_timestamps_round_trip_as_instants (test_target_compat.OracleContractTests.test_timestamps_round_trip_as_instants) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_unique_race_rereads_and_updates (test_target_compat.OracleContractTests.test_unique_race_rereads_and_updates) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_repository_sql_avoids_sqlite_only_constructs (test_target_compat.PortableSqlTests.test_repository_sql_avoids_sqlite_only_constructs) ... ok
+test_commit_and_rollback (test_target_compat.SQLiteContractTests.test_commit_and_rollback) ... ok
+test_concurrent_upserts_store_one_row (test_target_compat.SQLiteContractTests.test_concurrent_upserts_store_one_row) ... ok
+test_constraints_are_enforced_by_the_database (test_target_compat.SQLiteContractTests.test_constraints_are_enforced_by_the_database) ... ok
+test_empty_string_and_null_keep_their_meaning (test_target_compat.SQLiteContractTests.test_empty_string_and_null_keep_their_meaning) ... ok
+test_expired_content_and_immutable_changes_are_refused (test_target_compat.SQLiteContractTests.test_expired_content_and_immutable_changes_are_refused) ... ok
+test_food_view_reads_through_the_repository (test_target_compat.SQLiteContractTests.test_food_view_reads_through_the_repository) ... ok
+test_invalid_or_upgraded_origin_is_refused (test_target_compat.SQLiteContractTests.test_invalid_or_upgraded_origin_is_refused) ... ok
+test_json_is_validated_and_canonical (test_target_compat.SQLiteContractTests.test_json_is_validated_and_canonical) ... ok
+test_korean_emoji_and_combining_characters_round_trip (test_target_compat.SQLiteContractTests.test_korean_emoji_and_combining_characters_round_trip) ... ok
+test_large_integers_and_exact_count_strings (test_target_compat.SQLiteContractTests.test_large_integers_and_exact_count_strings) ... ok
+test_migration_repeat_is_a_no_op (test_target_compat.SQLiteContractTests.test_migration_repeat_is_a_no_op) ... ok
+test_naver_and_youtube_metrics_and_mentions_are_blocked (test_target_compat.SQLiteContractTests.test_naver_and_youtube_metrics_and_mentions_are_blocked) ... ok
+test_redelivered_state_is_idempotent (test_target_compat.SQLiteContractTests.test_redelivered_state_is_idempotent) ... ok
+test_stored_instant_is_utc_whatever_the_session_time_zone (test_target_compat.SQLiteContractTests.test_stored_instant_is_utc_whatever_the_session_time_zone)
+A Python round trip alone cannot catch a shifted instant; check what the database holds. ... ok
+test_timestamps_round_trip_as_instants (test_target_compat.SQLiteContractTests.test_timestamps_round_trip_as_instants) ... ok
+test_unique_race_rereads_and_updates (test_target_compat.SQLiteContractTests.test_unique_race_rereads_and_updates) ... ok
+ERROR:root:Collection failed
+Traceback (most recent call last):
+  File "D:\mz-wt-handoff\food_trends\service.py", line 24, in collect
+    items, warnings = collector.parse(raw)
+                      ^^^^^^^^^^^^^^^^^^^^
+  File "D:\mz-wt-handoff\food_trends\collector.py", line 29, in parse
+    raise ValueError('지원하는 RSS/channel 형식이 아닙니다')
+ValueError: 지원하는 RSS/channel 형식이 아닙니다
+test_expired_evidence_is_carried_as_a_contentless_tombstone (test_target_migration.MigrationTests.test_expired_evidence_is_carried_as_a_contentless_tombstone) ... ok
+test_expired_rows_are_excluded_with_children_and_expiry_never_recomputed (test_target_migration.MigrationTests.test_expired_rows_are_excluded_with_children_and_expiry_never_recomputed) ... ok
+test_full_migration_is_consistent_and_rerun_changes_nothing (test_target_migration.MigrationTests.test_full_migration_is_consistent_and_rerun_changes_nothing) ... ok
+test_interrupted_batch_rolls_back_and_resumes_without_duplicates (test_target_migration.MigrationTests.test_interrupted_batch_rolls_back_and_resumes_without_duplicates) ... ok
+test_invalid_and_policy_rows_are_recorded_by_code_without_values (test_target_migration.MigrationTests.test_invalid_and_policy_rows_are_recorded_by_code_without_values) ... ok
+test_legacy_keys_payload_refs_origin_and_null_semantics (test_target_migration.MigrationTests.test_legacy_keys_payload_refs_origin_and_null_semantics) ... ok
+test_lost_acknowledgement_after_commit_is_harmless (test_target_migration.MigrationTests.test_lost_acknowledgement_after_commit_is_harmless) ... ok
+test_reconciliation_detects_tampering_and_missing_rows (test_target_migration.MigrationTests.test_reconciliation_detects_tampering_and_missing_rows) ... ok
+test_source_copy_is_never_written (test_target_migration.MigrationTests.test_source_copy_is_never_written) ... ok
+test_tombstones_neither_revive_nor_keep_expired_content (test_target_migration.MigrationTests.test_tombstones_neither_revive_nor_keep_expired_content) ... ok
+test_expired_evidence_is_carried_as_a_contentless_tombstone (test_target_migration.OracleMigrationTests.test_expired_evidence_is_carried_as_a_contentless_tombstone) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_expired_rows_are_excluded_with_children_and_expiry_never_recomputed (test_target_migration.OracleMigrationTests.test_expired_rows_are_excluded_with_children_and_expiry_never_recomputed) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_full_migration_is_consistent_and_rerun_changes_nothing (test_target_migration.OracleMigrationTests.test_full_migration_is_consistent_and_rerun_changes_nothing) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_interrupted_batch_rolls_back_and_resumes_without_duplicates (test_target_migration.OracleMigrationTests.test_interrupted_batch_rolls_back_and_resumes_without_duplicates) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_invalid_and_policy_rows_are_recorded_by_code_without_values (test_target_migration.OracleMigrationTests.test_invalid_and_policy_rows_are_recorded_by_code_without_values) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_legacy_keys_payload_refs_origin_and_null_semantics (test_target_migration.OracleMigrationTests.test_legacy_keys_payload_refs_origin_and_null_semantics) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_lost_acknowledgement_after_commit_is_harmless (test_target_migration.OracleMigrationTests.test_lost_acknowledgement_after_commit_is_harmless) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_reconciliation_detects_tampering_and_missing_rows (test_target_migration.OracleMigrationTests.test_reconciliation_detects_tampering_and_missing_rows) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_source_copy_is_never_written (test_target_migration.OracleMigrationTests.test_source_copy_is_never_written) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_tombstones_neither_revive_nor_keep_expired_content (test_target_migration.OracleMigrationTests.test_tombstones_neither_revive_nor_keep_expired_content) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+ERROR:root:Collection failed
+Traceback (most recent call last):
+  File "D:\mz-wt-handoff\food_trends\service.py", line 24, in collect
+    items, warnings = collector.parse(raw)
+                      ^^^^^^^^^^^^^^^^^^^^
+  File "D:\mz-wt-handoff\food_trends\collector.py", line 29, in parse
+    raise ValueError('지원하는 RSS/channel 형식이 아닙니다')
+ValueError: 지원하는 RSS/channel 형식이 아닙니다
+test_orphan_rows_are_counted_and_break_consistency (test_target_migration.OrphanDetectionTests.test_orphan_rows_are_counted_and_break_consistency) ... ok
+test_cli_refuses_the_application_database_as_target (test_target_schema.TargetSchemaTests.test_cli_refuses_the_application_database_as_target) ... ok
+test_every_foreign_key_has_a_leading_index (test_target_schema.TargetSchemaTests.test_every_foreign_key_has_a_leading_index) ... ok
+test_identifiers_avoid_oracle_reserved_words_and_fit_length_limits (test_target_schema.TargetSchemaTests.test_identifiers_avoid_oracle_reserved_words_and_fit_length_limits) ... ok
+test_migration_is_explicit_repeatable_and_checksummed (test_target_schema.TargetSchemaTests.test_migration_is_explicit_repeatable_and_checksummed) ... ok
+test_oracle_ddl_has_no_sqlite_only_syntax (test_target_schema.TargetSchemaTests.test_oracle_ddl_has_no_sqlite_only_syntax) ... ok
+test_oracle_settings_fail_closed_without_configuration_or_production_approval (test_target_schema.TargetSchemaTests.test_oracle_settings_fail_closed_without_configuration_or_production_approval) ... ok
+test_policy_constraints_exist_in_both_dialects (test_target_schema.TargetSchemaTests.test_policy_constraints_exist_in_both_dialects) ... ok
+test_spec_lookup (test_target_schema.TargetSchemaTests.test_spec_lookup) ... ok
+test_target_covers_every_source_column_with_matching_nullability (test_target_schema.TargetSchemaTests.test_target_covers_every_source_column_with_matching_nullability) ... ok
+test_upsert_is_idempotent_and_normalizes_time_and_json (test_target_schema.TargetSchemaTests.test_upsert_is_idempotent_and_normalizes_time_and_json) ... ok
+test_alias_change_requires_explicit_refresh_and_new_generation (test_tracking.TrackingTests.test_alias_change_requires_explicit_refresh_and_new_generation) ... ok
+test_approved_food_target_in_empty_rss_and_aliases_reuse_target (test_tracking.TrackingTests.test_approved_food_target_in_empty_rss_and_aliases_reuse_target) ... ok
+test_changed_account_rights_immediately_block_reads_without_writes (test_tracking.TrackingTests.test_changed_account_rights_immediately_block_reads_without_writes) ... ok
+test_concurrent_duplicate_register_creates_one_target (test_tracking.TrackingTests.test_concurrent_duplicate_register_creates_one_target) ... ok
+test_concurrent_revision_updates_prevent_lost_updates (test_tracking.TrackingTests.test_concurrent_revision_updates_prevent_lost_updates) ... ok
+test_duplicate_registration_and_replay_key_collision (test_tracking.TrackingTests.test_duplicate_registration_and_replay_key_collision) ... ok
+test_http_get_targets_due_accounts_and_history_use_only_readers (test_tracking.TrackingTests.test_http_get_targets_due_accounts_and_history_use_only_readers) ... 127.0.0.1 - - [01/Dec/2026 16:03:46] "GET /api/tracking/accounts HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:03:46] "GET /api/tracking/targets HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:03:46] "GET /api/tracking/due HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:03:46] "GET /api/tracking/events?target_id=TARGET_ca567d6695f04b28bcda0ef121cedc7e HTTP/1.1" 200 -
+ok
+test_interval_recalculates_next_due_and_invalidates_old_generation (test_tracking.TrackingTests.test_interval_recalculates_next_due_and_invalidates_old_generation) ... ok
+test_minimum_provider_intervals_and_unknown_source_are_rejected (test_tracking.TrackingTests.test_minimum_provider_intervals_and_unknown_source_are_rejected) ... ok
+test_overdue_slots_skip_backlog_and_next_due_is_after_now (test_tracking.TrackingTests.test_overdue_slots_skip_backlog_and_next_due_is_after_now) ... ok
+test_pause_and_stop_invalidate_generation_for_future_executor (test_tracking.TrackingTests.test_pause_and_stop_invalidate_generation_for_future_executor) ... ok
+test_pending_activate_pause_resume_preserves_history (test_tracking.TrackingTests.test_pending_activate_pause_resume_preserves_history) ... ok
+test_schedule_slot_is_unique_advances_due_and_creates_no_http_run (test_tracking.TrackingTests.test_schedule_slot_is_unique_advances_due_and_creates_no_http_run) ... ok
+test_separate_account_scopes_have_distinct_targets (test_tracking.TrackingTests.test_separate_account_scopes_have_distinct_targets) ... ok
+test_server_policy_permission_gate_cannot_be_overridden_by_approval (test_tracking.TrackingTests.test_server_policy_permission_gate_cannot_be_overridden_by_approval) ... ok
+test_stopped_cannot_resume_or_automatically_reregister (test_tracking.TrackingTests.test_stopped_cannot_resume_or_automatically_reregister) ... ok
+test_unapproved_unknown_food_brand_store_and_unresolved_candidate_blocked (test_tracking.TrackingTests.test_unapproved_unknown_food_brand_store_and_unresolved_candidate_blocked) ... ok
+test_utc_instants_and_kst_equivalence (test_tracking.TrackingTests.test_utc_instants_and_kst_equivalence) ... ok
+test_a_crashed_worker_holds_the_release_only_until_its_lease_ends (test_writer_release.WriterReleaseOracleTests.test_a_crashed_worker_holds_the_release_only_until_its_lease_ends)
+A worker dies after sending (its call stays SENT, its lease runs on): the release waits for the lease, then counts the call ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_a_request_in_flight_lands_and_holds_the_release_until_its_job_ends (test_writer_release.WriterReleaseOracleTests.test_a_request_in_flight_lands_and_holds_the_release_until_its_job_ends)
+A release that starts while a request is on the wire answers DRAINING (that job holds its lease) and stops everything new ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_an_enqueue_racing_a_release_waits_for_it_and_is_refused (test_writer_release.WriterReleaseOracleTests.test_an_enqueue_racing_a_release_waits_for_it_and_is_refused)
+While the release holds the account (paused inside its last step), a live enqueue of that account waits for it instead ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_handed_over_usage_keeps_the_legacy_collectors_within_their_budgets (test_writer_release.WriterReleaseOracleTests.test_handed_over_usage_keeps_the_legacy_collectors_within_their_budgets)
+The Oracle period's Instagram tag, YouTube calls and NAVER request reach the legacy call tables, and the unchanged legacy ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_recovery_after_the_handover_still_applies_the_oracle_periods_updates (test_writer_release.WriterReleaseOracleTests.test_recovery_after_the_handover_still_applies_the_oracle_periods_updates)
+The documented order (release, handover, recovery) on the file a B7 load read: the handover changes the file, yet the ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_release_and_handover_converge_when_run_again_or_after_a_failure (test_writer_release.WriterReleaseOracleTests.test_release_and_handover_converge_when_run_again_or_after_a_failure)
+A release that fails after its first step leaves the account stopped and finishes when run again; a second release changes ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_release_stops_the_account_at_once_and_keeps_the_other_writers (test_writer_release.WriterReleaseOracleTests.test_release_stops_the_account_at_once_and_keeps_the_other_writers)
+Transfer, then release one source: its queued job is closed with WRITER_RELEASED, the account is IMPORTED again, nothing of ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_released_sources_return_to_sqlite_with_their_usage_and_their_data (test_writer_release.WriterReleaseOracleTests.test_released_sources_return_to_sqlite_with_their_usage_and_their_data)
+Every source released, its usage handed over and the Oracle data recovered with the existing reverse recovery into the ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_rss_release_waits_for_a_run_in_flight_and_then_nothing_fetches_the_feed (test_writer_release.WriterReleaseOracleTests.test_rss_release_waits_for_a_run_in_flight_and_then_nothing_fetches_the_feed)
+An RSS run another process has in flight holds the release (DRAINING) while every new fetch is refused; after the release ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_unapproved_production_and_operational_access_is_refused (test_writer_release.WriterReleaseOracleTests.test_unapproved_production_and_operational_access_is_refused) ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_usage_not_in_sqlite_keeps_the_legacy_collector_off_until_its_window_ends (test_writer_release.WriterReleaseOracleTests.test_usage_not_in_sqlite_keeps_the_legacy_collector_off_until_its_window_ends)
+Fail-closed: before the handover, into a database that cannot take it, or into one restored from before the legacy ... skipped 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
+test_a_crashed_worker_holds_the_release_only_until_its_lease_ends (test_writer_release.WriterReleaseStandInTests.test_a_crashed_worker_holds_the_release_only_until_its_lease_ends)
+A worker dies after sending (its call stays SENT, its lease runs on): the release waits for the lease, then counts the call ... ok
+test_a_request_in_flight_lands_and_holds_the_release_until_its_job_ends (test_writer_release.WriterReleaseStandInTests.test_a_request_in_flight_lands_and_holds_the_release_until_its_job_ends)
+A release that starts while a request is on the wire answers DRAINING (that job holds its lease) and stops everything new ... ok
+test_an_enqueue_racing_a_release_waits_for_it_and_is_refused (test_writer_release.WriterReleaseStandInTests.test_an_enqueue_racing_a_release_waits_for_it_and_is_refused)
+While the release holds the account (paused inside its last step), a live enqueue of that account waits for it instead ... ok
+test_handed_over_usage_keeps_the_legacy_collectors_within_their_budgets (test_writer_release.WriterReleaseStandInTests.test_handed_over_usage_keeps_the_legacy_collectors_within_their_budgets)
+The Oracle period's Instagram tag, YouTube calls and NAVER request reach the legacy call tables, and the unchanged legacy ... ok
+test_recovery_after_the_handover_still_applies_the_oracle_periods_updates (test_writer_release.WriterReleaseStandInTests.test_recovery_after_the_handover_still_applies_the_oracle_periods_updates)
+The documented order (release, handover, recovery) on the file a B7 load read: the handover changes the file, yet the ... ok
+test_release_and_handover_converge_when_run_again_or_after_a_failure (test_writer_release.WriterReleaseStandInTests.test_release_and_handover_converge_when_run_again_or_after_a_failure)
+A release that fails after its first step leaves the account stopped and finishes when run again; a second release changes ... ok
+test_release_stops_the_account_at_once_and_keeps_the_other_writers (test_writer_release.WriterReleaseStandInTests.test_release_stops_the_account_at_once_and_keeps_the_other_writers)
+Transfer, then release one source: its queued job is closed with WRITER_RELEASED, the account is IMPORTED again, nothing of ... ok
+test_released_sources_return_to_sqlite_with_their_usage_and_their_data (test_writer_release.WriterReleaseStandInTests.test_released_sources_return_to_sqlite_with_their_usage_and_their_data)
+Every source released, its usage handed over and the Oracle data recovered with the existing reverse recovery into the ... ok
+test_rss_release_waits_for_a_run_in_flight_and_then_nothing_fetches_the_feed (test_writer_release.WriterReleaseStandInTests.test_rss_release_waits_for_a_run_in_flight_and_then_nothing_fetches_the_feed)
+An RSS run another process has in flight holds the release (DRAINING) while every new fetch is refused; after the release ... ok
+test_unapproved_production_and_operational_access_is_refused (test_writer_release.WriterReleaseStandInTests.test_unapproved_production_and_operational_access_is_refused) ... ok
+test_usage_not_in_sqlite_keeps_the_legacy_collector_off_until_its_window_ends (test_writer_release.WriterReleaseStandInTests.test_usage_not_in_sqlite_keeps_the_legacy_collector_off_until_its_window_ends)
+Fail-closed: before the handover, into a database that cannot take it, or into one restored from before the legacy ... ok
+test_api_and_csrf_and_no_implicit_requests (test_youtube.YouTubeTests.test_api_and_csrf_and_no_implicit_requests) ... 127.0.0.1 - - [01/Dec/2026 16:04:04] "GET /api/youtube HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:04:04] "POST /api/youtube/collect HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:04:04] "POST /api/youtube/collect HTTP/1.1" 403 -
+127.0.0.1 - - [01/Dec/2026 16:04:04] "GET /youtube.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Dec/2026 16:04:04] "GET /api/trends HTTP/1.1" 200 -
+ok
+test_bad_config (test_youtube.YouTubeTests.test_bad_config) ... ok
+test_bad_shapes_rejected (test_youtube.YouTubeTests.test_bad_shapes_rejected) ... ok
+test_batching_fifty_ids (test_youtube.YouTubeTests.test_batching_fifty_ids) ... ok
+test_cross_instance_lock (test_youtube.YouTubeTests.test_cross_instance_lock) ... ok
+test_daily_budget_persists_across_service_instances (test_youtube.YouTubeTests.test_daily_budget_persists_across_service_instances) ... ok
+test_empty_refresh_never_claims_http_success (test_youtube.YouTubeTests.test_empty_refresh_never_claims_http_success) ... ok
+test_exact_aliases_and_derivatives (test_youtube.YouTubeTests.test_exact_aliases_and_derivatives) ... ok
+test_exhausted_network_retries (test_youtube.YouTubeTests.test_exhausted_network_retries) ... ok
+test_existing_env_key_alias (test_youtube.YouTubeTests.test_existing_env_key_alias) ... ok
+test_expiry_runs_without_credentials (test_youtube.YouTubeTests.test_expiry_runs_without_credentials) ... ok
+test_failed_response_counts_include_retries_and_no_http (test_youtube.YouTubeTests.test_failed_response_counts_include_retries_and_no_http) ... ok
+test_full_local_delete_preserves_rss_and_quota (test_youtube.YouTubeTests.test_full_local_delete_preserves_rss_and_quota) ... ok
+test_invalid_json_and_response (test_youtube.YouTubeTests.test_invalid_json_and_response) ... ok
+test_invalid_page_does_not_advance_checkpoint (test_youtube.YouTubeTests.test_invalid_page_does_not_advance_checkpoint) ... ok
+test_legacy_http_history_is_not_labeled_live_verified (test_youtube.YouTubeTests.test_legacy_http_history_is_not_labeled_live_verified) ... ok
+test_match_retention_separate_from_metadata (test_youtube.YouTubeTests.test_match_retention_separate_from_metadata) ... ok
+test_one_video_multiple_foods_keeps_relations (test_youtube.YouTubeTests.test_one_video_multiple_foods_keeps_relations) ... ok
+test_pagination_and_dedup (test_youtube.YouTubeTests.test_pagination_and_dedup) ... ok
+test_parse_null_statistics_and_exact_large_count (test_youtube.YouTubeTests.test_parse_null_statistics_and_exact_large_count) ... ok
+test_partial_failure_keeps_correct_saved_count (test_youtube.YouTubeTests.test_partial_failure_keeps_correct_saved_count) ... ok
+test_private_video_removed (test_youtube.YouTubeTests.test_private_video_removed) ... ok
+test_query_fairness_and_both_modes (test_youtube.YouTubeTests.test_query_fairness_and_both_modes) ... ok
+test_query_provenance_and_no_new_candidates (test_youtube.YouTubeTests.test_query_provenance_and_no_new_candidates) ... ok
+test_quota_error_persists_and_never_retries (test_youtube.YouTubeTests.test_quota_error_persists_and_never_retries) ... ok
+test_quota_pacific_day (test_youtube.YouTubeTests.test_quota_pacific_day) ... ok
+test_rate_limit_and_permission_no_immediate_retry (test_youtube.YouTubeTests.test_rate_limit_and_permission_no_immediate_retry) ... ok
+test_refresh_modifies_metadata_and_removes_missing (test_youtube.YouTubeTests.test_refresh_modifies_metadata_and_removes_missing) ... ok
+test_restart_resumes_token_and_interval (test_youtube.YouTubeTests.test_restart_resumes_token_and_interval) ... ok
+test_run_metrics_match_calls_and_existing_upsert (test_youtube.YouTubeTests.test_run_metrics_match_calls_and_existing_upsert) ... ok
+test_transient_retry_charges_each_attempt (test_youtube.YouTubeTests.test_transient_retry_charges_each_attempt) ... ok
+test_verification_minimal_calls_preserve_checkpoint_and_sources (test_youtube.YouTubeTests.test_verification_minimal_calls_preserve_checkpoint_and_sources) ... ok
+
+----------------------------------------------------------------------
+Ran 570 tests in 497.667s
+
+OK (skipped=191)
