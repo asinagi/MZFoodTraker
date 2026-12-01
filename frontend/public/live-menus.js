@@ -226,7 +226,7 @@
         return;
       }
       const c = view.counts;
-      $("product-count").textContent = String(view.products.length);
+      $("product-count").textContent = String(c.products); // total reported products; the list below shows only the latest few
       const peak = Math.max(1, ...view.months.map((m) => m.products));
       box().innerHTML = '<p class="supply-count"><strong>' + esc(c.products) + "</strong>건 <small>" + esc(view.countLabel) + "</small></p>"
         + "<p>" + esc(view.summary) + " · 원재료 기재 " + esc(c.with_raw_materials) + "건 · 허가(신고)일 " + esc(view.range[0] || "?") + " ~ " + esc(view.range[1] || "?") + "</p>" + meta

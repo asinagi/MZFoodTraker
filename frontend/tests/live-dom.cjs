@@ -96,6 +96,7 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.match(supply, /2026-11-03/); assert.match(supply, /가상 데이터/); assert.match(supply, /함량 아님/);
   assert.ok(!d.getElementById("interest").contains(d.getElementById("live-supply")), "not merged into observations");
   assert.match(d.querySelector("#products .live-unsupported").textContent, /미지원/);
+  assert.equal(d.getElementById("product-count").textContent, "24", "badge = total reported products, not the 5 listed");
   assert.ok(calls.includes("/api/v1/foods/FOOD_MOCK_DUJJONKU/public-supply"));
 
   // 4. product sheet: report_no is the product identifier, raw materials marked unsupported

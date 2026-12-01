@@ -1,0 +1,65 @@
+{
+  "supplyHead": "42건 품목제조보고 신고 제품 수 · 판매량·생산량이 아닙니다",
+  "provenance": "제공기관식품안전나라 (식품의약품안전처)데이터I1250 · C002 (I1250 품목제조보고, C002 원재료)조회일2026-12-01 05:26 UTC데이터 모드공공데이터 조회 기록",
+  "months": [
+    "125-12",
+    "1126-01",
+    "1426-02",
+    "926-03",
+    "426-04",
+    "126-05",
+    "126-07",
+    "126-10"
+  ],
+  "ingredients": [
+    "카카오 28개 제품 · 97% 제품에 기재 (함량 아님)",
+    "마가린 16개 제품 · 55% 제품에 기재 (함량 아님)",
+    "물엿 16개 제품 · 55% 제품에 기재 (함량 아님)"
+  ],
+  "products": [
+    "흑임자 두쫀쿠(냉동)파파브레드 · 과자 · 음식 자체·변형 후보",
+    "홍주부두쫀쿠주식회사 제이씨대경 · 빵류 · 음식 자체·변형 후보",
+    "흑임자 두쫀쿠파파브레드 · 과자 · 음식 자체·변형 후보",
+    "카다이프 두쫀쿠파파브레드 · 과자 · 음식 자체·변형 후보",
+    "우베두쫀쿠주식회사 비비스 · 과자 · 음식 자체·변형 후보"
+  ],
+  "productCount": "5",
+  "observationSectionHasSupply": false,
+  "sheetName": "흑임자 두쫀쿠(냉동)",
+  "sheetHint": "식품안전나라 I1250 품목제조보고 · 품목보고번호 20110275040824조회 2026-12-01 05:26 UTC · 공공데이터 조회 기록신고된 제품이며 판매·구매 가능 여부를 뜻하지 않아요.",
+  "sheetIngredients": "제품별 원재료 원문은 현재 앱 API에서 제공하지 않아요. 제품 자료 화면에서 식품안전나라 JSON 파일로 확인할 수 있어요.",
+  "loginPrompted": "login",
+  "state": {
+    "authenticated": true,
+    "email": "owner@example.com",
+    "view": "detail",
+    "records": {
+      "FOOD_3007c29a43654e0fb9571c2a2c8c1c86": {
+        "product": "ps:FOOD_3007c29a43654e0fb9571c2a2c8c1c86:20110275040824",
+        "productInfo": {
+          "name": "흑임자 두쫀쿠(냉동)",
+          "maker": "파파브레드",
+          "report_no": "20110275040824",
+          "source": "식품안전나라 (식품의약품안전처) I1250 · 조회 2026-12-01T05:26:15Z"
+        },
+        "name": "두쫀쿠",
+        "food_id": "FOOD_3007c29a43654e0fb9571c2a2c8c1c86",
+        "status": "active",
+        "next": null,
+        "memo": ""
+      }
+    },
+    "pending": null,
+    "selectedMenu": "FOOD_3007c29a43654e0fb9571c2a2c8c1c86",
+    "viewedProduct": "ps:FOOD_3007c29a43654e0fb9571c2a2c8c1c86:20110275040824"
+  },
+  "stored": "{\"signedIn\":true,\"records\":{\"FOOD_3007c29a43654e0fb9571c2a2c8c1c86\":{\"product\":\"ps:FOOD_3007c29a43654e0fb9571c2a2c8c1c86:20110275040824\",\"productInfo\":{\"name\":\"흑임자 두쫀쿠(냉동)\",\"maker\":\"파파브레드\",\"report_no\":\"20110275040824\",\"source\":\"식품안전나라 (식품의약품안전처) I1250 · 조회 2026-12-01T05:26:15Z\"},\"name\":\"두쫀쿠\",\"food_id\":\"FOOD_3007c29a43654e0fb9571c2a2c8c1c86\",\"status\":\"active\",\"next\":null,\"memo\":\"\"}}}",
+  "saveSheet": "phone show-save",
+  "savedCandidate": {
+    "food_id": "FOOD_3007c29a43654e0fb9571c2a2c8c1c86",
+    "product": "ps:FOOD_3007c29a43654e0fb9571c2a2c8c1c86:20110275040824",
+    "report_no": "20110275040824",
+    "name": "흑임자 두쫀쿠(냉동)"
+  },
+  "pageErrors": []
+}
