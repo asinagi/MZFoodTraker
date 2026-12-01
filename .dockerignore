@@ -1,0 +1,11 @@
+# Allowlist: only the code the container runs. Data, credentials, logs, reports and local tools never enter the image.
+*
+!requirements.txt
+!food_trends/
+!static/
+!frontend/serve.py
+!frontend/public/
+!deploy/
+**/__pycache__
+**/*.py[cod]
+deploy/railway/*.md
