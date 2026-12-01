@@ -3,7 +3,7 @@
 #   mz_app_<stamp>.dmp        Data Pump export of MZ_APP (read consistent, the service keeps running)
 #   integrity_<stamp>.json    row counts and column fingerprints of every table (for checking a restore)
 #   app-data_<stamp>.tgz      the app volume (식품안전나라 records, approval/registry files)
-#   SHA256SUMS                checksums of the files above
+#   SHA256SUMS-<stamp>        checksums of the files above
 # Keeps the newest MZ_BACKUP_KEEP sets (default 7). Download with scp (docs/deploy/GCP.md).
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
