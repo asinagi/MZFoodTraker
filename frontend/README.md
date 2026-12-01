@@ -35,7 +35,7 @@ Windows 한 번에 켜기(`.venv` 필요): `powershell -ExecutionPolicy Bypass -
 | 검색 | `GET /api/v1/foods?q=` (대표명·승인 별칭) |
 | 상세 `#/menus/{FOOD_ID}` | `/foods/{id}`(병합 ID는 대상으로 이동), `/timeline`(`end_date`=API 시계의 오늘), `/metrics`(`end_date` 생략 = 어제까지), `/public-supply` |
 | 상세 · 최근 YouTube 영상 | `/foods/{id}/videos?limit=6` — 영상별 값 그대로(합산·순위 없음), YouTube 출처·약관·개인정보 링크. Mock은 항상 `NOT_COLLECTED` |
-| 상세 · NAVER 검색 관심도 | `/foods/{id}/search-interest?period=` — **버튼을 눌렀을 때만** 외부 조회, 상대값(최댓값 100, 검색량 아님), 저장 안 함. Mock은 항상 503 `not_available_in_mock` |
+| 상세 · NAVER 검색 관심도 | `/foods/{id}/search-interest?period=` — **버튼을 눌렀을 때만** 외부 조회, 상대값(최댓값 100, 검색량 아님), 저장 안 함. Mock은 항상 503 `not_available_in_mock`("Mock 서버에서는 NAVER 실시간 조회를 하지 않아요") |
 | 제품 자료 `#/product-evidence` | 식품안전나라 JSON 파일 가져오기(제품별 원재료 비교). 파일은 서버로 보내지 않음 |
 | 내 검토 | 브라우저 localStorage `mz-maker:mobile-demo:v1`, 저장한 데이터 근거 `mz-maker:data-reviews:v1` |
 | 로그인·가입·메일 | **시안** — 실제 인증 아님(계정 생성·비밀번호 저장·전송 없음) |
@@ -49,7 +49,7 @@ Windows 한 번에 켜기(`.venv` 필요): `powershell -ExecutionPolicy Bypass -
 ## 검증
 
 ```powershell
-node --test frontend/tests/data-core.test.cjs     # 32개
+node --test frontend/tests/data-core.test.cjs     # 33개
 py -3.12 -B frontend/tests/test_server.py         # 17개
 ```
 

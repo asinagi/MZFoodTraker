@@ -93,7 +93,9 @@
 - API 의존성: 없음 · 난이도 M · 우선순위 9
 - 완료 조건: 390px 첫 화면에 음식 이름과 관측 요약이 보임, Mock 표시는 유지.
 
-### FE-P1-11 NAVER 조회 실패 사유별 문구
+### FE-P1-11 NAVER 조회 실패 사유별 문구 — **완료** (`e3b58c5`, 백엔드 담당이 `apiError`에 사유별 문구와 `error.reason` 추가)
+아래는 기록용.
+
 - 대상: `data-core.js` `apiError`, `live-menus.js` NAVER 구역(`loadNaver`)
 - 현재 문제: `503 DATA_UNAVAILABLE`이면 사유와 관계없이 "데이터 저장소를 지금 읽을 수 없어요"로 표시된다. NAVER 실패는 저장소 문제가 아니다.
 - 개선 목표: 사용자가 다시 누를지, 기다릴지, 안 되는 환경인지 알 수 있다.

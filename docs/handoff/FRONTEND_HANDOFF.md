@@ -110,7 +110,7 @@ Mock 음식별 시나리오(미관측, 관측 0, 병합 ID, 하락, 신규 등�
 저장소 루트에서:
 
 ```powershell
-node --test frontend/tests/data-core.test.cjs        # 순수 함수 32개
+node --test frontend/tests/data-core.test.cjs        # 순수 함수 33개
 py -3.12 -B frontend/tests/test_server.py            # 프록시 서버 17개
 ```
 
@@ -170,7 +170,7 @@ macOS는 `export NODE_PATH=~/mz-test-tools/node_modules`, `PYTHON=python3.12`, `
 | 저장소 사용 불가 | `503 DATA_UNAVAILABLE` | "데이터 저장소를 지금 읽을 수 없어요." |
 | 없는 음식 | `404 FOOD_NOT_FOUND` | "음식을 찾을 수 없어요" |
 | 잘못된 입력 | `400 INVALID_PARAMETER` (`details[].reason`) | 서버 메시지 그대로 (검색어 100자 초과 등 → 개선 대상 FE-P1-05) |
-| NAVER 조회 실패 | `503 DATA_UNAVAILABLE`, `details[0].reason`: `naver_not_configured`, `naver_daily_budget`, `naver_debounced`(10초), `naver_authentication`, `naver_rate_limited`, `naver_upstream`, `not_available_in_mock` | 지금은 사유와 관계없이 "데이터 저장소를 지금 읽을 수 없어요"로 표시됨 → 사유별 문구로 바꾸기(FE-P1-11) |
+| NAVER 조회 실패 | `503 DATA_UNAVAILABLE`, `details[0].reason`: `naver_not_configured`, `naver_daily_budget`, `naver_debounced`(10초), `naver_authentication`, `naver_rate_limited`, `naver_upstream`, `not_available_in_mock` | 사유별 문구로 표시 (`apiError`가 `error.reason`으로 사유를 넘김, `e3b58c5`). 저장소 장애(`storage_unavailable`)만 "데이터 저장소…" |
 
 분기는 `error.code`로(필요하면 `details[0].reason`까지), 문구는 `error.message`로 합니다(`data-core.js` `apiError`). 전체 코드는 [ERRORS.md](../app-api/ERRORS.md).
 
