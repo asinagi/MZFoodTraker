@@ -171,6 +171,7 @@ def oracle_command(args, parser):
                 backend.rss.start()  # the RSS schedule of an approved live source only
             if args.execution_automatic:
                 backend.controller.start()  # refused unless B3_AUTOMATIC_ENABLED=true on top of the live approval
+                backend.rss.pause = backend.controller.paused  # one operator switch pauses the RSS schedule too
     except FoodError as exc:
         error = str(exc)
     except OSError as exc:

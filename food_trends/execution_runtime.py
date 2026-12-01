@@ -18,6 +18,8 @@ class ExecutionController:
         self.ingestion,self.observations=ingestion,observations
         self.stop_event=threading.Event()
         self.thread=None
+        self.paused=threading.Event()  # operator pause of the automatic loop; manual commands still work
+        self.last_tick=None
 
     def _after(self, result):
         """B4 staging after a terminal job; a staging failure stays pending and never alters the job."""
@@ -34,6 +36,8 @@ class ExecutionController:
         if self.execution.settings.live_enabled:
             result['available_modes'].append('live')
         result['worker_started']=bool(self.thread and self.thread.is_alive())
+        result['automatic']={'configured':bool(self.execution.settings.automatic and self.execution.settings.live_enabled),
+                             'running':result['worker_started'],'paused':self.paused.is_set(),'last_tick_at':self.last_tick}
         return result
 
     def run_once(self, job_id=None):
@@ -75,14 +79,24 @@ class ExecutionController:
             results.append(self._after(result))
         return {'scheduled':jobs,'results':results}
 
+    def pause(self, paused):
+        """Operator switch of the automatic loop. A job already running finishes; nothing new is scheduled while paused."""
+        if not (self.thread and self.thread.is_alive()):
+            raise FoodError('자동 수집이 실행 중이 아닙니다.',409)
+        (self.paused.set if paused else self.paused.clear)()
+        return self.status()['automatic']
+
     def start(self):
         if not self.execution.settings.automatic or not self.execution.settings.live_enabled:
             raise FoodError('자동 Live 실행은 명시적 운영 설정이 필요합니다.',403)
         if self.thread and self.thread.is_alive():return
         def loop():
             while not self.stop_event.is_set():
-                try:self.tick({'include_discovery':True},'live')
-                except Exception:pass  # Individual job failures are recorded without remote text.
+                if not self.paused.is_set():
+                    try:
+                        self.tick({'include_discovery':True},'live')
+                        self.last_tick=datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+                    except Exception:pass  # Individual job failures are recorded without remote text.
                 self.stop_event.wait(10)
         self.thread=threading.Thread(target=loop,name='b3-scheduler-worker',daemon=True)
         self.thread.start()

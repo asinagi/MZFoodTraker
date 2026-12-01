@@ -440,7 +440,9 @@ class OracleRssService:
 
         def loop():
             while not self.stop_event.is_set():
-                self.collect()
+                pause = getattr(self, 'pause', None)  # the operator's pause of automatic collection (controller.paused)
+                if pause is None or not pause.is_set():
+                    self.collect()
                 if self.stop_event.wait(self.interval):
                     break
         self.thread = threading.Thread(target=loop, name='oracle-rss-scheduler', daemon=True)

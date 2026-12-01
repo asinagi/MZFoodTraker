@@ -1,10 +1,11 @@
 ﻿# One command for a demo on real data: Oracle -> admin server + B8 app API -> mobile frontend. No collector, no scheduler.
 # Each step stops here if it fails. Already running parts are reported and left as they are.
+param([switch]$Collect)  # -Collect: also turn on the approved automatic collection
 . "$PSScriptRoot\common.ps1"
 & "$PSScriptRoot\start-oracle.ps1"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ((Get-Pid 'admin') -and (Get-Pid 'app')) { Write-Output 'backend: already running' }
-else { & "$PSScriptRoot\start-backend.ps1"; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
+else { & "$PSScriptRoot\start-backend.ps1" -Collect:$Collect; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
 if (Get-Pid 'frontend') { Write-Output 'frontend: already running' }
 else { & "$PSScriptRoot\start-frontend.ps1"; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
 Write-Output ''

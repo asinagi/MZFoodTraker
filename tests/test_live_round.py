@@ -72,6 +72,34 @@ class LiveRoundStandInTests(test_oracle_live.OracleLiveStandInTests):
         self.assertEqual(self.wire.calls.count('ig_hashtag_search'), 3)              # a repeat spends no new hashtag search
         self.assertLessEqual(len(self.wire.calls) - sent, 1 + 0)                     # at most the RSS feed again: nothing is due yet
 
+    def test_operator_can_pause_and_resume_automatic_collection(self):
+        import os
+        import time
+        from unittest.mock import patch
+        from food_trends.food_service import FoodError
+        self.transfer_all()
+        with patch.dict(os.environ, {'B3_AUTOMATIC_ENABLED': 'true'}):
+            backend = self.live()
+        controller = backend.controller
+        with self.assertRaises(FoodError):                       # nothing to pause before the loop runs
+            controller.pause(True)
+        controller.start()
+        self.addCleanup(controller.stop_event.set)
+        self.assertEqual(controller.pause(True)['paused'], True)
+        time.sleep(1)                                            # let a tick that had already begun finish
+        food = self.food(backend, '두쫀쿠')
+        self.activate(backend, food['food_id'], 'instagram_graph')
+        before = len(self.wire.calls)
+        time.sleep(12)                                           # longer than the loop's 10 s wait: still nothing sent
+        self.assertEqual(len(self.wire.calls), before)
+        self.assertTrue(controller.status()['automatic']['paused'])
+        self.assertEqual(controller.pause(False)['paused'], False)
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline and 'recent_media' not in self.wire.calls:
+            time.sleep(0.5)
+        self.assertIn('recent_media', self.wire.calls)           # the due target is collected after the resume, by the loop
+        self.assertTrue(controller.status()['automatic']['last_tick_at'])
+
     def test_caps_scale_with_foods_and_pages(self):
         self.assertEqual(live_round.caps(4, 3), {'google_trends_rss': 1, 'instagram_graph': 20, 'youtube': 8, 'naver_datalab': 4})
         self.assertEqual(live_round.round_env(4, 3)['B3_AUTOMATIC_ENABLED'], 'false')

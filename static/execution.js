@@ -8,6 +8,7 @@
   const message=el('p');message.setAttribute('role','status');panel.append(message);
   const refresh=el('button','실행 상태 새로고침');refresh.id='execution-refresh';refresh.type='button';toolbar.append(refresh);
   const queue=el('button','Mock 예정 작업 등록');queue.id='execution-schedule';queue.type='button';toolbar.append(queue);
+  const auto=el('button','자동 수집 일시 중지');auto.id='execution-automatic';auto.type='button';auto.hidden=true;toolbar.append(auto);
   const api=async(path,body)=>{
     const response=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
     const data=await response.json();if(!response.ok)throw Error(data.error||'실행 요청 실패');return data;
@@ -16,6 +17,8 @@
   async function render() {
     const data=await api('/api/execution/status');list.replaceChildren();
     queue.disabled=!data.available_modes.includes('mock');
+    const state=data.automatic||{};auto.hidden=!state.running;auto.dataset.action=state.paused?'resume':'pause';auto.textContent=state.paused?'자동 수집 재개':'자동 수집 일시 중지';
+    note.textContent=state.running?(state.paused?'자동 수집이 일시 중지되어 있습니다. 새 작업을 예약하지 않습니다(수동 실행은 가능).':`자동 수집 실행 중 · 마지막 점검 ${when(state.last_tick_at)} · 예정된 추적과 RSS를 주기에 맞춰 실행합니다.`):'미리보기는 읽기 전용입니다. 자동 수집은 꺼져 있습니다(운영 시작 옵션 -Collect).';
     summary.textContent=`모드 ${data.available_modes.join(' / ')} · 자동 실행 ${data.automatic_enabled?'켜짐':'꺼짐'} · 마지막 성공 ${when(data.last_success_at)} · 상태 ${JSON.stringify(data.counts)}`;
     sources.replaceChildren(...(data.sources||[]).map(s=>el('p',`${s.source_id} · 작업 ${JSON.stringify(s.job_counts)} · 마지막 성공 ${when(s.last_success_at)} · 최근 실패 ${s.last_failure?(s.last_failure.error_kind||s.last_failure.error||s.last_failure.status):'없음'} · 차단 ${s.block?s.block.error_kind:'없음'} · 예산 ${s.budget?s.budget.status:'해당 없음'}`)));
     if(!data.items.length)list.append(el('p','등록된 실행 작업이 없습니다. 음식을 승인하고 출처별 대상을 활성화한 후 작업을 등록하세요.'));
@@ -36,6 +39,7 @@
     });
   }
   refresh.onclick=()=>render().catch(error=>{message.textContent=error.message;});
+  auto.onclick=async()=>{auto.disabled=true;try{const data=await api('/api/execution/automatic',{action:auto.dataset.action});message.textContent=data.automatic.paused?'자동 수집을 일시 중지했습니다.':'자동 수집을 재개했습니다.';await render();}catch(error){message.textContent=error.message;}finally{auto.disabled=false;}};
   queue.onclick=async()=>{queue.disabled=true;try{const data=await api('/api/execution/schedule',{mode:'mock'});message.textContent=`작업 ${data.items.length}개 확인 · 아직 API를 실행하지 않았습니다.`;await render();}catch(error){message.textContent=error.message;queue.disabled=false;}};
   render().catch(error=>{message.textContent=error.message;});
 })();
