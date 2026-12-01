@@ -78,9 +78,9 @@
 - 검증: 기존 두 키에 기록이 있는 상태에서 새 코드로 열어 손실 없음 확인(`live-dom.cjs`의 legacyStorage 방식).
 - 완료 조건: 메뉴 하나에 대해 검토 상태·메모·제품 후보·근거를 한 화면에서 확인.
 
-### FE-P1-08 30일 그래프 가독성
-- 대상: `live-menus.js` `sourceCard`, `data-ui.css` `.live-chart`
-- 현재 문제: 30일이 30px 막대 30개로 가로 스크롤, 최근 날짜가 화면 밖, 스크롤 표시 없음.
+### FE-P1-08 30일 그래프 가독성 (관측 기록 + NAVER)
+- 대상: `live-menus.js` `sourceCard`, NAVER 구역 그래프, `data-ui.css` `.live-chart`
+- 현재 문제: 30일이 30px 막대 30개로 가로 스크롤, 최근 날짜가 화면 밖, 스크롤 표시 없음. NAVER 검색 관심도도 같은 렌더러를 써서 30일 730px, 90일 2170px(일 단위 90칸)이 된다.
 - 변경 요구사항: 30일은 한 화면에 들어가는 좁은 막대(값 라벨은 최대·최근만) 또는 최근 날짜가 보이도록 오른쪽 끝 정렬 + 스크롤 표시. 미관측(—)·0·진행 중 구분 유지. 90일 주 단위도 같은 기준.
 - API 의존성: 없음 · 난이도 M · 우선순위 8
 - 검증: 360·390px Mock 두쫀쿠 7/30/90일 캡처, 실제 데이터처럼 대부분 미관측인 경우(Mock 흑임자 라떼 Instagram).
@@ -103,6 +103,15 @@
 - API 의존성: 기존 `/search-interest` · 난이도 S · 우선순위 2
 - 검증: `data-core.test.cjs`에 사유별 매핑 테스트. Mock에서 조회하기 → Mock 미지원 문구. `live-dom.cjs`의 `fakeApi`에 503 사유 응답 추가.
 - 완료 조건: 7개 사유가 각각 다른 안내로 보이고 버튼 잠금(10초)은 유지.
+
+### FE-P1-12 YouTube·NAVER 구역의 Mock 표시
+- 대상: `live-menus.js` 영상 구역·NAVER 구역(`loadNaver`)
+- 현재 문제: 응답의 `provider.origin`(`mock`/`live_api`)을 쓰지 않는다. Mock NAVER 결과 머리글이 "실제 조회 2026-11-03…"이고, 영상·NAVER 모두 가상 안내가 맨 아래(출처 문구·주의사항)에만 있다.
+- 개선 목표: 다른 화면처럼 Mock 데이터가 첫눈에 가상으로 보인다.
+- 변경 요구사항: `provider.origin === "mock"`이면 구역 머리글에 "Mock · 가상 데이터" 배지(관측 기록의 `modeLabel`과 같은 표현). NAVER 머리글의 "실제 조회"는 "조회 시각"으로 바꾸고 Mock이면 "가상 응답 · NAVER에 조회하지 않음". `origin`이 없는 옛 응답은 `meta.data_mode`로 판단.
+- API 의존성: 기존 `/videos`, `/search-interest`의 `provider.origin` · 난이도 S · 우선순위 3
+- 검증: Mock 두쫀쿠에서 두 구역 머리글에 Mock 배지. `live-dom.cjs` 합성 응답에 `origin: "mock"` 추가 후 배지 검사.
+- 완료 조건: Mock 화면에 "실제 조회" 문구 없음, 실제 서버 응답에서는 배지 없음.
 
 ### FE-P1-10 "지금 뜨는 음식" 대체 순위 표시
 - 대상: `data-core.js` `latestObserved`, `live-menus.js` `loadTrending`
@@ -133,7 +142,6 @@
 | 상세 안 제품별 원재료 비교 | `GET /api/v1/foods/{food_id}/public-supply/products` ([계약안](../../frontend/SERVICE_FLOW.md)) | "앱 API 미지원" 안내 유지, 제품 자료(JSON 파일) 화면 사용 |
 | 실제 로그인·회원가입 | 인증 서버·계정 저장·메일 | "시안" 표시 유지 |
 | 검토 기록 서버 저장·기기 간 동기화 | 사용자·검토 쓰기 API | 브라우저 저장 유지 |
-| Mock 서버의 YouTube 영상·NAVER 데이터, `docs/app-api/examples`의 `videos`·`search-interest` 예시 | `food_trends/app_mock.py`에 가상 영상과 가상 NAVER 응답 추가 (외부 호출 없음, `[MOCK]` 표시) | `live-dom.cjs`의 합성 응답으로 개발 (FRONTEND_HANDOFF.md 6절) |
 | YouTube 음식별 집계(영상 수 합계·순위), NAVER 지수 저장·추이 | 소유자의 정책 결정 | 영상 목록(영상별 값)·NAVER 버튼 조회만 |
 | 신규 음식 발견 후보를 사용자 화면에 노출 | 앱 API (현재 관리자 화면 전용) | 노출하지 않음 |
 | 인터넷 공개 주소 | 공개 읽기 API·HTTPS | 로컬 실행 |
