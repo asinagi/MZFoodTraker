@@ -49,7 +49,10 @@ systemctl reload ssh
 
 # Code, settings and backups.
 mkdir -p /srv/mzfoodtraker/backup /etc/mzfoodtraker
-chmod 700 /etc/mzfoodtraker
+# Settings: root-owned, readable by the login user's group only (docker compose reads them as that user; the docker group is
+# root-equivalent anyway). Nobody else can read them.
+chown root:"$(id -gn "$OWNER")" /etc/mzfoodtraker
+chmod 750 /etc/mzfoodtraker
 # The oracle container's account (54321) writes the Data Pump files; the group (setgid) lets the login user read and scp them.
 chown 54321:"$(id -gn "$OWNER")" /srv/mzfoodtraker/backup
 chmod 2770 /srv/mzfoodtraker/backup
@@ -66,5 +69,7 @@ if [ ! -f /etc/mzfoodtraker/compose.env ]; then
     echo "MZ_BACKUP_DIR=/srv/mzfoodtraker/backup"
   } > /etc/mzfoodtraker/compose.env
 fi
+chown root:"$(id -gn "$OWNER")" /etc/mzfoodtraker/compose.env
+chmod 640 /etc/mzfoodtraker/compose.env
 echo "bootstrap: done. Arch $(uname -m). Next: copy app.env to /etc/mzfoodtraker/app.env (docs/deploy/GCP.md)."
 echo "bootstrap: log out and back in once so '$OWNER' can use docker without sudo."

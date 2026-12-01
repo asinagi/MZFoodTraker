@@ -57,7 +57,7 @@ $g = "$env:LOCALAPPDATA\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd"
 ```bash
 curl -fsSL https://raw.githubusercontent.com/asinagi/MZFoodTraker/deploy/gcp/deploy/vm/bootstrap.sh -o bootstrap.sh
 sudo bash bootstrap.sh --site 34-64-236-178.sslip.io
-sudo install -m 600 ~/app.env /etc/mzfoodtraker/app.env          # 이 PC에서 deploy/app/make_variables.py로 만든 파일
+sudo install -m 640 -o root -g "$(id -gn)" ~/app.env /etc/mzfoodtraker/app.env && rm ~/app.env          # 이 PC에서 deploy/app/make_variables.py로 만든 파일
 cd /srv/mzfoodtraker/repo
 deploy/vm/mz up -d oracle
 deploy/vm/import.sh /srv/mzfoodtraker/backup/<덤프>.dmp /srv/mzfoodtraker/backup/integrity-source.json   # 마지막 줄 "equal": true
