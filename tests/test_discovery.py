@@ -38,7 +38,8 @@ class Rules(unittest.TestCase):
         self.assertEqual(report['dropped']['existing_food'], 1)      # 두쫀쿠 itself
 
     def test_noise_place_promo_and_existing_names_are_dropped(self):
-        tags = ['맛스타그램', '서울', '성수동', '울산답례떡', '김해두바이쫀득쿠키', '두쫀쿠디저트', '쿠팡꿀템', 'asmr', '12345', '버터떡']
+        tags = ['맛스타그램', '서울', '성수동', '울산답례떡', '김해두바이쫀득쿠키', '두쫀쿠디저트', '쿠팡꿀템', 'asmr', '12345', '버터떡',
+                '인스타툰', '편의점디저트', '편의점신상', 'shorts']   # the four false positives of the first live day
         report = self.run_([post(i, ['두쫀쿠'] + tags) for i in range(6)])
         self.assertEqual(report['proposals'], [])
         dropped = report['dropped']
@@ -183,6 +184,22 @@ class DiscoveryStandInTests(test_oracle_live.OracleLiveStandInTests):
         self.now = self.now + timedelta(days=30)                                  # past the 29-day window: nothing is shown
         status, later, _ = api.handle('GET', '/api/v1/foods/%s/videos' % food['food_id'], host)
         self.assertEqual(later['data']['items'], [])
+
+    def test_scheduling_previews_do_not_pile_up(self):
+        self.transfer_all()
+        backend = self.live()
+        food = self.food(backend, '두쫀쿠')
+        self.activate(backend, food['food_id'], 'instagram_graph')
+        backend.planner.commit('ADMIN_KEEP', options=None)                       # an operator's own commit key
+        for _ in range(5):
+            backend.execution.schedule(mode='live')
+        keys = lambda: [r['request_key'] for r in self.repo.rows('planner_commands')]
+        self.assertEqual(sum(k.startswith('SCHEDULE') for k in keys()), 5)
+        self.assertEqual(backend.controller.maintain()['execution']['purged_schedule_commands'], 0)   # younger than an hour
+        self.now = self.now + timedelta(hours=2)
+        self.assertEqual(backend.controller.maintain()['execution']['purged_schedule_commands'], 5)
+        self.assertEqual(keys(), ['ADMIN_KEEP'])
+        self.assertEqual(backend.controller.tick_seconds, 60)
 
     def test_the_command_refuses_malformed_evidence(self):
         from food_trends.food_service import FoodError

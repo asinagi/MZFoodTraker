@@ -35,9 +35,11 @@ GENERIC = {
     'food', 'foodie', 'foodstagram', 'instafood', 'yummy', 'delicious', 'dessert', 'cafe', 'coffee', 'daily', 'follow', 'like', 'love',
     'korea', 'korean', 'koreanfood', 'seoul', 'reels', 'reel', 'instagood', 'mukbang', 'asmr', 'fyp', 'foryou', 'explore', 'viral',
     '릴스', '숏츠', '쇼츠', '먹방asmr', '꿀템', '쿠팡', '쿠팡추천', '편스토랑', '홈파티', '생일', '생일케이크', '기념일',
+    'shorts', 'short', 'youtubeshorts', 'tiktok', '인스타툰', '웹툰', '만화', '그림', '일러스트', 'vlog', '브이로그',
 }
 # Substrings of shop, promotion or occasion tags (울산답례떡, 쿠팡꿀템, 홀케이크예약).
-NOISE_SUBSTR = ('답례', '꿀템', '협찬', '광고', '공구', '이벤트', '예약', '택배', '맛집', '떡집', '빵집', '돌상', '백일', '상차림', '주문')
+NOISE_SUBSTR = ('답례', '꿀템', '협찬', '광고', '공구', '이벤트', '예약', '택배', '맛집', '떡집', '빵집', '돌상', '백일', '상차림', '주문',
+                '편의점', '신상', '툰', '추천템', '언박싱')  # channels and categories (편의점디저트, 편의점신상, 인스타툰), not dishes
 # Suffixes that make a tag about places, shops or the act of eating rather than a dish.
 NOISE_SUFFIX = ('맛집', '카페', '스타그램', '그램', '투어', '추천', '일상', '데일리', '맛스타', '먹스타', '빵집', '베이커리', '디저트맛집',
                 '만들기', '레시피', '먹방', '챌린지', '택배', '주문', '판매', '공구', '세트', '선물', '후기', '리뷰', '이벤트', '맞팔', '선팔')
