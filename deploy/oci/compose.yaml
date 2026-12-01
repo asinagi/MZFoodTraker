@@ -1,0 +1,77 @@
+# OCI-DEPLOY-1: one VM, three containers. Run through deploy/oci/mz (it passes --env-file /etc/mzfoodtraker/compose.env).
+#   caddy   the only published ports (80, 443): HTTPS with an automatic certificate, reverse proxy to the app's gateway
+#   app     the Railway image unchanged (Dockerfile): gateway + admin server + B8 app API, collection off unless enabled
+#   oracle  Oracle AI Database 26ai Free (same image as the local production container), on an internal network only
+# Nothing publishes the database or the admin/app ports; the oracle network has no route to the internet.
+name: mzfoodtraker
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  oracle:
+    image: container-registry.oracle.com/database/free:${MZ_ORACLE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      ORACLE_PWD: ${ORACLE_PWD:?ORACLE_PWD is set in /etc/mzfoodtraker/compose.env}
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+      - ${MZ_BACKUP_DIR:-/srv/mzfoodtraker/backup}:/backup
+    networks: [internal]
+    logging: *logging
+
+  app:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    image: mzfoodtraker-app:local
+    restart: unless-stopped
+    env_file:
+      - ${MZ_APP_ENV_FILE:-/etc/mzfoodtraker/app.env}
+    environment:
+      ORACLE_DSN: oracle:1521/FREEPDB1
+      PORT: "8080"
+      MZ_DATA_DIR: /data
+    volumes:
+      - app-data:/data
+    depends_on:
+      - oracle
+    networks: [internal, edge]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=8).status == 200 else 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+    logging: *logging
+
+  caddy:
+    image: docker.io/library/caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "${MZ_HTTP_PORT:-80}:80"
+      - "${MZ_HTTPS_PORT:-443}:443"
+    environment:
+      MZ_SITE_ADDRESS: ${MZ_SITE_ADDRESS:?MZ_SITE_ADDRESS is set in /etc/mzfoodtraker/compose.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - app
+    networks: [edge]
+    logging: *logging
+
+networks:
+  internal:
+    internal: true
+  edge: {}
+
+volumes:
+  oracle-data:
+  app-data:
+  caddy-data:
+  caddy-config:

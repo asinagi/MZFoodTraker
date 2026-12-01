@@ -51,6 +51,23 @@ def truthy(value):
     return str(value).strip().lower() == 'true'
 
 
+def unquote(value):
+    """A JSON variable as Railway or docker compose hands it over, or still wrapped in the quotes of the env file (podman's
+    --env-file passes values verbatim)."""
+    text = value.strip()
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in ('"', "'"):
+        return text[1:-1]
+    return text
+
+
+def write_approval(environ, path):
+    """The approval record from ORACLE_PRODUCTION_APPROVAL_JSON to a private file (for one-off commands in the container)."""
+    text = unquote(environ.get('ORACLE_PRODUCTION_APPROVAL_JSON', ''))
+    if not text:
+        raise ConfigError('missing variables: ORACLE_PRODUCTION_APPROVAL_JSON')
+    return write_private(Path(path), text)
+
+
 def prepare_environment(environ, data_dir):
     """The children's environment: production settings checked, secrets files written, test and legacy paths closed.
     Raises ConfigError with a variable name (never a value)."""
@@ -67,7 +84,7 @@ def prepare_environment(environ, data_dir):
     run = data_dir / 'run'
     run.mkdir(parents=True, exist_ok=True)
     os.chmod(run, 0o700)
-    approval_text = env.pop('ORACLE_PRODUCTION_APPROVAL_JSON', '').strip()
+    approval_text = unquote(env.pop('ORACLE_PRODUCTION_APPROVAL_JSON', ''))
     if approval_text:
         env['ORACLE_PRODUCTION_APPROVAL'] = str(write_private(run / 'production-approval.json', approval_text))
     if not env.get('ORACLE_PRODUCTION_APPROVAL', '').strip():
@@ -77,7 +94,7 @@ def prepare_environment(environ, data_dir):
         approval(env)
     except ProductionRefused as exc:
         raise ConfigError('ORACLE_PRODUCTION_APPROVAL_JSON: %s' % exc.code) from None
-    registry_text = env.pop('MZ_EXECUTION_REGISTRY_JSON', '').strip()
+    registry_text = unquote(env.pop('MZ_EXECUTION_REGISTRY_JSON', ''))
     if registry_text:
         env['MZ_EXECUTION_REGISTRY'] = str(write_private(run / 'registry.json', registry_text))
     return env
@@ -251,4 +268,11 @@ class Supervisor:
 
 if __name__ == '__main__':
     sys.path.insert(0, str(ROOT))
+    if len(sys.argv) == 3 and sys.argv[1] == '--approval-file':  # deploy/oci import.sh and backup.sh
+        try:
+            write_approval(os.environ, sys.argv[2])
+        except ConfigError as exc:
+            log('configuration_refused', error=str(exc))
+            sys.exit(2)
+        sys.exit(0)
     sys.exit(Supervisor().run())

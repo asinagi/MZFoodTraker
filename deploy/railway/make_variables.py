@@ -85,19 +85,40 @@ def render(values):
     return '\n'.join(lines) + '\n'
 
 
+def build_oci(root=ROOT, public_host=None, admin_password=None):
+    """/etc/mzfoodtraker/app.env of the OCI server (deploy/oci). The compose file sets ORACLE_DSN and PORT. MZ_APP keeps the
+    password it has here: Data Pump carries the account with it, so the imported account answers to the same one."""
+    values = build(root, admin_password=admin_password)
+    for name in ('PORT', 'ORACLE_DSN'):
+        values.pop(name)
+    values['ORACLE_PASSWORD'] = read_env(root / 'data' / 'oracle-prod' / 'oracle-prod.env')['ORACLE_PASSWORD']
+    if public_host:
+        values['MZ_PUBLIC_HOSTS'] = public_host
+    return values
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser()
-    parser.add_argument('--oracle-dsn', help='the Railway Oracle address (default: a reference to the oracle service)')
-    parser.add_argument('--oracle-password-file', help='a file holding the Railway MZ_APP password')
-    parser.add_argument('--output', default=str(ROOT / 'data' / 'deploy-railway' / 'railway-variables.env'))
+    parser.add_argument('--target', choices=('railway', 'oci'), default='railway')
+    parser.add_argument('--public-host', help='oci: the site host name (MZ_PUBLIC_HOSTS), e.g. 203-0-113-10.sslip.io')
+    parser.add_argument('--oracle-dsn', help='railway: the Oracle address (default: a reference to the oracle service)')
+    parser.add_argument('--oracle-password-file', help='railway: a file holding the Railway MZ_APP password')
+    parser.add_argument('--output')
+    parser.add_argument('--root', default=str(ROOT), help='the checkout holding .env and data/ (default: this one)')
     args = parser.parse_args(argv)
-    password = Path(args.oracle_password_file).read_text(encoding='utf-8').strip() if args.oracle_password_file else None
-    values = build(oracle_dsn=args.oracle_dsn, oracle_password=password)
-    output = Path(args.output)
+    root = Path(args.root)
+    if args.target == 'oci':
+        values = build_oci(root, public_host=args.public_host)
+        default = root / 'data' / 'deploy-oci' / 'app.env'
+    else:
+        password = Path(args.oracle_password_file).read_text(encoding='utf-8').strip() if args.oracle_password_file else None
+        values = build(root, oracle_dsn=args.oracle_dsn, oracle_password=password)
+        default = root / 'data' / 'deploy-railway' / 'railway-variables.env'
+    output = Path(args.output or default)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(render(values), encoding='utf-8')
+    output.write_text(render(values), encoding='utf-8', newline='\n')  # LF: docker and podman env files
     print(json.dumps({'written': str(output), 'variables': list(values),
-                      'placeholders': [k for k in ('ORACLE_DSN', 'ORACLE_PASSWORD') if values[k].startswith(('REPLACE', '${{'))]},
+                      'placeholders': [k for k in ('ORACLE_DSN', 'ORACLE_PASSWORD') if values.get(k, '').startswith(('REPLACE', '${{'))]},
                      ensure_ascii=False, indent=1))
     return 0
 
