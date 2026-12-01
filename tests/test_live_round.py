@@ -81,6 +81,7 @@ class LiveRoundStandInTests(test_oracle_live.OracleLiveStandInTests):
         with patch.dict(os.environ, {'B3_AUTOMATIC_ENABLED': 'true'}):
             backend = self.live()
         controller = backend.controller
+        controller.tick_seconds = 1                              # the production loop waits 60 s between passes
         with self.assertRaises(FoodError):                       # nothing to pause before the loop runs
             controller.pause(True)
         controller.start()
@@ -90,7 +91,7 @@ class LiveRoundStandInTests(test_oracle_live.OracleLiveStandInTests):
         food = self.food(backend, '두쫀쿠')
         self.activate(backend, food['food_id'], 'instagram_graph')
         before = len(self.wire.calls)
-        time.sleep(12)                                           # longer than the loop's 10 s wait: still nothing sent
+        time.sleep(4)                                            # several loop passes: still nothing sent while paused
         self.assertEqual(len(self.wire.calls), before)
         self.assertTrue(controller.status()['automatic']['paused'])
         self.assertEqual(controller.pause(False)['paused'], False)

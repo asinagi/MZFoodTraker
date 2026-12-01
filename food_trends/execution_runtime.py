@@ -24,6 +24,7 @@ class ExecutionController:
         self.last_maintenance=None
         self.maintenance_interval=3600  # seconds between retention runs of the automatic loop
         self.last_supply=None
+        self.tick_seconds=60  # targets are due hourly at most; each pass also stores a plan preview (purged hourly)
 
     def _after(self, result):
         """B4 staging after a terminal job; a staging failure stays pending and never alters the job."""
@@ -125,7 +126,7 @@ class ExecutionController:
                             try:self.discover()  # new co-hashtags arrived: refresh the review queue (no external request)
                             except Exception:pass
                     except Exception:pass  # Individual job failures are recorded without remote text.
-                self.stop_event.wait(10)
+                self.stop_event.wait(self.tick_seconds)
         self.thread=threading.Thread(target=loop,name='b3-scheduler-worker',daemon=True)
         self.thread.start()
 

@@ -918,7 +918,12 @@ class OracleExecution:
                        if json.loads(r['state_json']) != {'expired': True}]
             for job_id in expired:
                 t.update('execution_checkpoints', {'job_id': job_id}, state_json=dump({'expired': True}))
-        return {'expired_item_receipts': receipts, 'expired_checkpoints': len(expired), 'http_requests': 0}
+            # Every scheduling pass stores its plan preview under a fresh SCHEDULE_<uuid> key that is never replayed;
+            # under automatic collection that grew ~1 GB/day. Keep one hour of them (admin commit keys are not touched).
+            schedules = t.run("DELETE FROM planner_commands WHERE request_key LIKE 'SCHEDULE%' AND created_at<=:b_cut",
+                              b_cut=now - timedelta(hours=1)).rowcount
+        return {'expired_item_receipts': receipts, 'expired_checkpoints': len(expired), 'purged_schedule_commands': schedules,
+                'http_requests': 0}
 
 
 class OracleRequestSession(RequestSession):
