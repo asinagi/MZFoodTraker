@@ -12,6 +12,14 @@
   const discover=el('button','신규 음식 발견 실행');discover.id='execution-discover';discover.type='button';toolbar.append(discover);
   const maintain=el('button','보존 기간 정리 실행');maintain.id='execution-maintain';maintain.type='button';toolbar.append(maintain);
   const history=el('div');history.className='note';panel.append(history);
+  const reportsBox=r=>{const box=el('div');if(!r||!r.names){box.append(el('p','식품안전나라 신규 신고 음식명: 아직 조회하지 않았습니다(하루 1회).'));return box;}
+    box.append(el('p',`식품안전나라 신규 신고(최근 ${r.since_days}일 ${r.new_reports}건)에서 제조사 3곳 이상이 쓴 음식명 · ${r.note}`));
+    r.names.forEach(n=>{const line=el('p',`${n.name} · 신고 ${n.reports}건 · 제조사 ${n.makers}곳 · ${n.food_types.join(', ')} · 예: ${n.examples.join(' / ')} `);
+      if(!n.already_candidate){const add=el('button','후보로 등록');add.type='button';add.onclick=async()=>{add.disabled=true;try{
+        await api('/api/foods/submit',{request_key:'reports:'+n.name+':'+r.at.slice(0,10),name:n.name,aliases:[],description:`식품안전나라 신규 신고 근거: 최근 ${r.since_days}일 ${n.reports}건, 제조사 ${n.makers}곳. 신고는 유행 지표가 아니며 관리자가 등록한 후보입니다.`});
+        message.textContent=n.name+' 후보 등록 완료 · 음식 검토 목록에서 승인하세요.';}catch(error){message.textContent=error.message;add.disabled=false;}};line.append(add);}
+      else line.append(el('span','(이미 후보)'));box.append(line);});
+    const linked=Object.entries(r.candidate_reports||{});if(linked.length)box.append(el('p','기존 후보의 신규 신고 근거: '+linked.map(([k,v])=>k+' '+v+'건').join(', ')));return box;};
   const api=async(path,body)=>{
     const response=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
     const data=await response.json();if(!response.ok)throw Error(data.error||'실행 요청 실패');return data;
@@ -23,6 +31,7 @@
     const state=data.automatic||{};
     const d=state.last_discovery,m=state.last_maintenance;
     history.replaceChildren(el('p',d?`최근 발견 ${when(d.at)} · 분석 게시물 ${d.posts} · 새 후보 ${d.submitted.length}개(${d.submitted.map(s=>s.tag).join(', ')||'없음'}) · 제외 ${JSON.stringify(d.dropped)}`:'아직 발견을 실행하지 않았습니다.'),
+      reportsBox(state.last_report_discovery),
       el('p',m?`최근 보존 정리 ${when(m.at)} · 만료 항목 ${m.staging.expired_items} · 삭제 원문 ${m.staging.purged_contents} · 비운 캡션 ${m.staging.purged_captions} · 보존 일수 ${JSON.stringify(m.retention_days)}`:'아직 보존 정리를 실행하지 않았습니다.'));
 auto.hidden=!state.running;auto.dataset.action=state.paused?'resume':'pause';auto.textContent=state.paused?'자동 수집 재개':'자동 수집 일시 중지';
     note.textContent=state.running?(state.paused?'자동 수집이 일시 중지되어 있습니다. 새 작업을 예약하지 않습니다(수동 실행은 가능).':`자동 수집 실행 중 · 마지막 점검 ${when(state.last_tick_at)} · 예정된 추적과 RSS를 주기에 맞춰 실행합니다.`):'미리보기는 읽기 전용입니다. 자동 수집은 꺼져 있습니다(운영 시작 옵션 -Collect).';

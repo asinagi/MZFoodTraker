@@ -28,7 +28,7 @@ import json
 import logging
 import threading
 from contextlib import contextmanager
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from . import collector
 from .classifier import classify
 from .contracts import encode, envelope
@@ -439,6 +439,9 @@ class OracleRssService:
             return
 
         def loop():
+            # A restart does not fetch the feed again when the last run is younger than the interval: wait out the rest.
+            if self.stop_event.wait(self.first_wait()):
+                return
             while not self.stop_event.is_set():
                 pause = getattr(self, 'pause', None)  # the operator's pause of automatic collection (controller.paused)
                 if pause is None or not pause.is_set():
@@ -447,6 +450,20 @@ class OracleRssService:
                     break
         self.thread = threading.Thread(target=loop, name='oracle-rss-scheduler', daemon=True)
         self.thread.start()
+
+    def first_wait(self):
+        """Seconds until the next RSS run is due, from the latest stored run (0 when there is none or it is due)."""
+        try:
+            latest = (self.storage.status().get('latest_run') or {}).get('started_at')
+        except Exception:
+            return 0
+        if not latest:
+            return 0
+        started = latest if isinstance(latest, datetime) else datetime.fromisoformat(str(latest).replace('Z', '+00:00'))
+        if started.tzinfo is None:
+            started = started.replace(tzinfo=timezone.utc)
+        age = (self.execution.now() - started).total_seconds()
+        return max(0.0, min(self.interval, self.interval - age))
 
     def status(self):
         return dict(self.storage.status(), collecting=self.lock.locked(), interval_seconds=self.interval, source_url=collector.SOURCE,
@@ -498,6 +515,25 @@ class OracleExecutionController(ExecutionController):
                                now=self.execution.now(), daily_limit=int(os.environ.get('FOODSAFETY_DAILY_LIMIT', '50')))
         if report is not None:
             self.last_supply = report
+            try:
+                self.discover_reports(ledger)
+            except Exception:
+                pass  # discovery from new reports never blocks the supply refresh
+        return report
+
+    def discover_reports(self, ledger=None):
+        """Names in newly reported products (food_trends.foodsafety_discovery): a list for the admin, never a candidate."""
+        import os
+        from . import foodsafety, foodsafety_discovery
+        from .discovery import read_target
+        ledger = ledger or os.environ.get('FOODSAFETY_LEDGER')
+        if not ledger:
+            return None
+        _, known, candidates = read_target(self.execution.db, self.execution.now())
+        report = foodsafety_discovery.run(foodsafety.load_keys(), known, candidates, ledger, now=self.execution.now(),
+                                          daily_limit=int(os.environ.get('FOODSAFETY_DAILY_LIMIT', '50')))
+        if report is not None:
+            self.last_report_discovery = report
         return report
 
     def discover(self, submit=True):

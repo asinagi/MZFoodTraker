@@ -1,0 +1,89 @@
+{
+ "checks": {
+  "naver_two_requests": true,
+  "naver_shown_as_returned": true,
+  "naver_links_open_safely": true,
+  "reports_panel_says_not_a_trend": true,
+  "report_added_as_candidate_only": true,
+  "track_option_present": true,
+  "no_page_errors_or_external_requests": true,
+  "only_unattached_panels_fail": true
+ },
+ "passed": true,
+ "naver_requests": 2,
+ "candidates": [
+  "두바이 쫀득쿠키",
+  "성수 베이글",
+  "노티드",
+  "버터떡"
+ ],
+ "foods": [],
+ "browser": {
+  "naverButtons": 1,
+  "naverResult": "NAVER 검색 결과를 그대로 보여주며 저장하지 않습니다. 건수는 NAVER가 준 검색 결과 수이며 관심도·판매량이 아닙니다. · 조회 2026-12-01T18:34:23+00:00 · 오늘 2/10회뉴스 검색 결과 1234건 NAVER에서 보기버터떡 열풍 news 1 · 20261201버터떡 열풍 news 2 · 20261201블로그 검색 결과 56789건 NAVER에서 보기버터떡 열풍 blog 1 · 20261201 · 블로그1버터떡 열풍 blog 2 · 20261201 · 블로그2",
+  "naverLinks": [
+   [
+    "NAVER에서 보기",
+    "https://search.naver.com/search.naver?where=news&query=%EB%91%90%EB%B0%94%EC%9D%B4+%EC%AB%80%EB%93%9D%EC%BF%A0%ED%82%A4",
+    "noopener noreferrer"
+   ],
+   [
+    "버터떡 열풍 news 1",
+    "https://example.invalid/news/1",
+    "noopener noreferrer"
+   ],
+   [
+    "버터떡 열풍 news 2",
+    "https://example.invalid/news/2",
+    "noopener noreferrer"
+   ],
+   [
+    "NAVER에서 보기",
+    "https://search.naver.com/search.naver?where=blog&query=%EB%91%90%EB%B0%94%EC%9D%B4+%EC%AB%80%EB%93%9D%EC%BF%A0%ED%82%A4",
+    "noopener noreferrer"
+   ],
+   [
+    "버터떡 열풍 blog 1",
+    "https://example.invalid/blog/1",
+    "noopener noreferrer"
+   ],
+   [
+    "버터떡 열풍 blog 2",
+    "https://example.invalid/blog/2",
+    "noopener noreferrer"
+   ]
+  ],
+  "trackOption": 1,
+  "reportsPanel": "식품안전나라 신규 신고(최근 7일 4건)에서 제조사 3곳 이상이 쓴 음식명 · 신규 품목제조보고 건수이며 판매량·유행 지표가 아닙니다. 게시물 수와 합산하지 않습니다.",
+  "reportLines": [
+   "버터떡 · 신고 4건 · 제조사 4곳 · 떡류 · 예: 가나 버터떡 80g / 다라 버터떡 81g / 마바 버터떡 82g 후보로 등록"
+  ],
+  "addButtons": 1,
+  "queueAfterAdd": "두바이 쫀득쿠키NEEDS_REVIEW · PRODUCT · mock검토·이력성수 베이글NEEDS_REVIEW · UNKNOWN · mock검토·이력노티드NEEDS_REVIEW · BRAND · mock검토·이력버터떡NEEDS_REVIEW · PRODUCT · user검토·이력",
+  "api": [
+   "503 GET /api/instagram",
+   "503 GET /api/naver",
+   "503 GET /api/youtube",
+   "200 GET /api/status",
+   "200 GET /api/foods",
+   "200 GET /api/trends",
+   "200 GET /api/food-candidates",
+   "200 GET /api/execution/status",
+   "200 POST /api/collect",
+   "503 GET /api/instagram",
+   "503 GET /api/naver",
+   "503 GET /api/youtube",
+   "200 GET /api/status",
+   "200 GET /api/trends",
+   "200 GET /api/foods",
+   "200 GET /api/food-candidates",
+   "200 GET /api/food-candidates/CAND_585907dd046b4ff680202fd320b26bf8",
+   "200 GET /api/food-events",
+   "200 POST /api/execution/naver-check",
+   "200 POST /api/foods/submit",
+   "200 GET /api/food-candidates",
+   "200 GET /api/foods"
+  ],
+  "pageErrors": []
+ }
+}

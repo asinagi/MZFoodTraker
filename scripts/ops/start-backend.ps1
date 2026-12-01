@@ -2,6 +2,15 @@
 # -Collect: owner-approved continuous collection (RSS every 30 min, due tracking targets, budgets below). Without it: no collector.
 param([int]$AdminPort = 8000, [int]$AppPort = 8020, [switch]$Collect)
 . "$PSScriptRoot\common.ps1"
+if ($Collect) {
+    # After the cloud cutover the same keys must never collect from two places: this marker blocks -Collect here for good.
+    $moved = Join-Path $RunDir 'collection-moved-to-cloud'
+    if (Test-Path -LiteralPath $moved) {
+        Write-Output 'backend: collection now runs on the cloud server (data\ops-prod\run\collection-moved-to-cloud). Not starting a local collector.'
+        Write-Output 'backend: start without -Collect for a read-only local view; remove the marker only if the owner moves collection back.'
+        exit 3
+    }
+}
 Import-ProductionEnv
 $adminArgs = @('-B', '-m', 'food_trends', '--backend', 'oracle-production', '--no-schedulers')
 if ($Collect) {
@@ -16,6 +25,7 @@ if ($Collect) {
     $env:YOUTUBE_DAILY_SEARCH_LIMIT = '40'; $env:YOUTUBE_MAX_PAGES = '1'
     $env:NAVER_DATALAB_DAILY_LIMIT = '100'
     $env:FOODSAFETY_LEDGER = (Join-Path $RunDir 'foodsafety-daily.json'); $env:FOODSAFETY_DAILY_LIMIT = '50'  # daily refresh of every approved food
+    $env:NAVER_SEARCH_LEDGER = (Join-Path $RunDir 'naver-search-daily.json'); $env:NAVER_SEARCH_DAILY_LIMIT = '100'  # admin-only candidate check, nothing stored
     $env:MZ_RETENTION_LOG = (Join-Path $LogDir 'retention.jsonl')  # hourly retention runs: counts, reason, retention days, basis time
     $adminArgs = @('-B', '-m', 'food_trends', '--backend', 'oracle-production', '--execution-mode', 'live', '--execution-registry', ('"{0}"' -f $registry), '--execution-automatic')  # quoted: the path may hold a space
 }

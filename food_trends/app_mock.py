@@ -236,6 +236,39 @@ MOCK_SUPPLY = (
 )
 
 
+# Synthetic YouTube videos and NAVER interest for the mock server: not real videos, channels or search data ([MOCK]).
+MOCK_VIDEO_FOODS = {'DUJJONKU': '두쫀쿠', 'YAKGWA': '약과'}
+
+
+def mock_videos(food, limit):
+    suffix = food['food_id'].replace('FOOD_MOCK_', '')
+    if suffix not in MOCK_VIDEO_FOODS:
+        items = []
+    else:
+        items = [{'video_id': 'MOCK%s%02d' % (suffix[:3], i), 'title': '[MOCK] %s 영상 %d' % (MOCK_VIDEO_FOODS[suffix], i),
+                  'channel_title': '[MOCK] 가상 채널 %d' % (i % 3 + 1), 'published_at': '2026-11-%02dT03:00:00Z' % (3 - i % 3),
+                  'thumbnail_url': None, 'view_count': None if i == 2 else 1000 * (6 - i), 'like_count': None if i == 4 else 10 * (6 - i),
+                  'video_url': 'https://www.youtube.com/watch?v=MOCK%s%02d' % (suffix[:3], i), 'refreshed_at': '2026-11-03T02:00:00Z'}
+                 for i in range(1, 6)]
+    return {'food': food, 'state': 'AVAILABLE' if items else 'NOT_COLLECTED', 'fetched_at': '2026-11-03T02:00:00Z' if items else None,
+            'provider': {'name': 'YouTube', 'attribution': '[MOCK] 가상 영상입니다. 실제 YouTube 데이터가 아닙니다.',
+                         'terms_url': 'https://www.youtube.com/t/terms', 'privacy_url': 'https://policies.google.com/privacy', 'origin': 'mock'},
+            'retention_days': 29, 'total_held': len(items), 'items': items[:limit],
+            'notes': ['가상 데이터입니다. 실제 유행 분석 결과가 아닙니다.', '조회수·좋아요는 영상별 값이며 합산하지 않습니다.']}
+
+
+def mock_search_interest(food, period):
+    from datetime import date, timedelta
+    days = {'7d': 7, '30d': 30, '90d': 90}[period]
+    end = date(2026, 11, 2)
+    points = [{'date': (end - timedelta(days=days - 1 - i)).isoformat(), 'ratio': round(40 + 60 * (i + 1) / days, 1)} for i in range(days)]
+    return {'food': food, 'period': {'start_date': points[0]['date'], 'end_date': end.isoformat(), 'days': days, 'timezone': 'Asia/Seoul'},
+            'keywords': [food['canonical_name']], 'queried_at': '2026-11-03T03:00:00Z', 'scale': 'RELATIVE_0_100_WITHIN_REQUEST',
+            'points': points, 'budget': {'daily_limit': 100, 'used_today': 0},
+            'provider': {'name': 'NAVER 데이터랩 (Mock)', 'stored': False, 'origin': 'mock'},
+            'notes': ['가상 데이터입니다. NAVER에 조회하지 않았습니다.', '상대값(기간 최댓값=100)이며 검색량이 아닙니다.']}
+
+
 def mock_api(storage):
     from .public_supply import StaticPublicSupply
     return AppApi(FoodAnalytics(SQLiteAnalyticsStore(storage), clock=lambda: MOCK_NOW, origin='mock'), data_mode='mock',
@@ -267,6 +300,9 @@ EXAMPLES = (
      {'period': '30d', 'source': 'instagram_graph'}, {}, True),
     ('food-public-supply', '공공데이터 공급·원재료 (식품안전나라, 가상 값)', 'GET', F + 'FOOD_MOCK_DUJJONKU/public-supply', {}, {}, True),
     ('food-public-supply-not-collected', '공공데이터 미수집 음식 (NOT_COLLECTED)', 'GET', F + 'FOOD_MOCK_MALATANG/public-supply', {}, {}, True),
+    ('food-videos', '최근 YouTube 영상 (가상 값)', 'GET', F + 'FOOD_MOCK_DUJJONKU/videos', {'limit': '5'}, {}, True),
+    ('food-videos-not-collected', 'YouTube 검색 결과 없음 (NOT_COLLECTED)', 'GET', F + 'FOOD_MOCK_MALATANG/videos', {}, {}, True),
+    ('food-search-interest', 'NAVER 검색 관심도 (가상 값, 외부 호출 없음)', 'GET', F + 'FOOD_MOCK_DUJJONKU/search-interest', {'period': '7d'}, {}, True),
     ('rankings-instagram-7d', 'Instagram 7일 순위', 'GET', D + '/trends/rankings', {'source': 'instagram_graph', 'period': '7d'}, {}, True),
     ('rankings-rss-7d', 'Google 트렌드 RSS 7일 순위', 'GET', D + '/trends/rankings', {'source': 'google_trends_rss', 'period': '7d'}, {}, True),
     ('rankings-rss-30d-zero', 'Google 트렌드 RSS 30일 순위 (정상 관측 0 포함)', 'GET', D + '/trends/rankings',

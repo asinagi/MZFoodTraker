@@ -32,7 +32,8 @@ class Rules(unittest.TestCase):
     def test_food_tag_seen_in_enough_posts_is_proposed_with_its_evidence(self):
         report = self.run_([post(i, ['두쫀쿠', '머랭롤', '디저트']) for i in range(4)] + [post(9, ['두쫀쿠', '머랭롤'], hours_ago=24 * 9)])
         (p,) = report['proposals']
-        self.assertEqual((p['tag'], p['kind'], p['posts'], p['previous_posts'], p['last_24h']), ('머랭롤', 'NEW_FOOD', 4, 1, 4))
+        self.assertEqual((p['tag'], p['kind'], p['posts'], p['previous_posts'], p['last_24h']), ('머랭롤', 'NEW_FOOD', 4, None, 4))
+        self.assertEqual(p['trend']['status'], 'INSUFFICIENT_DATA')   # the food was first seen 9 days ago: no observed earlier week
         self.assertEqual(p['score_parts']['food_words'], 3)          # 머랭/롤 are food words
         self.assertEqual(report['dropped']['generic'], 1)            # 디저트
         self.assertEqual(report['dropped']['existing_food'], 1)      # 두쫀쿠 itself
@@ -69,10 +70,19 @@ class Rules(unittest.TestCase):
         stale = [post(i, ['머랭롤'], hours_ago=24 * 20) for i in range(5)] + [post(9, ['머랭롤'], hours_ago=-48)]
         self.assertEqual(self.run_(stale)['posts'], 0)
 
-    def test_growth_counts_only_against_the_previous_window(self):
-        posts = [post(i, ['찹쌀떡']) for i in range(3)] + [post(10 + i, ['찹쌀떡'], hours_ago=24 * 10) for i in range(5)]
-        (p,) = self.run_(posts)['proposals']
-        self.assertEqual((p['posts'], p['previous_posts'], p['score_parts']['growing']), (3, 5, 0))
+    def test_trend_is_judged_apart_from_identification_and_never_from_an_unobserved_week(self):
+        since = post(99, ['두쫀쿠'], hours_ago=24 * 14 - 2)                       # the food was observed from the start of the earlier week
+        falling = [since] + [post(i, ['찹쌀떡']) for i in range(3)] + [post(10 + i, ['찹쌀떡'], hours_ago=24 * 10) for i in range(5)]
+        (p,) = self.run_(falling)['proposals']
+        self.assertEqual((p['posts'], p['previous_posts'], p['trend']['status']), (3, 5, 'NOT_RISING'))
+        self.assertNotIn('growing', p['score_parts'])                             # identification has no growth part
+        rising = [since] + [post(i, ['찹쌀떡']) for i in range(6)] + [post(10 + i, ['찹쌀떡'], hours_ago=24 * 10) for i in range(2)]
+        (p,) = self.run_(rising)['proposals']
+        self.assertEqual((p['trend']['status'], p['trend']['growth']), ('RISING', 2.0))
+        new = [post(i, ['찹쌀떡']) for i in range(6)]                              # tracking began this week
+        (p,) = self.run_(new)['proposals']
+        self.assertEqual((p['trend']['status'], p['previous_posts'], p['trend']['growth']), ('INSUFFICIENT_DATA', None, None))
+        self.assertIn('미관측', d.summary(p))
 
     def test_settings_come_from_the_environment(self):
         s = d.DiscoverySettings.from_env({'DISCOVERY_MIN_POSTS': '5', 'DISCOVERY_MIN_SCORE': '7.5'})

@@ -85,7 +85,7 @@ class LiveRoundStandInTests(test_oracle_live.OracleLiveStandInTests):
         with self.assertRaises(FoodError):                       # nothing to pause before the loop runs
             controller.pause(True)
         controller.start()
-        self.addCleanup(controller.stop_event.set)
+        self.addCleanup(lambda: (controller.stop_event.set(), controller.thread.join(timeout=60)))  # the loop must let go of its connection before the pool closes
         self.assertEqual(controller.pause(True)['paused'], True)
         time.sleep(1)                                            # let a tick that had already begun finish
         food = self.food(backend, '두쫀쿠')
@@ -100,6 +100,18 @@ class LiveRoundStandInTests(test_oracle_live.OracleLiveStandInTests):
             time.sleep(0.5)
         self.assertIn('recent_media', self.wire.calls)           # the due target is collected after the resume, by the loop
         self.assertTrue(controller.status()['automatic']['last_tick_at'])
+
+    def test_a_restart_waits_for_the_rss_interval_instead_of_fetching_again(self):
+        from datetime import timedelta
+        self.transfer_all()
+        backend = self.live()
+        self.assertEqual(backend.rss.first_wait(), 0)                             # no run yet: due now
+        backend.rss.collect()
+        self.assertEqual(backend.rss.first_wait(), backend.rss.interval)           # just ran: wait a whole interval
+        self.now = self.now + timedelta(seconds=1000)
+        self.assertEqual(backend.rss.first_wait(), backend.rss.interval - 1000)
+        self.now = self.now + timedelta(hours=2)
+        self.assertEqual(backend.rss.first_wait(), 0)
 
     def test_caps_scale_with_foods_and_pages(self):
         self.assertEqual(live_round.caps(4, 3), {'google_trends_rss': 1, 'instagram_graph': 20, 'youtube': 8, 'naver_datalab': 4})

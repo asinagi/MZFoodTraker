@@ -134,7 +134,8 @@ P1·P2 목록과 재현 절차는 [docs/handoff/FRONTEND_AUDIT.md](../../docs/ha
 ## 8. Git 반영
 
 - 브랜치 `docs/frontend-handoff`에 커밋해 `origin`에 푸시했다(커밋 SHA는 푸시 결과 참조). `main`에는 직접 푸시하지 않았다. 자동 수집 세션이 로컬 `main`에 푸시 전 커밋 2~3개를 갖고 있고, 그 세션이 전체 회귀 후 이 브랜치를 병합하기로 했다.
-- 병합 전 `origin/main`: `a2c3eb8`. 병합 후 SHA는 병합 시 기록한다.
+- 병합 전 `origin/main`: `a2c3eb8`. **병합 후 `origin/main`: `7de3297`**. 자동 수집 세션이 자기 작업과 함께 푸시했고, 이 작업의 커밋 `d0c0356`(인계·P0 수정), `6ce703c`(YouTube·NAVER 계약 반영), `a259b1a`(FE-P1-11 해결 표시)가 모두 포함됐다.
+- `7de3297`에서 다시 확인한 프론트엔드 테스트: `data-core.test.cjs` 33/33, `test_server.py` 17/17, `live-dom.cjs`·`product-dom.cjs` 각 12검사, `product-flow.cjs`(Chrome) 통과. 백엔드 전체 회귀는 자동 수집 세션이 같은 트리에서 실행했다. 그 세션 보고 기준으로 오프라인 590개는 실패·오류 0이다. MZ_TEST 787개에서는 오류 18이 났는데, 다른 세션의 동시 MZ_TEST 실행 때문이며 해당 3개 모듈(73개)은 단독 실행에서 통과했다. 이 수치는 그 세션이 보고한 것이고 이 작업에서 다시 실행하지 않았다.
 
 ## 9. 후속 (같은 날)
 

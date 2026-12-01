@@ -75,7 +75,7 @@ class NaverOnDemand:
                 'keywords': keywords, 'queried_at': queried, 'scale': 'RELATIVE_0_100_WITHIN_REQUEST',
                 'points': [{'date': p['period'], 'ratio': p['ratio']} for p in result['data']],
                 'budget': {'daily_limit': self.daily_limit, 'used_today': used},
-                'provider': {'name': 'NAVER 데이터랩 (NAVER API HUB)', 'stored': False}, 'notes': list(NOTES)}
+                'provider': {'name': 'NAVER 데이터랩 (NAVER API HUB)', 'stored': False, 'origin': 'live_api'}, 'notes': list(NOTES)}
 
 
 def from_env(ledger_path):

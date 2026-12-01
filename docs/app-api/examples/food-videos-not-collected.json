@@ -1,0 +1,44 @@
+{
+  "summary": "YouTube 검색 결과 없음 (NOT_COLLECTED)",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/foods/FOOD_MOCK_MALATANG/videos",
+    "query": {},
+    "headers": {}
+  },
+  "status": 200,
+  "in_spec": true,
+  "response": {
+    "data": {
+      "food": {
+        "food_id": "FOOD_MOCK_MALATANG",
+        "canonical_name": "[MOCK] 마라탕",
+        "entity_kind": "DISH"
+      },
+      "state": "NOT_COLLECTED",
+      "fetched_at": null,
+      "provider": {
+        "name": "YouTube",
+        "attribution": "[MOCK] 가상 영상입니다. 실제 YouTube 데이터가 아닙니다.",
+        "terms_url": "https://www.youtube.com/t/terms",
+        "privacy_url": "https://policies.google.com/privacy",
+        "origin": "mock"
+      },
+      "retention_days": 29,
+      "total_held": 0,
+      "items": [],
+      "notes": [
+        "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다.",
+        "조회수·좋아요는 영상별 값이며 합산하지 않습니다."
+      ]
+    },
+    "meta": {
+      "api_version": "1.0.0",
+      "data_mode": "mock",
+      "observation_origin": "mock",
+      "generated_at": "2026-11-03T03:00:00Z",
+      "timezone": "Asia/Seoul",
+      "notice": "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+    }
+  }
+}
