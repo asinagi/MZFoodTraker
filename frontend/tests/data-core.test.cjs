@@ -231,3 +231,8 @@ test("조회 상한(1,000건)에 걸린 신고 수는 상한으로 표시한다"
   assert.equal(core.supplyView({...base, counts: {...base.counts, products: 1000}}).capped, true);
   assert.equal(core.supplyView(base).capped, false);
 });
+test("NAVER 실패 사유는 저장소 장애가 아니라 사유별 안내로 보인다", () => {
+  const e = core.apiError(503, {error: {code: "DATA_UNAVAILABLE", message: "x", details: [{field: null, reason: "naver_daily_budget"}]}});
+  assert.match(e.message, /한도/); assert.equal(e.reason, "naver_daily_budget");
+  assert.match(core.apiError(503, {error: {code: "DATA_UNAVAILABLE", details: [{reason: "storage_unavailable"}]}}).message, /저장소/);
+});

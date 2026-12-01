@@ -415,8 +415,8 @@ powershell -ExecutionPolicy Bypass -File scripts\ops\stop-backend.ps1    # 정�
 | 인터넷 공개 배포, TLS, API 키·속도 제한 | 별도 과제 ([ACCESS.md](ACCESS.md) §6) |
 | 사용자 계정·로그인·즐겨찾기 동기화·푸시 알림 | 범위 밖. 앱 로컬 저장으로 구현하세요 |
 | 출처를 합친 종합 유행 점수 | 제공하지 않음. 공식이 확정되기 전에는 활성화하지 않습니다 |
-| YouTube 음식 언급·지표 | 정책상 비활성 (`POLICY_BLOCKED`) |
-| NAVER 검색 지수 | 저장·집계하지 않음 (`NOT_STORED`). 앱 API로 실시간 조회도 제공하지 않습니다 |
+| YouTube 음식 언급·집계 지표 | 정책상 비활성 (`POLICY_BLOCKED`). 영상 목록은 `/foods/{food_id}/videos`로 영상별 값만 제공(합산·순위 없음) |
+| NAVER 검색 지수 저장·집계 | 저장·집계하지 않음 (`NOT_STORED`). 사용자 요청 시 실시간 조회만 `/foods/{food_id}/search-interest`(저장 안 함) |
 | 개별 콘텐츠(게시물·기사) 원문·링크·이미지 | 제공하지 않음 (출처 정책·재배포 권한 미확인) |
 | 음식 대표 이미지·설명문 | 없음. 앱에서 기본 이미지·아이콘을 쓰세요 |
 | 사용자 지정 기간(start_date~end_date), 시간 단위 추이 | v1은 7·30·90일, 일·주 단위만 |

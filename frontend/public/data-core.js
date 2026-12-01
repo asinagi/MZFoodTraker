@@ -136,13 +136,23 @@
   }
   function apiError(status, body) {
     const e = body?.error;
-    const known = {
+    const reason = e?.details?.[0]?.reason || null;
+    const byReason = {
+      not_available_in_mock: "Mock 서버에서는 NAVER 실시간 조회를 하지 않아요.",
+      naver_not_configured: "NAVER 실시간 조회가 꺼져 있어요(인증 정보 또는 운영 설정 필요).",
+      naver_daily_budget: "오늘 NAVER 조회 한도를 다 썼어요. 내일 다시 조회해 주세요.",
+      naver_debounced: "방금 같은 조회를 했어요. 몇 초 뒤 다시 눌러 주세요.",
+      naver_authentication: "NAVER 인증에 실패했어요. 관리자에게 인증 정보 확인을 요청하세요.",
+      naver_rate_limited: "NAVER 호출 제한에 걸렸어요. 잠시 후 다시 시도해 주세요.",
+      naver_upstream: "NAVER 응답에 문제가 있어요. 잠시 후 다시 시도해 주세요.",
+    }[reason];
+    const known = byReason || {
       FOOD_NOT_FOUND: "이 음식을 찾을 수 없어요. 병합·삭제되었거나 주소가 잘못됐을 수 있어요.",
       DATA_UNAVAILABLE: "데이터 저장소를 지금 읽을 수 없어요.",
     }[e?.code];
     const message = known || e?.message || "조회 실패 (" + status + ")";
     const error = Error(message + (e?.code ? " [" + e.code + "]" : ""));
-    error.status = status; error.code = e?.code || null;
+    error.status = status; error.code = e?.code || null; error.reason = reason;
     return error;
   }
   function pointValue(p) {
