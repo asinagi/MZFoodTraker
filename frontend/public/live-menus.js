@@ -103,7 +103,7 @@
           + '<p class="hint">확인된 게시물 수 기준이며 판매량이 아니에요. 다른 출처와 합산하지 않습니다.</p>';
         return;
       }
-      const end = core.kstToday();
+      const end = core.serverToday(ranking.meta);
       const settled = await Promise.allSettled(foods.slice(0, 20).map((food) =>
         get("/api/v1/foods/" + encodeURIComponent(food.food_id) + "/timeline?" + new URLSearchParams({period: "7d", source: "instagram_graph", end_date: end}))
           .then((t) => ({food, series: t.data.series.find((x) => x.source_code === "instagram_graph")}))));
@@ -219,9 +219,12 @@
     const period = state.period;
     box().innerHTML = '<p class="loading-caption">관측 기록을 불러오는 중…</p>';
     const enc = encodeURIComponent(id);
+    let end; // the API's today, so today's collection is included and the mock's fixed clock is respected
+    try { if (!state.meta) await get("/api/v1/health"); end = core.serverToday(state.meta); }
+    catch (error) { if (current(id, seq) && box()) box().innerHTML = errorBlock(error, "observations"); return; }
     const [timeline, metrics] = await Promise.allSettled([
-      get("/api/v1/foods/" + enc + "/timeline?" + new URLSearchParams({period, granularity: period === "90d" ? "week" : "day", end_date: core.kstToday()})),
-      get("/api/v1/foods/" + enc + "/metrics?" + new URLSearchParams({period, end_date: core.kstToday()})),
+      get("/api/v1/foods/" + enc + "/timeline?" + new URLSearchParams({period, granularity: period === "90d" ? "week" : "day", end_date: end})),
+      get("/api/v1/foods/" + enc + "/metrics?" + new URLSearchParams({period, end_date: end})),
     ]);
     if (!current(id, seq) || !box()) return;
     if (timeline.status === "rejected") { box().innerHTML = errorBlock(timeline.reason, "observations"); return; }

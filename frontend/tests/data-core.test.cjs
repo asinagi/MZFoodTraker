@@ -219,3 +219,10 @@ test("지금 뜨는 음식: 음식별 최근 관측일 값으로 정렬하고 �
   assert.deepEqual(list.map((x) => [x.food.food_id, x.value, x.date]), [["B", 40, "2026-11-30"], ["A", 12, "2026-12-01"], ["D", 0, "2026-12-01"]]);
 });
 test("KST 오늘 날짜", () => assert.equal(core.kstToday(new Date("2026-12-01T16:30:00Z")), "2026-12-02"));
+test("end_date는 기기 날짜가 아니라 API 시계(meta.generated_at) 기준", () => {
+  const device = new Date("2026-12-01T05:00:00Z");
+  assert.equal(core.serverToday({generated_at: "2026-11-03T03:00:00Z"}, device), "2026-11-03"); // Mock 고정 시계
+  assert.equal(core.serverToday({generated_at: "2026-12-01T15:30:00Z"}, device), "2026-12-02"); // KST 자정 이후
+  assert.equal(core.serverToday(null, device), "2026-12-01");
+  assert.equal(core.serverToday({generated_at: "not-a-date"}, device), "2026-12-01");
+});

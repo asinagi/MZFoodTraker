@@ -1,0 +1,233 @@
+{
+  "total": 37,
+  "passed": 37,
+  "failed": 0,
+  "results": [
+    {
+      "server": "mock",
+      "check": "health 200 and data_mode=mock",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "server": "mock",
+      "check": "every mock food is labelled [MOCK] with a FOOD_MOCK_ id",
+      "result": "PASS",
+      "detail": 8
+    },
+    {
+      "server": "mock",
+      "check": "cursor pagination returns every food once",
+      "result": "PASS",
+      "detail": "8 foods in 3 pages"
+    },
+    {
+      "server": "mock",
+      "check": "broken cursor -> 400 INVALID_CURSOR",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "server": "mock",
+      "check": "search by name finds the food",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "server": "mock",
+      "check": "search with no match -> 200 and an empty list (not an error)",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "server": "mock",
+      "check": "query longer than 100 chars -> 400 INVALID_PARAMETER",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "server": "mock",
+      "check": "observed zero is value 0 with OBSERVED",
+      "result": "PASS",
+      "detail": "7 points"
+    },
+    {
+      "server": "mock",
+      "check": "not observed is value null with NOT_OBSERVED (never 0)",
+      "result": "PASS",
+      "detail": "7 points"
+    },
+    {
+      "server": "mock",
+      "check": "value is a number exactly when value_state is OBSERVED (all foods, 30d)",
+      "result": "PASS",
+      "detail": "480 points"
+    },
+    {
+      "server": "mock",
+      "check": "period value with missing days is null + INSUFFICIENT_COVERAGE, change ratio null",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "server": "mock",
+      "check": "ranking for youtube -> 422 SOURCE_NOT_RANKABLE",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "server": "mock",
+      "check": "ranking for naver_datalab -> 422 SOURCE_NOT_RANKABLE",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "server": "mock",
+      "check": "ranking without a source -> 400 (no combined ranking)",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "server": "mock",
+      "check": "ranking basis is SINGLE_SOURCE",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "server": "mock",
+      "check": "YouTube is POLICY_BLOCKED and NAVER is NOT_STORED, both without points",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "server": "mock",
+      "check": "no field presents the NAVER index as a search volume",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "server": "mock",
+      "check": "merged id answers with the target food and a redirect",
+      "result": "PASS",
+      "detail": "{\"requested_food_id\": \"FOOD_MOCK_DUBAI_COOKIE\", \"reason\": \"MERGED\"}"
+    },
+    {
+      "server": "mock",
+      "check": "alias search returns the canonical food",
+      "result": "PASS",
+      "detail": "{\"field\": \"alias\", \"text\": \"두바이쫀득쿠키\", \"kind\": \"exact\"}"
+    },
+    {
+      "server": "mock",
+      "check": "a merged id is not listed as its own food",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "server": "mock",
+      "check": "public-supply AVAILABLE has counts",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "server": "mock",
+      "check": "report_no is not a food_id",
+      "result": "PASS",
+      "detail": [
+        "MOCK-DUJJONKU-01",
+        "MOCK-DUJJONKU-02",
+        "MOCK-DUJJONKU-03"
+      ]
+    },
+    {
+      "server": "mock",
+      "check": "no supply field is named as sales, volume or production",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "server": "mock",
+      "check": "not looked up -> NOT_COLLECTED with counts null (not 0)",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "server": "mock",
+      "check": "unknown parameter -> 400",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "server": "mock",
+      "check": "unknown food -> 404 FOOD_NOT_FOUND",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "server": "mock",
+      "check": "admin token header is refused",
+      "result": "PASS",
+      "detail": 400
+    },
+    {
+      "server": "mock",
+      "check": "POST -> 405 (read-only)",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "server": "mock",
+      "check": "X-Mock-Error: 503 reproduces DATA_UNAVAILABLE",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "server": "real(read-only)",
+      "check": "health 200, data_mode=database, live_api, no notice",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "server": "real(read-only)",
+      "check": "approved foods are listed and none is a mock",
+      "result": "PASS",
+      "detail": "약과, 탕후루, 두쫀쿠, 버터떡, 피자설기"
+    },
+    {
+      "server": "real(read-only)",
+      "check": "YouTube POLICY_BLOCKED, NAVER NOT_STORED",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "server": "real(read-only)",
+      "check": "ranking for youtube -> 422",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "server": "real(read-only)",
+      "check": "ranking for naver_datalab -> 422",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "server": "real(read-only)",
+      "check": "instagram 7d ranking answers; foods without 7 observed days are excluded, not ranked as 0",
+      "result": "PASS",
+      "detail": "items=0 excluded={\"insufficient_coverage\": 0, \"not_observed\": 5, \"zero_value\": 0}"
+    },
+    {
+      "server": "real(read-only)",
+      "check": "every food: timeline/metrics/public-supply answer; null only where not observed; NOT_COLLECTED has no count",
+      "result": "PASS",
+      "detail": "300 points; supply: {\"약과\": \"NOT_COLLECTED\", \"탕후루\": \"NOT_COLLECTED\", \"두쫀쿠\": \"AVAILABLE products=42\", \"버터떡\": \"NOT_COLLECTED\", \"피자설기\": \"NOT_COLLECTED\"}"
+    },
+    {
+      "server": "real(read-only)",
+      "check": "admin token header is refused by the app API",
+      "result": "PASS",
+      "detail": 400
+    }
+  ]
+}

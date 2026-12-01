@@ -1,0 +1,1 @@
+﻿{"realName":"약과","route":"/observations?q=%EC%95%BD%EA%B3%BC&src=api","badge":"DB 관측 기록 · 실시간 조회 아님","message":"DB 관측 기록 · 실시간 조회 아님 · 출처별 관측 범위와 기준일을 확인하세요.","results":"1개 표시 / 전체 1개 PRODUCT 약과 약과 FOOD_49438d4a6bb0463b9f85a82080f599e2 관측 살펴보기 ↗"}

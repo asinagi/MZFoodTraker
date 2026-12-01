@@ -1,0 +1,379 @@
+{
+  "label": "mock",
+  "base": "http://127.0.0.1:8098",
+  "browser": "Chrome 158.0.8127.38",
+  "checkedAt": "2026-12-01T07:20:47.763Z",
+  "total": 53,
+  "passed": 52,
+  "failed": 1,
+  "results": [
+    {
+      "name": "360px first visit shows the welcome screen",
+      "result": "PASS"
+    },
+    {
+      "name": "360px home lists foods from the API",
+      "result": "PASS",
+      "detail": {
+        "cards": 8,
+        "mode": "Mock · 가상 관측 데이터 · 응답 2026-11-03 03:00 UTC · 가상 데이터입니다. 실제 유행 분석 결과가 아닙니다. · 승인 음식 8개 중 8개"
+      }
+    },
+    {
+      "name": "360px detail renders observations and public data",
+      "result": "PASS",
+      "detail": {
+        "route": "/menus/FOOD_MOCK_DUJJONKU",
+        "sourceCards": 4
+      }
+    },
+    {
+      "name": "360px search screen",
+      "result": "PASS"
+    },
+    {
+      "name": "360px my reviews (signed out) and login prototype",
+      "result": "PASS"
+    },
+    {
+      "name": "375px first visit shows the welcome screen",
+      "result": "PASS"
+    },
+    {
+      "name": "375px home lists foods from the API",
+      "result": "PASS",
+      "detail": {
+        "cards": 8,
+        "mode": "Mock · 가상 관측 데이터 · 응답 2026-11-03 03:00 UTC · 가상 데이터입니다. 실제 유행 분석 결과가 아닙니다. · 승인 음식 8개 중 8개"
+      }
+    },
+    {
+      "name": "375px detail renders observations and public data",
+      "result": "PASS",
+      "detail": {
+        "route": "/menus/FOOD_MOCK_DUJJONKU",
+        "sourceCards": 4
+      }
+    },
+    {
+      "name": "375px search screen",
+      "result": "PASS"
+    },
+    {
+      "name": "375px my reviews (signed out) and login prototype",
+      "result": "PASS"
+    },
+    {
+      "name": "390px first visit shows the welcome screen",
+      "result": "PASS"
+    },
+    {
+      "name": "390px home lists foods from the API",
+      "result": "PASS",
+      "detail": {
+        "cards": 8,
+        "mode": "Mock · 가상 관측 데이터 · 응답 2026-11-03 03:00 UTC · 가상 데이터입니다. 실제 유행 분석 결과가 아닙니다. · 승인 음식 8개 중 8개"
+      }
+    },
+    {
+      "name": "390px detail renders observations and public data",
+      "result": "PASS",
+      "detail": {
+        "route": "/menus/FOOD_MOCK_DUJJONKU",
+        "sourceCards": 4
+      }
+    },
+    {
+      "name": "390px search screen",
+      "result": "PASS"
+    },
+    {
+      "name": "390px my reviews (signed out) and login prototype",
+      "result": "PASS"
+    },
+    {
+      "name": "390px touch targets smaller than 32px on home",
+      "result": "PASS",
+      "detail": []
+    },
+    {
+      "name": "430px first visit shows the welcome screen",
+      "result": "PASS"
+    },
+    {
+      "name": "430px home lists foods from the API",
+      "result": "PASS",
+      "detail": {
+        "cards": 8,
+        "mode": "Mock · 가상 관측 데이터 · 응답 2026-11-03 03:00 UTC · 가상 데이터입니다. 실제 유행 분석 결과가 아닙니다. · 승인 음식 8개 중 8개"
+      }
+    },
+    {
+      "name": "430px detail renders observations and public data",
+      "result": "PASS",
+      "detail": {
+        "route": "/menus/FOOD_MOCK_DUJJONKU",
+        "sourceCards": 4
+      }
+    },
+    {
+      "name": "430px search screen",
+      "result": "PASS"
+    },
+    {
+      "name": "430px my reviews (signed out) and login prototype",
+      "result": "PASS"
+    },
+    {
+      "name": "768px first visit shows the welcome screen",
+      "result": "PASS"
+    },
+    {
+      "name": "768px home lists foods from the API",
+      "result": "PASS",
+      "detail": {
+        "cards": 8,
+        "mode": "Mock · 가상 관측 데이터 · 응답 2026-11-03 03:00 UTC · 가상 데이터입니다. 실제 유행 분석 결과가 아닙니다. · 승인 음식 8개 중 8개"
+      }
+    },
+    {
+      "name": "768px detail renders observations and public data",
+      "result": "PASS",
+      "detail": {
+        "route": "/menus/FOOD_MOCK_DUJJONKU",
+        "sourceCards": 4
+      }
+    },
+    {
+      "name": "768px search screen",
+      "result": "PASS"
+    },
+    {
+      "name": "768px my reviews (signed out) and login prototype",
+      "result": "PASS"
+    },
+    {
+      "name": "1280px first visit shows the welcome screen",
+      "result": "PASS"
+    },
+    {
+      "name": "1280px home lists foods from the API",
+      "result": "PASS",
+      "detail": {
+        "cards": 8,
+        "mode": "Mock · 가상 관측 데이터 · 응답 2026-11-03 03:00 UTC · 가상 데이터입니다. 실제 유행 분석 결과가 아닙니다. · 승인 음식 8개 중 8개"
+      }
+    },
+    {
+      "name": "1280px detail renders observations and public data",
+      "result": "PASS",
+      "detail": {
+        "route": "/menus/FOOD_MOCK_DUJJONKU",
+        "sourceCards": 4
+      }
+    },
+    {
+      "name": "1280px search screen",
+      "result": "PASS"
+    },
+    {
+      "name": "1280px my reviews (signed out) and login prototype",
+      "result": "PASS"
+    },
+    {
+      "name": "refresh on a detail route restores the same food",
+      "result": "PASS",
+      "detail": "[MOCK] 두쫀쿠"
+    },
+    {
+      "name": "period switch 7d -> 30d -> 90d redraws the charts",
+      "result": "PASS",
+      "detail": {
+        "7d": 7,
+        "30d": 30,
+        "90d": 14
+      }
+    },
+    {
+      "name": "30d chart columns are readable (column width in px)",
+      "result": "PASS",
+      "detail": {
+        "columnWidth": 30,
+        "chartScrollWidth": 1028,
+        "chartClientWidth": 350,
+        "labelFont": "10px"
+      }
+    },
+    {
+      "name": "opening several foods one after another shows each food",
+      "result": "PASS",
+      "detail": [
+        "[MOCK] 두쫀쿠",
+        "[MOCK] 버터떡",
+        "[MOCK] 마라탕",
+        "[MOCK] 약과",
+        "[MOCK] 탕후루"
+      ]
+    },
+    {
+      "name": "browser back: home -> detail -> back returns home; search -> detail -> back returns search",
+      "result": "PASS"
+    },
+    {
+      "name": "search: match, no match, cleared",
+      "result": "PASS",
+      "detail": "검색 결과가 없어요 존재하지않는음식zzz 메뉴를 찾지 못했어요. 메뉴 이름을 짧게 바꾸거나 다른 이름으로 검색해 보세요. 검색어 다시 입력하기"
+    },
+    {
+      "name": "search: a query longer than the API limit shows a readable message",
+      "result": "PASS",
+      "detail": "검색 결과를 불러오지 못했어요 요청 파라미터를 확인하세요. [INVALID_PARAMETER] 검색어는 그대로 남아 있어요. 잠시 후 같은 조건으로 다시 시도해 주세요. 다시 시도"
+    },
+    {
+      "name": "unknown food id shows \"not found\" (no example numbers)",
+      "result": "PASS",
+      "detail": "음식을 찾을 수 없어요"
+    },
+    {
+      "name": "keyboard: Tab reaches a food card, Enter opens it, focus is visible",
+      "result": "PASS",
+      "detail": {
+        "outline": "solid 2px"
+      }
+    },
+    {
+      "name": "accessibility basics on the detail screen (names, alt, lang)",
+      "result": "PASS",
+      "detail": {
+        "lang": "ko",
+        "unnamedButtons": 0,
+        "imagesWithoutAlt": 0,
+        "unlabelledInputs": 0
+      }
+    },
+    {
+      "name": "save a review (prototype login), edit the memo, reload: the record is restored",
+      "result": "PASS",
+      "detail": {
+        "stored": [
+          "FOOD_MOCK_DUJJONKU"
+        ]
+      }
+    },
+    {
+      "name": "sign out and sign in again keeps the saved record",
+      "result": "PASS"
+    },
+    {
+      "name": "RISK CHECK: opening ?session=member must not replace saved records",
+      "result": "FAIL",
+      "detail": "saved record was replaced by demo records: butter,cookie"
+    },
+    {
+      "name": "API down: error + retry on home, no example data; retry recovers",
+      "result": "PASS",
+      "detail": {
+        "trendingAfterRetry": "음식 목록을 불러오지 못해 순위를 만들 수 없어요."
+      }
+    },
+    {
+      "name": "API 503 on the detail screen: each block shows its error and a retry",
+      "result": "PASS"
+    },
+    {
+      "name": "slow network (3 s per request): a loading state is visible, then data",
+      "result": "PASS",
+      "detail": {
+        "secondsUntilListAndTrending": 6.3
+      }
+    },
+    {
+      "name": "request that never answers: the 10 s timeout turns into an error with retry",
+      "result": "PASS",
+      "detail": "API 서버에 연결하지 못했어요. frontend/serve.py를 --api-port 8020(실제 데이터) 또는 8030(Mock)으로 실행했는지 확인해 주세요. 다시 불러오기"
+    },
+    {
+      "name": "empty data: no approved foods",
+      "result": "PASS",
+      "detail": {
+        "trending": "Instagram 게시물 수 · 7일 순위 (2026-10-27 ~ 2026-11-02) · Mock · 가상 관측 데이터 · 응답 2026-11-03 03:00 UTC · 가상 "
+      }
+    },
+    {
+      "name": "home pagination: \"more\" loads the next page without duplicates",
+      "result": "PASS",
+      "detail": {
+        "cardsAfterEachPage": [
+          3,
+          6,
+          8
+        ]
+      }
+    },
+    {
+      "name": "360px very long food name (60 chars) stays inside the screen",
+      "result": "PASS"
+    },
+    {
+      "name": "390px very long food name (60 chars) stays inside the screen",
+      "result": "PASS"
+    },
+    {
+      "name": "fast switching between two foods ends on the last one (no stale data)",
+      "result": "PASS",
+      "detail": {
+        "name": "[MOCK] 탕후루",
+        "supply": "아직 공공데이터를 조회하지 않았어요. 신고 제품 0건과 다릅니다. 제공기관 식품안전나라 ("
+      }
+    }
+  ],
+  "pageErrors": [],
+  "missingResources": [],
+  "consoleErrors": [
+    {
+      "width": 390,
+      "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+    },
+    {
+      "width": 390,
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    },
+    {
+      "width": 390,
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    },
+    {
+      "width": 390,
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    },
+    {
+      "width": 390,
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    },
+    {
+      "width": 390,
+      "text": "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    },
+    {
+      "width": 390,
+      "text": "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    },
+    {
+      "width": 390,
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    },
+    {
+      "width": 390,
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    },
+    {
+      "width": 390,
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    },
+    {
+      "width": 390,
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    }
+  ],
+  "apiErrorResponses": 11
+}
