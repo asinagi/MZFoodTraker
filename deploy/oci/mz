@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# OCI-DEPLOY-1: docker compose with this deployment's settings. Usage: deploy/oci/mz ps | logs -f app | up -d | ...
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ENV_FILE="${MZ_COMPOSE_ENV:-/etc/mzfoodtraker/compose.env}"
+COMPOSE="${MZ_COMPOSE:-docker compose}"
+exec $COMPOSE --env-file "$ENV_FILE" -f "$HERE/compose.yaml" "$@"
