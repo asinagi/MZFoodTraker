@@ -1,0 +1,61 @@
+{
+  "trendingHead": "Instagram 게시물 수 · 음식별 최근 관측일 기준 (7일 순위 아님) · DB 관측 기록 · 실시간 조회 아님 · 응답 2026-12-01 12:02 UTC",
+  "trending": [
+    "1두쫀쿠2026-12-01 관측 게시물 79건쪽수 상한까지만 수집 · 그날 수집 진행분",
+    "2피자설기2026-12-01 관측 게시물 45건전체 관측 · 그날 수집 진행분",
+    "3탕후루2026-12-01 관측 게시물 12건쪽수 상한까지만 수집 · 그날 수집 진행분",
+    "4버터떡2026-12-01 관측 게시물 11건쪽수 상한까지만 수집 · 그날 수집 진행분",
+    "5약과2026-12-01 관측 게시물 6건쪽수 상한까지만 수집 · 그날 수집 진행분"
+  ],
+  "homeFoods": [
+    "약과",
+    "탕후루",
+    "두쫀쿠",
+    "버터떡",
+    "피자설기"
+  ],
+  "observations": [
+    "Google 트렌드 RSS: 미관측 기간 전체 고유 트렌드 항목 · 관측 없음 · 관측일 0 · 비교 불가 · CURRENT_PERIOD_INSUFFICIENT",
+    "Instagram: 미관측 기간 전체 고유 게시물 · 관측 없음 · 관측일 0 · 비교 불가 · CURRENT_PERIOD_INSUFFICIENT",
+    "YouTube: YouTube 영상의 음식 언급 추출·파생 지표는 현재 정책상 비활성입니다.",
+    "NAVER 데이터랩: NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 B8 집계에 포함하지 않습니다."
+  ],
+  "videos": [
+    [
+      "https://www.youtube.com/watch?v=-PxmHR2860o",
+      "12/1화 12월 !! #길냥이 #두쫀쿠 #시수기릿 #무대뽀조성근 #소통 #라이브 #여행썬유미 sunnyoume · 2026-12-01조회수 2,663 · 좋아요"
+    ],
+    [
+      "https://www.youtube.com/watch?v=03oy5yKZGYk",
+      "두쫀쿠가 떡처럼 쫀득한 이유? 마시멜로우 🍡초야무진 주부 · 2026-12-01조회수 417 · 좋아요 0"
+    ],
+    [
+      "https://www.youtube.com/watch?v=VvdP_ZdX6dI",
+      "쫀득하고 달콤한 인생 디저트 두쫀쿠 추천합니다 🍪쇼츠마을 · 2026-12-01조회수 2 · 좋아요 0"
+    ],
+    [
+      "https://www.youtube.com/watch?v=DV6NGptNexM",
+      "뽀송이 전성기, 시그리카 4두쫀쿠 9만점!흑우수달 (Blackcowotter) · 2026-12-01조회수 454 · 좋아요 11"
+    ],
+    [
+      "https://www.youtube.com/watch?v=yeH-lwYC2NQ",
+      "두쫀쿠 바삭함의 비밀? 구운 카다이프 🧈초야무진 주부 · 2026-12-01조회수 969 · 좋아요 1"
+    ],
+    [
+      "https://www.youtube.com/watch?v=chZPrY3nlVQ",
+      "신곡이 두쫀쿠보다 더 쫀득함🇦🇪 Song Name : SPIDER DANCE FUNK @kr_electronic_funk ...Gihooobang 6695 ·"
+    ]
+  ],
+  "videoAttribution": true,
+  "naverCallsBeforePress": 0,
+  "naver": "2026-11-01 ~ 2026-11-30 · 실제 조회 2026-12-01 12:02 UTC · 검색어 두쫀쿠 · 오늘 2/100회4711-014311-024511-034111-044111-053811-064511-075011-084511-094211-104111-113611-124611-1310011-147111-156411-165611-176111-184411-194611-204811-215911-225411-235311-244911-254411-264311-274711-285111-294911-30NAVER 데이터랩 상대 검색 관심도입니다. 이 조회 기간의 가장 높은 날을 100으로 둔 상대값이며 검색량이 아닙니다.따로 조회한 음식끼리는 기준이 달라 수치를 비교할 수 없습니다.조회 결과는 저장하지 않",
+  "naverColumns": 30,
+  "naverCallsAfterPress": [
+    "200 /api/v1/foods/FOOD_3007c29a43654e0fb9571c2a2c8c1c86/search-interest?period=30d"
+  ],
+  "adminHttp": 200,
+  "adminCandidates": 0,
+  "adminExecution": "추적 실행 관리자동 수집 실행 중 · 마지막 점검 2026. 12. 1. 오후 9:02:27 KST · 예정된 추적과 RSS를 주기에 맞춰 실행합니다.실행 상태 새로고침Mock 예정 작업 등록자동 수집 일시 중지신규 음식 발견 실행보존 기간 정리 실행모드 preview / live · 자동 수집 실행 중 · 마지막 성공 2026. 12. 1. 오후 9:00:16 KST · 상태 {\"SUCCEEDED\":10,\"LIMITED\":31}instagram_graph · 작업 {\"SUCCEEDED\":5,\"LIMITED\":21} · 마지막 성공 2026. 12. 1. 오후 9:00:16 KST · 최근 실패 없음 · 차단 없음 · 예산 READY_LOCALnaver_datalab · 작업 {\"SUCCEEDED\":2} · 마지막 성공 2026. 12. 1. 오후 3:45:25 KST · 최근 실패 없음 · 차단 없음 · 예산 READY_LOCALyoutube · 작업 {\"LIMITED\":10,\"S",
+  "pageErrors": [],
+  "nonOk": []
+}
