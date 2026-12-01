@@ -91,7 +91,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self.error_json(404, 'Not found')
         if path.is_dir() and path != ROOT:
             return self.error_json(404, 'Directory listing disabled')
-        if path.suffix not in {'', '.html', '.js', '.css', '.json', '.png', '.svg', '.woff2'}:
+        if path.suffix not in {'', '.html', '.js', '.css', '.json', '.png', '.webp', '.svg', '.woff2'}:
             return self.error_json(404, 'Not found')
         super().do_GET()
 

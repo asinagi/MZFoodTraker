@@ -130,7 +130,7 @@ class Gateway(frontend.Handler):
         forwarded = self.headers.get('X-Forwarded-For', '').split(',')[0].strip()
         return real or forwarded or self.client_address[0]
 
-    extensions_map = {**frontend.Handler.extensions_map, '.woff2': 'font/woff2'}
+    extensions_map = {**frontend.Handler.extensions_map, '.woff2': 'font/woff2', '.webp': 'image/webp'}
 
     def send_response(self, code, message=None):
         self._status = code

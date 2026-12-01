@@ -117,6 +117,8 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual((status, headers['content-type']), (200, 'font/woff2'))
         self.assertIn('max-age=604800', headers['cache-control'])
         self.assertNotIn('cache-control', lower(self.call('/')[1]))  # the page itself is revalidated (its API data is no-store)
+        status, headers, _ = self.call('/assets/asset-5.webp')
+        self.assertEqual((status, lower(headers)['content-type']), (200, 'image/webp'))
         status, headers, _ = self.call('/assets/missing.png')
         self.assertEqual(status, 404)
         self.assertNotIn('max-age', lower(headers).get('cache-control', ''))
