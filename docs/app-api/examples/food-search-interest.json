@@ -1,0 +1,84 @@
+{
+  "summary": "NAVER 검색 관심도 (가상 값, 외부 호출 없음)",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/foods/FOOD_MOCK_DUJJONKU/search-interest",
+    "query": {
+      "period": "7d"
+    },
+    "headers": {}
+  },
+  "status": 200,
+  "in_spec": true,
+  "response": {
+    "data": {
+      "food": {
+        "food_id": "FOOD_MOCK_DUJJONKU",
+        "canonical_name": "[MOCK] 두쫀쿠",
+        "entity_kind": "PRODUCT"
+      },
+      "period": {
+        "start_date": "2026-10-27",
+        "end_date": "2026-11-02",
+        "days": 7,
+        "timezone": "Asia/Seoul"
+      },
+      "keywords": [
+        "[MOCK] 두쫀쿠"
+      ],
+      "queried_at": "2026-11-03T03:00:00Z",
+      "scale": "RELATIVE_0_100_WITHIN_REQUEST",
+      "points": [
+        {
+          "date": "2026-10-27",
+          "ratio": 48.6
+        },
+        {
+          "date": "2026-10-28",
+          "ratio": 57.1
+        },
+        {
+          "date": "2026-10-29",
+          "ratio": 65.7
+        },
+        {
+          "date": "2026-10-30",
+          "ratio": 74.3
+        },
+        {
+          "date": "2026-10-31",
+          "ratio": 82.9
+        },
+        {
+          "date": "2026-11-01",
+          "ratio": 91.4
+        },
+        {
+          "date": "2026-11-02",
+          "ratio": 100.0
+        }
+      ],
+      "budget": {
+        "daily_limit": 100,
+        "used_today": 0
+      },
+      "provider": {
+        "name": "NAVER 데이터랩 (Mock)",
+        "stored": false,
+        "origin": "mock"
+      },
+      "notes": [
+        "가상 데이터입니다. NAVER에 조회하지 않았습니다.",
+        "상대값(기간 최댓값=100)이며 검색량이 아닙니다."
+      ]
+    },
+    "meta": {
+      "api_version": "1.0.0",
+      "data_mode": "mock",
+      "observation_origin": "mock",
+      "generated_at": "2026-11-03T03:00:00Z",
+      "timezone": "Asia/Seoul",
+      "notice": "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+    }
+  }
+}

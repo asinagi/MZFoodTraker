@@ -1830,6 +1830,56 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/SearchInterestResponse"
+              examples:
+                "food-search-interest":
+                  summary: "NAVER 검색 관심도 (가상 값, 외부 호출 없음)"
+                  value:
+                    data:
+                      food:
+                        food_id: "FOOD_MOCK_DUJJONKU"
+                        canonical_name: "[MOCK] 두쫀쿠"
+                        entity_kind: "PRODUCT"
+                      period:
+                        start_date: "2026-10-27"
+                        end_date: "2026-11-02"
+                        days: 7
+                        timezone: "Asia/Seoul"
+                      keywords:
+                        - "[MOCK] 두쫀쿠"
+                      queried_at: "2026-11-03T03:00:00Z"
+                      scale: "RELATIVE_0_100_WITHIN_REQUEST"
+                      points:
+                        - date: "2026-10-27"
+                          ratio: 48.6
+                        - date: "2026-10-28"
+                          ratio: 57.1
+                        - date: "2026-10-29"
+                          ratio: 65.7
+                        - date: "2026-10-30"
+                          ratio: 74.3
+                        - date: "2026-10-31"
+                          ratio: 82.9
+                        - date: "2026-11-01"
+                          ratio: 91.4
+                        - date: "2026-11-02"
+                          ratio: 100.0
+                      budget:
+                        daily_limit: 100
+                        used_today: 0
+                      provider:
+                        name: "NAVER 데이터랩 (Mock)"
+                        stored: false
+                        origin: "mock"
+                      notes:
+                        - "가상 데이터입니다. NAVER에 조회하지 않았습니다."
+                        - "상대값(기간 최댓값=100)이며 검색량이 아닙니다."
+                    meta:
+                      api_version: "1.0.0"
+                      data_mode: "mock"
+                      observation_origin: "mock"
+                      generated_at: "2026-11-03T03:00:00Z"
+                      timezone: "Asia/Seoul"
+                      notice: "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
         "400":
           $ref: "#/components/responses/BadRequest"
         "403":
@@ -1857,6 +1907,110 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/FoodVideosResponse"
+              examples:
+                "food-videos-not-collected":
+                  summary: "YouTube 검색 결과 없음 (NOT_COLLECTED)"
+                  value:
+                    data:
+                      food:
+                        food_id: "FOOD_MOCK_MALATANG"
+                        canonical_name: "[MOCK] 마라탕"
+                        entity_kind: "DISH"
+                      state: "NOT_COLLECTED"
+                      fetched_at: null
+                      provider:
+                        name: "YouTube"
+                        attribution: "[MOCK] 가상 영상입니다. 실제 YouTube 데이터가 아닙니다."
+                        terms_url: "https://www.youtube.com/t/terms"
+                        privacy_url: "https://policies.google.com/privacy"
+                        origin: "mock"
+                      retention_days: 29
+                      total_held: 0
+                      items: []
+                      notes:
+                        - "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+                        - "조회수·좋아요는 영상별 값이며 합산하지 않습니다."
+                    meta:
+                      api_version: "1.0.0"
+                      data_mode: "mock"
+                      observation_origin: "mock"
+                      generated_at: "2026-11-03T03:00:00Z"
+                      timezone: "Asia/Seoul"
+                      notice: "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+                "food-videos":
+                  summary: "최근 YouTube 영상 (가상 값)"
+                  value:
+                    data:
+                      food:
+                        food_id: "FOOD_MOCK_DUJJONKU"
+                        canonical_name: "[MOCK] 두쫀쿠"
+                        entity_kind: "PRODUCT"
+                      state: "AVAILABLE"
+                      fetched_at: "2026-11-03T02:00:00Z"
+                      provider:
+                        name: "YouTube"
+                        attribution: "[MOCK] 가상 영상입니다. 실제 YouTube 데이터가 아닙니다."
+                        terms_url: "https://www.youtube.com/t/terms"
+                        privacy_url: "https://policies.google.com/privacy"
+                        origin: "mock"
+                      retention_days: 29
+                      total_held: 5
+                      items:
+                        - video_id: "MOCKDUJ01"
+                          title: "[MOCK] 두쫀쿠 영상 1"
+                          channel_title: "[MOCK] 가상 채널 2"
+                          published_at: "2026-11-02T03:00:00Z"
+                          thumbnail_url: null
+                          view_count: 5000
+                          like_count: 50
+                          video_url: "https://www.youtube.com/watch?v=MOCKDUJ01"
+                          refreshed_at: "2026-11-03T02:00:00Z"
+                        - video_id: "MOCKDUJ02"
+                          title: "[MOCK] 두쫀쿠 영상 2"
+                          channel_title: "[MOCK] 가상 채널 3"
+                          published_at: "2026-11-01T03:00:00Z"
+                          thumbnail_url: null
+                          view_count: null
+                          like_count: 40
+                          video_url: "https://www.youtube.com/watch?v=MOCKDUJ02"
+                          refreshed_at: "2026-11-03T02:00:00Z"
+                        - video_id: "MOCKDUJ03"
+                          title: "[MOCK] 두쫀쿠 영상 3"
+                          channel_title: "[MOCK] 가상 채널 1"
+                          published_at: "2026-11-03T03:00:00Z"
+                          thumbnail_url: null
+                          view_count: 3000
+                          like_count: 30
+                          video_url: "https://www.youtube.com/watch?v=MOCKDUJ03"
+                          refreshed_at: "2026-11-03T02:00:00Z"
+                        - video_id: "MOCKDUJ04"
+                          title: "[MOCK] 두쫀쿠 영상 4"
+                          channel_title: "[MOCK] 가상 채널 2"
+                          published_at: "2026-11-02T03:00:00Z"
+                          thumbnail_url: null
+                          view_count: 2000
+                          like_count: null
+                          video_url: "https://www.youtube.com/watch?v=MOCKDUJ04"
+                          refreshed_at: "2026-11-03T02:00:00Z"
+                        - video_id: "MOCKDUJ05"
+                          title: "[MOCK] 두쫀쿠 영상 5"
+                          channel_title: "[MOCK] 가상 채널 3"
+                          published_at: "2026-11-01T03:00:00Z"
+                          thumbnail_url: null
+                          view_count: 1000
+                          like_count: 10
+                          video_url: "https://www.youtube.com/watch?v=MOCKDUJ05"
+                          refreshed_at: "2026-11-03T02:00:00Z"
+                      notes:
+                        - "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+                        - "조회수·좋아요는 영상별 값이며 합산하지 않습니다."
+                    meta:
+                      api_version: "1.0.0"
+                      data_mode: "mock"
+                      observation_origin: "mock"
+                      generated_at: "2026-11-03T03:00:00Z"
+                      timezone: "Asia/Seoul"
+                      notice: "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
         "400":
           $ref: "#/components/responses/BadRequest"
         "403":
@@ -3350,6 +3504,7 @@ components:
       required:
         - "attribution"
         - "name"
+        - "origin"
         - "privacy_url"
         - "terms_url"
       properties:
@@ -3365,6 +3520,12 @@ components:
         privacy_url:
           type: "string"
           description: "Google 개인정보처리방침"
+        origin:
+          type: "string"
+          enum:
+            - "live_api"
+            - "mock"
+          description: "mock이면 Mock 서버의 가상 영상입니다."
       description: "출처."
     FoodVideos:
       type: "object"
@@ -3492,6 +3653,7 @@ components:
           type: "object"
           required:
             - "name"
+            - "origin"
             - "stored"
           properties:
             name:
@@ -3500,6 +3662,12 @@ components:
             stored:
               type: "boolean"
               description: "저장 여부(항상 false)"
+            origin:
+              type: "string"
+              enum:
+                - "live_api"
+                - "mock"
+              description: "mock이면 Mock 서버의 가상 값입니다(외부 호출 없음)."
         notes:
           type: "array"
           items:

@@ -91,6 +91,22 @@ class ExecutionController:
         """Retention and expiry (no external request). The Oracle runtime implements it; elsewhere --maintenance does."""
         raise FoodError('정리는 Oracle 런타임에서만 실행합니다.',409)
 
+    def naver_check(self, name):
+        """NAVER news/blog search for one candidate, on an admin's request; nothing is stored (food_trends.naver_search)."""
+        import os
+        from .config import NaverConfig
+        from .naver_search import NaverSearchCheck, NaverSearchError
+        ledger = os.environ.get('NAVER_SEARCH_LEDGER')
+        if not ledger:
+            raise FoodError('NAVER 검색 확인은 수집 운영 모드(start-backend.ps1 -Collect)에서만 씁니다.',409)
+        if getattr(self,'naver_search',None) is None:
+            self.naver_search=NaverSearchCheck(NaverConfig.from_env(),ledger,daily_limit=int(os.environ.get('NAVER_SEARCH_DAILY_LIMIT','100')))
+        try:return self.naver_search.check(name)
+        except NaverSearchError as error:
+            messages={'budget':'오늘 NAVER 검색 확인 한도를 다 썼습니다.','not_configured':'NAVER 인증 정보가 없습니다.','validation':'후보 이름을 확인하세요.',
+                      'authentication':'NAVER 인증 실패(API HUB Application에 검색 API가 있는지 확인).','rate_limit':'NAVER 호출 제한입니다.'}
+            raise FoodError(messages.get(error.kind,'NAVER 검색 응답 오류'),429 if error.kind in ('budget','rate_limit') else 502) from None
+
     def discover_reports(self, ledger=None):
         """Names in newly reported products. The Oracle runtime implements it."""
         return None

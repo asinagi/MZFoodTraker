@@ -247,9 +247,12 @@ class AppApi:
         from .naver_datalab import NaverError
         period = self._choice(params, 'period', ['7d', '30d', '90d'], '30d')
         detail_food = self.analytics.food(self._food_id(food_id))
-        if self.data_mode == 'mock' or self.naver is None:
-            raise AnalyticsUnavailable('not_available_in_mock' if self.data_mode == 'mock' else 'naver_not_configured')
         ref = {k: detail_food[k] for k in ('food_id', 'canonical_name', 'entity_kind')}
+        if self.data_mode == 'mock':  # synthetic, marked origin=mock; the mock server never calls NAVER
+            from .app_mock import mock_search_interest
+            return {'data': mock_search_interest(ref, period)}
+        if self.naver is None:
+            raise AnalyticsUnavailable('naver_not_configured')
         try:
             return {'data': self.naver.trend(ref, [a['text'] for a in detail_food['aliases']], period)}
         except NaverError as error:
@@ -258,6 +261,10 @@ class AppApi:
 
     def _videos(self, food_id, params):
         limit = self._limit(params) if 'limit' in params else 10
+        if self.data_mode == 'mock':  # synthetic, marked origin=mock
+            from .app_mock import mock_videos
+            detail_food = self.analytics.food(self._food_id(food_id))
+            return {'data': mock_videos({k: detail_food[k] for k in ('food_id', 'canonical_name', 'entity_kind')}, limit)}
         return {'data': self.analytics.videos(self._food_id(food_id), limit)}
 
     def _public_supply(self, food_id, params):

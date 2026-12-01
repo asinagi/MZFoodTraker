@@ -72,7 +72,16 @@
     const c = await request('/api/food-candidates/' + encodeURIComponent(id));
     open(c.surface_form + ' · ' + c.status);
     const sourceLabel = {instagram_cotag: 'Instagram 공동 해시태그 발견', google_trends_rss: 'Google 급상승 RSS', user_input: '직접 등록'}[c.source_code] || c.source_code;
-    body.append(el('p', `${sourceLabel} · ${c.proposed_kind} · ${c.origin} · ${c.scope}`), el('p', c.description), el('p', '제안 별칭: ' + (c.proposed_aliases.join(', ') || '없음')));
+    const check = el('button', 'NAVER 뉴스·블로그 확인'); check.type = 'button'; const checkOut = el('div');
+    check.onclick = async () => { check.disabled = true; checkOut.replaceChildren(el('p', '조회 중…'));
+      try { const r = await fetch('/api/execution/naver-check', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: c.surface_form})});
+        const d = await r.json(); if (!r.ok) throw Error(d.error || '조회 실패'); const k = d.check;
+        checkOut.replaceChildren(el('p', `${k.note} · 조회 ${k.queried_at} · 오늘 ${k.budget.used_today}/${k.budget.daily_limit}회`),
+          ...Object.entries(k.results).flatMap(([kind, res]) => { const head = el('p', `${kind === 'news' ? '뉴스' : '블로그'} 검색 결과 ${res.total ?? '?'}건 `);
+            const more = el('a', 'NAVER에서 보기'); more.href = res.search_url; more.target = '_blank'; more.rel = 'noopener noreferrer'; head.append(more);
+            return [head, ...res.items.map(i => { const p = el('p'); const a = el('a', i.title); a.href = i.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; p.append(a, document.createTextNode(` · ${i.date || ''}${i.source ? ' · ' + i.source : ''}`)); return p; })]; }));
+      } catch (error) { checkOut.replaceChildren(el('p', error.message)); } finally { setTimeout(() => { check.disabled = false; }, 10000); } };
+    body.append(el('p', `${sourceLabel} · ${c.proposed_kind} · ${c.origin} · ${c.scope}`), el('p', c.description), check, checkOut, el('p', '제안 별칭: ' + (c.proposed_aliases.join(', ') || '없음')));
     if (c.resolution) body.append(el('p', '연결된 FOOD_ID: ' + c.resolution.food_id));
     if (c.status === 'NEEDS_REVIEW') {
       let action, canonical, target, kind, aliases, approveAliases;

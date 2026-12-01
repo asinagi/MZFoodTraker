@@ -409,7 +409,8 @@ class FoodAnalytics:
         fetched = max((v['refreshed_at'] for v in items if v['refreshed_at']), default=None)
         return {'food': catalog.ref(root), 'state': 'AVAILABLE' if items else 'NOT_COLLECTED', 'fetched_at': fetched,
                 'provider': {'name': 'YouTube', 'attribution': 'YouTube Data API로 조회한 공개 영상 정보입니다.',
-                             'terms_url': 'https://www.youtube.com/t/terms', 'privacy_url': 'https://policies.google.com/privacy'},
+                             'terms_url': 'https://www.youtube.com/t/terms', 'privacy_url': 'https://policies.google.com/privacy',
+                             'origin': 'live_api'},
                 'retention_days': 29, 'total_held': len(items), 'items': items[:limit],
                 'notes': ['조회수·좋아요는 영상마다 YouTube API가 준 값 그대로이며, 합산하거나 순위·점수로 쓰지 않습니다.',
                           '음식 이름 검색 결과라 음식과 관계없는 영상이 섞일 수 있습니다.',
