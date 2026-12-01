@@ -37,3 +37,11 @@
 .mobile-app .live-trend{width:100%;text-align:left}
 .mobile-app .live-trend small{display:block}
 .mobile-app .live-rank{width:44px;height:44px;font-size:18px}
+.mobile-app .live-videos{display:grid;gap:10px}
+.mobile-app .live-video{display:grid;grid-template-columns:120px 1fr;gap:10px;align-items:start;text-decoration:none;color:inherit}
+.mobile-app .live-video img{width:120px;height:68px;object-fit:cover;background:var(--surface,#F5F6F3)}
+.mobile-app .live-video strong{display:block;font-size:13px;line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.mobile-app .live-video small{display:block;font-size:11px;color:var(--muted,#5b625b)}
+.mobile-app .naver-chart{display:flex;gap:2px;overflow-x:auto;padding:10px 6px;background:var(--surface,#F5F6F3)}
+.mobile-app .naver-chart .live-column{min-width:22px;text-align:center;font-size:9px}
+.mobile-app .naver-chart .bar-space{height:96px;display:flex;align-items:flex-end;justify-content:center}

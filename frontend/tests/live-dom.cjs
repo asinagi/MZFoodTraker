@@ -25,6 +25,20 @@ function fakeApi(url, mode) {
     if (mode === "sparse") { doc.response.data.items = []; doc.response.data.excluded = {insufficient_coverage: 2, not_observed: 6, zero_value: 0}; }
     return reply(doc);
   }
+  const extra = p.match(/^\/api\/v1\/foods\/([^/]+)\/(videos|search-interest)$/);
+  if (extra) {
+    const [, fid, kind] = extra, food = {food_id: fid, canonical_name: "[MOCK] 두쫀쿠", entity_kind: "PRODUCT"};
+    const meta = ex("health").response.meta;
+    if (kind === "videos") return {ok: true, status: 200, json: async () => ({meta, data: {food, state: "AVAILABLE", fetched_at: "2026-11-03T02:00:00Z",
+      provider: {name: "YouTube", attribution: "YouTube Data API로 조회한 공개 영상 정보입니다.", terms_url: "https://www.youtube.com/t/terms", privacy_url: "https://policies.google.com/privacy"},
+      retention_days: 29, total_held: 2, notes: ["조회수·좋아요는 영상마다 YouTube API가 준 값 그대로이며, 합산하거나 순위·점수로 쓰지 않습니다."],
+      items: [{video_id: "v1", title: "[TEST] 두쫀쿠 만들기", channel_title: "테스트 채널", published_at: "2026-11-02T01:00:00Z", thumbnail_url: null,
+               view_count: 1200, like_count: null, video_url: "https://www.youtube.com/watch?v=v1", refreshed_at: "2026-11-03T02:00:00Z"}]}})};
+    return {ok: true, status: 200, json: async () => ({meta, data: {food, period: {start_date: "2026-10-27", end_date: "2026-11-02", days: 7, timezone: "Asia/Seoul"},
+      keywords: ["[MOCK] 두쫀쿠"], queried_at: "2026-11-03T02:00:00Z", scale: "RELATIVE_0_100_WITHIN_REQUEST",
+      points: [{date: "2026-11-01", ratio: 40}, {date: "2026-11-02", ratio: 100}], budget: {daily_limit: 100, used_today: 1},
+      provider: {name: "NAVER", stored: false}, notes: ["상대값이며 검색량이 아닙니다."]}})};
+  }
   const m = p.match(/^\/api\/v1\/foods\/([^/]+)(?:\/(timeline|metrics|public-supply))?$/);
   if (!m) return reply(ex("error-route-not-found"));
   const [, id, sub] = m;
@@ -109,6 +123,19 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.match(d.querySelector("#products .live-unsupported").textContent, /미지원/);
   assert.equal(d.getElementById("product-count").textContent, "24", "badge = total reported products, not the 5 listed");
   assert.ok(calls.includes("/api/v1/foods/FOOD_MOCK_DUJJONKU/public-supply"));
+
+  // 3b. YouTube list: link to YouTube, values as given, attribution; NAVER is NOT called until the button
+  await until(() => d.querySelector("#live-videos .live-video"), "videos");
+  assert.equal(d.querySelector("#live-videos .live-video").getAttribute("href"), "https://www.youtube.com/watch?v=v1");
+  assert.match(d.getElementById("live-videos").textContent, /조회수 1,200 · 좋아요 비공개/);
+  assert.match(d.getElementById("live-videos").textContent, /YouTube 이용약관/);
+  assert.equal(calls.filter((c) => c.includes("/search-interest")).length, 0, "no NAVER call when the screen opens");
+  d.getElementById("live-naver-go").click();
+  await until(() => d.querySelectorAll("#live-naver .live-column").length === 2, "naver chart");
+  assert.equal(calls.filter((c) => c.includes("/search-interest")).length, 1);
+  assert.ok(d.getElementById("live-naver-go").disabled, "button waits before another request");
+  assert.match(d.getElementById("live-naver").textContent, /검색량이 아닙니다/);
+  assert.ok(!calls.some((c) => c.includes("/metrics?") && c.includes("end_date")), "period statistics use the API default end");
 
   // 4. product sheet: report_no is the product identifier, raw materials marked unsupported
   d.querySelector("#live-supply [data-product]").click();

@@ -57,7 +57,7 @@
     return "출처 확인 필요";
   }
   function validEndpoint(path) {
-    return /^\/api\/v1\/(health|foods(?:\/[A-Za-z0-9_-]{1,128}(?:\/(?:timeline|metrics|public-supply))?)?|sources\/status|trends\/rankings)(?:\?[^#]*)?$/.test(
+    return /^\/api\/v1\/(health|foods(?:\/[A-Za-z0-9_-]{1,128}(?:\/(?:timeline|metrics|public-supply|videos|search-interest))?)?|sources\/status|trends\/rankings)(?:\?[^#]*)?$/.test(
       path,
     );
   }

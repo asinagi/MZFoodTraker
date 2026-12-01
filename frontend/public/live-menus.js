@@ -186,6 +186,16 @@
       + '<div class="live-unsupported" role="note"><strong>제품별 원재료 상세 비교 · 앱 API 미지원</strong><p>현재 public-supply 응답에는 제품별 원재료 원문이 없어 두 제품을 원재료로 비교할 수 없어요. '
       + '위의 “제품 자료로 후보 비교하기”에서 식품안전나라 JSON 파일을 열면 비교할 수 있어요(파일은 서버로 보내지 않아요).</p></div>';
     $("live-period").onchange = (e) => { state.period = e.target.value; loadObservations(id, ++state.detailSeq); };
+    document.getElementById("live-extra")?.remove();
+    $("products").insertAdjacentHTML("afterend", '<div id="live-extra"><div class="section-divider"></div>'
+      + '<section class="product-section" id="live-videos"><div class="section-head"><div class="section-title"><h2>최근 YouTube 영상</h2></div></div>'
+      + '<p class="hint">음식 이름으로 검색된 영상이에요. 조회수·좋아요는 영상마다 YouTube가 준 값 그대로이며 합산하지 않아요.</p><div id="live-videos-body"><p class="loading-caption">불러오는 중…</p></div></section>'
+      + '<div class="section-divider"></div><section class="product-section" id="live-naver"><div class="section-head"><div class="section-title"><h2>NAVER 검색 관심도</h2></div></div>'
+      + '<p class="hint">누를 때만 NAVER에 조회하고 결과는 저장하지 않아요. 상대값(기간 최댓값=100)이며 검색량이 아니에요.</p>'
+      + '<div class="data-controls"><label class="live-period"><span class="sr-only">기간</span><select id="live-naver-period"><option value="7d">7일</option><option value="30d" selected>30일</option><option value="90d">90일</option></select></label>'
+      + '<button type="button" id="live-naver-go" class="secondary-button">조회하기</button></div><div id="live-naver-body"></div></section></div>');
+    $("live-naver-go").onclick = () => loadNaver(id);
+    loadVideos(id);
     loadFood(id, seq);
     loadObservations(id, seq);
     loadSupply(id, seq);
@@ -224,7 +234,7 @@
     catch (error) { if (current(id, seq) && box()) box().innerHTML = errorBlock(error, "observations"); return; }
     const [timeline, metrics] = await Promise.allSettled([
       get("/api/v1/foods/" + enc + "/timeline?" + new URLSearchParams({period, granularity: period === "90d" ? "week" : "day", end_date: end})),
-      get("/api/v1/foods/" + enc + "/metrics?" + new URLSearchParams({period, end_date: end})),
+      get("/api/v1/foods/" + enc + "/metrics?" + new URLSearchParams({period})),
     ]);
     if (!current(id, seq) || !box()) return;
     if (timeline.status === "rejected") { box().innerHTML = errorBlock(timeline.reason, "observations"); return; }
@@ -301,6 +311,55 @@
       box().innerHTML = errorBlock(error, "supply");
     }
   }
+
+  // ---- YouTube: recent videos of this food's own search, values exactly as the API returned them (no sum, no ranking)
+  const count = (n) => (typeof n === "number" ? n.toLocaleString("ko-KR") : "비공개");
+  async function loadVideos(id) {
+    const box = () => $("live-videos-body");
+    try {
+      const body = await get("/api/v1/foods/" + encodeURIComponent(id) + "/videos?limit=6");
+      if (state.detail.id !== id || !box()) return;
+      const d = body.data;
+      const links = '<p class="hint">' + esc(d.provider.attribution) + ' <a href="' + esc(d.provider.terms_url) + '" target="_blank" rel="noopener noreferrer">YouTube 이용약관</a> · '
+        + '<a href="' + esc(d.provider.privacy_url) + '" target="_blank" rel="noopener noreferrer">Google 개인정보처리방침</a></p>';
+      if (d.state !== "AVAILABLE") {
+        box().innerHTML = '<p class="empty-data">아직 이 음식의 YouTube 검색 결과가 없어요. 0개라는 뜻이 아니에요.</p>' + links;
+        return;
+      }
+      box().innerHTML = '<p class="live-mode">YouTube · 조회 ' + esc(when(d.fetched_at)) + " · 보관 중 " + esc(d.total_held) + "개 중 최근 " + esc(d.items.length) + "개</p>"
+        + '<div class="live-videos">' + d.items.map((v) =>
+          '<a class="live-video" href="' + esc(v.video_url) + '" target="_blank" rel="noopener noreferrer">'
+          + (v.thumbnail_url ? '<img src="' + esc(v.thumbnail_url) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : "")
+          + "<span><strong>" + esc(v.title) + "</strong><small>" + esc(v.channel_title) + " · " + esc((v.published_at || "").slice(0, 10))
+          + "</small><small>조회수 " + count(v.view_count) + " · 좋아요 " + count(v.like_count) + "</small></span></a>").join("") + "</div>"
+        + '<details class="source-guide"><summary>해석할 때 주의할 점</summary><ul>' + d.notes.map((n) => "<li>" + esc(n) + "</li>").join("") + "</ul></details>" + links;
+    } catch (error) {
+      if (state.detail.id === id && box()) box().innerHTML = errorBlock(error, "videos");
+    }
+  }
+
+  // ---- NAVER: only when the user presses the button; the server keeps no response
+  async function loadNaver(id) {
+    const box = $("live-naver-body"), button = $("live-naver-go"), period = $("live-naver-period").value;
+    button.disabled = true;
+    box.innerHTML = '<p class="loading-caption">NAVER에 조회하는 중…</p>';
+    try {
+      const body = await get("/api/v1/foods/" + encodeURIComponent(id) + "/search-interest?" + new URLSearchParams({period}));
+      if (state.detail.id !== id) return;
+      const d = body.data;
+      box.innerHTML = '<p class="live-mode">' + esc(d.period.start_date) + " ~ " + esc(d.period.end_date) + " · 실제 조회 " + esc(when(d.queried_at))
+        + " · 검색어 " + esc(d.keywords.join(", ")) + " · 오늘 " + esc(d.budget.used_today) + "/" + esc(d.budget.daily_limit) + "회</p>"
+        + '<div class="live-chart naver-chart" role="img" aria-label="NAVER 상대 검색 관심도, 이 기간 최댓값 100">' + d.points.map((p) =>
+          '<div class="live-column"><strong>' + esc(Math.round(p.ratio)) + '</strong><div class="bar-space"><div class="live-bar" style="height:'
+          + Math.max(2, p.ratio * 0.9) + 'px"></div></div><span>' + esc(p.date.slice(5)) + "</span></div>").join("") + "</div>"
+        + "<ul class=\"live-ingredients\">" + d.notes.map((n) => "<li>" + esc(n) + "</li>").join("") + "</ul>";
+    } catch (error) {
+      if (state.detail.id === id) box.innerHTML = errorBlock(error, null);
+    } finally {
+      setTimeout(() => { if ($("live-naver-go")) $("live-naver-go").disabled = false; }, 10000);  // the server refuses repeats for 10 s anyway
+    }
+  }
+
   function sourceSheet(id) {
     const d = state.detail.id === id ? state.detail : {};
     const series = d.timeline?.data.series || [];
@@ -320,6 +379,7 @@
     if (what === "home") loadHome();
     else if (what === "status") loadStatus();
     else if (what === "trending") loadTrending(state.homeFoods);
+    else if (id && what === "videos") loadVideos(id);
     else if (id && what === "detail") renderDetail(id);
     else if (id && what === "observations") loadObservations(id, state.detailSeq);
     else if (id && what === "supply") loadSupply(id, state.detailSeq);
