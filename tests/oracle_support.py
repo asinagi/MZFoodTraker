@@ -4,8 +4,13 @@ reset_target_schema() re-verifies the connected account before dropping anything
 configured test user, not a built-in or DBA account, and may own only target-schema objects.
 Anything else stops the run instead of deleting.
 """
+import json
 import os
+import socket
+import sys
 import time
+from datetime import datetime, timezone
+from pathlib import Path
 from food_trends.target_db import OracleSettings, OracleTarget
 from food_trends.target_schema import TABLES
 
@@ -17,6 +22,69 @@ OWNED = {t.name.upper() for t in TABLES} | {'TARGET_SCHEMA_MIGRATIONS'}
 
 class UnsafeSchema(RuntimeError):
     pass
+
+
+class TestSchemaBusy(RuntimeError):
+    """Another process on this machine holds the disposable test schema; nothing was reset."""
+
+
+# One machine-wide lock for the disposable test schema. Every session, worktree and runner of this machine resets the
+# same schema (ORACLE_TEST_USER), so a second run resetting it in the middle of a first one broke both (2026-12-01:
+# 18 errors). The lock is an OS file lock: it is released by the OS when the holding process ends, even on a crash.
+_LOCK = {'handle': None}
+
+
+def lock_path():
+    base = os.environ.get('ORACLE_TEST_LOCK_FILE')
+    if base:
+        return Path(base)
+    root = os.environ.get('LOCALAPPDATA') or os.path.join(os.path.expanduser('~'), '.cache')
+    return Path(root) / 'MZFoodTraker' / ('oracle-test-%s.lock' % (os.environ.get('ORACLE_TEST_USER', 'schema').upper()))
+
+
+def _try_lock(handle):
+    try:
+        if os.name == 'nt':
+            import msvcrt
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except OSError:
+        return False
+
+
+def holder():
+    """Who holds the lock (pid, host, cwd, argv, since) as the holder wrote it, or None."""
+    try:
+        text = lock_path().with_suffix('.owner.json').read_text(encoding='utf-8')
+        return json.loads(text)
+    except (OSError, ValueError):
+        return None
+
+
+def acquire_test_schema(wait_seconds=None, poll=5):
+    """Hold the machine-wide test-schema lock for the rest of this process. Waits for another holder up to
+    ORACLE_TEST_LOCK_WAIT seconds (default 3600), then refuses with who holds it. Idempotent within a process."""
+    if _LOCK['handle'] is not None:
+        return lock_path()
+    wait_seconds = int(os.environ.get('ORACLE_TEST_LOCK_WAIT', '3600')) if wait_seconds is None else wait_seconds
+    path = lock_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle = open(path, 'a+')
+    deadline = time.monotonic() + wait_seconds
+    while not _try_lock(handle):
+        if time.monotonic() >= deadline:
+            handle.close()
+            raise TestSchemaBusy('Oracle test schema is in use by another process: %s' % json.dumps(holder(), ensure_ascii=False))
+        time.sleep(poll)
+    _LOCK['handle'] = handle  # kept open: the OS lock lasts until this process ends
+    owner = {'pid': os.getpid(), 'host': socket.gethostname(), 'cwd': os.getcwd(), 'argv': sys.argv[:3],
+             'since': datetime.now(timezone.utc).replace(microsecond=0).isoformat()}
+    path.with_suffix('.owner.json').write_text(json.dumps(owner, ensure_ascii=False), encoding='utf-8')
+    return path
 
 
 def oracle_target():
@@ -43,6 +111,7 @@ def settle_after_ddl(db, seconds=4):
 
 
 def reset_target_schema(db):
+    acquire_test_schema()  # never reset the schema another process is testing on
     expected = os.environ.get('ORACLE_TEST_USER', '').upper()
     with db.transaction() as tx:
         user = tx.scalar('SELECT user FROM dual')
