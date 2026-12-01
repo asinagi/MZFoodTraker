@@ -52,6 +52,9 @@
   const grid = document.querySelector("#phone-home .menu-grid");
   const homeHead = document.querySelector("#phone-home .home-menu .section-head");
   homeHead.insertAdjacentHTML("afterend", '<p class="live-mode" id="live-home-mode" role="status">B8 음식 목록을 불러오는 중…</p>');
+  document.querySelector("#phone-home .home-menu").insertAdjacentHTML("beforebegin",
+    '<section class="home-trending pad" id="live-trending" aria-live="polite"><div class="section-head"><div class="section-title"><h2>지금 뜨는 음식</h2></div></div>'
+    + '<div id="live-trending-body"><p class="loading-caption">관측 순위를 불러오는 중…</p></div></section>');
   grid.insertAdjacentHTML("afterend", '<button type="button" class="secondary-button live-more" id="live-home-more" hidden>음식 더 보기</button>');
   document.querySelector("#phone-home .catalog-source").innerHTML = "<summary>자료 안내</summary><p>메뉴 목록은 B8 앱 API(GET /api/v1/foods)의 승인된 음식입니다. "
     + "API에 사진이 없어 이름 카드로 표시합니다. 상세 화면에서 출처별 관측 기록과 식품안전나라 신고 제품을 따로 확인할 수 있어요. 데이터 모드와 응답 시각은 목록 위에 표시됩니다.</p>";
@@ -70,14 +73,56 @@
       $("live-home-mode").innerHTML = modeLine(body.meta) + " · 승인 음식 " + esc(body.page?.total_items ?? "?") + "개 중 " + state.homeFoods.length + "개 표시 (최근 관측순)";
       grid.innerHTML = state.homeFoods.length ? state.homeFoods.map(card).join("") : '<p class="empty-data">승인된 음식이 아직 없어요.</p>';
       app.renderGlobal();
+      if (!more) loadTrending(state.homeFoods);
     } catch (error) {
       if (seq !== state.homeSeq) return;
+      $("live-trending-body").innerHTML = '<p class="empty-data">음식 목록을 불러오지 못해 순위를 만들 수 없어요.</p>';
       $("live-home-mode").textContent = "음식 목록을 불러오지 못했어요. 예시 메뉴로 대신 보여주지 않습니다.";
       grid.innerHTML = errorBlock(error, "home");
       $("live-home-more").hidden = true;
     }
   }
   $("live-home-more").onclick = () => loadHome(true);
+
+  // ---- "지금 뜨는 음식": Instagram observations only (one source, never summed with others).
+  // 1) the 7-day ranking when foods were observed on every day of the week; 2) otherwise each food's latest observed day.
+  const trendRow = (rank, food, main, sub) => '<button class="search-result live-trend" data-open-detail="' + esc(food.food_id) + '"><span class="menu-initial live-rank" aria-hidden="true">'
+    + rank + "</span><span><strong>" + esc(food.canonical_name) + "</strong><small>" + main + "</small><small>" + sub + "</small></span>"
+    + '<svg class="icon"><use href="#i-next"></use></svg></button>';
+  async function loadTrending(foods) {
+    const body = $("live-trending-body"), seq = state.homeSeq;
+    try {
+      const ranking = await get("/api/v1/trends/rankings?" + new URLSearchParams({source: "instagram_graph", period: "7d", limit: "10"}));
+      if (seq !== state.homeSeq) return;
+      const basis = ranking.data.basis;
+      if (ranking.data.items.length) {
+        ranking.data.items.forEach((i) => register({...i.food, aliases: []}));
+        body.innerHTML = '<p class="live-mode">Instagram 게시물 수 · 7일 순위 (' + esc(basis.period.start_date) + " ~ " + esc(basis.period.end_date) + ") · " + modeLine(ranking.meta) + "</p>"
+          + ranking.data.items.map((i) => trendRow(i.rank, i.food, "게시물 " + esc(i.current.value) + "건 · " + esc(COVERAGE[i.current.coverage] || i.current.coverage),
+            i.change.state === "COMPARABLE" ? "이전 7일 대비 " + (i.change.absolute > 0 ? "+" : "") + esc(i.change.absolute) : "이전 기간과 비교 불가")).join("")
+          + '<p class="hint">확인된 게시물 수 기준이며 판매량이 아니에요. 다른 출처와 합산하지 않습니다.</p>';
+        return;
+      }
+      const end = core.kstToday();
+      const settled = await Promise.allSettled(foods.slice(0, 20).map((food) =>
+        get("/api/v1/foods/" + encodeURIComponent(food.food_id) + "/timeline?" + new URLSearchParams({period: "7d", source: "instagram_graph", end_date: end}))
+          .then((t) => ({food, series: t.data.series.find((x) => x.source_code === "instagram_graph")}))));
+      if (seq !== state.homeSeq) return;
+      const failed = settled.filter((x) => x.status === "rejected");
+      if (failed.length === settled.length && settled.length) throw failed[0].reason;
+      const list = core.latestObserved(settled.filter((x) => x.status === "fulfilled").map((x) => x.value));
+      const why = "7일 순위는 음식마다 7일 연속 관측이 있어야 만들어져요(지금은 " + esc(ranking.data.excluded.insufficient_coverage) + "개 관측 부족, "
+        + esc(ranking.data.excluded.not_observed) + "개 미관측).";
+      body.innerHTML = list.length
+        ? '<p class="live-mode">Instagram 게시물 수 · 음식별 최근 관측일 기준 (7일 순위 아님) · ' + modeLine(ranking.meta) + "</p>"
+          + list.map((x, i) => trendRow(i + 1, x.food, esc(x.date) + " 관측 게시물 " + esc(x.value) + "건",
+            esc(COVERAGE[x.coverage] || x.coverage) + (x.complete ? "" : " · 그날 수집 진행분"))).join("")
+          + '<p class="hint">' + why + " 수집 쪽수 상한이 있어 값이 실제보다 작을 수 있어요. 판매량이 아니며 다른 출처와 합산하지 않습니다.</p>"
+        : '<p class="empty-data">최근 7일 동안 수집된 Instagram 관측이 없어요. 가짜 순위를 대신 보여주지 않습니다.</p><p class="hint">' + why + " 수집은 관리자가 승인해 실행합니다.</p>";
+    } catch (error) {
+      if (seq === state.homeSeq) body.innerHTML = errorBlock(error, "trending");
+    }
+  }
 
   // ---- per-source collection status (GET /sources/status): last successful run, window runs, why a source is not stored
   document.querySelector("#phone-home .catalog-source").insertAdjacentHTML("afterend",
@@ -175,8 +220,8 @@
     box().innerHTML = '<p class="loading-caption">관측 기록을 불러오는 중…</p>';
     const enc = encodeURIComponent(id);
     const [timeline, metrics] = await Promise.allSettled([
-      get("/api/v1/foods/" + enc + "/timeline?" + new URLSearchParams({period, granularity: period === "90d" ? "week" : "day"})),
-      get("/api/v1/foods/" + enc + "/metrics?" + new URLSearchParams({period})),
+      get("/api/v1/foods/" + enc + "/timeline?" + new URLSearchParams({period, granularity: period === "90d" ? "week" : "day", end_date: core.kstToday()})),
+      get("/api/v1/foods/" + enc + "/metrics?" + new URLSearchParams({period, end_date: core.kstToday()})),
     ]);
     if (!current(id, seq) || !box()) return;
     if (timeline.status === "rejected") { box().innerHTML = errorBlock(timeline.reason, "observations"); return; }
@@ -271,6 +316,7 @@
     const what = b.dataset.liveRetry, id = state.detail.id;
     if (what === "home") loadHome();
     else if (what === "status") loadStatus();
+    else if (what === "trending") loadTrending(state.homeFoods);
     else if (id && what === "detail") renderDetail(id);
     else if (id && what === "observations") loadObservations(id, state.detailSeq);
     else if (id && what === "supply") loadSupply(id, state.detailSeq);

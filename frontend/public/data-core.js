@@ -57,7 +57,7 @@
     return "출처 확인 필요";
   }
   function validEndpoint(path) {
-    return /^\/api\/v1\/(health|foods(?:\/[A-Za-z0-9_-]{1,128}(?:\/(?:timeline|metrics|public-supply))?)?|sources\/status)(?:\?[^#]*)?$/.test(
+    return /^\/api\/v1\/(health|foods(?:\/[A-Za-z0-9_-]{1,128}(?:\/(?:timeline|metrics|public-supply))?)?|sources\/status|trends\/rankings)(?:\?[^#]*)?$/.test(
       path,
     );
   }
@@ -118,6 +118,15 @@
       })),
     };
   }
+  // "지금 뜨는 음식": the latest observed day of one source per food, largest first. Not a 7-day ranking and never a sum of sources.
+  function latestObserved(entries) {
+    return entries.map(({ food, series }) => {
+      const points = (series?.availability === "INCLUDED" ? series.points : []).filter((p) => pointValue(p) !== null);
+      const last = points[points.length - 1];
+      return last ? { food, date: last.start_date, value: pointValue(last), coverage: last.coverage, complete: last.complete === true } : null;
+    }).filter(Boolean).sort((a, b) => b.value - a.value || (a.date < b.date ? 1 : -1));
+  }
+  function kstToday(now = new Date()) { return new Date(now.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10); }
   function apiError(status, body) {
     const e = body?.error;
     const known = {
@@ -205,7 +214,7 @@
   const api = {
     reportChoices, reportOrigin, relationLabel, reportSummary, ingredientEvidence, snapshotEvidence,
     validateReport,
-    validFoodId, metricView, supplyView, apiError,
+    validFoodId, metricView, supplyView, apiError, latestObserved, kstToday,
     modeLabel,
     validEndpoint,
     pointValue,

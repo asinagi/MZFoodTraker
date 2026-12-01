@@ -33,3 +33,7 @@
 .mobile-app .live-unsupported{margin:14px 0 0;padding:12px;border:1px dashed var(--line,#c9cec5);font-size:12px;line-height:1.5}
 .mobile-app .live-unsupported p{margin:4px 0 0}
 .mobile-app .live-status-list{margin:6px 0;padding-left:18px;font-size:12px;line-height:1.7}
+.mobile-app .home-trending{padding-top:8px;padding-bottom:8px}
+.mobile-app .live-trend{width:100%;text-align:left}
+.mobile-app .live-trend small{display:block}
+.mobile-app .live-rank{width:44px;height:44px;font-size:18px}

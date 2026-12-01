@@ -150,7 +150,7 @@ const example = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, "../..
 test("public-supply 경로는 허용하고 다른 하위 경로·긴 ID는 거부한다", () => {
   assert.equal(core.validEndpoint("/api/v1/foods/FOOD_A/public-supply"), true);
   assert.equal(core.validEndpoint("/api/v1/foods/FOOD_A/metrics?period=30d"), true);
-  ["/api/v1/foods/FOOD_A/public-supply/products", "/api/v1/foods/" + "x".repeat(129), "/api/v1/trends/rankings", "/api/v1/foods/../admin"]
+  ["/api/v1/foods/FOOD_A/public-supply/products", "/api/v1/foods/" + "x".repeat(129), "/api/v1/trends/rankings/x", "/api/v1/foods/../admin"]
     .forEach((x) => assert.equal(core.validEndpoint(x), false, x));
 });
 test("FOOD_ID와 품목보고번호를 구분한다", () => {
@@ -204,3 +204,18 @@ test("API 오류는 코드와 상태를 보존한다", () => {
   assert.match(e.message, /FOOD_NOT_FOUND/);
   assert.equal(core.apiError(502, {error: {message: "B8 서버에 연결하지 못했습니다."}}).code, null);
 });
+
+test("순위 경로를 허용한다", () => assert.equal(core.validEndpoint("/api/v1/trends/rankings?source=instagram_graph&period=7d"), true));
+test("지금 뜨는 음식: 음식별 최근 관측일 값으로 정렬하고 미관측 음식은 넣지 않는다", () => {
+  const pt = (d, v, state = "OBSERVED") => ({start_date: d, value: v, value_state: state, coverage: "LIMITED", complete: false});
+  const series = (points, availability = "INCLUDED") => ({availability, points});
+  const list = core.latestObserved([
+    {food: {food_id: "A"}, series: series([pt("2026-11-30", null, "NOT_OBSERVED"), pt("2026-12-01", 12)])},
+    {food: {food_id: "B"}, series: series([pt("2026-11-30", 40), pt("2026-12-01", null, "NOT_OBSERVED")])},
+    {food: {food_id: "C"}, series: series([pt("2026-12-01", null, "NOT_OBSERVED")])},
+    {food: {food_id: "D"}, series: series([pt("2026-12-01", 0)])},
+    {food: {food_id: "E"}, series: series([pt("2026-12-01", 99)], "POLICY_BLOCKED")},
+  ]);
+  assert.deepEqual(list.map((x) => [x.food.food_id, x.value, x.date]), [["B", 40, "2026-11-30"], ["A", 12, "2026-12-01"], ["D", 0, "2026-12-01"]]);
+});
+test("KST 오늘 날짜", () => assert.equal(core.kstToday(new Date("2026-12-01T16:30:00Z")), "2026-12-02"));

@@ -1,0 +1,17 @@
+# RAILWAY-DEPLOY-1 (config as code; values in the Railway dashboard are overridden by this file).
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+# Redeploy only when something the image contains changes (docs and reports do not trigger a build).
+watchPatterns = ["Dockerfile", "requirements.txt", "railway.toml", "food_trends/**", "static/**", "frontend/serve.py", "frontend/public/**", "deploy/**"]
+
+[deploy]
+# The gateway answers 200 only when the B8 app API reads the database; a deployment that cannot reach it never goes live.
+healthcheckPath = "/healthz"
+healthcheckTimeout = 300
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 5
+# Always on: the collection schedule lives in the process (Serverless sleep would stop it).
+sleepApplication = false
+# SIGTERM -> the servers release their runtime lease before SIGKILL.
+drainingSeconds = 40

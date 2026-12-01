@@ -19,6 +19,11 @@ function fakeApi(url, mode) {
     return reply(doc);
   }
   if (p === "/api/v1/sources/status") return reply(ex("sources-status"));
+  if (p === "/api/v1/trends/rankings") {
+    const doc = ex("rankings-instagram-7d");
+    if (mode === "sparse") { doc.response.data.items = []; doc.response.data.excluded = {insufficient_coverage: 2, not_observed: 6, zero_value: 0}; }
+    return reply(doc);
+  }
   const m = p.match(/^\/api\/v1\/foods\/([^/]+)(?:\/(timeline|metrics|public-supply))?$/);
   if (!m) return reply(ex("error-route-not-found"));
   const [, id, sub] = m;
@@ -74,6 +79,11 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.match(d.getElementById("live-home-mode").textContent, /Mock/);
   assert.ok(calls.some((c) => c.startsWith("/api/v1/foods?") && c.includes("sort=-last_observed_at")));
   await until(() => d.querySelectorAll("#live-status .live-status-list li").length === 4, "source status");
+  // 1b. trending: the 7-day single-source ranking, with change vs the previous week
+  await until(() => d.querySelectorAll("#live-trending .live-trend").length === 3, "trending ranking");
+  assert.match(d.getElementById("live-trending").textContent, /7일 순위/);
+  assert.match(d.querySelector("#live-trending .live-trend").textContent, /두쫀쿠.*게시물 181건.*\+39/s);
+  assert.match(d.getElementById("live-trending").textContent, /합산하지 않습니다/);
   assert.match(d.getElementById("live-status").textContent, /마지막 성공 수집/);
   assert.match(d.getElementById("live-status").textContent, /저장하지 않으므로/);
 
@@ -149,6 +159,18 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.match(d.querySelector("#phone-login .app-demo-note").textContent, /실제 인증이 아닙니다/);
   dom.window.close();
 
+  // 11b. no food has a full week yet: latest observed day per food, said plainly; unobserved foods are left out
+  dom = await boot("#/home", {mode: "sparse"}); w = dom.window; d = w.document;
+  await until(() => d.querySelectorAll("#live-trending .live-trend").length > 0, "trending fallback");
+  assert.match(d.getElementById("live-trending").textContent, /최근 관측일 기준 \(7일 순위 아님\)/);
+  assert.match(d.getElementById("live-trending").textContent, /7일 연속 관측/);
+  assert.equal(d.querySelector('#live-trending [data-open-detail="FOOD_MOCK_HEUGIMJA"]'), null, "not observed is not ranked");
+  assert.ok(calls.some((c) => c.includes("/timeline?") && c.includes("end_date=")));
+  d.querySelector("#live-trending .live-trend").click();
+  assert.match(w.location.hash, /^#\/menus\/FOOD_MOCK_/);
+  await until(() => d.querySelectorAll("#interest .live-source-card").length === 4 && !/불러오는 중/.test(d.getElementById("live-supply").textContent) && d.getElementById("live-aliases").textContent, "detail from trending");
+  dom.window.close();
+
   // 12. API down: errors and retry, never example menus or example numbers
   dom = await boot("#/home", {mode: "down"}); w = dom.window; d = w.document;
   await until(() => d.querySelector("#phone-home .menu-grid .live-error"), "home error");
@@ -156,6 +178,7 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.match(d.getElementById("live-home-mode").textContent, /예시 메뉴로 대신 보여주지 않습니다/);
   assert.ok(d.querySelector('[data-live-retry="home"]'));
   await until(() => d.querySelector('#live-status [data-live-retry="status"]'), "status error");
+  assert.equal(d.querySelectorAll("#live-trending .live-trend").length, 0);
   await route(w, "#/menus/FOOD_MOCK_DUJJONKU");
   await until(() => d.querySelector("#live-observations .live-error") && d.querySelector("#live-supply .live-error"), "detail errors");
   assert.equal(d.querySelector("#interest svg.chart"), null);

@@ -47,11 +47,12 @@ class ServerTest(unittest.TestCase):
     def test_no_listing(self):self.assertEqual(self.get('/fixtures/')[0],404)
     def test_hidden_file(self):self.assertEqual(self.get('/.env')[0],404)
     def test_no_source(self):self.assertEqual(self.get('/../serve.py')[0],404)
+    def test_rankings_path_is_allowed(self):self.assertEqual(self.get('/api/v1/trends/rankings?source=instagram_graph&period=7d')[0],503)
     def test_public_supply_path_is_allowed(self):
         # 503 = passed the allow-list, only the B8 port is missing
         self.assertEqual(self.get('/api/v1/foods/FOOD_A/public-supply')[0],503)
     def test_other_paths_stay_blocked(self):
-        for path in ('/api/v1/trends/rankings','/api/v1/foods/FOOD_A/public-supply/products','/api/v1/foods/'+'x'*129,
+        for path in ('/api/v1/trends/rankings/x','/api/v1/trends','/api/v1/foods/FOOD_A/public-supply/products','/api/v1/foods/'+'x'*129,
                      '/api/v1/foods/FOOD_A/../../admin','/api/admin/ops','/api/v1/foods/FOOD%2F..'):
             self.assertEqual(self.get(path)[0],404,path)
 
