@@ -1,0 +1,120 @@
+{
+ "top_segments_mb": [
+  [
+   "SYS_LOB0000693838C00003$$",
+   "LOBSEGMENT",
+   136.3
+  ],
+  [
+   "QUALITY_RESULTS",
+   "TABLE",
+   10.0
+  ],
+  [
+   "SYS_LOB0000693739C00005$$",
+   "LOBSEGMENT",
+   6.3
+  ],
+  [
+   "SYS_LOB0000693701C00006$$",
+   "LOBSEGMENT",
+   4.3
+  ],
+  [
+   "UQ_807AD99F21C5D0FEA161",
+   "INDEX",
+   4.0
+  ],
+  [
+   "SYS_LOB0000693882C00007$$",
+   "LOBSEGMENT",
+   3.3
+  ],
+  [
+   "SOURCE_CONTENTS",
+   "TABLE",
+   3.0
+  ],
+  [
+   "IX_D618594F9738F2D76D49",
+   "INDEX",
+   3.0
+  ],
+  [
+   "PK_1C3E1B65501A03DD4B87",
+   "INDEX",
+   3.0
+  ],
+  [
+   "SYS_LOB0000693655C00004$$",
+   "LOBSEGMENT",
+   2.3
+  ],
+  [
+   "ITEM_SNAPSHOTS",
+   "TABLE",
+   2.0
+  ],
+  [
+   "IX_8218A897751492BA87EB",
+   "INDEX",
+   2.0
+  ],
+  [
+   "ITEM_QUERY_MATCHES",
+   "TABLE",
+   2.0
+  ],
+  [
+   "SYS_LOB0000693683C00009$$",
+   "LOBSEGMENT",
+   1.3
+  ],
+  [
+   "SYS_LOB0000693683C00008$$",
+   "LOBSEGMENT",
+   1.3
+  ]
+ ],
+ "total_mb": 214.6,
+ "top_lobs_mb": [
+  [
+   "PLANNER_COMMANDS",
+   "RESULT_JSON",
+   136.3
+  ],
+  [
+   "SOURCE_CONTENTS",
+   "CONTENT_JSON",
+   6.3
+  ],
+  [
+   "PLANNER_PLANS",
+   "PAYLOAD_JSON",
+   4.3
+  ],
+  [
+   "RSS_OBSERVATIONS",
+   "PAYLOAD_TEXT",
+   3.3
+  ],
+  [
+   "FOOD_COMMANDS",
+   "RESULT_JSON",
+   2.3
+  ]
+ ],
+ "rows": {
+  "PLANNER_COMMANDS": 111,
+  "EXECUTION_JOBS": 76,
+  "EXECUTION_CALLS": 307,
+  "SOURCE_CONTENTS": 1484,
+  "RSS_RUNS": 22,
+  "RSS_ITEMS": "n/a: ORA-00942: table or view \"MZ_APP\".\"RSS_ITEMS\" does not exist",
+  "FOOD_CANDIDATES": 22,
+  "FOOD_MENTIONS": 312
+ },
+ "last24h_PLANNER_COMMANDS": 110,
+ "last24h_EXECUTION_JOBS": 73,
+ "last24h_RSS_RUNS": 21
+}
