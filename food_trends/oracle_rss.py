@@ -463,6 +463,26 @@ class OracleExecutionController(ExecutionController):
     def _unimported_rss_runs(self, limit):
         return OracleRssStore(self.execution).unimported_runs(limit)
 
+    def maintain(self):
+        """oracle_maintenance over this controller's services; the counts and the retention basis go to MZ_RETENTION_LOG."""
+        import json as _json
+        import os
+        from types import SimpleNamespace
+        from .contracts import SOURCES
+        from .runtime_storage import oracle_maintenance
+        at = self.execution.now()
+        result = oracle_maintenance(SimpleNamespace(execution=self.execution, ingestion=self.ingestion, observations=self.observations), at)
+        record = {'at': at.replace(microsecond=0).isoformat(), 'basis_time': at.isoformat(), 'reason': 'source retention and expiry',
+                  'retention_days': {s: SOURCES[s]['policy']['retention_days'] for s in ('instagram_graph', 'youtube', 'naver_datalab')},
+                  'staging': result['staging'], 'links': result['links'], 'execution': result['execution'],
+                  'entity_changes_reprocessed': result['entity_changes_reprocessed'], 'api_requests': 0}
+        path = os.environ.get('MZ_RETENTION_LOG')
+        if path:
+            with open(path, 'a', encoding='utf-8') as log:
+                log.write(_json.dumps(record, ensure_ascii=False, default=str) + '\n')
+        self.last_maintenance = record
+        return record
+
     def discover(self, submit=True):
         from .discovery import run
         report = run(self.execution.db, self._rss_foods(), now=self.execution.now(), submit=submit)

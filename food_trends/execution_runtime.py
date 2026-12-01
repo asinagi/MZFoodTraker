@@ -21,6 +21,8 @@ class ExecutionController:
         self.paused=threading.Event()  # operator pause of the automatic loop; manual commands still work
         self.last_tick=None
         self.last_discovery=None
+        self.last_maintenance=None
+        self.maintenance_interval=3600  # seconds between retention runs of the automatic loop
 
     def _after(self, result):
         """B4 staging after a terminal job; a staging failure stays pending and never alters the job."""
@@ -39,7 +41,7 @@ class ExecutionController:
         result['worker_started']=bool(self.thread and self.thread.is_alive())
         result['automatic']={'configured':bool(self.execution.settings.automatic and self.execution.settings.live_enabled),
                              'running':result['worker_started'],'paused':self.paused.is_set(),'last_tick_at':self.last_tick,
-                             'last_discovery':self.last_discovery}
+                             'last_discovery':self.last_discovery,'last_maintenance':self.last_maintenance}
         return result
 
     def run_once(self, job_id=None):
@@ -81,6 +83,10 @@ class ExecutionController:
             results.append(self._after(result))
         return {'scheduled':jobs,'results':results}
 
+    def maintain(self):
+        """Retention and expiry (no external request). The Oracle runtime implements it; elsewhere --maintenance does."""
+        raise FoodError('정리는 Oracle 런타임에서만 실행합니다.',409)
+
     def discover(self, submit=True):
         """New-food discovery from collected co-hashtags. The Oracle runtime implements it; elsewhere there is none."""
         raise FoodError('발견은 Oracle 런타임에서만 실행합니다.',409)
@@ -99,8 +105,14 @@ class ExecutionController:
         def loop():
             while not self.stop_event.is_set():
                 if not self.paused.is_set():
+                    due=self.last_maintenance is None or (datetime.now(timezone.utc)-datetime.fromisoformat(self.last_maintenance['at'])).total_seconds()>=self.maintenance_interval
+                    if due:
+                        try:self.maintain()  # source retention keeps running while collection is automatic
+                        except Exception:pass
                     try:
-                        ticked=self.tick({'include_discovery':True},'live')
+                        # Tracking targets only. RSS discovery has its own schedule; the generic YouTube discovery searches
+                        # fed no screen (YouTube food metrics are policy-blocked), so they are not scheduled (2026-12-01).
+                        ticked=self.tick({'include_discovery':False},'live')
                         self.last_tick=datetime.now(timezone.utc).replace(microsecond=0).isoformat()
                         if any(r.get('source_id')=='instagram_graph' and r.get('status') in ('SUCCEEDED','LIMITED') for r in ticked['results']):
                             try:self.discover()  # new co-hashtags arrived: refresh the review queue (no external request)

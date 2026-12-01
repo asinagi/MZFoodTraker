@@ -125,6 +125,31 @@ class DiscoveryStandInTests(test_oracle_live.OracleLiveStandInTests):
         target = self.activate(backend, approved['food_id'], 'instagram_graph')
         self.assertEqual(target['effective_status'], 'ACTIVE')
 
+    def test_maintenance_purges_expired_captions_and_logs_the_counts(self):
+        import os, tempfile
+        from unittest.mock import patch
+        self.wire.provider = FreshFeed()
+        self.wire.provider.posts = [('9200%02d' % i, '#두쫀쿠 #머랭롤') for i in range(3)]
+        self.transfer_all()
+        backend = self.live()
+        food = self.food(backend, '두쫀쿠')
+        self.activate(backend, food['food_id'], 'instagram_graph')
+        backend.execution.schedule(mode='live')
+        self.run_all(backend)
+        log = os.path.join(tempfile.mkdtemp(dir=self.temp.name), 'retention.jsonl')
+        with patch.dict(os.environ, {'MZ_RETENTION_LOG': log}):
+            first = backend.controller.maintain()
+            self.assertEqual(first['staging']['purged_captions'], 0)               # inside the 30-day caption window
+            self.now = self.now + timedelta(days=31)
+            later = backend.controller.maintain()
+        self.assertEqual(later['staging']['purged_captions'], 3)                   # the window closed: captions dropped
+        self.assertEqual(later['retention_days']['instagram_graph'], 30)
+        with open(log, encoding='utf-8') as handle:
+            lines = [json.loads(line) for line in handle]
+        self.assertEqual([l['staging']['purged_captions'] for l in lines], [0, 3])
+        self.assertEqual(backend.controller.status()['automatic']['last_maintenance']['at'], later['at'])
+        self.assertEqual(backend.controller.discover(submit=False)['posts'], 0)     # discovery never reads a purged caption
+
     def test_the_command_refuses_malformed_evidence(self):
         from food_trends.food_service import FoodError
         self.transfer_all()
