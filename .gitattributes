@@ -1,6 +1,5 @@
 # Files that run on Linux keep LF line endings in every checkout (bash and env files break on CRLF).
-deploy/oci/** text eol=lf
-deploy/oci/mz text eol=lf
+deploy/vm/** text eol=lf
+deploy/vm/mz text eol=lf
 Dockerfile text eol=lf
 .dockerignore text eol=lf
-railway.toml text eol=lf

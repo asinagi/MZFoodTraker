@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# OCI-DEPLOY-1: deploy a revision of the deploy/oci branch (default: the newest on GitHub) and roll back by itself when the
+# VM-DEPLOY-1: deploy a revision of the deploy/vm branch (default: the newest on GitHub) and roll back by itself when the
 # new app does not become healthy. Data lives in the volumes and is not touched. Manual rollback: update.sh <commit>.
 set -euo pipefail
 # The checkout below replaces this very file; run from a private copy so bash never reads a half-changed script.
@@ -13,7 +13,7 @@ MZ="$HERE/mz"
 cd "$REPO"
 PREVIOUS="$(git rev-parse HEAD)"
 git fetch -q origin
-TARGET="${1:-origin/deploy/oci}"
+TARGET="${1:-origin/deploy/gcp}"
 deploy() {
   git checkout -q --detach "$1"
   "$MZ" build app
@@ -28,9 +28,9 @@ deploy() {
 }
 echo "update: $PREVIOUS -> $(git rev-parse "$TARGET")"
 if deploy "$TARGET"; then
-  echo "update: healthy at $(git rev-parse --short HEAD). Roll back with: deploy/oci/update.sh $PREVIOUS"
+  echo "update: healthy at $(git rev-parse --short HEAD). Roll back with: deploy/vm/update.sh $PREVIOUS"
 else
   echo "update: NOT healthy, rolling back to $PREVIOUS"
-  deploy "$PREVIOUS" && echo "update: rolled back" || { echo "update: rollback not healthy either, see: deploy/oci/mz logs app"; exit 1; }
+  deploy "$PREVIOUS" && echo "update: rolled back" || { echo "update: rollback not healthy either, see: deploy/vm/mz logs app"; exit 1; }
   exit 1
 fi

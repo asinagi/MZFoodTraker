@@ -1,15 +1,15 @@
-"""OCI-DEPLOY-1: the compose stack's exposure, the import check and the shell scripts' guards (no Docker needed)."""
+"""VM-DEPLOY-1: the compose stack's exposure, the import check and the shell scripts' guards (no Docker needed)."""
 import json
 import re
 import tempfile
 import unittest
 from pathlib import Path
 
-from deploy.oci import verify_import
-from deploy.railway import make_variables, supervisor
+from deploy.vm import verify_import
+from deploy.app import make_variables, supervisor
 
 ROOT = Path(__file__).resolve().parents[1]
-OCI = ROOT / 'deploy' / 'oci'
+VM = ROOT / 'deploy' / 'vm'
 APPROVAL = {'schema': 'MZ_APP', 'approved_by': 'owner', 'approved_at': '2026-11-08T00:00:00+00:00',
             'gates': {'G-OPS-1': 'backup', 'G-OPS-2': 'stopped', 'G-OPS-3': 'path', 'G-OPS-6': 'cutover'}}
 
@@ -30,7 +30,7 @@ def services(text):
 
 class ComposeTests(unittest.TestCase):
     def setUp(self):
-        self.text = (OCI / 'compose.yaml').read_text(encoding='utf-8')
+        self.text = (VM / 'compose.yaml').read_text(encoding='utf-8')
         self.services = services(self.text)
 
     def test_only_the_reverse_proxy_publishes_ports(self):
@@ -40,6 +40,10 @@ class ComposeTests(unittest.TestCase):
         self.assertNotIn('1521', self.text.replace('oracle:1521/FREEPDB1', ''))  # the DSN inside the network only
         self.assertRegex(self.services['caddy'], r'"\$\{MZ_HTTP_PORT:-80\}:80"')
         self.assertRegex(self.services['caddy'], r'"\$\{MZ_HTTPS_PORT:-443\}:443"')
+
+    def test_app_waits_for_a_healthy_database_and_the_database_volume_is_named_by_setting(self):
+        self.assertIn('condition: service_healthy', self.services['app'])
+        self.assertIn('name: ${MZ_ORACLE_VOLUME:-mzfoodtraker_oracle-data}', self.text)
 
     def test_database_network_is_internal_and_every_service_restarts_with_capped_logs(self):
         self.assertRegex(self.text, r'(?m)^  internal:\n    internal: true$')
@@ -54,23 +58,24 @@ class ComposeTests(unittest.TestCase):
         self.assertIn('${ORACLE_PWD:?', self.services['oracle'])
         self.assertIn('/etc/mzfoodtraker/app.env', self.services['app'])
         self.assertNotRegex(self.text, r'(?i)(password|token|secret|key)\s*[:=]\s*["\']?[A-Za-z0-9]{8,}')
-        self.assertIn('header_up X-Real-IP {remote_host}', (OCI / 'Caddyfile').read_text(encoding='utf-8'))
+        self.assertIn('header_up X-Real-IP {remote_host}', (VM / 'Caddyfile').read_text(encoding='utf-8'))
 
 
 class ScriptTests(unittest.TestCase):
     def read(self, name):
-        return (OCI / name).read_text(encoding='utf-8')
+        return (VM / name).read_text(encoding='utf-8')
 
     def test_scripts_are_strict_lf_and_never_wipe_data(self):
         for name in ('mz', 'bootstrap.sh', 'import.sh', 'verify.sh', 'backup.sh', 'update.sh', 'export-local.sh'):
-            data = (OCI / name).read_bytes()
+            data = (VM / name).read_bytes()
             self.assertNotIn(b'\r', data, name)  # bash on the server would choke on CRLF
             self.assertIn('set -euo pipefail', data.decode('utf-8'), name)
             for forbidden in ('down -v', 'volume rm', 'DROP USER', 'drop user', 'reset_target_schema', 'table_exists_action'):
                 self.assertNotIn(forbidden, data.decode('utf-8'), '%s: %s' % (name, forbidden))
 
-    def test_import_refuses_an_existing_schema_and_verifies(self):
+    def test_import_refuses_an_existing_schema_turns_archiving_off_and_verifies(self):
         text = self.read('import.sh')
+        self.assertLess(text.index('alter database noarchivelog'), text.index('impdp'))
         refuse = text.index("select count(*) from dba_users where username='MZ_APP'")
         self.assertLess(refuse, text.index('impdp'))
         self.assertIn('exit 3', text)
@@ -131,13 +136,13 @@ class EnvFileTests(unittest.TestCase):
                 'ORACLE_PRODUCTION_APPROVAL=%s\n' % (root / 'data' / 'oracle-prod' / 'approval.json'), encoding='utf-8')
             (root / 'data' / 'ops-prod' / 'registry.json').write_text('[]', encoding='utf-8')
             (root / '.env').write_text('FOODSAFETY_API_KEY=k1\n', encoding='utf-8')
-            values = make_variables.build_oci(root, public_host='203-0-113-10.sslip.io')
+            values = make_variables.build(root, public_host='34-64-236-178.sslip.io')
             self.assertNotIn('ORACLE_DSN', values)
             self.assertNotIn('PORT', values)
             self.assertEqual((values['ORACLE_PASSWORD'], values['MZ_PUBLIC_HOSTS'], values['MZ_COLLECTION_MODE']),
-                             ('pw-local', '203-0-113-10.sslip.io', 'off'))
+                             ('pw-local', '34-64-236-178.sslip.io', 'off'))
             out = root / 'app.env'
-            self.assertEqual(make_variables.main(['--target', 'oci', '--root', str(root), '--output', str(out)]), 0)
+            self.assertEqual(make_variables.main(['--root', str(root), '--output', str(out)]), 0)
             self.assertNotIn(b'\r', out.read_bytes())
 
 

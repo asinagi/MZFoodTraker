@@ -1,6 +1,6 @@
-# RAILWAY-DEPLOY-1: one container = admin server + B8 app API + mobile frontend behind one public gateway (deploy/railway).
+# APP-CONTAINER-1: one container = admin server + B8 app API + mobile frontend behind one public gateway (deploy/app).
 # python-oracledb runs in Thin mode: no Oracle Client is installed. Only code is copied (see .dockerignore); data, logs and
-# credentials come from the Railway volume (/data) and Railway Variables at run time.
+# credentials come from the volume (/data) and the env file (/etc/mzfoodtraker/app.env) at run time.
 FROM python:3.12-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -21,4 +21,4 @@ COPY deploy/ deploy/
 
 # Starts as root only to take ownership of a freshly mounted volume; every server runs as the unprivileged "app" account.
 EXPOSE 8080
-CMD ["python", "-B", "deploy/railway/supervisor.py"]
+CMD ["python", "-B", "deploy/app/supervisor.py"]

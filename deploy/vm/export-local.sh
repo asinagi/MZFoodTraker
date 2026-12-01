@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# OCI-DEPLOY-1: Data Pump export of MZ_APP from this PC's Oracle container (WSL, podman). Reads only: a read-consistent
-# schema export (flashback_time), copied to <repo>/data/deploy-oci/ and removed from the container afterwards.
+# VM-DEPLOY-1: Data Pump export of MZ_APP from this PC's Oracle container (WSL, podman). Reads only: a read-consistent
+# schema export (flashback_time), copied to <repo>/data/deploy-gcp/ and removed from the container afterwards.
 # Pause the local automatic collection first (admin screen), so no row is written after the export.
 #
-#   wsl -d Ubuntu-24.04 -u root -- bash "/mnt/d/mz 제조기/deploy/oci/export-local.sh"
+#   wsl -d Ubuntu-24.04 -u root -- bash "/mnt/d/mz 제조기/deploy/vm/export-local.sh"
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-OUT="${MZ_EXPORT_DIR:-$HERE/../../data/deploy-oci}"
+OUT="${MZ_EXPORT_DIR:-$HERE/../../data/deploy-gcp}"
 CONTAINER="${MZ_ORACLE_CONTAINER:-mz-oracle-free}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$OUT"

@@ -1,10 +1,10 @@
-"""OCI-DEPLOY-1: compare two integrity snapshots (scripts/ops/integrity_snapshot.py) of the same schema after a Data Pump move.
+"""VM-DEPLOY-1: compare two integrity snapshots (scripts/ops/integrity_snapshot.py) of the same schema after a Data Pump move.
 
 Equal must be: every table's row count and per-column fingerprints, the set of objects and each object's status, and the
 account's privileges and roles. An object's last DDL time is expected to differ (Data Pump recreates the objects).
 Prints a summary; exit 0 only when everything that must be equal is equal.
 
-    python -B deploy/oci/verify_import.py SOURCE.json IMPORTED.json
+    python -B deploy/vm/verify_import.py SOURCE.json IMPORTED.json
 """
 import json
 import sys

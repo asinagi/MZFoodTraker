@@ -1,23 +1,26 @@
-"""RAILWAY-DEPLOY-1: the container's entry point. Starts the existing processes unchanged, on loopback, plus the public gateway:
+"""APP-CONTAINER-1: the app container's entry point. Starts the existing processes unchanged, on loopback, plus the public gateway:
 
   admin server   python -m food_trends --backend oracle-production ...        127.0.0.1:MZ_INTERNAL_ADMIN_PORT (8000)
   B8 app API     python -m food_trends.app_api --store oracle-production ...   127.0.0.1:MZ_INTERNAL_APP_PORT (8020)
-  gateway        deploy/railway/gateway.py                                    0.0.0.0:PORT (Railway's)
+  gateway        deploy/app/gateway.py                                         0.0.0.0:PORT (behind the reverse proxy)
 
 What it adds is only what a container needs:
-- the production approval record and the reviewed registry come from Railway Variables (JSON text) and are written to
-  private files under the run directory; their paths are what the existing code reads (ORACLE_PRODUCTION_APPROVAL);
+- the production approval record and the reviewed registry come from the env file (JSON text) and are written to private
+  files under the run directory; their paths are what the existing code reads (ORACLE_PRODUCTION_APPROVAL);
 - every project-anchored data path (data/foodsafety, data/foodsafety/by_food) points at the volume (MZ_DATA_DIR) through
-  one symlink, so files written at runtime survive restarts and redeploys;
-- the test schema's variables are removed and the legacy SQLite collectors stay off, as scripts/ops/common.ps1 does.
+  one symlink, so files written at runtime survive restarts and re-creations;
+- the test schema's variables are removed and the legacy SQLite collectors stay off, as scripts/ops/common.ps1 does;
+- it waits for the database before starting the servers (an Oracle restart or a first start takes minutes).
 
 Collection is off unless MZ_COLLECTION_MODE=live. Then the existing read-only readiness check runs first, only the sources
-it finds ready are handed to the live runtime (a source with a missing key or an active block is left out and logged),
-and automatic runs need B3_AUTOMATIC_ENABLED=true on top. The 식품안전나라 sync (approved foods, cached per food) runs only
-with MZ_FOODSAFETY_AUTO=true. Nothing here migrates, resets or seeds a database, and no mock source is ever started.
+it finds ready are handed to the live runtime (a source with a missing key or an active block is left out and logged), and
+the approved budget of scripts/ops/start-backend.ps1 -Collect applies (APPROVED_BUDGET). Automatic runs need
+B3_AUTOMATIC_ENABLED=true on top; with them come, as with -Collect, the daily 식품안전나라 refresh of the automatic loop
+and the detail screen's on-demand NAVER interest. Nothing here migrates, resets or seeds a database, and no mock source is
+ever started.
 
-If any process stops, the others are stopped and the container exits non-zero, so Railway's restart policy restarts it.
-SIGTERM (a redeploy or a stop) is passed on as SIGINT, which the servers handle by releasing their runtime lease.
+If any process stops, the others are stopped and the container exits non-zero, so the restart policy restarts it.
+SIGTERM (a stop or a re-creation) is passed on as SIGINT, which the servers handle by releasing their runtime lease.
 """
 import json
 import os
@@ -35,8 +38,11 @@ DROPPED = ('ORACLE_TEST_DSN', 'ORACLE_TEST_USER', 'ORACLE_TEST_PASSWORD', 'ORACL
            'DATABASE_PATH')
 REQUIRED = ('ORACLE_DSN', 'ORACLE_USER', 'ORACLE_PASSWORD', 'ORACLE_PRODUCTION_SCHEMA')
 LIVE_SOURCES = ('google_trends_rss', 'instagram_graph', 'youtube', 'naver_datalab')
-STOP_GRACE = 25  # seconds between SIGINT and SIGKILL (Railway's drainingSeconds is longer)
-FOODSAFETY_FIRST_DELAY = 300
+STOP_GRACE = 25  # seconds between SIGINT and SIGKILL (the compose file's stop_grace_period is longer)
+# The owner-approved operating budget of scripts/ops/start-backend.ps1 -Collect (2026-12-01); the providers' limits still win.
+APPROVED_BUDGET = {'COLLECT_INTERVAL_SECONDS': '1800', 'INSTAGRAM_MAX_PAGES': '3', 'INSTAGRAM_SEARCH_SOFT_LIMIT': '28',
+                   'YOUTUBE_DAILY_SEARCH_LIMIT': '40', 'YOUTUBE_MAX_PAGES': '1', 'NAVER_DATALAB_DAILY_LIMIT': '100',
+                   'FOODSAFETY_DAILY_LIMIT': '50'}
 
 
 class ConfigError(Exception):
@@ -52,7 +58,7 @@ def truthy(value):
 
 
 def unquote(value):
-    """A JSON variable as Railway or docker compose hands it over, or still wrapped in the quotes of the env file (podman's
+    """A JSON variable as docker compose hands it over, or still wrapped in the quotes of the env file (podman's
     --env-file passes values verbatim)."""
     text = value.strip()
     if len(text) >= 2 and text[0] == text[-1] and text[0] in ('"', "'"):
@@ -159,17 +165,48 @@ def admin_command(env, check=readiness):
         return off
     if excluded:
         log('collection_sources_excluded', sources=excluded)
-    live_env = dict(env, B3_EXCLUSIVE_SOURCES=','.join(ready))
+    live_env = dict(env, B3_EXCLUSIVE_SOURCES=','.join(ready), **APPROVED_BUDGET)
     argv = base + ['--execution-mode', 'live', '--execution-registry', registry]
     automatic = truthy(env.get('B3_AUTOMATIC_ENABLED'))
+    if automatic:  # as start-backend.ps1 -Collect: the daily 식품안전나라 ledger and the retention log, on the volume
+        data = Path(env.get('MZ_DATA_DIR', '/data'))
+        live_env.update(FOODSAFETY_LEDGER=str(data / 'run' / 'foodsafety-daily.json'),
+                        MZ_RETENTION_LOG=str(data / 'logs' / 'retention.jsonl'))
     # Without automatic runs nothing is scheduled at all: the live RSS schedule is held back too (--no-schedulers).
     argv.append('--execution-automatic' if automatic else '--no-schedulers')
     return argv, live_env, 'live-automatic' if automatic else 'live-manual'
 
 
+def app_command(env, mode, data_dir, port):
+    """The B8 app API; with automatic collection also the detail screen's on-demand NAVER interest (start-backend.ps1 -Collect)."""
+    argv = [PYTHON, '-B', '-m', 'food_trends.app_api', '--store', 'oracle-production', '--port', port,
+            '--public-supply-dir', str(data_dir / 'foodsafety' / 'by_food')]
+    if mode == 'live-automatic':
+        argv += ['--naver-ondemand', '--naver-ledger', str(data_dir / 'run' / 'naver-ondemand.json')]
+    return argv
+
+
+def wait_for_database(env, account=None, timeout=None, pause=10, run=subprocess.run):
+    """True once the production schema answers ready (read-only --runtime-status); False after MZ_DB_WAIT_SECONDS."""
+    timeout = int(env.get('MZ_DB_WAIT_SECONDS', '900')) if timeout is None else timeout
+    deadline = time.monotonic() + timeout
+    while True:
+        result = run([PYTHON, '-B', '-m', 'food_trends', '--runtime-status', 'oracle-production'], cwd=ROOT, env=env,
+                     capture_output=True, text=True, encoding='utf-8', timeout=120, **(account or {}))
+        try:
+            if json.loads(result.stdout.strip().splitlines()[-1]).get('ready'):
+                return True
+        except (ValueError, IndexError, AttributeError):
+            pass
+        if time.monotonic() >= deadline:
+            return False
+        log('waiting_for_database')
+        time.sleep(pause)
+
+
 def service_account(name):
-    """(uid, gid) of the unprivileged account the processes run as when the container starts as root (Railway mounts
-    volumes owned by root), else None."""
+    """(uid, gid) of the unprivileged account the processes run as when the container starts as root (a fresh volume is
+    owned by root), else None."""
     if not hasattr(os, 'geteuid') or os.geteuid() != 0:
         return None
     import pwd
@@ -216,27 +253,11 @@ class Supervisor:
             except subprocess.TimeoutExpired:
                 child.kill()
 
-    def foodsafety_loop(self, env, out):
-        hours = float(env.get('MZ_FOODSAFETY_INTERVAL_HOURS', '24'))
-        if self.stopping.wait(FOODSAFETY_FIRST_DELAY):
-            return
-        while not self.stopping.is_set():
-            result = subprocess.run([PYTHON, '-B', '-m', 'food_trends.public_supply', '--store', 'oracle-production', '--out', str(out)],
-                                    cwd=ROOT, env=env, capture_output=True, text=True, encoding='utf-8', timeout=1800,
-                                    **self.as_account())
-            try:
-                foods = json.loads(result.stdout)['foods']
-                log('foodsafety_sync', exit=result.returncode, foods=len(foods), queried=sum(1 for f in foods if f.get('ok') and not f.get('cached')),
-                    failed=[f['food_id'] for f in foods if not f.get('ok')])
-            except (ValueError, KeyError, TypeError):
-                log('foodsafety_sync', exit=result.returncode, foods=None)
-            if self.stopping.wait(max(1.0, hours) * 3600):
-                return
-
     def run(self):
         data_dir = Path(self.environ.get('MZ_DATA_DIR', '/data')).resolve()
         try:
             data_dir.mkdir(parents=True, exist_ok=True)
+            (data_dir / 'logs').mkdir(exist_ok=True)
             link_data_dir(data_dir)
             env = prepare_environment(self.environ, data_dir)
             hand_over(data_dir, self.account)
@@ -246,16 +267,15 @@ class Supervisor:
         admin_port, app_port = env.get('MZ_INTERNAL_ADMIN_PORT', '8000'), env.get('MZ_INTERNAL_APP_PORT', '8020')
         signal.signal(signal.SIGTERM, self.stop)
         signal.signal(signal.SIGINT, self.stop)
+        if not wait_for_database(env, self.as_account()):
+            log('database_not_ready')
+            return 1
         argv, admin_env, mode = admin_command(env, lambda e, r: readiness(e, r, self.as_account()))
         log('collection_mode', mode=mode, sources=admin_env.get('B3_EXCLUSIVE_SOURCES', '') if mode != 'off' else '')
         self.start('admin', argv, dict(admin_env, PORT=admin_port))
-        self.start('app', [PYTHON, '-B', '-m', 'food_trends.app_api', '--store', 'oracle-production', '--port', app_port,
-                           '--public-supply-dir', str(data_dir / 'foodsafety' / 'by_food')], env)
-        self.start('gateway', [PYTHON, '-B', str(ROOT / 'deploy' / 'railway' / 'gateway.py')],
+        self.start('app', app_command(env, mode, data_dir, app_port), admin_env if mode != 'off' else env)
+        self.start('gateway', [PYTHON, '-B', str(ROOT / 'deploy' / 'app' / 'gateway.py')],
                    dict(env, MZ_INTERNAL_ADMIN_PORT=admin_port, MZ_INTERNAL_APP_PORT=app_port))
-        if truthy(env.get('MZ_FOODSAFETY_AUTO')):
-            threading.Thread(target=self.foodsafety_loop, args=(env, data_dir / 'foodsafety' / 'by_food'), daemon=True).start()
-            log('foodsafety_auto', interval_hours=env.get('MZ_FOODSAFETY_INTERVAL_HOURS', '24'))
         while not self.stopping.is_set():
             for name, child in self.children.items():
                 if child.poll() is not None:
@@ -268,7 +288,7 @@ class Supervisor:
 
 if __name__ == '__main__':
     sys.path.insert(0, str(ROOT))
-    if len(sys.argv) == 3 and sys.argv[1] == '--approval-file':  # deploy/oci import.sh and backup.sh
+    if len(sys.argv) == 3 and sys.argv[1] == '--approval-file':  # deploy/vm import.sh and backup.sh
         try:
             write_approval(os.environ, sys.argv[2])
         except ConfigError as exc:

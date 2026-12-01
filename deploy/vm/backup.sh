@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# OCI-DEPLOY-1: consistent backup of everything the service keeps, into MZ_BACKUP_DIR (default /srv/mzfoodtraker/backup):
+# VM-DEPLOY-1: consistent backup of everything the service keeps, into MZ_BACKUP_DIR (default /srv/mzfoodtraker/backup):
 #   mz_app_<stamp>.dmp        Data Pump export of MZ_APP (read consistent, the service keeps running)
 #   integrity_<stamp>.json    row counts and column fingerprints of every table (for checking a restore)
 #   app-data_<stamp>.tgz      the app volume (식품안전나라 records, approval/registry files)
 #   SHA256SUMS                checksums of the files above
-# Keeps the newest MZ_BACKUP_KEEP sets (default 7). Download with scp (docs/deploy/OCI.md).
+# Keeps the newest MZ_BACKUP_KEEP sets (default 7). Download with scp (docs/deploy/GCP.md).
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
@@ -19,7 +19,7 @@ printf "create or replace directory MZ_BACKUP as '/backup';\n" | "$MZ" exec -T -
   | grep -E 'ORA-|error|completed' || true
 "$MZ" run --rm --no-deps -T -v "$REPO/scripts/ops:/app/scripts/ops:ro" -v "$BACKUP_DIR:/backup" app sh -c "
   set -e
-  python -B deploy/railway/supervisor.py --approval-file /tmp/approval.json
+  python -B deploy/app/supervisor.py --approval-file /tmp/approval.json
   ORACLE_ENVIRONMENT=production ORACLE_ALLOW_PRODUCTION=true ORACLE_PRODUCTION_APPROVAL=/tmp/approval.json \
     python -B scripts/ops/integrity_snapshot.py --env-file /dev/null --output /backup/integrity_$STAMP.json
   tar -C /data -czf /backup/app-data_$STAMP.tgz ."

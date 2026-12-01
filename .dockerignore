@@ -8,4 +8,3 @@
 !deploy/
 **/__pycache__
 **/*.py[cod]
-deploy/railway/*.md

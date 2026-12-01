@@ -1,4 +1,4 @@
-"""RAILWAY-DEPLOY-1: the only public listener of the container (Railway terminates TLS in front of it).
+"""APP-CONTAINER-1: the only listener of the app container, behind the reverse proxy that terminates TLS (Caddy).
 
 Everything behind it keeps its loopback-only design unchanged:
 - the mobile frontend (frontend/serve.py's Handler, reused as is) with its read-only /api/v1 proxy to the B8 app API;
@@ -30,7 +30,6 @@ ROOT = Path(__file__).resolve().parents[2]
 ADMIN_PREFIX = '/admin'
 HEALTH_PATH = '/healthz'
 HIDDEN_PAGES = {'developer.html', 'mobile-check.html'}  # the same files build_static.py leaves out of a presentation host
-RAILWAY_HEALTHCHECK_HOST = 'healthcheck.railway.app'
 ADMIN_BODY_LIMIT = 1 << 20
 ADMIN_TIMEOUT = 180  # an approved live run started from the admin page may wait on provider requests
 CLIENT_FAILURES, CLIENT_WINDOW = 5, 15 * 60
@@ -106,10 +105,9 @@ def admin_credentials(environ=None):
 
 
 def public_hosts(environ=None):
-    """The host names this deployment answers to: MZ_PUBLIC_HOSTS (comma separated) and Railway's own domain."""
+    """The host names this deployment answers to: MZ_PUBLIC_HOSTS (comma separated)."""
     env = os.environ if environ is None else environ
     names = [h.strip().lower() for h in env.get('MZ_PUBLIC_HOSTS', '').split(',')]
-    names.append(env.get('RAILWAY_PUBLIC_DOMAIN', '').strip().lower())
     return frozenset(h for h in names if h)
 
 
@@ -143,7 +141,7 @@ class Gateway(frontend.Handler):
         pass
 
     def same_origin(self):
-        """No Origin, or the Origin of the host the request was sent to (https behind Railway, http for a local check)."""
+        """No Origin, or the Origin of the host the request was sent to (https behind the proxy, http for a local check)."""
         origin = self.headers.get('Origin')
         if origin is None:
             return True
@@ -199,7 +197,7 @@ class Gateway(frontend.Handler):
         return super().do_POST()  # the public site is read-only (405)
 
     def health(self):
-        """Liveness for Railway: the B8 app API answers (it opens the database); no data, no secret."""
+        """Liveness for the container healthcheck: the B8 app API answers (it opens the database); no data, no secret."""
         opener = build_opener(ProxyHandler({}))
         try:
             with opener.open('http://127.0.0.1:%d/api/v1/health' % self.server.api_port, timeout=10) as response:

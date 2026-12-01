@@ -1,4 +1,4 @@
-"""RAILWAY-DEPLOY-1: the public gateway (frontend, admin behind Basic auth, health) and the container supervisor."""
+"""APP-CONTAINER-1: the public gateway (frontend, admin behind Basic auth, health) and the container supervisor."""
 import base64
 import json
 import os
@@ -13,7 +13,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
 
-from deploy.railway import gateway, supervisor
+from deploy.app import gateway, supervisor
 
 ROOT = Path(__file__).resolve().parents[1]
 APPROVAL = {'schema': 'MZ_APP', 'approved_by': 'owner', 'approved_at': '2026-11-08T00:00:00+00:00',
@@ -105,14 +105,15 @@ class GatewayTests(unittest.TestCase):
     def test_unknown_hosts_are_refused_and_health_needs_no_host(self):
         self.assertEqual(self.call('/', host='evil.example')[0], 403)
         self.assertEqual(self.call('/admin/', host='evil.example', user='owner:' + 'x' * 24)[0], 403)
-        status, _, body = self.call('/healthz', host='healthcheck.railway.app')
+        status, _, body = self.call('/healthz', host='healthcheck.local')
         self.assertEqual((status, json.loads(body)), (200, {'status': 'ok'}))
         FakeBackend.healthy = False
-        self.assertEqual(self.call('/healthz', host='healthcheck.railway.app')[0], 503)
+        self.assertEqual(self.call('/healthz', host='healthcheck.local')[0], 503)
 
-    def test_railway_domain_is_a_public_host(self):
-        self.start({'RAILWAY_PUBLIC_DOMAIN': 'mz-production.up.railway.app'})
-        self.assertEqual(self.call('/', host='mz-production.up.railway.app')[0], 200)
+    def test_several_public_hosts_may_be_named(self):
+        self.start({'MZ_PUBLIC_HOSTS': 'a.example.app, 34-64-236-178.sslip.io'})
+        self.assertEqual(self.call('/', host='34-64-236-178.sslip.io')[0], 200)
+        self.assertEqual(self.call('/', host='mz.example.app')[0], 403)
 
     def test_public_site_is_read_only_same_origin_and_hides_developer_pages(self):
         status, headers, body = self.call('/', headers={'X-Forwarded-Proto': 'https'})
@@ -214,15 +215,48 @@ class SupervisorTests(unittest.TestCase):
         argv, admin_env, mode = supervisor.admin_command(live, lambda *a: partial)
         self.assertEqual((mode, admin_env['B3_EXCLUSIVE_SOURCES']), ('live-manual', 'google_trends_rss,youtube'))
         self.assertIn('--no-schedulers', argv)  # manual: not even the RSS schedule runs
-        argv, _, mode = supervisor.admin_command(dict(live, B3_AUTOMATIC_ENABLED='true'), lambda *a: partial)
+        argv, auto_env, mode = supervisor.admin_command(dict(live, B3_AUTOMATIC_ENABLED='true'), lambda *a: partial)
         self.assertEqual((mode, argv[-1]), ('live-automatic', '--execution-automatic'))
         self.assertNotIn('--no-schedulers', argv)
+        self.assertTrue(auto_env['FOODSAFETY_LEDGER'].endswith('foodsafety-daily.json'))
+        self.assertTrue(auto_env['MZ_RETENTION_LOG'].endswith('retention.jsonl'))
+        self.assertNotIn('FOODSAFETY_LEDGER', admin_env)  # the daily 식품안전나라 refresh belongs to automatic collection only
+
+    def test_live_modes_run_on_the_approved_budget_whatever_the_env_file_says(self):
+        env = dict(supervisor.prepare_environment(self.environ, self.data), MZ_COLLECTION_MODE='live', B3_LIVE_ENABLED='true',
+                   MZ_EXECUTION_REGISTRY='r.json', B3_EXCLUSIVE_SOURCES='instagram_graph', INSTAGRAM_MAX_PAGES='20',
+                   NAVER_DATALAB_DAILY_LIMIT='1000')
+        ready = {'blockers': [], 'sources': {'instagram_graph': {'ready': True}}}
+        _, live_env, _ = supervisor.admin_command(env, lambda *a: ready)
+        self.assertEqual({k: live_env[k] for k in supervisor.APPROVED_BUDGET}, supervisor.APPROVED_BUDGET)
+        self.assertEqual((live_env['INSTAGRAM_MAX_PAGES'], live_env['INSTAGRAM_SEARCH_SOFT_LIMIT']), ('3', '28'))
+
+    def test_on_demand_naver_comes_with_automatic_collection_only(self):
+        for mode, expected in (('off', False), ('live-manual', False), ('live-automatic', True)):
+            argv = supervisor.app_command({}, mode, self.data, '8020')
+            self.assertEqual('--naver-ondemand' in argv, expected, mode)
+        argv = supervisor.app_command({}, 'live-automatic', self.data, '8020')
+        self.assertEqual(argv[argv.index('--naver-ledger') + 1], str(self.data / 'run' / 'naver-ondemand.json'))
+
+    def test_servers_wait_for_the_database(self):
+        answers = iter(['', 'not json', '{"ready": false}', '{"mode": "oracle-production", "ready": true}'])
+
+        class Done:
+            def __init__(self, text):
+                self.stdout = text
+
+        calls = []
+        ok = supervisor.wait_for_database({}, timeout=60, pause=0, run=lambda *a, **k: calls.append(a) or Done(next(answers)))
+        self.assertTrue(ok)
+        self.assertEqual(len(calls), 4)
+        self.assertIn('--runtime-status', calls[0][0])
+        self.assertFalse(supervisor.wait_for_database({}, timeout=0, pause=0, run=lambda *a, **k: Done('{"ready": false}')))
 
     def test_no_command_resets_migrates_or_mocks(self):
         env = dict(supervisor.prepare_environment(self.environ, self.data), MZ_COLLECTION_MODE='live', B3_LIVE_ENABLED='true',
                    MZ_EXECUTION_REGISTRY='r.json', B3_EXCLUSIVE_SOURCES='youtube', B3_AUTOMATIC_ENABLED='true')
         argv = supervisor.admin_command(env, lambda *a: {'blockers': [], 'sources': {'youtube': {'ready': True}}})[0]
-        source = (ROOT / 'deploy' / 'railway' / 'supervisor.py').read_text(encoding='utf-8')
+        source = (ROOT / 'deploy' / 'app' / 'supervisor.py').read_text(encoding='utf-8')
         for forbidden in ('--migrate', '--target-migrate', '--target-load', '--create-database', '--rss-mock-file', 'app_mock',
                           'reset_target_schema', '--recovery', '--shadow', '--writer-transfer', '--writer-release'):
             self.assertNotIn(forbidden, argv)
@@ -240,15 +274,15 @@ class SupervisorTests(unittest.TestCase):
 
 
 class VariablesTests(unittest.TestCase):
-    def test_raw_editor_lines_quote_json_and_refuse_unsafe_values(self):
-        from deploy.railway import make_variables
+    def test_env_file_lines_quote_json_and_refuse_unsafe_values(self):
+        from deploy.app import make_variables
         text = make_variables.render({'PORT': '8080', 'ORACLE_PRODUCTION_APPROVAL_JSON': make_variables.compact(dict(APPROVAL, approved_by="o'wner")),
-                                      'ORACLE_DSN': '${{oracle.RAILWAY_PRIVATE_DOMAIN}}:1521/FREEPDB1'})
+                                      'B3_EXCLUSIVE_SOURCES': 'google_trends_rss,youtube'})
         lines = text.splitlines()
         self.assertEqual(lines[0], 'PORT=8080')
         self.assertTrue(lines[1].startswith("ORACLE_PRODUCTION_APPROVAL_JSON='{") and lines[1].endswith("}'"))
         self.assertEqual(json.loads(lines[1].split('=', 1)[1][1:-1])['approved_by'], "o'wner")
-        self.assertEqual(lines[2], 'ORACLE_DSN=${{oracle.RAILWAY_PRIVATE_DOMAIN}}:1521/FREEPDB1')
+        self.assertEqual(lines[2], 'B3_EXCLUSIVE_SOURCES=google_trends_rss,youtube')
         for bad in ("it's", 'a\nb'):
             with self.assertRaises(ValueError):
                 make_variables.render({'X': bad})

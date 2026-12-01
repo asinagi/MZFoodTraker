@@ -1,6 +1,6 @@
-# OCI-DEPLOY-1: one VM, three containers. Run through deploy/oci/mz (it passes --env-file /etc/mzfoodtraker/compose.env).
+# VM-DEPLOY-1: one VM, three containers. Run through deploy/vm/mz (it passes --env-file /etc/mzfoodtraker/compose.env).
 #   caddy   the only published ports (80, 443): HTTPS with an automatic certificate, reverse proxy to the app's gateway
-#   app     the Railway image unchanged (Dockerfile): gateway + admin server + B8 app API, collection off unless enabled
+#   app     the app image (Dockerfile): gateway + admin server + B8 app API, collection off unless enabled
 #   oracle  Oracle AI Database 26ai Free (same image as the local production container), on an internal network only
 # Nothing publishes the database or the admin/app ports; the oracle network has no route to the internet.
 name: mzfoodtraker
@@ -38,7 +38,9 @@ services:
     volumes:
       - app-data:/data
     depends_on:
-      - oracle
+      oracle:
+        condition: service_healthy
+    stop_grace_period: 40s
     networks: [internal, edge]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=8).status == 200 else 1)"]
@@ -72,6 +74,8 @@ networks:
 
 volumes:
   oracle-data:
+    # The cut-over loads the newest export into a fresh volume (MZ_ORACLE_VOLUME), so no database is ever emptied.
+    name: ${MZ_ORACLE_VOLUME:-mzfoodtraker_oracle-data}
   app-data:
   caddy-data:
   caddy-config:

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# OCI-DEPLOY-1: load the MZ_APP Data Pump export into this server's Oracle, once, and prove it is the same data.
+# VM-DEPLOY-1: load the MZ_APP Data Pump export into this server's Oracle, once, and prove it is the same data.
 #
-#   deploy/oci/import.sh /srv/mzfoodtraker/backup/mz_app_YYYYMMDD.dmp /srv/mzfoodtraker/backup/integrity-source.json
+#   deploy/vm/import.sh /srv/mzfoodtraker/backup/mz_app_YYYYMMDD.dmp /srv/mzfoodtraker/backup/integrity-source.json
 #
 # Refuses when MZ_APP already exists here (it never replaces or empties a database). Data Pump is a logical, platform
-# independent format, so an export from the x86-64 PC loads on an Arm (aarch64) server; data files are never copied.
+# independent format, so the export of the PC loads on any server CPU; data files are never copied.
 # The account comes with its grants, quota and password from the export. Afterwards the integrity snapshot of the imported
 # schema must equal the source snapshot (rows and column fingerprints of all tables, objects and their status, privileges).
 set -euo pipefail
@@ -38,6 +38,14 @@ if [ "$existing" != "0" ]; then
   exit 3
 fi
 
+# Data Pump backups replace archived redo here: switch the image's ARCHIVELOG/FORCE LOGGING default off once, so archived
+# logs never fill the disk, and remove the ones the image shipped with (a fresh database: nothing of MZ_APP in them).
+if [ "$(printf "set heading off feedback off pagesize 0\nselect log_mode from v\$database;\n" | sql | tr -d '[:space:]')" = "ARCHIVELOG" ]; then
+  echo "import: switching the database to NOARCHIVELOG (one restart of the instance)"
+  printf "shutdown immediate\nstartup mount\nalter database noarchivelog;\nalter database open;\nalter database no force logging;\nalter pluggable database all open;\nalter pluggable database all save state;\n" \
+    | "$MZ" exec -T oracle sqlplus -s / as sysdba >/dev/null
+  printf "delete noprompt archivelog all;\n" | "$MZ" exec -T oracle rman target / >/dev/null || true
+fi
 printf "create or replace directory MZ_BACKUP as '/backup';\n" | sql >/dev/null
 "$MZ" exec -T -u root oracle chown oracle:oinstall "/backup/$NAME"
 "$MZ" exec -T -e ORACLE_PDB_SID=FREEPDB1 oracle bash -c \
