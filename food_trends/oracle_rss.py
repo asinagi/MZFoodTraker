@@ -498,6 +498,25 @@ class OracleExecutionController(ExecutionController):
                                now=self.execution.now(), daily_limit=int(os.environ.get('FOODSAFETY_DAILY_LIMIT', '50')))
         if report is not None:
             self.last_supply = report
+            try:
+                self.discover_reports(ledger)
+            except Exception:
+                pass  # discovery from new reports never blocks the supply refresh
+        return report
+
+    def discover_reports(self, ledger=None):
+        """Names in newly reported products (food_trends.foodsafety_discovery): a list for the admin, never a candidate."""
+        import os
+        from . import foodsafety, foodsafety_discovery
+        from .discovery import read_target
+        ledger = ledger or os.environ.get('FOODSAFETY_LEDGER')
+        if not ledger:
+            return None
+        _, known, candidates = read_target(self.execution.db, self.execution.now())
+        report = foodsafety_discovery.run(foodsafety.load_keys(), known, candidates, ledger, now=self.execution.now(),
+                                          daily_limit=int(os.environ.get('FOODSAFETY_DAILY_LIMIT', '50')))
+        if report is not None:
+            self.last_report_discovery = report
         return report
 
     def discover(self, submit=True):

@@ -22,7 +22,7 @@ from collections import defaultdict
 from dataclasses import asdict, dataclass, fields
 from datetime import datetime, timedelta, timezone
 
-VERSION = 'instagram-cotag-discovery-v1'
+VERSION = 'instagram-cotag-discovery-v2'
 
 # Promotion, community, generic and mood tags: never a food name.
 GENERIC = {
@@ -141,16 +141,29 @@ def abbreviation_of(tag, known):
 
 
 def score(stats, food_hint):
-    """Transparent additive score; each part is returned so the admin sees why a tag was proposed."""
+    """Food-name IDENTIFICATION score (is this tag a dish name with enough evidence?), additive and shown part by part.
+    It says nothing about a trend: growth is judged separately by trend() and only when the earlier window was observed."""
     parts = {
         'posts': min(stats['posts'], 10),
         'food_words': 3 if food_hint else 0,
         'several_foods': 2 if stats['foods'] >= 2 else 0,
-        'growing': 1 if stats['posts'] > stats['previous_posts'] else 0,
         'last_24h': 1 if stats['last_24h'] > 0 else 0,
         'latin_only': -2 if re.fullmatch(r'[a-z0-9_]+', stats['tag']) else 0,
     }
     return sum(parts.values()), parts
+
+
+def trend(posts, previous_posts, previous_observed, min_posts=3):
+    """Trend status kept apart from identification. An unobserved earlier window is never read as zero posts."""
+    if not previous_observed:
+        return {'status': 'INSUFFICIENT_DATA', 'previous_posts': None, 'growth': None,
+                'reason': '직전 7일을 관측하지 않아(추적 시작 이후 기간 부족) 증가 여부를 판단하지 않습니다.'}
+    if posts < min_posts and previous_posts < min_posts:
+        return {'status': 'INSUFFICIENT_DATA', 'previous_posts': previous_posts, 'growth': None, 'reason': '두 기간 모두 게시물이 너무 적습니다.'}
+    growth = None if previous_posts == 0 else round(posts / previous_posts - 1, 2)
+    rising = previous_posts == 0 or posts >= previous_posts * 1.5
+    return {'status': 'RISING' if rising else 'NOT_RISING', 'previous_posts': previous_posts, 'growth': growth,
+            'reason': '직전 7일(관측됨) 대비 1.5배 이상' if rising else '직전 7일(관측됨) 대비 1.5배 미만'}
 
 
 def analyse(posts, known, candidates, now, settings):
@@ -159,7 +172,11 @@ def analyse(posts, known, candidates, now, settings):
     start, previous_start = now - timedelta(days=settings.window_days), now - timedelta(days=2 * settings.window_days)
     stats = defaultdict(lambda: {'posts': 0, 'previous_posts': 0, 'last_24h': 0, 'food_ids': set(), 'by_food': defaultdict(int),
                                  'items': [], 'first_seen': None})
-    used = 0
+    used, food_since = 0, {}
+    for post in posts:  # when each food's own search was first observed (its tracking start, as far as data shows)
+        if post['at'] is not None:
+            for f in post['foods']:
+                food_since[f] = min(food_since.get(f, post['at']), post['at'])
     for post in posts:
         at = post['at']
         if at is None or at < previous_start or at > now + timedelta(hours=1):
@@ -202,18 +219,27 @@ def analyse(posts, known, candidates, now, settings):
             dropped['no_food_word'] += 1
             continue
         row = {'tag': tag, 'posts': s['posts'], 'previous_posts': s['previous_posts'], 'last_24h': s['last_24h'], 'foods': len(s['food_ids'])}
+        # The earlier window counts only when every food whose search found this tag was already observed before it began.
+        previous_observed = bool(s['food_ids']) and all(food_since.get(f) and food_since[f] <= previous_start + timedelta(hours=12)
+                                                         for f in s['food_ids'])
         total, parts = score(row, food_hint)
         if total < settings.min_score:
             dropped['low_score'] += 1
             continue
         alias_of = None if relation else abbreviation_of(tag, known)
         kind = 'VARIANT' if relation else 'ALIAS' if alias_of else 'NEW_FOOD'
-        proposals.append(dict(row, kind=kind, alias_of=alias_of,
+        proposals.append(dict(row, kind=kind, alias_of=alias_of, sources=['instagram_cotag'],
+                              identification={'food_words': food_hint, 'score': total, 'kind': kind},
+                              trend=trend(s['posts'], s['previous_posts'], previous_observed),
+                              observed_since=min((food_since[f] for f in s['food_ids'] if f in food_since), default=None),
                               food_share={k: round(v / s['posts'], 2) for k, v in s['by_food'].items()},
                               variant_of=relation[1] if relation else None,
                               variant_alias=relation[2] if relation else None, food_ids=sorted(s['food_ids']), score=total,
                               score_parts=parts, food_words=food_hint, sample_items=s['items'],
                               first_seen=s['first_seen'].isoformat() if s['first_seen'] else None))
+        proposals[-1]['observed_since'] = proposals[-1]['observed_since'].isoformat() if proposals[-1]['observed_since'] else None
+        if proposals[-1]['trend']['previous_posts'] is None:
+            proposals[-1]['previous_posts'] = None  # not observed: never shown as 0
     proposals.sort(key=lambda p: (-p['score'], -p['posts'], p['tag']))
     return {'proposals': proposals[:settings.max_candidates], 'over_limit': max(0, len(proposals) - settings.max_candidates),
             'dropped': dict(dropped), 'posts': used, 'tags': len(stats)}
@@ -260,7 +286,8 @@ def run(db, foods_service, now=None, settings=None, submit=True):
             result = foods_service.command('discover', {
                 'request_key': 'discover:%s:%s:%s' % (VERSION, p['tag'], now.date().isoformat()), 'name': p['tag'],
                 'evidence': {k: p[k] for k in ('kind', 'posts', 'previous_posts', 'last_24h', 'foods', 'food_ids', 'food_share', 'score',
-                                               'score_parts', 'first_seen', 'variant_of', 'variant_alias', 'alias_of')},
+                                               'score_parts', 'first_seen', 'variant_of', 'variant_alias', 'alias_of', 'identification',
+                                               'trend', 'observed_since', 'sources')},
                 'relations': [{'food_id': p['variant_of'], 'relation_type': 'VARIANT_OF'}] if p['variant_of'] else []})
             report['submitted'].append({'tag': p['tag'], 'candidate_id': result['candidate_id'], 'status': result['status']})
     return report
@@ -269,9 +296,13 @@ def run(db, foods_service, now=None, settings=None, submit=True):
 def summary(proposal):
     """One Korean line of evidence for the review queue."""
     kind = {'VARIANT': '기존 음식의 변형 후보', 'ALIAS': '기존 음식의 별칭 후보(승인 시 기존 음식에 연결)'}.get(proposal['kind'], '신규 음식 후보')
-    return ('%s · Instagram 공동 해시태그: 최근 %d일 게시물 %d건(직전 같은 기간 %d건, 24시간 %d건), 함께 나온 추적 음식 %d개, 점수 %s %s. '
-            '자동 승인하지 않습니다.' % (kind, 7, proposal['posts'], proposal['previous_posts'], proposal['last_24h'], proposal['foods'],
-                                proposal['score'], json.dumps(proposal['score_parts'], ensure_ascii=False)))
+    tr = proposal.get('trend') or {}
+    previous = '미관측' if proposal.get('previous_posts') is None else '%d건' % proposal['previous_posts']
+    status = {'RISING': '증가', 'NOT_RISING': '증가 아님', 'INSUFFICIENT_DATA': '데이터 부족'}.get(tr.get('status'), '판단 안 함')
+    return ('%s · [음식명 식별] Instagram 공동 해시태그: 최근 7일 게시물 %d건(24시간 %d건), 함께 나온 추적 음식 %d개, 식별 점수 %s %s. '
+            '[유행 판단] %s — 직전 7일 %s. %s 자동 승인하지 않습니다.'
+            % (kind, proposal['posts'], proposal['last_24h'], proposal['foods'], proposal['score'],
+               json.dumps(proposal['score_parts'], ensure_ascii=False), status, previous, tr.get('reason', '')))
 
 
 def new_request_key():

@@ -24,6 +24,7 @@ class ExecutionController:
         self.last_maintenance=None
         self.maintenance_interval=3600  # seconds between retention runs of the automatic loop
         self.last_supply=None
+        self.last_report_discovery=None
         self.tick_seconds=60  # targets are due hourly at most; each pass also stores a plan preview (purged hourly)
 
     def _after(self, result):
@@ -43,7 +44,8 @@ class ExecutionController:
         result['worker_started']=bool(self.thread and self.thread.is_alive())
         result['automatic']={'configured':bool(self.execution.settings.automatic and self.execution.settings.live_enabled),
                              'running':result['worker_started'],'paused':self.paused.is_set(),'last_tick_at':self.last_tick,
-                             'last_discovery':self.last_discovery,'last_maintenance':self.last_maintenance,'last_supply':self.last_supply}
+                             'last_discovery':self.last_discovery,'last_maintenance':self.last_maintenance,'last_supply':self.last_supply,
+                             'last_report_discovery':self.last_report_discovery}
         return result
 
     def run_once(self, job_id=None):
@@ -88,6 +90,10 @@ class ExecutionController:
     def maintain(self):
         """Retention and expiry (no external request). The Oracle runtime implements it; elsewhere --maintenance does."""
         raise FoodError('정리는 Oracle 런타임에서만 실행합니다.',409)
+
+    def discover_reports(self, ledger=None):
+        """Names in newly reported products. The Oracle runtime implements it."""
+        return None
 
     def refresh_supply(self):
         """Daily 식품안전나라 refresh. The Oracle runtime implements it."""
