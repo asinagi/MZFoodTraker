@@ -9,7 +9,7 @@
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);
   const KINDS = {DISH: "요리", PRODUCT: "제품", INGREDIENT: "재료", FOOD_CONCEPT: "음식 개념"};
-  const COVERAGE = {COMPLETE: "전체 관측", LIMITED: "일부 출처 제한", PARTIAL: "일부 기간만 관측", NONE: "관측 없음"};
+  const COVERAGE = {COMPLETE: "전체 관측", LIMITED: "쪽수 상한까지만 수집", PARTIAL: "일부 기간만 관측", NONE: "관측 없음"};
   const PERIODS = {"7d": "7일", "30d": "30일", "90d": "90일 · 주 단위"};
   const state = {meta: null, homeSeq: 0, searchSeq: 0, detailSeq: 0, period: "7d", cursor: null, homeFoods: [], detail: {}};
   const plainName = (name) => String(name || "").replace(/^\[MOCK\]\s*/, "");
