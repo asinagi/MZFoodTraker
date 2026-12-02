@@ -1,0 +1,216 @@
+{
+ "base": "https://34-64-236-178.sslip.io",
+ "label": "real",
+ "chrome": "158.0.8127.91",
+ "total": 26,
+ "passed": 26,
+ "failed": 0,
+ "consoleErrors": [],
+ "pageErrors": [],
+ "badResponses": [],
+ "results": [
+  {
+   "name": "320px home: no horizontal scroll, no UTC/internal names",
+   "result": "PASS",
+   "detail": {
+    "scrollWidth": 320
+   }
+  },
+  {
+   "name": "320px detail first screen: name, one mode line, per-source summary",
+   "result": "PASS",
+   "detail": {
+    "rows": 5,
+    "mockBadge": false
+   }
+  },
+  {
+   "name": "320px observations 7d: every point drawn, chart fits, no page scroll",
+   "result": "PASS",
+   "detail": [
+    7,
+    7
+   ]
+  },
+  {
+   "name": "320px observations 30d: every point drawn, chart fits, no page scroll",
+   "result": "PASS",
+   "detail": [
+    30,
+    30
+   ]
+  },
+  {
+   "name": "320px observations 90d: every point drawn, chart fits, no page scroll",
+   "result": "PASS",
+   "detail": [
+    14,
+    14
+   ]
+  },
+  {
+   "name": "360px home: no horizontal scroll, no UTC/internal names",
+   "result": "PASS",
+   "detail": {
+    "scrollWidth": 360
+   }
+  },
+  {
+   "name": "360px detail first screen: name, one mode line, per-source summary",
+   "result": "PASS",
+   "detail": {
+    "rows": 5,
+    "mockBadge": false
+   }
+  },
+  {
+   "name": "360px observations 7d: every point drawn, chart fits, no page scroll",
+   "result": "PASS",
+   "detail": [
+    7,
+    7
+   ]
+  },
+  {
+   "name": "360px observations 30d: every point drawn, chart fits, no page scroll",
+   "result": "PASS",
+   "detail": [
+    30,
+    30
+   ]
+  },
+  {
+   "name": "360px observations 90d: every point drawn, chart fits, no page scroll",
+   "result": "PASS",
+   "detail": [
+    14,
+    14
+   ]
+  },
+  {
+   "name": "390px home: no horizontal scroll, no UTC/internal names",
+   "result": "PASS",
+   "detail": {
+    "scrollWidth": 390
+   }
+  },
+  {
+   "name": "390px detail first screen: name, one mode line, per-source summary",
+   "result": "PASS",
+   "detail": {
+    "rows": 5,
+    "mockBadge": false
+   }
+  },
+  {
+   "name": "390px observations 7d: every point drawn, chart fits, no page scroll",
+   "result": "PASS",
+   "detail": [
+    7,
+    7
+   ]
+  },
+  {
+   "name": "390px observations 30d: every point drawn, chart fits, no page scroll",
+   "result": "PASS",
+   "detail": [
+    30,
+    30
+   ]
+  },
+  {
+   "name": "390px observations 90d: every point drawn, chart fits, no page scroll",
+   "result": "PASS",
+   "detail": [
+    14,
+    14
+   ]
+  },
+  {
+   "name": "390px search: 120 characters cannot be sent; a readable limit",
+   "result": "PASS",
+   "detail": {
+    "inputLength": 100,
+    "message": "검색어가 너무 길어요 검색어는 100자까지 입력할 수 있어요. 지금 120자예요. 검색어는 그대로 남아 있어요. 잠시 후 같은 조건으로 다시 시"
+   }
+  },
+  {
+   "name": "430px home: no horizontal scroll, no UTC/internal names",
+   "result": "PASS",
+   "detail": {
+    "scrollWidth": 430
+   }
+  },
+  {
+   "name": "430px detail first screen: name, one mode line, per-source summary",
+   "result": "PASS",
+   "detail": {
+    "rows": 5,
+    "mockBadge": false
+   }
+  },
+  {
+   "name": "430px observations 7d: every point drawn, chart fits, no page scroll",
+   "result": "PASS",
+   "detail": [
+    7,
+    7
+   ]
+  },
+  {
+   "name": "430px observations 30d: every point drawn, chart fits, no page scroll",
+   "result": "PASS",
+   "detail": [
+    30,
+    30
+   ]
+  },
+  {
+   "name": "430px observations 90d: every point drawn, chart fits, no page scroll",
+   "result": "PASS",
+   "detail": [
+    14,
+    14
+   ]
+  },
+  {
+   "name": "1280px home: no horizontal scroll, no UTC/internal names",
+   "result": "PASS",
+   "detail": {
+    "scrollWidth": 1280
+   }
+  },
+  {
+   "name": "1280px detail first screen: name, one mode line, per-source summary",
+   "result": "PASS",
+   "detail": {
+    "rows": 5,
+    "mockBadge": false
+   }
+  },
+  {
+   "name": "1280px observations 7d: every point drawn, chart fits, no page scroll",
+   "result": "PASS",
+   "detail": [
+    7,
+    7
+   ]
+  },
+  {
+   "name": "1280px observations 30d: every point drawn, chart fits, no page scroll",
+   "result": "PASS",
+   "detail": [
+    30,
+    30
+   ]
+  },
+  {
+   "name": "1280px observations 90d: every point drawn, chart fits, no page scroll",
+   "result": "PASS",
+   "detail": [
+    14,
+    14
+   ]
+  }
+ ]
+}

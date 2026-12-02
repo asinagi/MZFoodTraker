@@ -1,0 +1,299 @@
+{
+  "label": "real",
+  "base": "https://34-64-236-178.sslip.io",
+  "browser": "Chrome 158.0.8127.91",
+  "checkedAt": "2026-12-02T16:20:04.901Z",
+  "total": 44,
+  "passed": 44,
+  "failed": 0,
+  "results": [
+    {
+      "name": "360px first visit shows the welcome screen",
+      "result": "PASS"
+    },
+    {
+      "name": "360px home lists foods from the API",
+      "result": "PASS",
+      "detail": {
+        "cards": 5,
+        "mode": "DB 관측 기록 · 실시간 조회 아님 · 응답 12월 3일 01:19 · 승인 음식 5개 중 5개 표시 (최근 관측순)"
+      }
+    },
+    {
+      "name": "360px detail renders observations and public data",
+      "result": "PASS",
+      "detail": {
+        "route": "/menus/FOOD_49438d4a6bb0463b9f85a82080f599e2",
+        "sourceCards": 4
+      }
+    },
+    {
+      "name": "360px search screen",
+      "result": "PASS"
+    },
+    {
+      "name": "360px my reviews (signed out) and login prototype",
+      "result": "PASS"
+    },
+    {
+      "name": "375px first visit shows the welcome screen",
+      "result": "PASS"
+    },
+    {
+      "name": "375px home lists foods from the API",
+      "result": "PASS",
+      "detail": {
+        "cards": 5,
+        "mode": "DB 관측 기록 · 실시간 조회 아님 · 응답 12월 3일 01:19 · 승인 음식 5개 중 5개 표시 (최근 관측순)"
+      }
+    },
+    {
+      "name": "375px detail renders observations and public data",
+      "result": "PASS",
+      "detail": {
+        "route": "/menus/FOOD_49438d4a6bb0463b9f85a82080f599e2",
+        "sourceCards": 4
+      }
+    },
+    {
+      "name": "375px search screen",
+      "result": "PASS"
+    },
+    {
+      "name": "375px my reviews (signed out) and login prototype",
+      "result": "PASS"
+    },
+    {
+      "name": "390px first visit shows the welcome screen",
+      "result": "PASS"
+    },
+    {
+      "name": "390px home lists foods from the API",
+      "result": "PASS",
+      "detail": {
+        "cards": 5,
+        "mode": "DB 관측 기록 · 실시간 조회 아님 · 응답 12월 3일 01:19 · 승인 음식 5개 중 5개 표시 (최근 관측순)"
+      }
+    },
+    {
+      "name": "390px detail renders observations and public data",
+      "result": "PASS",
+      "detail": {
+        "route": "/menus/FOOD_49438d4a6bb0463b9f85a82080f599e2",
+        "sourceCards": 4
+      }
+    },
+    {
+      "name": "390px search screen",
+      "result": "PASS"
+    },
+    {
+      "name": "390px my reviews (signed out) and login prototype",
+      "result": "PASS"
+    },
+    {
+      "name": "390px touch targets smaller than 32px on home",
+      "result": "PASS",
+      "detail": []
+    },
+    {
+      "name": "430px first visit shows the welcome screen",
+      "result": "PASS"
+    },
+    {
+      "name": "430px home lists foods from the API",
+      "result": "PASS",
+      "detail": {
+        "cards": 5,
+        "mode": "DB 관측 기록 · 실시간 조회 아님 · 응답 12월 3일 01:19 · 승인 음식 5개 중 5개 표시 (최근 관측순)"
+      }
+    },
+    {
+      "name": "430px detail renders observations and public data",
+      "result": "PASS",
+      "detail": {
+        "route": "/menus/FOOD_49438d4a6bb0463b9f85a82080f599e2",
+        "sourceCards": 4
+      }
+    },
+    {
+      "name": "430px search screen",
+      "result": "PASS"
+    },
+    {
+      "name": "430px my reviews (signed out) and login prototype",
+      "result": "PASS"
+    },
+    {
+      "name": "768px first visit shows the welcome screen",
+      "result": "PASS"
+    },
+    {
+      "name": "768px home lists foods from the API",
+      "result": "PASS",
+      "detail": {
+        "cards": 5,
+        "mode": "DB 관측 기록 · 실시간 조회 아님 · 응답 12월 3일 01:19 · 승인 음식 5개 중 5개 표시 (최근 관측순)"
+      }
+    },
+    {
+      "name": "768px detail renders observations and public data",
+      "result": "PASS",
+      "detail": {
+        "route": "/menus/FOOD_49438d4a6bb0463b9f85a82080f599e2",
+        "sourceCards": 4
+      }
+    },
+    {
+      "name": "768px search screen",
+      "result": "PASS"
+    },
+    {
+      "name": "768px my reviews (signed out) and login prototype",
+      "result": "PASS"
+    },
+    {
+      "name": "1280px first visit shows the welcome screen",
+      "result": "PASS"
+    },
+    {
+      "name": "1280px home lists foods from the API",
+      "result": "PASS",
+      "detail": {
+        "cards": 5,
+        "mode": "DB 관측 기록 · 실시간 조회 아님 · 응답 12월 3일 01:19 · 승인 음식 5개 중 5개 표시 (최근 관측순)"
+      }
+    },
+    {
+      "name": "1280px detail renders observations and public data",
+      "result": "PASS",
+      "detail": {
+        "route": "/menus/FOOD_49438d4a6bb0463b9f85a82080f599e2",
+        "sourceCards": 4
+      }
+    },
+    {
+      "name": "1280px search screen",
+      "result": "PASS"
+    },
+    {
+      "name": "1280px my reviews (signed out) and login prototype",
+      "result": "PASS"
+    },
+    {
+      "name": "refresh on a detail route restores the same food",
+      "result": "PASS",
+      "detail": "약과"
+    },
+    {
+      "name": "period switch 7d -> 30d -> 90d redraws the charts",
+      "result": "PASS",
+      "detail": {
+        "7d": 7,
+        "30d": 30,
+        "90d": 14
+      }
+    },
+    {
+      "name": "30d chart fits the screen with every day drawn and the latest date labelled (FE-P1-08)",
+      "result": "PASS",
+      "detail": {
+        "columns": 30,
+        "chartScrollWidth": 350,
+        "chartClientWidth": 350,
+        "latestLabelVisible": true,
+        "latestInside": true,
+        "labelFont": "9px"
+      }
+    },
+    {
+      "name": "opening several foods one after another shows each food",
+      "result": "PASS",
+      "detail": [
+        "약과",
+        "탕후루",
+        "버터떡",
+        "두쫀쿠",
+        "피자설기"
+      ]
+    },
+    {
+      "name": "browser back: home -> detail -> back returns home; search -> detail -> back returns search",
+      "result": "PASS"
+    },
+    {
+      "name": "search: match, no match, cleared",
+      "result": "PASS",
+      "detail": "검색 결과가 없어요 존재하지않는음식zzz 메뉴를 찾지 못했어요. 메뉴 이름을 짧게 바꾸거나 다른 이름으로 검색해 보세요. 검색어 다시 입력하기"
+    },
+    {
+      "name": "search: a query longer than the API limit shows a readable message",
+      "result": "PASS",
+      "detail": "검색어가 너무 길어요 검색어는 100자까지 입력할 수 있어요. 지금 120자예요. 검색어는 그대로 남아 있어요. 잠시 후 같은 조건으로 다시 시도해 주세요."
+    },
+    {
+      "name": "unknown food id shows \"not found\" (no example numbers)",
+      "result": "PASS",
+      "detail": "음식을 찾을 수 없어요"
+    },
+    {
+      "name": "keyboard: Tab reaches a food card, Enter opens it, focus is visible",
+      "result": "PASS",
+      "detail": {
+        "outline": "solid 2px"
+      }
+    },
+    {
+      "name": "accessibility basics on the detail screen (names, alt, lang)",
+      "result": "PASS",
+      "detail": {
+        "lang": "ko",
+        "unnamedButtons": 0,
+        "imagesWithoutAlt": 0,
+        "unlabelledInputs": 0
+      }
+    },
+    {
+      "name": "save a review (prototype login), edit the memo, reload: the record is restored",
+      "result": "PASS",
+      "detail": {
+        "stored": [
+          "FOOD_49438d4a6bb0463b9f85a82080f599e2"
+        ]
+      }
+    },
+    {
+      "name": "sign out and sign in again keeps the saved record",
+      "result": "PASS"
+    },
+    {
+      "name": "RISK CHECK: opening ?session=member must not replace saved records",
+      "result": "PASS"
+    }
+  ],
+  "pageErrors": [],
+  "missingResources": [],
+  "consoleErrors": [
+    {
+      "width": 390,
+      "text": "Failed to load resource: the server responded with a status of 404 ()"
+    },
+    {
+      "width": 390,
+      "text": "Failed to load resource: the server responded with a status of 404 ()"
+    },
+    {
+      "width": 390,
+      "text": "Failed to load resource: the server responded with a status of 404 ()"
+    },
+    {
+      "width": 390,
+      "text": "Failed to load resource: the server responded with a status of 404 ()"
+    },
+    {
+      "width": 390,
+      "text": "Failed to load resource: the server responded with a status of 404 ()"
+    }
+  ],
+  "apiErrorResponses": 5
+}

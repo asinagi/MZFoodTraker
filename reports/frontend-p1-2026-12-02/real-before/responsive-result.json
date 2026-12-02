@@ -1,0 +1,154 @@
+{
+ "base": "https://34-64-236-178.sslip.io",
+ "label": "real",
+ "chrome": "158.0.8127.38",
+ "total": 26,
+ "passed": 0,
+ "failed": 26,
+ "consoleErrors": [
+  {
+   "w": 390,
+   "text": "Failed to load resource: the server responded with a status of 400 ()"
+  }
+ ],
+ "pageErrors": [],
+ "badResponses": [
+  {
+   "w": 390,
+   "status": 400,
+   "url": "/api/v1/foods?limit=50&q=%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80%EA%B0%80"
+  }
+ ],
+ "results": [
+  {
+   "name": "320px home: no horizontal scroll, no UTC/internal names",
+   "result": "FAIL",
+   "detail": "forbidden text: UTC"
+  },
+  {
+   "name": "320px detail first screen: name, one mode line, per-source summary",
+   "result": "FAIL",
+   "detail": "locator.waitFor: Timeout 20000ms exceeded."
+  },
+  {
+   "name": "320px observations 7d: every point drawn, chart fits, no page scroll",
+   "result": "FAIL",
+   "detail": "page.waitForFunction: Timeout 20000ms exceeded."
+  },
+  {
+   "name": "320px observations 30d: every point drawn, chart fits, no page scroll",
+   "result": "FAIL",
+   "detail": "page.waitForFunction: Timeout 20000ms exceeded."
+  },
+  {
+   "name": "320px observations 90d: every point drawn, chart fits, no page scroll",
+   "result": "FAIL",
+   "detail": "page.waitForFunction: Timeout 20000ms exceeded."
+  },
+  {
+   "name": "360px home: no horizontal scroll, no UTC/internal names",
+   "result": "FAIL",
+   "detail": "forbidden text: UTC"
+  },
+  {
+   "name": "360px detail first screen: name, one mode line, per-source summary",
+   "result": "FAIL",
+   "detail": "locator.waitFor: Timeout 20000ms exceeded."
+  },
+  {
+   "name": "360px observations 7d: every point drawn, chart fits, no page scroll",
+   "result": "FAIL",
+   "detail": "page.waitForFunction: Timeout 20000ms exceeded."
+  },
+  {
+   "name": "360px observations 30d: every point drawn, chart fits, no page scroll",
+   "result": "FAIL",
+   "detail": "page.waitForFunction: Timeout 20000ms exceeded."
+  },
+  {
+   "name": "360px observations 90d: every point drawn, chart fits, no page scroll",
+   "result": "FAIL",
+   "detail": "page.waitForFunction: Timeout 20000ms exceeded."
+  },
+  {
+   "name": "390px home: no horizontal scroll, no UTC/internal names",
+   "result": "FAIL",
+   "detail": "forbidden text: UTC"
+  },
+  {
+   "name": "390px detail first screen: name, one mode line, per-source summary",
+   "result": "FAIL",
+   "detail": "locator.waitFor: Timeout 20000ms exceeded."
+  },
+  {
+   "name": "390px observations 7d: every point drawn, chart fits, no page scroll",
+   "result": "FAIL",
+   "detail": "page.waitForFunction: Timeout 20000ms exceeded."
+  },
+  {
+   "name": "390px observations 30d: every point drawn, chart fits, no page scroll",
+   "result": "FAIL",
+   "detail": "page.waitForFunction: Timeout 20000ms exceeded."
+  },
+  {
+   "name": "390px observations 90d: every point drawn, chart fits, no page scroll",
+   "result": "FAIL",
+   "detail": "page.waitForFunction: Timeout 20000ms exceeded."
+  },
+  {
+   "name": "390px search: 120 characters cannot be sent; a readable limit",
+   "result": "FAIL",
+   "detail": "input accepted 120 characters"
+  },
+  {
+   "name": "430px home: no horizontal scroll, no UTC/internal names",
+   "result": "FAIL",
+   "detail": "forbidden text: UTC"
+  },
+  {
+   "name": "430px detail first screen: name, one mode line, per-source summary",
+   "result": "FAIL",
+   "detail": "locator.waitFor: Timeout 20000ms exceeded."
+  },
+  {
+   "name": "430px observations 7d: every point drawn, chart fits, no page scroll",
+   "result": "FAIL",
+   "detail": "page.waitForFunction: Timeout 20000ms exceeded."
+  },
+  {
+   "name": "430px observations 30d: every point drawn, chart fits, no page scroll",
+   "result": "FAIL",
+   "detail": "page.waitForFunction: Timeout 20000ms exceeded."
+  },
+  {
+   "name": "430px observations 90d: every point drawn, chart fits, no page scroll",
+   "result": "FAIL",
+   "detail": "page.waitForFunction: Timeout 20000ms exceeded."
+  },
+  {
+   "name": "1280px home: no horizontal scroll, no UTC/internal names",
+   "result": "FAIL",
+   "detail": "forbidden text: UTC"
+  },
+  {
+   "name": "1280px detail first screen: name, one mode line, per-source summary",
+   "result": "FAIL",
+   "detail": "locator.waitFor: Timeout 20000ms exceeded."
+  },
+  {
+   "name": "1280px observations 7d: every point drawn, chart fits, no page scroll",
+   "result": "FAIL",
+   "detail": "page.waitForFunction: Timeout 20000ms exceeded."
+  },
+  {
+   "name": "1280px observations 30d: every point drawn, chart fits, no page scroll",
+   "result": "FAIL",
+   "detail": "page.waitForFunction: Timeout 20000ms exceeded."
+  },
+  {
+   "name": "1280px observations 90d: every point drawn, chart fits, no page scroll",
+   "result": "FAIL",
+   "detail": "page.waitForFunction: Timeout 20000ms exceeded."
+  }
+ ]
+}
