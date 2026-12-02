@@ -63,13 +63,21 @@ deploy/vm/update.sh <commit>     # 특정 커밋으로 되돌리기
 
 ## 6. 백업과 복구
 
-- 매일 03:30 KST(18:30 UTC): 로그인 사용자 `crontab`의 `cd /srv/mzfoodtraker/repo && deploy/vm/backup.sh` (로그 `/srv/mzfoodtraker/backup/cron.log`) → `/srv/mzfoodtraker/backup/` (덤프 + 무결성 스냅샷 + 앱 볼륨 + `SHA256SUMS-<시각>`, 최근 7세트)
+- 매일 03:30 KST(18:30 UTC): 로그인 사용자 `crontab`의 `cd /srv/mzfoodtraker/repo && deploy/vm/backup.sh` (로그 `/srv/mzfoodtraker/backup/cron.log`). 덤프와 무결성 스냅샷을 같은 SCN으로 만들어, 수집 중에도 복구본이 스냅샷과 정확히 일치해야 합니다 → `/srv/mzfoodtraker/backup/` (덤프 + 무결성 스냅샷 + 앱 볼륨 + `SHA256SUMS-<시각>`, 최근 7세트)
 - 매일 04:00 KST: 디스크 스냅샷 일정 `mz-daily-snapshot`(7일 보관, VM 밖 Google 스토리지). 그날 새벽 덤프가 함께 담깁니다.
 - 이 PC로 받기: 서버에서 `tar -cf /tmp/b.tar <세트 파일들>` → `& $g compute scp mzfoodtraker:/tmp/b.tar C:\mzbackup\` (PuTTY는 원격 파일 1개씩만)
 - 복구 검증(2026-12-02): 서버 백업 `20261201T183842Z`을 이 PC로 받아(SHA-256 일치) 빈 Oracle에 가져온 결과, 서버의 같은 시각 스냅샷과 52개 테이블 49,500행 일치(`equal: true`)
 - 복구: 빈 Oracle에 `deploy/vm/import.sh <덤프> <같은 시각 integrity_*.json>` → `equal: true` 확인. 디스크가 통째로 망가졌으면 콘솔 → Compute Engine → 스냅샷 → 디스크 만들기 → 새 VM에 연결
 
-## 7. 운영 종료 (사용자)
+## 7. 일일 운영 지표와 발표 자료
+
+- 매일 23:55 KST(14:55 UTC): 로그인 사용자 `crontab`의 `deploy/vm/metrics.sh` → `/srv/mzfoodtraker/metrics/metrics_<KST 날짜>.json` (언제든 수동 실행 가능, DB는 읽기만)
+  - `days`: KST 날짜별 수집원별 요청 수·성공/실패, 작업 성공률, 원천 레코드 수, 정제 전후(검증 통과·탈락), 중복 제거, 신규 후보, 검수(승인·거절), 별칭·연결, 음식별 관측 증가
+  - `db_snapshot`: 테이블별 행 수와 저장공간, 추적 대상, 음식 · `files_snapshot`: 일일 원장(NAVER 즉석 조회·식품안전나라·NAVER 후보 검색의 당일 횟수), 마지막 보존 정리 · `host`: 디스크·메모리·부하·컨테이너
+- 발표 자료: `python deploy/vm/metrics_report.py metrics_<날짜>.json --since 2026-12-02 --output EVIDENCE.md` ([실측·원천] / [실측·DB] / [계산] 구분, 추정치 없음)
+- 공개 주소 검수: `python deploy/vm/check_public.py --env data\deploy-gcppp.env` (서버 수집 상태를 읽어 NAVER 즉석 조회의 기대값을 정함)
+
+## 8. 운영 종료 (사용자)
 
 1. 서버 수집 끄기(4절) → `deploy/vm/backup.sh` → 이 PC로 받기(6절) → `SHA256SUMS-<시각>` 확인
 2. 확인한 뒤에만 유료 자원 삭제(되돌릴 수 없음):
