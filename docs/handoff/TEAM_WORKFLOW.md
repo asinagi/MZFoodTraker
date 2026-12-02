@@ -34,11 +34,11 @@ docs/<주제>
 ```powershell
 git switch main
 git pull
-git switch -c frontend/chart-readability
+git switch -c frontend/tablet-layout
 # ... 작업 ...
-git add frontend/public/live-menus.js frontend/tests/data-core.test.cjs   # 파일을 지정해서 추가 (git add . 지양)
-git commit -m "frontend: 30일 그래프 막대 폭과 날짜 라벨 정리 (FE-P1-03)"
-git push -u origin frontend/chart-readability
+git add frontend/public/mobile.css frontend/public/index.html   # 파일을 지정해서 추가 (git add . 지양)
+git commit -m "frontend: 768px 이상에서 목록과 상세를 2열로 배치 (FE-P2-01)"
+git push -u origin frontend/tablet-layout
 ```
 
 - 커밋 메시지 첫 줄에 영역(`frontend:`)과 작업 ID([FRONTEND_TASKS.md](FRONTEND_TASKS.md))를 적는다.

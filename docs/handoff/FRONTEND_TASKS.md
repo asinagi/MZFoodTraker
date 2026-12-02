@@ -175,7 +175,7 @@ FE-P2-10은 일부 진행: 감사용 `browser_check.cjs`를 `frontend/tests/brow
 | FE-P2-07 | 홈·상세 카드 | 음식 사진·설명 영역 | M | **백엔드 결정 필요** |
 | FE-P2-08 | 전체 | 전환 애니메이션·세부 디자인 | M | 없음 |
 | FE-P2-09 | 그래프 | 스크린리더용 표 대체, 반복 문장 축소 | S | 없음 |
-| FE-P2-10 | `frontend/tests/` | `reports/integration-audit-2026-12-01/browser_check.cjs`를 정식 회귀 테스트로 이관 | S | 없음 |
+| FE-P2-10 | `frontend/tests/` | **일부 완료**: `browser-check.cjs`·`responsive-check.cjs`로 이관됨(위 문단). 남은 일: 모든 프론트 테스트를 한 명령으로 돌리는 실행 스크립트, PR마다 자동 실행 검토 | S | 없음 |
 
 ## 백엔드 개발이 먼저 필요한 기능 (팀원 단독 작업 아님)
 
