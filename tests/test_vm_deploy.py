@@ -66,7 +66,7 @@ class ScriptTests(unittest.TestCase):
         return (VM / name).read_text(encoding='utf-8')
 
     def test_scripts_are_strict_lf_and_never_wipe_data(self):
-        for name in ('mz', 'bootstrap.sh', 'import.sh', 'verify.sh', 'backup.sh', 'update.sh', 'export-local.sh'):
+        for name in ('mz', 'bootstrap.sh', 'import.sh', 'verify.sh', 'backup.sh', 'update.sh', 'export-local.sh', 'audit_gcp.sh'):
             data = (VM / name).read_bytes()
             self.assertNotIn(b'\r', data, name)  # bash on the server would choke on CRLF
             self.assertIn('set -euo pipefail', data.decode('utf-8'), name)
@@ -87,6 +87,19 @@ class ScriptTests(unittest.TestCase):
         self.assertIn('PasswordAuthentication no', text)
         self.assertIn('PermitRootLogin no', text)
         self.assertNotIn('1521', text.split('# Host firewall', 1)[1].split('done', 1)[0].replace('1521 and the app ports stay closed', ''))
+
+    def test_audit_reads_only_and_writes_no_secret(self):
+        text = self.read('audit_db.py')
+        self.assertEqual(text.count('SET TRANSACTION READ ONLY'), 1)
+        self.assertIn('report = analyse(posts', text)  # the analysis only: never discovery.run, which submits candidates
+        for verb in ('INSERT', 'UPDATE ', 'DELETE', 'MERGE', 'commit(', 'submit_', '.write('):
+            self.assertNotIn(verb, text.split('def main', 1)[0], verb)
+        self.assertNotIn("'caption'", text)
+        token = text.split('def instagram_token', 1)[1].split('def main', 1)[0]
+        self.assertNotIn("'token':", token.split('return', 1)[1])  # expiry and scopes only
+        shell = self.read('audit_gcp.sh')
+        self.assertNotIn('app.env', shell)
+        self.assertIn("d.pop('items', None)", shell)
 
     def test_update_rolls_back_when_unhealthy(self):
         text = self.read('update.sh')
