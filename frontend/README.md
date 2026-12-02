@@ -49,7 +49,7 @@ Windows 한 번에 켜기(`.venv` 필요): `powershell -ExecutionPolicy Bypass -
 ## 검증
 
 ```powershell
-node --test frontend/tests/data-core.test.cjs     # 33개
+node --test frontend/tests/data-core.test.cjs     # 37개
 py -3.12 -B frontend/tests/test_server.py         # 17개
 ```
 
@@ -59,14 +59,28 @@ DOM·브라우저 검증은 jsdom·Playwright를 **저장소 밖**에 설치하�
 # 한 번: mkdir $HOME\mz-test-tools; cd $HOME\mz-test-tools; npm init -y; npm install jsdom playwright
 $env:NODE_PATH = "$HOME\mz-test-tools\node_modules"
 node frontend/tests/product-dom.cjs               # 12개 검사
-node frontend/tests/live-dom.cjs                  # 12개 검사
+node frontend/tests/live-dom.cjs                  # 12개 검사 + FE-P1 회귀
 $env:PYTHON = "py"; $env:CHROMIUM_PATH = "C:\Program Files\Google\Chrome\Application\chrome.exe"
 node frontend/tests/product-flow.cjs              # 실제 Chrome 320·390px
 ```
 
 macOS: `export NODE_PATH=~/mz-test-tools/node_modules PYTHON=python3.12 CHROMIUM_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`. Windows의 `python3`는 Store 안내 프로그램일 수 있으니 `PYTHON`을 꼭 지정하세요.
 
-화면 폭별(360~1280px)·장애·느린 네트워크 점검: Mock API와 `serve.py --port 8098 --api-port 8030`을 띄운 뒤 `node reports/integration-audit-2026-12-01/browser_check.cjs mock http://127.0.0.1:8098`.
+화면 폭별(360~1280px)·장애·느린 네트워크 점검: Mock API와 `serve.py --port 8098 --api-port 8030`을 띄운 뒤 `node frontend/tests/browser-check.cjs mock http://127.0.0.1:8098 <출력 폴더>`(53개).
+반응형·그래프 점검(320·360·390·430·1280px): `node frontend/tests/responsive-check.cjs http://127.0.0.1:8098 <출력 폴더> mock`(41개).
+
+## 화면 용어
+
+| 용어 | 뜻 |
+| --- | --- |
+| 관측 기록 | 출처(Instagram·Google 트렌드 RSS)에서 확인한 고유 콘텐츠 수. 관심의 단서이며 판매량이 아님 |
+| 확인된 게시물 / 트렌드 항목 | 관측 기록의 단위. 출처마다 다르며 서로 합산하지 않음 |
+| 신고 제품 | 식품안전나라 품목제조보고에 신고된 제품 수. 판매량·생산량이 아니며 관측 기록과 합산하지 않음 |
+| 미관측 (—) | 그 날·기간을 관측하지 않음. 0건과 다름 |
+| 관측 0건 (0) | 관측했고 결과가 0건 |
+| n건 이상 | 수집 쪽수 상한에 걸려 실제보다 작을 수 있는 값 |
+| 진행 중 | 아직 끝나지 않은 오늘(또는 이번 주) 값 |
+| NAVER 검색어 트렌드 | 누를 때만 조회하는 상대값(기간 최댓값=100), 저장하지 않음. 검색량이 아님 |
 
 ## 배포와 한계
 

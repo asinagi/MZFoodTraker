@@ -1,6 +1,6 @@
 # 프론트엔드 인계서
 
-기준: 2026-12-01. 처음 작성 `d0c0356`, 앱 API의 YouTube 영상·NAVER 검색 관심도 추가(`3da8800`)와 Mock 서버의 가상 영상·NAVER 응답(`bb7a731`)에 맞춰 갱신. 대상: `frontend/`(모바일 웹)를 맡는 팀원.
+기준: 2026-12-01. 처음 작성 `d0c0356`, 앱 API의 YouTube 영상·NAVER 검색 관심도 추가(`3da8800`)와 Mock 서버의 가상 영상·NAVER 응답(`bb7a731`), FE-P1 전부 수정(`2acf8e9`, 2026-12-02)에 맞춰 갱신. **P1은 모두 끝났고 팀원의 시작 작업은 [FRONTEND_TASKS.md](FRONTEND_TASKS.md)의 P2입니다.** 대상: `frontend/`(모바일 웹)를 맡는 팀원.
 
 이 문서만 보고 clone부터 화면 개발·검증까지 할 수 있게 쓰는 것이 목표입니다. 운영 DB 접속 정보나 외부 API 토큰은 **필요 없습니다**.
 
@@ -110,7 +110,7 @@ Mock 음식별 시나리오(미관측, 관측 0, 병합 ID, 하락, 신규 등�
 저장소 루트에서:
 
 ```powershell
-node --test frontend/tests/data-core.test.cjs        # 순수 함수 33개
+node --test frontend/tests/data-core.test.cjs        # 순수 함수 37개
 py -3.12 -B frontend/tests/test_server.py            # 프록시 서버 17개
 ```
 
@@ -121,15 +121,16 @@ mkdir $HOME\mz-test-tools; cd $HOME\mz-test-tools; npm init -y; npm install jsdo
 cd <저장소 루트>
 $env:NODE_PATH = "$HOME\mz-test-tools\node_modules"
 node frontend/tests/product-dom.cjs                  # 제품 자료·검토 근거 12개 검사
-node frontend/tests/live-dom.cjs                     # 앱 API 연결 화면 12개 검사 (null/0, 미수집, API 장애)
+node frontend/tests/live-dom.cjs                     # 앱 API 연결 화면 12개 검사 + FE-P1 회귀 (null/0, 미수집, API 장애, 미리보기 저장 유지, 그래프)
 $env:PYTHON = "py"; $env:CHROMIUM_PATH = "C:\Program Files\Google\Chrome\Application\chrome.exe"
 node frontend/tests/product-flow.cjs                 # 실제 Chrome, 320·390px
 ```
 
 macOS는 `export NODE_PATH=~/mz-test-tools/node_modules`, `PYTHON=python3.12`, `CHROMIUM_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`.
 
-통합 감사 때 쓴 화면 폭별 실제 브라우저 점검 스크립트도 있습니다(Mock 서버와 `serve.py --port 8098 --api-port 8030`을 띄운 뒤):
-`node reports/integration-audit-2026-12-01/browser_check.cjs mock http://127.0.0.1:8098` → `reports/integration-audit-2026-12-01/browser/mock/`에 캡처와 `result.json`.
+화면 폭별 실제 브라우저 점검(Mock 서버와 `serve.py --port 8098 --api-port 8030`을 띄운 뒤, `NODE_PATH`·`CHROMIUM_PATH` 지정):
+`node frontend/tests/browser-check.cjs mock http://127.0.0.1:8098 <출력 폴더>` (53개: 폭별 화면, 장애, 느린 네트워크, 저장 복원, 미리보기 저장 유지)
+`node frontend/tests/responsive-check.cjs http://127.0.0.1:8098 <출력 폴더> mock` (41개: 320·360·390·430·1280px 가로 스크롤, 첫 화면, 7/30/90일 관측·NAVER 그래프 폭과 값). 실제 서버 주소에 `real`로 돌리면 NAVER 버튼은 누르지 않습니다.
 
 ## 6. 화면에서 쓰는 API
 
@@ -165,11 +166,11 @@ macOS는 `export NODE_PATH=~/mz-test-tools/node_modules`, `PYTHON=python3.12`, `
 
 | 상황 | 화면이 받는 것 | 현재 처리 |
 | --- | --- | --- |
-| API 서버 꺼짐 | 프록시 `502` `{error:{message}}` (code 없음) | 블록별 오류 문구 + "다시 불러오기". 예시 수치로 대체하지 않음 |
+| API 서버 꺼짐 | 프록시 `502` `{error:{message}}` (code 없음) | "서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요." + "다시 불러오기". 개발자 안내(serve.py·포트)는 `console.warn`. 예시 수치로 대체하지 않음 |
 | 응답 10초 초과 | `AbortSignal.timeout(10000)` | 연결 실패 문구 + 다시 불러오기 |
 | 저장소 사용 불가 | `503 DATA_UNAVAILABLE` | "데이터 저장소를 지금 읽을 수 없어요." |
 | 없는 음식 | `404 FOOD_NOT_FOUND` | "음식을 찾을 수 없어요" |
-| 잘못된 입력 | `400 INVALID_PARAMETER` (`details[].reason`) | 서버 메시지 그대로 (검색어 100자 초과 등 → 개선 대상 FE-P1-05) |
+| 잘못된 입력 | `400 INVALID_PARAMETER` (`details[].reason`) | 검색어 100자 초과는 화면에서 먼저 막음(`maxlength`, `searchQuery`). 그 밖은 "요청 조건을 확인해 주세요". 코드는 문장에 넣지 않고 `error.code`·`title`로만 |
 | NAVER 조회 실패 (실제 서버) | `503 DATA_UNAVAILABLE`, `details[0].reason`: `naver_not_configured`, `naver_daily_budget`, `naver_debounced`(10초), `naver_authentication`, `naver_rate_limited`, `naver_upstream` (`not_available_in_mock`은 호환용으로 남아 있지만 `bb7a731`부터 Mock은 가상 응답을 줌) | 사유별 문구로 표시 (`apiError`가 `error.reason`으로 사유를 넘김, `e3b58c5`). 저장소 장애(`storage_unavailable`)만 "데이터 저장소…" |
 
 분기는 `error.code`로(필요하면 `details[0].reason`까지), 문구는 `error.message`로 합니다(`data-core.js` `apiError`). 전체 코드는 [ERRORS.md](../app-api/ERRORS.md).
@@ -211,13 +212,13 @@ macOS는 `export NODE_PATH=~/mz-test-tools/node_modules`, `PYTHON=python3.12`, `
 | `mz-maker:mobile-demo:v1` | `app.js` (내 검토 탭) | `{signedIn, records:{<FOOD_ID 또는 butter/cookie>: {status, next, memo, product, productInfo, name, food_id}}}`. 알 수 없는 항목도 지우지 않고 보존 |
 | `mz-maker:data-reviews:v1` | `integration.js` (저장한 데이터 근거) | 제품 자료·관측 스냅숏 근거와 메모 |
 
-두 저장소가 따로 있어 "내 검토"와 "저장한 데이터 근거"가 연결되지 않습니다(개선 대상 FE-P1-07). 키 이름이나 구조를 바꿀 때는 기존 기록을 읽어 옮기는 코드를 함께 넣어야 합니다(사용자 기록 손실 방지).
+두 저장소는 형식을 그대로 둔 채, "내 검토"의 메뉴 상세가 같은 `food_id`(시안 메뉴는 `prototype:<key>`)로 저장된 근거를 읽기 전용으로 보여 줍니다(FE-P1-07, `2acf8e9`). 디자인 미리보기 주소(`?session=` 등)는 저장소에 쓰지 않습니다(FE-P1-01). 키 이름이나 구조를 바꿀 때는 기존 기록을 읽어 옮기는 코드를 함께 넣어야 합니다(사용자 기록 손실 방지).
 
 ## 10. 알려진 실행 오류와 해결
 
 | 증상 | 원인 / 해결 |
 | --- | --- |
-| 화면에 "API 서버에 연결하지 못했어요" | Mock API(①)가 안 떠 있거나 아직 데이터셋을 만드는 중. ① 터미널의 준비 문구 확인 후 "다시 불러오기" |
+| 화면에 "서버에 연결하지 못했어요" | Mock API(①)가 안 떠 있거나 아직 데이터셋을 만드는 중. ① 터미널의 준비 문구 확인 후 "다시 불러오기" |
 | "B8 연결이 설정되지 않았습니다" | `serve.py`를 `--api-port` 없이 실행함. `--api-port 8030` 추가 |
 | `index.html`을 파일로 직접 열었더니 데이터가 안 나옴 | `file://`에서는 `/api` 프록시가 없음. 반드시 `serve.py`로 열기 |
 | 상세 "관측 기록"이 `요청 파라미터를 확인하세요 [INVALID_PARAMETER]` | `end_date`를 기기 날짜로 보낸 코드(2026-12-01 이전 버전). 최신 `main`을 받거나 `serverToday(meta)` 사용 |
@@ -226,9 +227,9 @@ macOS는 `export NODE_PATH=~/mz-test-tools/node_modules`, `PYTHON=python3.12`, `
 | Windows에서 `python3`가 Microsoft Store를 염 | `py -3.12` 사용. 테스트는 `$env:PYTHON="py"` |
 | `Cannot find module 'jsdom'` / `'playwright'` | 5절처럼 저장소 밖에 설치하고 `NODE_PATH` 지정 |
 | Playwright가 브라우저를 못 찾음 | `CHROMIUM_PATH`에 설치된 Chrome 경로 지정(브라우저 별도 다운로드 불필요) |
-| 상세 "NAVER 검색 관심도"에서 조회하기를 누르면 오류 | Mock에서 "Mock 서버에서는 NAVER 실시간 조회를 하지 않아요"가 나오면 `bb7a731` 이전 코드 → 최신 `main`을 받고 Mock 서버를 다시 시작. 실제 서버에서는 일일 한도·10초 재요청 제한·키 미설정일 수 있음(`details[0].reason`) |
+| 상세 "NAVER 검색어 트렌드"에서 조회하기를 누르면 오류 | Mock에서 "Mock 서버에서는 NAVER 실시간 조회를 하지 않아요"가 나오면 `bb7a731` 이전 코드 → 최신 `main`을 받고 Mock 서버를 다시 시작. 실제 서버에서는 일일 한도·10초 재요청 제한·키 미설정일 수 있음(`details[0].reason`) |
 | 상세 "최근 YouTube 영상"이 비어 있음 | Mock은 두쫀쿠·약과만 영상이 있음 — 다른 음식은 정상. 실제 서버도 영상이 수집되지 않은 음식은 `NOT_COLLECTED` |
-| 저장한 검토가 사라짐 | 시크릿 창·다른 브라우저·다른 포트(출처가 다르면 저장소가 다름)인지 확인. `?session=member` 같은 미리보기 주소를 열면 시안 기록으로 덮어씀(FE-P1-01) |
+| 저장한 검토가 사라짐 | 시크릿 창·다른 브라우저·다른 포트(출처가 다르면 저장소가 다름)인지 확인. `?session=member` 같은 미리보기 주소는 `2acf8e9`부터 저장 기록을 바꾸지 않고 노란 "저장되지 않음" 안내를 띄움(그 이전 코드는 덮어썼음) |
 
 ## 11. 문의할 곳
 

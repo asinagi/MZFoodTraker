@@ -1,6 +1,6 @@
 # 프론트엔드 작업 목록
 
-기준 2026-12-01. 근거와 재현 절차는 [FRONTEND_AUDIT.md](FRONTEND_AUDIT.md), 실행·검증 방법은 [FRONTEND_HANDOFF.md](FRONTEND_HANDOFF.md), 브랜치·PR 규칙은 [TEAM_WORKFLOW.md](TEAM_WORKFLOW.md).
+기준 2026-12-02 (FE-P1 전부 완료, `2acf8e9`). 근거와 재현 절차는 [FRONTEND_AUDIT.md](FRONTEND_AUDIT.md), 실행·검증 방법은 [FRONTEND_HANDOFF.md](FRONTEND_HANDOFF.md), 브랜치·PR 규칙은 [TEAM_WORKFLOW.md](TEAM_WORKFLOW.md).
 
 - 작업 하나 = 브랜치 하나 = PR 하나(`frontend/<주제>`). PR 제목에 작업 ID.
 - 난이도: S(반나절 이하), M(1~2일), L(3일 이상).
@@ -18,7 +18,13 @@
 
 ## P1 — 발표·사용성 (권장 순서대로)
 
-### FE-P1-01 미리보기 주소가 저장한 검토 기록을 덮어씀
+2026-12-02 기준 **남은 P1은 없습니다.** 팀원이 새로 시작할 작업은 아래 P2입니다. 확인 방법은 [FRONTEND_AUDIT.md 6절](FRONTEND_AUDIT.md#6-fe-p1-수정-확인-2026-12-02).
+
+### FE-P1-01 미리보기 주소가 저장한 검토 기록을 덮어씀 — **완료** (`2acf8e9`)
+- 수정: 미리보기 파라미터(`session`·`state`·`error`·`sheet`·`screen`·`board`)가 있으면 `previewMode`로 시안 기록을 메모리에만 만들고 `persistMobile`이 저장하지 않음. 화면 위에 "저장되지 않음" 안내. RISK CHECK 52/53 → 53/53
+
+아래는 기록용.
+
 - 대상: `frontend/public/app.js` (`seedMember`, `persistMobile`, 파일 끝의 `params` 처리)
 - 현재 문제: `?session=member`·`?session=new`·`?state=resume|empty|paused`·`?error=…`·`?sheet=save`를 열면 시안 기록(butter·cookie)이 실제 저장 기록을 대체하고 localStorage에 저장된다.
 - 개선 목표: 어떤 주소로 열어도 사용자가 저장한 기록이 사라지지 않는다.
@@ -38,7 +44,11 @@
 - 검증: Mock `[MOCK] 두쫀쿠` 7일 → Instagram 기간 값이 숫자이거나, 실제 미관측이 있으면 "7일 중 n일 관측". `live-dom.cjs`에 metrics 호출에 `end_date`가 없는지 검사 추가.
 - 완료 조건: Mock 두쫀쿠·마라탕에서 기간 합계와 증감(COMPARABLE)이 보임, null/0 규칙 유지.
 
-### FE-P1-03 내부 코드가 화면에 그대로 보임
+### FE-P1-03 내부 코드가 화면에 그대로 보임 — **완료** (`2acf8e9`)
+- 수정: `data-core.js` `CODE_LABELS`·`codeLabel()` 한 곳에서 coverage·change state/reason·availability·value state·kind를 한국어로. 모르는 값은 "확인 필요"(원문은 `title`). API의 `availability_reason` 문구의 "B8 집계"도 "관측 기록 집계"로
+
+아래는 기록용.
+
 - 대상: `data-core.js` `metricView`(change.reason), `integration.js` 상태표(coverage), `live-menus.js` `availability_reason` 대체값
 - 현재 문제: "비교 불가 · CURRENT_PERIOD_INSUFFICIENT", 관측 범위 열 `COMPLETE`/`LIMITED`.
 - 개선 목표: 모든 enum을 한국어 문장으로.
@@ -47,7 +57,11 @@
 - 검증: `data-core.test.cjs`에 매핑 테스트(알려진 값 전부 + 모르는 값). 화면에서 대문자 영어 코드가 안 보이는지 확인.
 - 완료 조건: 상세·관측 패널에 `[A-Z_]{6,}` 형태 텍스트 없음.
 
-### FE-P1-04 시각을 KST(기기 시간대)로
+### FE-P1-04 시각을 KST(기기 시간대)로 — **완료** (`2acf8e9`)
+- 수정: `formatKst()` → "12월 1일 16:17"(올해가 아니면 연도). 일자 필드는 변환하지 않음
+
+아래는 기록용.
+
 - 대상: `live-menus.js` `when()`, `integration.js`(응답 시각·저장 근거 시각)
 - 현재 문제: "응답 2026-12-01 07:17 UTC".
 - 변경 요구사항: `Intl.DateTimeFormat('ko-KR', {timeZone: 'Asia/Seoul', …})`로 "12월 1일 16:17" 형식. 일자 필드(`start_date` 등, 이미 KST)는 변환하지 않는다.
@@ -55,7 +69,11 @@
 - 검증: `data-core.test.cjs`에 `2026-12-01T15:30:00Z` → 12월 2일 00:30 테스트.
 - 완료 조건: 화면에 "UTC" 문자열 없음.
 
-### FE-P1-05 검색 입력 검증과 사용자용 오류 문구
+### FE-P1-05 검색 입력 검증과 사용자용 오류 문구 — **완료** (`2acf8e9`)
+- 수정: `maxlength="100"` + `searchQuery()`가 100자 초과를 요청 전에 막음(붙여 넣은 링크 포함). 연결 실패·비 JSON·INVALID_PARAMETER 문구에서 파일명·포트·코드 제거, 개발자 안내는 `console.warn`, 코드는 `error.code`·`title`로만
+
+아래는 기록용.
+
 - 대상: `index.html` `#search-query`, `live-menus.js` `get()`·`search()`, `data-core.js` `apiError`
 - 현재 문제: 100자 초과 → "[INVALID_PARAMETER]", 연결 실패 → "frontend/serve.py를 --api-port…".
 - 변경 요구사항: 입력 `maxlength="100"`과 공백만 입력 처리. 사용자 문구는 "검색어는 100자까지 입력할 수 있어요", "서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요". 개발자용 안내는 `console.warn`이나 접힌 상세로.
@@ -63,14 +81,22 @@
 - 검증: Mock에서 120자 입력, 서버 중지 상태에서 검색.
 - 완료 조건: 사용자 화면에 파일명·포트·영문 오류 코드 없음(코드는 괄호 안 작은 글씨 정도는 허용).
 
-### FE-P1-06 용어 정리 ("검색 관심", "B8")
+### FE-P1-06 용어 정리 ("검색 관심", "B8") — **완료** (`2acf8e9`)
+- 수정: 탭 "관측 기록 / 신고 제품 / 확인할 것", 시안 구역·하단 문구·출처 시트의 "검색 관심"·"B8" 제거, NAVER 구역 이름은 "NAVER 검색어 트렌드". 용어 표는 `frontend/README.md`
+
+아래는 기록용.
+
 - 대상: `index.html`(상세 탭 `.section-tabs`, `.disclaimer`), `live-menus.js`·`integration.js` 문구
 - 현재 문제: 실제 데이터는 SNS·트렌드 **관측 기록**인데 탭은 "검색 관심", 하단은 "검색 관심은 판매량이나…". 내부 프로젝트 이름 "B8"이 사용자 문구에 노출.
 - 변경 요구사항: 탭을 "관측 기록 / 신고 제품 / 확인할 것"처럼 섹션 제목과 맞춘다. "B8" → "서버"/"데이터". 용어 표(관측 기록, 확인된 게시물, 트렌드 항목, 신고 제품, 미관측, 관측 0건)를 README에 추가.
 - API 의존성: 없음 · 난이도 S · 우선순위 6
 - 완료 조건: `grep -n "B8\|검색 관심" frontend/public/*.js frontend/public/index.html`의 사용자 문구 결과 0 (주석·전역 이름 제외).
 
-### FE-P1-07 두 검토 저장소 연결
+### FE-P1-07 두 검토 저장소 연결 — **완료** (`2acf8e9`)
+- 수정: 내 검토의 메뉴 상세에 같은 `food_id`(시안 메뉴는 `prototype:<key>`)로 저장한 관측 스냅숏·제품 후보를 **읽기 전용**으로 표시하고 "근거 자세히 보기" 링크. 두 저장소의 형식은 그대로라 옮기기·삭제 없음(합치기는 하지 않음)
+
+아래는 기록용.
+
 - 대상: `app.js`(`mz-maker:mobile-demo:v1`), `integration.js`(`mz-maker:data-reviews:v1`)
 - 현재 문제: "내 검토"의 메뉴와 "저장한 데이터 근거"의 제품 후보·스냅숏이 따로 보인다.
 - 변경 요구사항: 내 검토의 메뉴 카드에서 같은 `food_id`로 저장된 근거(제품 후보·관측 스냅숏)를 보여 주고 이동 링크 제공. **저장 형식을 바꾸면 기존 기록을 읽어 옮기는 코드 필수**(삭제 금지). 한 저장소로 합칠지는 PR 전에 백엔드 담당과 합의.
@@ -78,7 +104,11 @@
 - 검증: 기존 두 키에 기록이 있는 상태에서 새 코드로 열어 손실 없음 확인(`live-dom.cjs`의 legacyStorage 방식).
 - 완료 조건: 메뉴 하나에 대해 검토 상태·메모·제품 후보·근거를 한 화면에서 확인.
 
-### FE-P1-08 30일 그래프 가독성 (관측 기록 + NAVER)
+### FE-P1-08 30일 그래프 가독성 (관측 기록 + NAVER) — **완료** (`2acf8e9`)
+- 수정: `chartHtml()` 공통 그래프: 점마다 그리드 한 칸(점 제거·합치기 없음)으로 화면 폭에 맞춤, 날짜 라벨 최대 7개(최근 날짜는 항상), 값 라벨은 7개 이하일 때 전부·그 외 최대값과 최근값, 누르기·끌기·좌우 화살표로 그 날 API 값 그대로 표시, "날짜별 값 전체 보기" 표, 진행 중인 날은 빗금. NAVER 7/30/90일과 관측 패널도 같은 그래프
+
+아래는 기록용.
+
 - 대상: `live-menus.js` `sourceCard`, NAVER 구역 그래프, `data-ui.css` `.live-chart`
 - 현재 문제: 30일이 30px 막대 30개로 가로 스크롤, 최근 날짜가 화면 밖, 스크롤 표시 없음. NAVER 검색 관심도도 같은 렌더러를 써서 30일 730px, 90일 2170px(일 단위 90칸)이 된다.
 - 변경 요구사항: 30일은 한 화면에 들어가는 좁은 막대(값 라벨은 최대·최근만) 또는 최근 날짜가 보이도록 오른쪽 끝 정렬 + 스크롤 표시. 미관측(—)·0·진행 중 구분 유지. 90일 주 단위도 같은 기준.
@@ -86,7 +116,11 @@
 - 검증: 360·390px Mock 두쫀쿠 7/30/90일 캡처, 실제 데이터처럼 대부분 미관측인 경우(Mock 흑임자 라떼 Instagram).
 - 완료 조건: 360px에서 30일 전체가 보이거나 최근 날짜가 처음부터 보임.
 
-### FE-P1-09 상세 첫 화면 정리
+### FE-P1-09 상세 첫 화면 정리 — **완료** (`2acf8e9`)
+- 수정: 머리말 = 음식 이름 + 데이터 모드 한 줄(Mock 배지 유지) + 출처별 최근 관측 요약(합산 없음, 공공데이터 신고 건수 따로). 별칭은 접기, 음식 ID·응답 시각·안내문은 "자료 출처" 시트로
+
+아래는 기록용.
+
 - 대상: `live-menus.js` `renderDetail`, `index.html` 상세 머리말
 - 현재 문제: 데이터 모드·응답 시각·Mock 안내가 3번 반복되고 그래프가 첫 화면 아래.
 - 변경 요구사항: 데이터 모드 표시는 상단 한 줄(Mock이면 눈에 띄는 배지 — **지우지 말 것**), 상세 출처는 "자료 출처" 시트로. 첫 화면에 출처별 최근 값 요약(예: Instagram 최근 관측일 값, 공공데이터 신고 건수)을 둔다.
@@ -115,7 +149,11 @@
 - 검증: Mock 두쫀쿠에서 두 구역 머리글에 Mock 배지. `live-dom.cjs` 합성 응답에 `origin: "mock"` 추가 후 배지 검사.
 - 완료 조건: Mock 화면에 "실제 조회" 문구 없음, 실제 서버 응답에서는 배지 없음.
 
-### FE-P1-10 "지금 뜨는 음식" 대체 순위 표시
+### FE-P1-10 "지금 뜨는 음식" 대체 순위 표시 — **완료** (`2acf8e9`)
+- 수정: 대체 목록에 순위 번호 없음, 완결된 최근 관측일순(같은 날이면 이름순)으로만 정렬, 쪽수 상한 값은 "n건 이상", 진행 중인 오늘은 "오늘 수집 중 (지금까지 n건)"으로 따로
+
+아래는 기록용.
+
 - 대상: `data-core.js` `latestObserved`, `live-menus.js` `loadTrending`
 - 현재 문제: 7일 순위가 없을 때 쪽수 상한(하한값) 값과 전체 관측 값, 진행 중인 오늘 값을 한 순위로 정렬.
 - 변경 요구사항: 순위 번호 대신 "최근 관측" 목록으로 표현하거나, 하한값에 "이상" 표기(예: "56건 이상"), 진행 중인 날은 "오늘 수집 중". 순위 번호를 쓸 경우 완결된 날 기준으로 정렬.
@@ -123,6 +161,8 @@
 - 완료 조건: 실제 데이터 홈에서 서로 비교할 수 없는 값이 순위처럼 보이지 않음.
 
 ## P2 — 후속 고도화
+
+FE-P2-10은 일부 진행: 감사용 `browser_check.cjs`를 `frontend/tests/browser-check.cjs`로 옮기고 FE-P1 기준으로 고쳤으며, 화면 폭별 검사 `frontend/tests/responsive-check.cjs`를 추가했습니다(둘 다 Playwright, 저장소 밖 설치).
 
 | ID | 대상 | 내용 | 난이도 | API |
 | --- | --- | --- | --- | --- |
