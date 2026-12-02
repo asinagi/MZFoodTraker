@@ -46,3 +46,48 @@
 .mobile-app .naver-chart{display:flex;gap:2px;overflow-x:auto;padding:10px 6px;background:var(--surface,#F5F6F3)}
 .mobile-app .naver-chart .live-column{min-width:22px;text-align:center;font-size:9px}
 .mobile-app .naver-chart .bar-space{height:96px;display:flex;align-items:flex-end;justify-content:center}
+/* FE-P1-08: charts fit the screen width; one grid column per point (no point dropped), sparse labels, tap/drag/arrow readout */
+.mobile-app .fit-chart.live-chart,.fit-chart.live-chart{display:block;min-height:0;overflow:visible;overflow-x:clip;padding:12px 8px 8px;gap:0;background:var(--surface,#F5F6F3);touch-action:pan-y;cursor:crosshair;max-width:100%;box-sizing:border-box}
+.fit-chart .chart-bars{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:2px;align-items:end}
+.fit-chart.dense .chart-bars{gap:1px}
+.mobile-app .fit-chart.live-chart .live-column,.fit-chart.live-chart .live-column{min-width:0;flex:none;text-align:center;font-size:10px;color:#4f5a4a;position:relative;border-radius:2px}
+.fit-chart.live-chart .live-column>strong,.fit-chart.live-chart .live-column>span{display:flex;justify-content:center;white-space:nowrap;overflow:visible;height:14px;line-height:14px;font-size:10px;margin:0}
+.fit-chart.live-chart .live-column>span{font-size:9px;margin-top:4px;color:#66705f}
+.fit-chart.live-chart .live-column:first-child>strong,.fit-chart.live-chart .live-column:first-child>span{justify-content:flex-start}
+.fit-chart.live-chart .live-column:last-child>strong,.fit-chart.live-chart .live-column:last-child>span{justify-content:flex-end}
+.fit-chart .label-hidden{visibility:hidden}
+.mobile-app .fit-chart.live-chart .bar-space,.fit-chart.live-chart .bar-space{height:96px;display:flex;align-items:flex-end;justify-content:center}
+.fit-chart.live-chart .live-bar{width:72%;min-width:2px;max-width:26px;margin:0 auto;border-radius:2px 2px 0 0}
+.fit-chart.live-chart .missing-mark{font-size:11px;margin:0 0 2px;color:#858e7b;line-height:1}
+.fit-chart.dense .missing-mark{font-size:7px}
+.fit-chart .in-progress .live-bar{opacity:.5;background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.55) 0 3px,transparent 3px 6px)}
+.fit-chart .live-column.selected{background:rgba(31,42,26,.08)}
+.fit-chart .live-column.selected .live-bar{box-shadow:0 0 0 2px #1f2a1a}
+.fit-chart .chart-readout{margin:8px 0 0;font-size:12px;font-weight:600;min-height:18px;color:#1f2a1a}
+.fit-chart:focus-visible{outline:2px solid #1f2a1a;outline-offset:2px}
+.chart-table{margin:6px 0 2px;font-size:12px}
+.chart-table summary{cursor:pointer;color:var(--muted,#5b625b)}
+.chart-table table{width:100%;border-collapse:collapse;margin-top:6px}
+.chart-table td,.chart-table th{padding:3px 6px;border-bottom:1px solid #e3e6df;text-align:left}
+.chart-table{max-height:none}
+.chart-table[open] table{display:block;max-height:240px;overflow-y:auto}
+/* FE-P1-09: first-screen summary, folded aliases */
+.mobile-app .live-summary{margin:10px 0 4px}
+.mobile-app .live-summary-title{font-size:11px;color:var(--muted,#5b625b);margin:0 0 4px}
+.mobile-app .live-summary-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.mobile-app .live-summary-list li{display:grid;grid-template-columns:1fr auto;gap:0 8px;padding:8px 10px;background:var(--surface,#F5F6F3);border-radius:8px;font-size:13px}
+.mobile-app .live-summary-list li strong{text-align:right}
+.mobile-app .live-summary-list li small{grid-column:1/-1;font-size:11px;color:var(--muted,#5b625b)}
+.mobile-app .live-aliases-wrap{margin:6px 0 0;font-size:12px}
+.mobile-app .live-aliases-wrap summary{cursor:pointer;color:var(--muted,#5b625b)}
+/* FE-P1-01: preview addresses say that nothing is saved */
+.preview-notice{position:sticky;top:0;z-index:50;margin:0;padding:8px 16px;background:#fff1cc;color:#5c3b00;font-size:12px;line-height:1.5;border-bottom:1px solid #e6c46a}
+/* FE-P1-07: evidence saved for this menu, on the review screen */
+.mobile-app .resume-evidence{margin:18px 0 6px}
+.mobile-app .resume-evidence h2{font-size:15px;margin:0 0 8px}
+.mobile-app .resume-evidence h2 small{font-weight:400;color:var(--muted,#5b625b)}
+.mobile-app .resume-evidence-list{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:6px}
+.mobile-app .resume-evidence-list li{padding:8px 10px;background:var(--surface,#F5F6F3);border-radius:8px;font-size:13px}
+.mobile-app .resume-evidence-list li small{display:block;font-size:11px;color:var(--muted,#5b625b);margin-top:2px}
+.mobile-app .live-summary-list li.is-off{padding:6px 10px;color:var(--muted,#5b625b)}
+.mobile-app .live-summary-list li.is-off strong{font-weight:400;font-size:12px}

@@ -195,28 +195,85 @@ test("기간 통계: 미관측은 null, 관측 0은 0", () => {
   const missing = core.metricView({current: {value: null, value_state: "NOT_OBSERVED", coverage: "NONE", day_counts: {observed: 0}}, change: {state: "NOT_COMPARABLE", reason: "CURRENT_PERIOD_INSUFFICIENT"}});
   assert.equal(missing.value, null);
   assert.equal(missing.label, "미관측");
-  assert.match(missing.change, /비교 불가/);
+  assert.match(missing.change, /비교 불가 · 이번 기간 관측이 부족해요/);
+  assert.equal(missing.changeRaw, "CURRENT_PERIOD_INSUFFICIENT");
+});
+test("FE-P1-03: 알려진 코드는 모두 한국어, 모르는 값은 확인 필요(원문 보존)", () => {
+  const contract = fs.readFileSync(path.join(__dirname, "../../food_trends/app_contract.py"), "utf8");
+  const tuple = (name) => contract.match(new RegExp("^" + name + " = \\(([^)]*)\\)", "m"))[1].match(/'([A-Z_]+)'/g).map((x) => x.slice(1, -1));
+  for (const [group, name] of [["coverage", "COVERAGES"], ["changeReason", "CHANGE_REASONS"], ["availability", "AVAILABILITY"], ["valueState", "VALUE_STATES"]])
+    for (const code of tuple(name)) {
+      const l = core.codeLabel(group, code);
+      assert.ok(l.known && !/[A-Z_]{6,}/.test(l.text), group + " " + code + " -> " + l.text);
+    }
+  for (const code of ["COMPARABLE", "NOT_COMPARABLE"]) assert.ok(core.codeLabel("changeState", code).known);
+  assert.deepEqual(core.codeLabel("coverage", "NEW_FUTURE_CODE"), {text: "확인 필요", raw: "NEW_FUTURE_CODE", known: false});
+  assert.equal(core.metricView({current: {value_state: "OBSERVED", value: 3, coverage: "LIMITED"}, change: {}}).coverageLabel, "수집 쪽수 상한까지만 관측");
+});
+test("FE-P1-04: 시각은 KST, 올해가 아니면 연도 표시, 잘못된 값은 기록 없음", () => {
+  const now = new Date("2026-12-01T00:00:00Z");
+  assert.equal(core.formatKst("2026-12-01T15:30:00Z", now), "12월 2일 00:30");
+  assert.equal(core.formatKst("2026-12-01T07:17:00+00:00", now), "12월 1일 16:17");
+  assert.equal(core.formatKst("2025-12-31T15:00:00Z", now), "2026년 1월 1일 00:00".replace("2026년 ", "")); // 2026-01-01 KST is this year
+  assert.equal(core.formatKst("2025-06-01T00:00:00Z", now), "2025년 6월 1일 09:00");
+  for (const bad of [null, "", "not-a-date", undefined]) assert.equal(core.formatKst(bad, now), "기록 없음");
+  assert.ok(!/UTC/.test(core.formatKst("2026-11-03T03:00:00Z", now)));
+});
+test("FE-P1-05: 검색어 100자 제한과 공백만 입력", () => {
+  assert.deepEqual(core.searchQuery("  두쫀쿠  "), {ok: true, query: "두쫀쿠"});
+  assert.deepEqual(core.searchQuery("   "), {ok: true, query: ""});
+  assert.equal(core.searchQuery("가".repeat(100)).ok, true);
+  const long = core.searchQuery("가".repeat(120));
+  assert.equal(long.ok, false); assert.match(long.message, /100자까지/);
+  assert.equal(core.searchQuery("😀".repeat(100)).ok, true); // 100 characters, not UTF-16 units
+  const net = core.networkError();
+  assert.equal(net.code, "NETWORK"); assert.ok(!/serve\.py|8020|8030|api-port/.test(net.message));
+  const bad = core.apiError(400, {error: {code: "INVALID_PARAMETER", message: "요청 파라미터를 확인하세요."}});
+  assert.equal(bad.code, "INVALID_PARAMETER"); assert.ok(!/[A-Z_]{6,}/.test(bad.message), bad.message);
+});
+test("FE-P1-08: 날짜·값 라벨 밀도 (점은 모두 유지, 최근 날짜는 항상 라벨)", () => {
+  const series = (n) => Array.from({length: n}, (_, i) => (i % 5 === 3 ? null : i));
+  for (const n of [7, 13, 30, 90]) {
+    const l = core.chartLabels(series(n));
+    assert.ok(l.dates.has(n - 1), n + "일 최근 날짜 라벨");
+    assert.ok(l.dates.size <= 7, n + "일 날짜 라벨 " + l.dates.size);
+    if (n <= 7) assert.equal(l.values.size, n);
+    else assert.ok(l.values.size <= 2 && l.values.size >= 1);
+  }
+  const html = core.chartHtml(Array.from({length: 90}, (_, i) => ({date: "d" + i, full: "D" + i, value: i === 5 ? null : i, text: String(i), tip: "d" + i + " · " + i})), {label: "x"});
+  assert.equal((html.match(/class="live-column/g) || []).length, 90, "90개 점을 모두 그린다");
+  assert.equal((html.match(/<tr><td>/g) || []).length, 90, "표에도 90개 모두");
+  assert.match(html, /--n:90/); assert.match(html, /최근 d89 · 89/);
+  assert.match(core.chartHtml([{date: "a", full: "A", value: 0, text: "0", tip: "a · 0건"}]), /height:2\.0px/, "0은 막대(2px)로 그린다");
+  assert.match(core.chartHtml([{date: "a", full: "A", value: null, text: "미관측", tip: "a · 미관측"}]), /missing-mark/, "null은 막대 없이 —");
+  const peak = core.chartLabels([1, 9, 2, 3, 4, 5, 6, 7, null]);
+  assert.ok(peak.values.has(1) && peak.values.has(7), "최대값과 마지막 관측값");
 });
 test("API 오류는 코드와 상태를 보존한다", () => {
   const e = core.apiError(404, example("error-food-not-found"));
   assert.equal(e.status, 404);
   assert.equal(e.code, "FOOD_NOT_FOUND");
-  assert.match(e.message, /FOOD_NOT_FOUND/);
+  assert.ok(!/FOOD_NOT_FOUND/.test(e.message), "코드는 문장에 넣지 않고 error.code에 보존");
   assert.equal(core.apiError(502, {error: {message: "B8 서버에 연결하지 못했습니다."}}).code, null);
 });
 
 test("순위 경로를 허용한다", () => assert.equal(core.validEndpoint("/api/v1/trends/rankings?source=instagram_graph&period=7d"), true));
-test("지금 뜨는 음식: 음식별 최근 관측일 값으로 정렬하고 미관측 음식은 넣지 않는다", () => {
-  const pt = (d, v, state = "OBSERVED") => ({start_date: d, value: v, value_state: state, coverage: "LIMITED", complete: false});
+test("FE-P1-10: 대체 목록은 순위가 아니다 — 완결된 최근 관측일순, 상한 값은 이상, 진행 중인 오늘은 따로", () => {
+  const pt = (d, v, coverage = "COMPLETE", complete = true, state = "OBSERVED") => ({start_date: d, value: v, value_state: state, coverage, complete});
   const series = (points, availability = "INCLUDED") => ({availability, points});
   const list = core.latestObserved([
-    {food: {food_id: "A"}, series: series([pt("2026-11-30", null, "NOT_OBSERVED"), pt("2026-12-01", 12)])},
-    {food: {food_id: "B"}, series: series([pt("2026-11-30", 40), pt("2026-12-01", null, "NOT_OBSERVED")])},
-    {food: {food_id: "C"}, series: series([pt("2026-12-01", null, "NOT_OBSERVED")])},
-    {food: {food_id: "D"}, series: series([pt("2026-12-01", 0)])},
-    {food: {food_id: "E"}, series: series([pt("2026-12-01", 99)], "POLICY_BLOCKED")},
+    {food: {food_id: "A", canonical_name: "가"}, series: series([pt("2026-11-30", null, "NONE", true, "NOT_OBSERVED"), pt("2026-12-01", 12)])},
+    {food: {food_id: "B", canonical_name: "나"}, series: series([pt("2026-11-30", 56, "LIMITED"), pt("2026-12-01", null, "NONE", true, "NOT_OBSERVED")])},
+    {food: {food_id: "C", canonical_name: "다"}, series: series([pt("2026-12-01", null, "NONE", true, "NOT_OBSERVED")])},
+    {food: {food_id: "D", canonical_name: "라"}, series: series([pt("2026-12-01", 0), pt("2026-12-02", 99, "LIMITED", false)])},
+    {food: {food_id: "E", canonical_name: "마"}, series: series([pt("2026-12-01", 99)], "POLICY_BLOCKED")},
+    {food: {food_id: "F", canonical_name: "바"}, series: series([pt("2026-12-02", 7, "COMPLETE", false)])},
   ]);
-  assert.deepEqual(list.map((x) => [x.food.food_id, x.value, x.date]), [["B", 40, "2026-11-30"], ["A", 12, "2026-12-01"], ["D", 0, "2026-12-01"]]);
+  // newest completed day first, then name; the larger value (B 56) does not move up; F has only today in progress -> last
+  assert.deepEqual(list.map((x) => [x.food.food_id, x.value, x.date]), [["A", 12, "2026-12-01"], ["D", 0, "2026-12-01"], ["B", 56, "2026-11-30"], ["F", null, null]]);
+  assert.equal(list.find((x) => x.food.food_id === "B").lowerBound, true);
+  assert.deepEqual(list.find((x) => x.food.food_id === "D").inProgress, {date: "2026-12-02", value: 99, lowerBound: true});
+  assert.deepEqual(list.find((x) => x.food.food_id === "F").inProgress, {date: "2026-12-02", value: 7, lowerBound: false});
 });
 test("KST 오늘 날짜", () => assert.equal(core.kstToday(new Date("2026-12-01T16:30:00Z")), "2026-12-02"));
 test("end_date는 기기 날짜가 아니라 API 시계(meta.generated_at) 기준", () => {

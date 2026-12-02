@@ -33,6 +33,7 @@
     importSequence = 0,
     compare = new Set();
   const reviewKey = "mz-maker:data-reviews:v1";
+  core.bindCharts(document);
   let reviews = {};
   try {
     const value = JSON.parse(localStorage.getItem(reviewKey) || "{}");
@@ -92,22 +93,25 @@
   }
   async function api(path) {
     if (!core.validEndpoint(path)) throw Error("허용되지 않은 조회입니다.");
-    const r = await fetch(path, {
-      credentials: "omit",
-      cache: "no-store",
-      signal: AbortSignal.timeout(10000),
-    });
+    let r;
+    try {
+      r = await fetch(path, {
+        credentials: "omit",
+        cache: "no-store",
+        signal: AbortSignal.timeout(10000),
+      });
+    } catch (error) {
+      throw core.networkError("README의 serve.py 실행 방법 확인 · " + (error?.message || error));
+    }
     let body;
     try {
       body = await r.json();
     } catch {
-      throw Error(
-        "로컬 연결 서버가 필요합니다. README의 serve.py 실행 방법을 확인하세요.",
-      );
+      console.warn("[MZ] JSON이 아닌 응답:", path, r.status, "(README의 serve.py 실행 방법 확인)");
+      throw Error("서버 응답을 읽지 못했어요. 잠시 후 다시 시도해 주세요.");
     }
-    if (!r.ok || body.error)
-      throw Error(body.error?.message || "조회 실패 (" + r.status + ")");
-    if (!body.data || !body.meta) throw Error("B8 응답 형식을 확인해 주세요.");
+    if (!r.ok || body.error) throw core.apiError(r.status, body);
+    if (!body.data || !body.meta) throw Error("서버 응답 형식이 예상과 달라요. 잠시 후 다시 시도해 주세요.");
     return body;
   }
   function metadata(body) {
@@ -121,7 +125,7 @@
   }
   function renderAPI() {
     el("data-content").innerHTML =
-      '<div class="dataset-head"><div><span class="eyebrow">01 / FOOD OBSERVATIONS</span><h2>음식을 찾고, 관측을 읽어요</h2></div><span class="source-mode" id="api-badge">연결 전</span></div><div class="data-controls"><label>데이터 출처<select id="api-source"><option value="fixture">저장소 계약 예시 · Mock</option><option value="local">내 PC의 B8 API</option></select></label><button id="connect-api">연결 확인</button></div><p class="data-note">이미지·설명·제품과 음식 ID의 자동 연결은 B8에서 제공하지 않습니다. 검색 결과는 승인된 음식명·별칭 기준입니다.</p><form id="data-search" class="data-controls"><label for="data-query" class="sr-only">음식명 또는 별칭</label><input id="data-query" type="search" placeholder="음식명 또는 별칭 검색"><button type="submit">찾기</button></form><div id="food-results"></div><button id="load-more" hidden>더 보기</button><section id="food-observation" aria-live="polite"></section>';
+      '<div class="dataset-head"><div><span class="eyebrow">01 / FOOD OBSERVATIONS</span><h2>음식을 찾고, 관측을 읽어요</h2></div><span class="source-mode" id="api-badge">연결 전</span></div><div class="data-controls"><label>데이터 출처<select id="api-source"><option value="fixture">저장소 계약 예시 · Mock</option><option value="local">내 PC의 데이터 서버</option></select></label><button id="connect-api">연결 확인</button></div><p class="data-note">이미지·설명·제품과 음식 ID의 자동 연결은 데이터 서버에서 제공하지 않습니다. 검색 결과는 승인된 음식명·별칭 기준입니다.</p><form id="data-search" class="data-controls"><label for="data-query" class="sr-only">음식명 또는 별칭</label><input id="data-query" type="search" placeholder="음식명 또는 별칭 검색"><button type="submit">찾기</button></form><div id="food-results"></div><button id="load-more" hidden>더 보기</button><section id="food-observation" aria-live="polite"></section>';
     el("api-source").value = source;
     el("api-source").onchange = () => {
       source = el("api-source").value;
@@ -336,37 +340,23 @@
       if (series.availability !== "INCLUDED") {
         el("timeline").innerHTML =
           '<p class="empty-data">' +
-          esc(series.availability_reason || series.availability) +
+          esc(series.availability_reason || core.codeLabel("availability", series.availability).text) +
           "</p>";
         return;
       }
-      const points = series.points,
-        max = Math.max(1, ...points.map((p) => core.pointValue(p) ?? 0));
+      const points = series.points;
       el("timeline").innerHTML =
         "<h3>" +
         esc(series.source_name) +
         " · " +
         esc(series.metric.item_label) +
-        '</h3><div class="live-chart" aria-label="일자별 관측 막대그래프">' +
-        points
-          .map((p) => {
-            const v = core.pointValue(p);
-            return (
-              '<div class="live-column"><strong>' +
-              esc(core.pointLabel(p)) +
-              '</strong><div class="bar-space">' +
-              (v === null
-                ? '<span class="missing-mark" aria-label="미관측 또는 계산 불가">—</span>'
-                : '<div class="live-bar" style="height:' +
-                  Math.max(v === 0 ? 2 : 4, (v / max) * 130) +
-                  'px"></div>') +
-              "</div><span>" +
-              esc(p.start_date.slice(5)) +
-              "</span></div>"
-            );
-          })
-          .join("") +
-        '</div><details class="point-details"><summary>관측 상태와 범위 자세히 보기</summary><div class="data-table-wrap"><table class="data-table"><thead><tr><th>기간</th><th>값</th><th>관측 범위</th><th>완결 여부</th></tr></thead><tbody>' +
+        "</h3>" +
+        core.chartHtml(points.map((p) => {
+          const v = core.pointValue(p), day = p.start_date.slice(5);
+          return {date: day, full: p.start_date === p.end_date ? p.start_date : p.start_date + " ~ " + p.end_date, value: v, text: core.pointLabel(p),
+            progress: p.complete === false, tip: day + " · " + (v === null ? core.pointLabel(p) : v + "건") + (p.complete === false ? " (진행 중)" : "")};
+        }), {label: series.source_name + " 일자별 관측 막대그래프. 값이 없는 칸은 미관측", height: 130}) +
+        '<details class="point-details"><summary>관측 상태와 범위 자세히 보기</summary><div class="data-table-wrap"><table class="data-table"><thead><tr><th>기간</th><th>값</th><th>관측 범위</th><th>완결 여부</th></tr></thead><tbody>' +
         points
           .map(
             (p) =>
@@ -377,13 +367,13 @@
               "</td><td>" +
               esc(core.pointLabel(p)) +
               "</td><td>" +
-              esc(p.coverage) +
+              esc(core.codeLabel("coverage", p.coverage).text) +
               "</td><td>" +
               (p.complete ? "완결" : "진행 중 / 부분 기간") +
               "</td></tr>",
           )
           .join("") +
-        '</tbody></table></div></details><p class="data-note">0은 관측 결과 0건, —는 미관측·근거 만료·관측 부족입니다. PARTIAL/LIMITED는 전체를 관측한 수치가 아닙니다.</p>';
+        '</tbody></table></div></details><p class="data-note">0은 관측 결과 0건, —는 미관측·근거 만료·관측 부족입니다. ‘일부 기간만 관측’·‘수집 쪽수 상한까지만 관측’은 전체를 관측한 수치가 아닙니다.</p>';
     } catch (e) {
       if (g === generation && s === detailSequence)
         el("timeline").innerHTML =
@@ -508,7 +498,7 @@
         " ~ " +
         esc(e.period?.end_date) +
         "<br>응답 시각: " +
-        esc(e.generated_at) +
+        esc(core.formatKst(e.generated_at)) +
         "<br>" +
         esc(e.origin) +
         '</p>' + (e.series ? '<p>저장 당시 관측값 '+esc(e.series.points?.length || 0)+'개와 상태·조회 조건을 함께 보관했어요.</p>' : '<p>이전 기록은 조회 조건만 보관되어 있어요.</p>');
@@ -533,7 +523,7 @@
           )
           .join("") +
         "</dl>";
-    if (e?.series?.points) html += '<div class="snapshot-points"><h4>저장 당시 관측</h4><ul>'+e.series.points.map(p=>"<li>"+esc(p.start_date)+" · "+esc(core.pointLabel(p))+" · "+esc(p.coverage)+"</li>").join("")+"</ul></div>";
+    if (e?.series?.points) html += '<div class="snapshot-points"><h4>저장 당시 관측</h4><ul>'+e.series.points.map(p=>"<li>"+esc(p.start_date)+" · "+esc(core.pointLabel(p))+" · "+esc(core.codeLabel("coverage", p.coverage).text)+"</li>").join("")+"</ul></div>";
     return html + "</details>";
   }
   function renderReviews() {

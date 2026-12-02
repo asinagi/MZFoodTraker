@@ -34,7 +34,7 @@ RANK = {'NONE': 0, 'PARTIAL': 1, 'LIMITED': 2, 'COMPLETE': 3}
 COVERAGE_OF = {v: k for k, v in RANK.items()}
 LEGACY = 'legacy_unknown'
 REASONS = {'youtube': 'YouTube 영상의 음식 언급 추출·파생 지표는 현재 정책상 비활성입니다.',
-           'naver_datalab': 'NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 B8 집계에 포함하지 않습니다.'}
+           'naver_datalab': 'NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 관측 기록 집계에 포함하지 않습니다.'}
 RANKING_NOTES = ('같은 출처·단위·기간의 고유 콘텐츠 수만 비교합니다. 출처를 합친 종합 점수는 제공하지 않습니다.',)
 INSTAGRAM_NOTES = ('Instagram은 음식별 해시태그 검색 회차가 성공한 날만 관측합니다. 추적 해시태그 수와 페이지 상한에 따라 값의 범위가 다를 수 있습니다.',)
 PROVIDER_VALUES = 5
@@ -54,7 +54,7 @@ def availability(source):
     """INCLUDED only where B8 counts the source and its policy still grants mention extraction."""
     if source in B8_SOURCES and mention_policy(source) == 'ALLOWED':
         return 'INCLUDED', None
-    return ('NOT_STORED' if METRIC_STORAGE[source] == 'TRANSIENT_ONLY' else 'POLICY_BLOCKED'), REASONS.get(source, '정책상 B8 집계에서 제외된 출처입니다.')
+    return ('NOT_STORED' if METRIC_STORAGE[source] == 'TRANSIENT_ONLY' else 'POLICY_BLOCKED'), REASONS.get(source, '정책상 관측 기록 집계에서 제외된 출처입니다.')
 
 
 def stamp(moment):

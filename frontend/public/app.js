@@ -4,6 +4,9 @@ const root=document.body;
 const $=id=>document.getElementById(id);
 const detailPhone=$('phone-detail'), savedPhone=$('phone-saved'), detailScroll=$('detail-scroll');
 const params=new URLSearchParams(location.search);
+// FE-P1-01: design-preview addresses (?session=, ?state=, ?error=, ?sheet=, ?screen=, ?board) build demo records in memory only;
+// they never overwrite the reviewer's saved records in localStorage.
+let previewMode=['session','state','error','sheet','screen','board'].some(k=>params.has(k));
 const menuData={butter:{name:'버터떡',photo:document.querySelector('.menu-picture.butter img').src,description:'생지와 믹스를 함께 살펴봐요',keywords:'버터떡 버터 생지 믹스 디저트',legacy:true},cookie:{name:'두바이 쫀득 쿠키',photo:document.querySelector('.menu-picture.cookie img').src,description:'메뉴와 확인할 정보를 살펴봐요',keywords:'두바이 쫀득 쿠키 디저트',legacy:true}};
 const products={dough:{name:'버터떡 휘낭시에 생지',maker:'모구모구 F&B',type:'빵류',ingredients:'전란·백설탕·버터·쌀가루 등',date:'2026.03.13'},mix:{name:'겉바속쫀 상하이 버터떡 믹스',maker:'(주)에버헬스케어 농업회사법인',type:'곡류가공품',ingredients:'카사바전분·찹쌀',date:'2026.03.23'}};
 const statusLabels={active:'검토 중',paused:'보류',done:'검토 마침'};
@@ -129,7 +132,26 @@ function showSaved(){closeSheets();savedPhone.classList.remove('view-resume');re
 function resumeMenu(key){
  if(!auth){beginAuth({kind:'saved'});return}const r=record(key);if(!r){showSaved();return}
  resumingMenu=key;setPhoto($('resume-photo'),key);$('resume-title').textContent=menuName(key);$('resume-next-title').textContent=r.next||'다음 확인사항 정하기';
- const rp=productOf(r);$('resume-product-name').textContent=rp?rp.name:'제품 후보를 골라보세요';$('resume-product-maker').textContent=rp?rp.maker:'메뉴만 저장해 둔 상태예요';$('resume-memo').textContent=r.memo||'아직 메모를 남기지 않았어요.';$('resume-status').textContent=statusLabels[r.status];savedPhone.classList.add('view-resume');setView('saved');window.MZRoute?.onResume(key);
+ const rp=productOf(r);$('resume-product-name').textContent=rp?rp.name:'제품 후보를 골라보세요';$('resume-product-maker').textContent=rp?rp.maker:'메뉴만 저장해 둔 상태예요';$('resume-memo').textContent=r.memo||'아직 메모를 남기지 않았어요.';$('resume-status').textContent=statusLabels[r.status];renderLinkedEvidence(key,r);savedPhone.classList.add('view-resume');setView('saved');window.MZRoute?.onResume(key);
+}
+// FE-P1-07: the evidence saved in the data workspace (mz-maker:data-reviews:v1) for this menu, read-only. Both stores keep
+// their own format, so no record is moved or deleted; the link is the food_id (or prototype:<key> for the two design menus).
+function linkedEvidence(key,r){
+ const ids=new Set([r?.food_id,FOOD_KEY.test(key)&&!menuData[key]?.legacy?key:null,menuData[key]?.legacy?'prototype:'+key:null].filter(Boolean));
+ let all={};try{const v=JSON.parse(localStorage.getItem('mz-maker:data-reviews:v1')||'{}');if(v&&typeof v==='object'&&!Array.isArray(v))all=v}catch{}
+ return Object.entries(all).filter(([,x])=>x&&typeof x==='object'&&(ids.has(x.food_id)||ids.has(x.menu?.food_id)));
+}
+function renderLinkedEvidence(key,r){
+ if(!root.classList.contains('mobile-app'))return;
+ let box=$('resume-evidence');
+ if(!box){const memo=savedPhone.querySelector('.memo-block');if(!memo)return;memo.insertAdjacentHTML('afterend','<section class="resume-evidence" id="resume-evidence" aria-live="polite"></section>');box=$('resume-evidence')}
+ const items=linkedEvidence(key,r);
+ const row=([,x])=>x.kind==='제품'
+  ?'<li><strong>제품 후보 · '+escapeHTML(x.name||x.report_no||'이름 없음')+'</strong><small>품목보고번호 '+escapeHTML(x.report_no||'미기재')+(x.reason?' · 연결 이유: '+escapeHTML(x.reason):'')+' · '+escapeHTML(x.status||'검토 중')+'</small></li>'
+  :'<li><strong>관측 스냅숏 · '+escapeHTML(x.evidence?.source||'출처 미기재')+'</strong><small>'+escapeHTML(x.evidence?.period?(x.evidence.period.start_date+' ~ '+x.evidence.period.end_date):'기간 미기재')+' · '+escapeHTML(x.origin||'')+' · '+escapeHTML(x.status||'검토 중')+'</small></li>';
+ box.innerHTML='<h2>저장한 데이터 근거 <small>'+items.length+'개</small></h2>'+(items.length
+  ?'<ul class="resume-evidence-list">'+items.map(row).join('')+'</ul><a class="app-evidence-link" href="#/evidence-reviews">근거 자세히 보기·메모 수정</a>'
+  :'<p class="hint">이 메뉴로 저장한 관측 스냅숏이나 제품 후보가 아직 없어요. 상세의 “이 메뉴의 관측 기록 보기”나 “제품 자료로 후보 비교하기”에서 저장할 수 있어요.</p>');
 }
 function setFilter(filter){activeFilter=filter;renderSaved()}
 function openSavedEditor(kind){
@@ -225,7 +247,7 @@ document.addEventListener('click',e=>{
  if(b.dataset.filter){setFilter(b.dataset.filter);return}
  if(b.hasAttribute('data-empty-action')){if(activeFilter==='active')setView('home');else setFilter('active');return}
  if(b.hasAttribute('data-source')&&menuData[selectedMenu]?.live&&window.MZLive){const s=window.MZLive.sourceSheet(selectedMenu);showSource(s.title,s.html);return}
- if(b.hasAttribute('data-source')){showSource('자료 출처와 조회 조건','<p><strong>검색 관심 자료</strong></p><p>이 그래프는 예시 데이터입니다. 실제 관측값은 ‘이 메뉴의 관측 기록 보기’에서 출처·기간과 함께 확인하세요.</p><p>관심도와 판매량은 서로 다른 지표입니다.</p>');return}
+ if(b.hasAttribute('data-source')){showSource('자료 출처와 조회 조건','<p><strong>관측 기록 자료</strong></p><p>이 그래프는 예시 데이터입니다. 실제 관측값은 ‘이 메뉴의 관측 기록 보기’에서 출처·기간과 함께 확인하세요.</p><p>관심도와 판매량은 서로 다른 지표입니다.</p>');return}
  if(b.hasAttribute('data-search')){openSearch();return}
  if(b.hasAttribute('data-search-back')){setView('home');return}
  if(b.hasAttribute('data-search-clear')){$('search-query').value='';renderSearch();$('search-query').focus();return}
@@ -260,9 +282,9 @@ document.addEventListener('click',e=>{
  if(b.hasAttribute('data-reset-open')){resetExpired=false;clearFormError('reset-new');setView('reset-new');return}
  if(b.hasAttribute('data-logout')){auth=null;pendingIntent=null;closeSheets();renderGlobal();setView('home');toast($('phone-home'),'로그아웃했어요.');return}
  if(b.hasAttribute('data-withdraw')){if(!auth)beginAuth({kind:'account'});else{clearFormError('withdraw');setView('withdraw')}return}
- if(b.hasAttribute('data-preview-guest')){auth=null;pendingIntent=null;forcedError='';closeSheets();renderGlobal();setView('home');return}
- if(b.hasAttribute('data-preview-member')){seedMember();pendingIntent=null;forcedError='';closeSheets();renderGlobal();showSaved();return}
- if(b.hasAttribute('data-preview-new')){seedMember(true);pendingIntent=null;forcedError='';closeSheets();renderGlobal();showSaved();return}
+ if(b.hasAttribute('data-preview-guest')){previewMode=true;auth=null;pendingIntent=null;forcedError='';closeSheets();renderGlobal();setView('home');return}
+ if(b.hasAttribute('data-preview-member')){previewMode=true;seedMember();pendingIntent=null;forcedError='';closeSheets();renderGlobal();showSaved();return}
+ if(b.hasAttribute('data-preview-new')){previewMode=true;seedMember(true);pendingIntent=null;forcedError='';closeSheets();renderGlobal();showSaved();return}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(detailPhone.classList.contains('show-save')||detailPhone.classList.contains('show-product')||detailPhone.classList.contains('show-source'))closeSheets();else if(savedPhone.classList.contains('show-editor')||savedPhone.classList.contains('show-confirm'))closeSheets();else if(['login','signup','verify','reset','reset-confirm','reset-new','terms','privacy','withdraw','account'].includes(currentView))authBack()}});
 detailScroll.addEventListener('scroll',currentSection,{passive:true});
@@ -296,8 +318,13 @@ window.MZPreview={state:()=>({authenticated:!!auth,email:auth?.email||null,view:
 // The mobile prototype stores only demo records, never credentials.
 function persistMobile(){
  if(!root.classList.contains('mobile-app'))return;
+ if(previewMode){showPreviewNotice();return}
  try{localStorage.setItem('mz-maker:mobile-demo:v1',JSON.stringify({signedIn:!!auth,records:{...preservedRaw,...(stores.get('owner@example.com')||{})}}))}
  catch{document.body.dataset.storageWarning='true'}
+}
+function showPreviewNotice(){
+ if(document.getElementById('preview-notice'))return;
+ document.body.insertAdjacentHTML('afterbegin','<p class="preview-notice" id="preview-notice" role="status">디자인 미리보기 주소예요. 여기서 바뀐 기록은 저장되지 않고, 저장해 둔 검토 기록은 그대로 남아 있어요.</p>');
 }
 function restoreMobile(){
  if(!root.classList.contains('mobile-app'))return;

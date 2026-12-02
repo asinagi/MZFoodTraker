@@ -112,8 +112,8 @@
     if (e.target.closest('[data-app-products]')) {
       const key=app.state().menu; lastAppRoute='/menus/'+key;
       data.setMenuContext(app.isLive(key)
-        ? {food_id:key,name:app.menuName(key),origin:'B8 음식 ID '+key,evidence:null}
-        : {food_id:'prototype:'+key,name:key==='butter'?'버터떡':'두바이 쫀득 쿠키',origin:'목업 메뉴 · B8 음식 ID 미연결',evidence:null});
+        ? {food_id:key,name:app.menuName(key),origin:'음식 ID '+key,evidence:null}
+        : {food_id:'prototype:'+key,name:key==='butter'?'버터떡':'두바이 쫀득 쿠키',origin:'목업 메뉴 · 음식 ID 미연결',evidence:null});
       navigate('/product-evidence');
     }
     if (e.target.closest('[data-close-sheet]')) write('/menus/' + app.state().menu);

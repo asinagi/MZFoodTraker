@@ -416,7 +416,7 @@ paths:
                         - source_code: "naver_datalab"
                           source_name: "NAVER 데이터랩"
                           availability: "NOT_STORED"
-                          availability_reason: "NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 B8 집계에 포함하지 않습니다."
+                          availability_reason: "NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 관측 기록 집계에 포함하지 않습니다."
                           last_observed_at: null
                       freshness:
                         last_observed_at: "2026-11-03T00:00:00Z"
@@ -479,7 +479,7 @@ paths:
                         - source_code: "naver_datalab"
                           source_name: "NAVER 데이터랩"
                           availability: "NOT_STORED"
-                          availability_reason: "NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 B8 집계에 포함하지 않습니다."
+                          availability_reason: "NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 관측 기록 집계에 포함하지 않습니다."
                           last_observed_at: null
                       freshness:
                         last_observed_at: "2026-11-03T00:00:00Z"
@@ -754,7 +754,7 @@ paths:
                         - source_code: "naver_datalab"
                           source_name: "NAVER 데이터랩"
                           availability: "NOT_STORED"
-                          availability_reason: "NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 B8 집계에 포함하지 않습니다."
+                          availability_reason: "NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 관측 기록 집계에 포함하지 않습니다."
                           metric: null
                           points: []
                     meta:
@@ -974,7 +974,7 @@ paths:
                         - source_code: "naver_datalab"
                           source_name: "NAVER 데이터랩"
                           availability: "NOT_STORED"
-                          availability_reason: "NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 B8 집계에 포함하지 않습니다."
+                          availability_reason: "NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 관측 기록 집계에 포함하지 않습니다."
                           metric: null
                           points: []
                     meta:
@@ -1398,7 +1398,7 @@ paths:
                         - source_code: "naver_datalab"
                           source_name: "NAVER 데이터랩"
                           availability: "NOT_STORED"
-                          availability_reason: "NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 B8 집계에 포함하지 않습니다."
+                          availability_reason: "NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 관측 기록 집계에 포함하지 않습니다."
                           metrics: []
                           provider_values: []
                           quality: null
@@ -1552,7 +1552,7 @@ paths:
                         - source_code: "naver_datalab"
                           source_name: "NAVER 데이터랩"
                           availability: "NOT_STORED"
-                          availability_reason: "NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 B8 집계에 포함하지 않습니다."
+                          availability_reason: "NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 관측 기록 집계에 포함하지 않습니다."
                           metrics: []
                           provider_values: []
                           quality: null
@@ -2524,7 +2524,7 @@ paths:
                         - source_code: "naver_datalab"
                           source_name: "NAVER 데이터랩"
                           availability: "NOT_STORED"
-                          availability_reason: "NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 B8 집계에 포함하지 않습니다."
+                          availability_reason: "NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 관측 기록 집계에 포함하지 않습니다."
                           policy:
                             policy_version: "naver-no-response-storage-v1"
                             retention_days: 0

@@ -118,7 +118,7 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   // 3. public supply: separate section, provider/date/mode, counts never called sales
   const supply = d.getElementById("live-supply").textContent;
   assert.match(supply, /24/); assert.match(supply, /판매량·생산량이 아닙니다/); assert.match(supply, /식품안전나라/);
-  assert.match(supply, /2026-11-03/); assert.match(supply, /가상 데이터/); assert.match(supply, /함량 아님/);
+  assert.match(supply, /11월 3일 \d\d:\d\d/); assert.ok(!/UTC/.test(supply), "KST, no UTC (FE-P1-04)"); assert.match(supply, /가상 데이터/); assert.match(supply, /함량 아님/);
   assert.ok(!d.getElementById("interest").contains(d.getElementById("live-supply")), "not merged into observations");
   assert.match(d.querySelector("#products .live-unsupported").textContent, /미지원/);
   assert.equal(d.getElementById("product-count").textContent, "24", "badge = total reported products, not the 5 listed");
@@ -136,6 +136,11 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.equal(calls.filter((c) => c.includes("/search-interest")).length, 1);
   assert.ok(d.getElementById("live-naver-go").disabled, "button waits before another request");
   assert.match(d.getElementById("live-naver").textContent, /검색량이 아닙니다/);
+  // FE-P1-08: the NAVER chart fits (grid of n columns), the readout shows the API value exactly
+  assert.equal(d.querySelectorAll("#live-naver [data-chart] .live-column").length, 2);
+  assert.match(d.querySelector("#live-naver .chart-readout").textContent, /최근 11-02 · 100 \(상대값/);
+  d.querySelector("#live-naver [data-chart] .live-column").click();
+  assert.match(d.querySelector("#live-naver .chart-readout").textContent, /^11-01 · 40 \(상대값/);
   assert.ok(!d.querySelector("#live-naver .live-mock-badge") && /조회 시각/.test(d.querySelector("#live-naver .live-mode").textContent), "a live answer has no mock badge");
   assert.ok(!/실제 조회/.test(d.getElementById("live-detail")?.textContent || d.body.textContent), "no \"실제 조회\" wording");
   assert.ok(!calls.some((c) => c.includes("/metrics?") && c.includes("end_date")), "period statistics use the API default end");
@@ -178,7 +183,8 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   // 9. unknown FOOD_ID -> not found message, no fallback menu
   await route(w, "#/menus/FOOD_GONE");
   await until(() => /찾을 수 없어요/.test(d.getElementById("detail-menu-name").textContent), "not found");
-  assert.match(d.getElementById("live-detail-mode").textContent, /FOOD_NOT_FOUND/);
+  assert.equal(d.querySelector("#live-detail-mode .live-error").title, "FOOD_NOT_FOUND", "code kept in a title, not in the sentence (FE-P1-05)");
+  assert.ok(!/[A-Z_]{6,}/.test(d.getElementById("live-detail-mode").textContent));
 
   // 10. search uses the API
   await route(w, "#/search?q=두바이");
@@ -195,6 +201,10 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   await until(() => d.querySelectorAll("#live-trending .live-trend").length > 0, "trending fallback");
   assert.match(d.getElementById("live-trending").textContent, /최근 관측일 기준 \(7일 순위 아님\)/);
   assert.match(d.getElementById("live-trending").textContent, /7일 연속 관측/);
+  // FE-P1-10: no rank numbers in the fallback list, ordered by the latest observed day, never by value
+  assert.ok([...d.querySelectorAll("#live-trending .live-rank")].every((r) => !/\d/.test(r.textContent)), "no rank numbers");
+  assert.match(d.getElementById("live-trending").textContent, /최근 관측일순/);
+  assert.match(d.getElementById("live-trending").textContent, /순위를 매기지 않아요/);
   assert.equal(d.querySelector('#live-trending [data-open-detail="FOOD_MOCK_HEUGIMJA"]'), null, "not observed is not ranked");
   // end_date comes from the API clock (examples: generated_at 2026-11-03), never the device date (the mock answers 400 to later dates)
   assert.ok(calls.some((c) => c.includes("/timeline?") && c.includes("end_date=2026-11-03")));
@@ -224,6 +234,63 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   await route(w, "#/search?q=두쫀쿠");
   await until(() => !d.getElementById("search-error").hidden, "search error");
   assert.match(d.querySelector("#search-error .live-error-detail").textContent, /연결하지 못했어요/);
+  dom.window.close();
+
+  // 13. FE-P1 regressions
+  const savedRecords = JSON.stringify({signedIn: true, records: {FOOD_MOCK_DUJJONKU: {status: "active", name: "[MOCK] 두쫀쿠", food_id: "FOOD_MOCK_DUJJONKU", memo: "내 메모", next: null, product: null}}});
+  const evidence = JSON.stringify({
+    "api:FOOD_MOCK_DUJJONKU": {name: "[MOCK] 두쫀쿠", kind: "음식", origin: "Mock · 가상 관측 데이터", food_id: "FOOD_MOCK_DUJJONKU",
+      evidence: {source: "instagram_graph", period: {start_date: "2026-10-28", end_date: "2026-11-03"}}, status: "검토 중"},
+    "product:abc:R1:FOOD_MOCK_DUJJONKU": {name: "두쫀쿠 생지", kind: "제품", report_no: "R1", menu: {food_id: "FOOD_MOCK_DUJJONKU", name: "[MOCK] 두쫀쿠"}, reason: "같은 메뉴", status: "검토 중"},
+    "api:FOOD_OTHER": {name: "다른 음식", kind: "음식", food_id: "FOOD_OTHER"}});
+  // FE-P1-01: a design-preview address builds demo records in memory and never writes them over the saved ones
+  for (const preview of ["?session=member", "?session=new", "?state=empty", "?state=resume", "?error=edit", "?sheet=save"]) {
+    dom = await boot(preview + "#/reviews", {storage: {"mz-maker:mobile-demo:v1": savedRecords, "mz-maker:data-reviews:v1": evidence}}); w = dom.window; d = w.document;
+    await until(() => d.getElementById("preview-notice"), "preview notice " + preview);
+    await until(() => d.querySelector("#phone-home .menu-grid .live-card") && d.querySelector("#live-status .live-status-list") && d.querySelector("#live-trending .live-trend"), "loaded " + preview);
+    assert.equal(w.localStorage.getItem("mz-maker:mobile-demo:v1"), savedRecords, "saved records untouched by " + preview);
+    dom.window.close();
+  }
+  // FE-P1-07: the review screen shows the evidence saved for the same food_id (read-only; both stores unchanged)
+  dom = await boot("#/reviews", {storage: {"mz-maker:mobile-demo:v1": savedRecords, "mz-maker:data-reviews:v1": evidence}}); w = dom.window; d = w.document;
+  await until(() => d.querySelector('#saved-list [data-resume="FOOD_MOCK_DUJJONKU"]'), "saved live food");
+  d.querySelector('#saved-list [data-resume="FOOD_MOCK_DUJJONKU"]').click();
+  await until(() => d.getElementById("resume-evidence"), "linked evidence");
+  const linked = d.getElementById("resume-evidence").textContent;
+  assert.match(linked, /2개/); assert.match(linked, /관측 스냅숏 · instagram_graph/); assert.match(linked, /제품 후보 · 두쫀쿠 생지/); assert.match(linked, /같은 메뉴/);
+  assert.ok(!/다른 음식/.test(linked));
+  assert.equal(d.querySelector("#resume-evidence a").getAttribute("href"), "#/evidence-reviews");
+  assert.equal(w.localStorage.getItem("mz-maker:data-reviews:v1"), evidence, "evidence store not migrated or changed");
+  assert.match(w.localStorage.getItem("mz-maker:mobile-demo:v1"), /내 메모/);
+  // FE-P1-03/04/06/09: detail first screen = name, one Mock badge, per-source summary; no codes, no UTC, no internal names
+  await route(w, "#/menus/FOOD_MOCK_DUJJONKU");
+  await until(() => d.querySelectorAll("#live-summary li").length === 5 && d.querySelector("#live-detail-mode .live-mock-badge"), "summary");
+  assert.match(d.getElementById("live-summary").textContent, /Instagram/); assert.match(d.getElementById("live-summary").textContent, /공공데이터 신고 제품24건/);
+  assert.equal(d.getElementById("live-kind").textContent, "제품", "the FOOD_ID moved to the sources sheet");
+  for (const sel of ["#phone-detail .menu-heading", "#interest", "#live-videos", "#live-naver", ".section-tabs"]) {
+    const text = d.querySelector(sel).textContent;
+    assert.ok(!/UTC|B8|검색 관심/.test(text), sel + ": " + text.match(/UTC|B8|검색 관심/));
+    assert.ok(!/[A-Z][A-Z_]{5,}/.test(text.replace(/\[MOCK\]/g, "")), sel + " shows a code: " + text.match(/[A-Z][A-Z_]{5,}/));
+  }
+  assert.match(d.querySelector(".section-tabs").textContent, /관측 기록.*신고 제품.*확인할 것/s);
+  // FE-P1-08: 30 days = 30 columns in one grid, sparse date labels, the latest date labelled, a readout
+  d.getElementById("live-period").value = "30d"; d.getElementById("live-period").dispatchEvent(new w.Event("change"));
+  await until(() => d.querySelectorAll("#interest .live-source-card")[1]?.querySelectorAll(".live-column").length === 30, "30 days");
+  const chart = d.querySelectorAll("#interest .live-source-card")[1].querySelector("[data-chart]");
+  assert.match(chart.getAttribute("style"), /--n:30/);
+  const dateLabels = [...chart.querySelectorAll(".live-column > span")].filter((x) => !x.classList.contains("label-hidden"));
+  assert.ok(dateLabels.length <= 7 && dateLabels.at(-1) === chart.querySelector(".live-column:last-child > span"), "sparse labels, latest kept");
+  assert.equal(chart.nextElementSibling.querySelectorAll("tbody tr").length, 30, "every value in the table");
+  chart.dispatchEvent(new w.KeyboardEvent("keydown", {key: "Home", bubbles: true}));
+  assert.equal(chart.querySelector(".chart-readout").textContent, chart.querySelector(".live-column").dataset.tip, "Home = the first day");
+  // FE-P1-05: 120 characters are refused on the page (no API call); the message names the limit, not a code
+  const before = calls.length;
+  await route(w, "#/search?q=" + "가".repeat(120));
+  await until(() => !d.getElementById("search-error").hidden, "too long");
+  assert.match(d.getElementById("search-error").textContent, /100자까지/);
+  assert.ok(!calls.slice(before).some((c) => c.includes("q=" + encodeURIComponent("가".repeat(101)))), "never sent");
+  assert.ok(!/INVALID_PARAMETER|serve\.py|8020|8030/.test(d.getElementById("search-error").textContent));
+  assert.equal(d.getElementById("search-query").maxLength, 100);
   dom.window.close();
 
   assert.deepEqual(errors, []);
