@@ -171,7 +171,7 @@ FE-P2-10은 일부 진행: 감사용 `browser_check.cjs`를 `frontend/tests/brow
 | FE-P2-03 | `app.js`, `integration.js`, `live-menus.js` | `esc`·API 호출·막대그래프 공통 모듈화 | M | 없음 |
 | FE-P2-04 | `app.js`, `index.html`, `developer.html` | 디자인 미리보기 코드·시안 페이지 분리 또는 제거 | M | 없음 |
 | FE-P2-05 | `live-menus.js` | 목록·순위 병렬 요청, 대체 순위의 timeline 요청 수 제한, 짧은 캐시 | S | 없음 |
-| FE-P2-06 | `live-menus.js` 검색 | 50개 초과 시 커서 "더 보기" | S | 기존 `foods` |
+| ~~FE-P2-06~~ **완료**(`3b4492f`) | `live-menus.js` 검색 | 50개 초과 시 "N개 중 M개 표시"와 커서 "검색 결과 더 보기" | S | 기존 `foods` |
 | FE-P2-07 | 홈·상세 카드 | 음식 사진·설명 영역 | M | **백엔드 결정 필요** |
 | FE-P2-08 | 전체 | 전환 애니메이션·세부 디자인 | M | 없음 |
 | FE-P2-09 | 그래프 | 스크린리더용 표 대체, 반복 문장 축소 | S | 없음 |

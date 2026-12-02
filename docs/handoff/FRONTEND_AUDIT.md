@@ -76,7 +76,7 @@
 | FE-P2-03 | JS 공통화: `esc` 3중 정의(`app.js`·`integration.js`·`live-menus.js`), API 호출 래퍼 2개(`integration.js`의 `api()`는 `error.code`를 안 씀), 막대그래프 렌더러 2개 |
 | FE-P2-04 | 시안 전용 코드 분리: 미리보기 시나리오(`scenario-picker`, `?screen=`, `?board`, `?error=`), `studio-header`, `developer.html`, `mobile-check.html` |
 | FE-P2-05 | 요청 줄이기: 홈은 목록 → 순위를 순서대로 불러옴(느린 네트워크 3초/요청에서 목록+순위 6.2초), 대체 순위는 음식마다 timeline 요청(최대 20개) |
-| FE-P2-06 | 검색 결과 50개 초과 시 "더 보기"(커서) |
+| ~~FE-P2-06~~ **해결(`3b4492f`)** | 검색 결과 50개 초과 시 "더 보기"(커서). 같은 감사에서 공공데이터 월별 신고 그래프(오래된 달부터 열려 최근 달이 숨음)와 신고 건수 `<strong>` 미닫힘도 고침(`80babc2`) — [최종 감사 FE-P2](../../reports/final-audit-2026-12-03/FE_P2_AUDIT.md) |
 | FE-P2-07 | 음식 사진·설명 영역 (API에 없음 → 백엔드 결정 필요, 지금은 이름 첫 글자 카드) |
 | FE-P2-08 | 애니메이션·전환 효과, 세부 디자인 |
 | FE-P2-09 | 접근성 심화: 그래프의 표 형식 대체 텍스트, 스크린리더로 읽을 때 meta 문장 반복 줄이기 |
