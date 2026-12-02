@@ -31,7 +31,7 @@
 | 남은 예산 | • Instagram 고유 해시태그: 7일 창(12-01 06:45Z–12-08 06:45Z)에서 5/28 사용, 23 남음. 제공자 한도 30<br>• YouTube 검색: 오늘 5/40, 35 남음<br>• NAVER: 0/100<br>예산 상태는 모두 READY_LOCAL, 차단(execution_blocks) 0 | [실측·DB] `status-*.json` budget, `db.json` |
 | 인증정보 만료 | • Instagram 토큰(Graph debug_token 1회): 유효, USER 유형. 만료 2027-01-29 02:49Z, 데이터 접근 만료 2027-02-28 06:19Z. 필수 권한 3종과 앱 일치를 확인. 발표·운영 기간(약 14일) 안에는 갱신 불필요<br>• YouTube·NAVER API 키: 만료 개념 없음. 최근 정상 응답(YouTube 24시간 40회 200, NAVER DataLab 12-01 200)으로 확인<br>• 식품안전나라: 12-02 01:20Z 갱신, 승인 음식 5개 모두 성공 | [실측·원천] `db.json` instagram_token, `data_audit.json` files |
 | 재시작 복구 | • 배포 재시작(12-02 16:31:40Z): DB 대기 후 서버 3개 시작. 5초 뒤 보존 정리, 32초 뒤 첫 점검. 재시작 0회<br>• DB 장애 훈련(12-02 01:25Z, Oracle 약 60초 정지): 공개 첫 화면 200 유지. `/healthz`는 503, 앱 API는 구조화된 INTERNAL_ERROR 응답(내부 문자열 미노출). Oracle 재기동 12초 뒤 `/healthz` 200, 음식 5개 정상, app 재시작 0회<br>• 그 훈련의 "복구 후 행 수" 쿼리는 스크립트 오류(CDB 루트에서 실행)로 측정하지 못함. 데이터 보존은 아래 백업 복구 일치로 확인<br>• 모든 컨테이너 `restart: unless-stopped` | [실측·서버] `status-*.json` last_maintenance, 12-02 훈련 출력 |
-| 백업·복구 | • 매일 18:30 UTC `backup.sh`: 덤프와 무결성 스냅샷을 같은 SCN으로 만들고, 세트별 SHA256을 남기며 7세트 보관<br>• 체크섬 3세트 모두 OK<br>• 디스크 스냅샷: 매일 19:00 UTC, 7일 보관<br>• 복구 훈련(12-02): 52개 테이블 69,830행 완전 일치<br>• 이번 감사: 같은 백업(20261202T022251Z)을 PC 컨테이너에 두 번 복구, 가져오기 45–48초 성공. §8 캡처를 이 복구본으로 진행<br>• 주의: crontab을 다시 설치한 뒤의 첫 예약 실행이 12-02 18:30 UTC. 지금까지의 세트는 수동 실행분(cron 시험 실행 포함) | [실측·서버] `backups.txt` |
+| 백업·복구 | • 매일 18:30 UTC `backup.sh`: 덤프와 무결성 스냅샷을 같은 SCN으로 만들고, 세트별 SHA256을 남기며 7세트 보관<br>• 체크섬 3세트 모두 OK<br>• 디스크 스냅샷: 매일 19:00 UTC, 7일 보관<br>• 복구 훈련(12-02): 52개 테이블 69,830행 완전 일치<br>• 이번 감사: 같은 백업(20261202T022251Z)을 PC 컨테이너에 두 번 복구, 가져오기 45–48초 성공. §8 캡처를 이 복구본으로 진행<br>• crontab 재설치 후 첫 예약 실행(12-02 18:30 UTC)이 정상 완료됨(아래 "반영 후 확인") | [실측·서버] `backups.txt` |
 | 비용 | 무료 등급(always-free) 범위가 아니라 **무료 체험 크레딧**(₩403,070, 2027-03-02 만료)으로 운영. 유료 계정 전환 없음.<br>e2-standard-2, 100 GB pd-balanced, 고정 IP, 스냅샷 기준 14일 약 ₩56,000(**[추정]** 공개 단가 기반 계산). 예산 알림 ₩50,000.<br>실제 청구 누계는 콘솔 결제 보고서에서만 볼 수 있어 이 감사에는 **기록 없음** | 12-02 보고서, 예산 `mzfoodtraker-50k` |
 | 중복 수집 방지 | • PC: `data\ops-prod\run\collection-moved-to-cloud` 표식이 있음. `start-backend.ps1 -Collect`는 종료 코드 3으로 거부<br>• 서버: supervisor가 수집기 하나만 실행. 출처별 할당 계정 4개 모두 EXCLUSIVE(`quota_accounts`) | [실측·서버/DB] |
 | 보안 | • 호스트 수신 포트: 80, 443, 22, localhost 전용 포트<br>• Oracle 1521: 내부 Docker 네트워크(`internal: true`)에만 있고 호스트에 공개하지 않음. 관리 서버·앱 API 포트도 컨테이너 내부 전용<br>• 방화벽: `mz-allow-web` 80/443, SSH는 IAP 대역(35.235.240.0/20)만<br>• 비밀정보는 `/etc/mzfoodtraker`(750/640)에 있고 저장소에는 없음 | [실측·서버] `services.txt`, `gcloud compute firewall-rules list` |
@@ -85,3 +85,16 @@
 # 서버(SSH는 IAP). 결과: /srv/mzfoodtraker/audit/<UTC>/
 cd /srv/mzfoodtraker/repo && sg docker -c 'bash deploy/vm/audit_gcp.sh'
 ```
+
+## 반영 후 확인 (main `6463108`, 2026-12-02 18:16 UTC)
+
+다른 세션의 회귀 결과(같은 코드: `aed8518` + 문서): Oracle MZ_TEST 839개(실패 0, 오류 0, 건너뜀 1), 오프라인 641개(실패 0, 오류 0, 건너뜀 199), 프론트엔드 검사 통과.
+
+| 확인 | 결과 |
+| --- | --- |
+| 배포 | `update.sh`로 반영, 정상 판정(되돌릴 지점: `02906ea`). 서버 = main = `6463108`. 배포 전 메모리 상태는 먼저 보관함(`/srv/mzfoodtraker/audit/status-20261202T181435Z.json`) |
+| 공개 검수 | `deploy/vm/check_public.py` 34/34. 1521·8000·8020·8080·3389 외부 차단, 관리자 HTTPS 강제, 로그인 없는 POST 401 |
+| 수집기 | configured·running true, paused false. 마지막 점검 18:16:29Z. Instagram 마지막 성공 18:00:16Z, RSS 18:13:40Z. 차단 없음. 컨테이너 3개 healthy |
+| 식품안전나라 일일 갱신(수정 확인) | 재시작 직후 KST 12-03 갱신: 5개 음식 모두 refreshed, 실패 0, 요청 10회(하루 한도 50). 기록 파일 5개의 갱신 시각 18:15:26–18:16:03Z. 수정 전 같은 KST 날에는 `refreshed: []`, 요청 0 |
+| 예약 백업 첫 실행(crontab 재설치 후) | cron 18:30:01Z `backup.sh` 정상. Data Pump 1분 10초 완료(ORA 오류 없음). 덤프와 무결성 스냅샷이 같은 SCN 2508127이며, 스냅샷은 52개 테이블 103,169행. SHA256 3개 파일 모두 OK. 보관 세트 6개 |
+| 원자료 | [status-20261202T181627Z-after-deploy.json](status-20261202T181627Z-after-deploy.json) |
