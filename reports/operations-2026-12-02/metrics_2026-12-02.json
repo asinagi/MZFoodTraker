@@ -1,0 +1,804 @@
+{
+ "generated_at": "2026-12-02T02:22:43+00:00",
+ "timezone": "Asia/Seoul",
+ "definitions": {
+  "requests": "provider_requests: HTTP requests sent to Instagram/YouTube/NAVER (execution_calls) and to Google Trends RSS (one per rss_runs row), by status",
+  "jobs": "collection jobs finished that day by status; derived_success_rate = (SUCCEEDED+LIMITED+PARTIAL)/finished (LIMITED = stopped at the page or budget cap, data kept)",
+  "raw": "provider_returned: records the provider returned; db_accepted: records the pipeline accepted (execution_runs; RSS: rss_runs item_count/new_count)",
+  "cleaning": "ingest_runs: provider_returned -> db_staged (valid, kept) and db_rejected (failed validation); quality_results: rule outcomes per checked record",
+  "dedup": "provider_occurrences: sum of run_items.multiplicity (every appearance of an item in a run); db_new_unique_items: source_items first seen that day; derived_duplicates = occurrences - new unique",
+  "candidates": "food_candidates created that day (source, current status)",
+  "reviews": "food_events that day by subject and action (approvals, rejections, alias changes)",
+  "linking": "food_mentions created that day (an item linked to an approved food through an exact alias); aliases created that day and how many were normalized (normalized_form differs from the surface form)",
+  "observations": "metric_observations per food and source that day (count rows, sum of count values); NAVER and YouTube statistics are never stored by policy"
+ },
+ "days": {
+  "2026-10-13": {
+   "dedup": {
+    "google_trends_rss": {
+     "db_new_unique_items": 100
+    }
+   }
+  },
+  "2026-10-14": {
+   "dedup": {
+    "google_trends_rss": {
+     "db_new_unique_items": 97
+    }
+   }
+  },
+  "2026-10-16": {
+   "dedup": {
+    "google_trends_rss": {
+     "db_new_unique_items": 19
+    }
+   }
+  },
+  "2026-10-26": {
+   "dedup": {
+    "instagram_graph": {
+     "db_new_unique_items": 79
+    },
+    "google_trends_rss": {
+     "db_new_unique_items": 72
+    }
+   }
+  },
+  "2026-10-27": {
+   "dedup": {
+    "instagram_graph": {
+     "db_new_unique_items": 50
+    },
+    "google_trends_rss": {
+     "db_new_unique_items": 52
+    }
+   }
+  },
+  "2026-10-28": {
+   "dedup": {
+    "google_trends_rss": {
+     "db_new_unique_items": 30
+    },
+    "instagram_graph": {
+     "db_new_unique_items": 56
+    }
+   }
+  },
+  "2026-11-08": {
+   "provider_requests": {
+    "naver_datalab": {
+     "SUCCEEDED": 1
+    },
+    "youtube": {
+     "SUCCEEDED": 2
+    },
+    "instagram_graph": {
+     "SUCCEEDED": 3
+    },
+    "google_trends_rss": {
+     "SUCCEEDED": 1
+    }
+   },
+   "jobs": {
+    "youtube": {
+     "LIMITED": 1,
+     "derived_success_rate": 1.0
+    },
+    "instagram_graph": {
+     "LIMITED": 1,
+     "derived_success_rate": 1.0
+    },
+    "naver_datalab": {
+     "SUCCEEDED": 1,
+     "derived_success_rate": 1.0
+    }
+   },
+   "raw": {
+    "instagram_graph": {
+     "provider_returned": 40,
+     "db_accepted": 40,
+     "runs": 1
+    },
+    "naver_datalab": {
+     "provider_returned": 1,
+     "db_accepted": 1,
+     "runs": 1
+    },
+    "youtube": {
+     "provider_returned": 50,
+     "db_accepted": 50,
+     "runs": 1
+    },
+    "google_trends_rss": {
+     "provider_returned": 10,
+     "db_new_items": 10,
+     "classified_food": 0,
+     "classified_review": 0,
+     "runs": 1
+    }
+   },
+   "cleaning": {
+    "google_trends_rss": {
+     "provider_returned": 10,
+     "db_staged": 10,
+     "db_rejected": 0,
+     "runs": 1
+    },
+    "instagram_graph": {
+     "provider_returned": 40,
+     "db_staged": 40,
+     "db_rejected": 0,
+     "runs": 1
+    },
+    "naver_datalab": {
+     "provider_returned": 1,
+     "db_staged": 0,
+     "db_rejected": 0,
+     "runs": 1
+    },
+    "youtube": {
+     "provider_returned": 50,
+     "db_staged": 50,
+     "db_rejected": 0,
+     "runs": 1
+    }
+   },
+   "quality_outcomes": {
+    "PASS": 10149,
+    "NOT_APPLICABLE": 911,
+    "WARN": 46
+   },
+   "dedup": {
+    "youtube": {
+     "provider_occurrences": 50,
+     "distinct_per_run": 50,
+     "db_new_unique_items": 50,
+     "derived_duplicates": 0,
+     "derived_duplicate_rate": 0.0
+    },
+    "google_trends_rss": {
+     "provider_occurrences": 10,
+     "distinct_per_run": 10,
+     "db_new_unique_items": 10,
+     "derived_duplicates": 0,
+     "derived_duplicate_rate": 0.0
+    },
+    "instagram_graph": {
+     "provider_occurrences": 40,
+     "distinct_per_run": 40,
+     "db_new_unique_items": 40,
+     "derived_duplicates": 0,
+     "derived_duplicate_rate": 0.0
+    }
+   },
+   "candidates": {
+    "user_input": {
+     "REJECTED": 1,
+     "RESOLVED": 1
+    }
+   },
+   "reviews": {
+    "candidate": {
+     "NEEDS_REVIEW": 2,
+     "SUBMITTED": 2,
+     "RESOLVED": 1,
+     "REJECTED": 1
+    },
+    "food": {
+     "CREATED": 1
+    },
+    "alias": {
+     "APPROVED": 1
+    }
+   },
+   "linking": {
+    "food_mentions": {
+     "instagram_graph": 143
+    },
+    "aliases_created": {
+     "ACTIVE": 1
+    },
+    "aliases_normalized": 0
+   },
+   "observations": {
+    "두쫀쿠": {
+     "instagram_graph": {
+      "rows": 1,
+      "count_total": 40
+     }
+    }
+   }
+  },
+  "2026-12-01": {
+   "provider_requests": {
+    "youtube": {
+     "SUCCEEDED": 34
+    },
+    "instagram_graph": {
+     "SUCCEEDED": 168,
+     "UNKNOWN": 2
+    },
+    "naver_datalab": {
+     "SUCCEEDED": 1
+    },
+    "google_trends_rss": {
+     "SUCCEEDED": 15
+    }
+   },
+   "jobs": {
+    "youtube": {
+     "LIMITED": 12,
+     "SUCCEEDED": 5,
+     "derived_success_rate": 1.0
+    },
+    "instagram_graph": {
+     "SUCCEEDED": 7,
+     "LIMITED": 28,
+     "derived_success_rate": 1.0
+    },
+    "naver_datalab": {
+     "SUCCEEDED": 1,
+     "derived_success_rate": 1.0
+    }
+   },
+   "raw": {
+    "youtube": {
+     "provider_returned": 800,
+     "db_accepted": 800,
+     "runs": 17
+    },
+    "instagram_graph": {
+     "provider_returned": 1094,
+     "db_accepted": 1094,
+     "runs": 35
+    },
+    "naver_datalab": {
+     "provider_returned": 1,
+     "db_accepted": 1,
+     "runs": 1
+    },
+    "google_trends_rss": {
+     "provider_returned": 150,
+     "db_new_items": 53,
+     "classified_food": 0,
+     "classified_review": 2,
+     "runs": 15
+    }
+   },
+   "cleaning": {
+    "google_trends_rss": {
+     "provider_returned": 150,
+     "db_staged": 150,
+     "db_rejected": 0,
+     "runs": 15
+    },
+    "instagram_graph": {
+     "provider_returned": 1094,
+     "db_staged": 1094,
+     "db_rejected": 0,
+     "runs": 35
+    },
+    "youtube": {
+     "provider_returned": 800,
+     "db_staged": 800,
+     "db_rejected": 0,
+     "runs": 17
+    },
+    "naver_datalab": {
+     "provider_returned": 1,
+     "db_staged": 0,
+     "db_rejected": 0,
+     "runs": 1
+    }
+   },
+   "quality_outcomes": {
+    "PASS": 13297,
+    "WARN": 457,
+    "NOT_APPLICABLE": 150
+   },
+   "dedup": {
+    "instagram_graph": {
+     "provider_occurrences": 1094,
+     "distinct_per_run": 1094,
+     "db_new_unique_items": 216,
+     "derived_duplicates": 878,
+     "derived_duplicate_rate": 0.8026
+    },
+    "google_trends_rss": {
+     "provider_occurrences": 150,
+     "distinct_per_run": 150,
+     "db_new_unique_items": 53,
+     "derived_duplicates": 97,
+     "derived_duplicate_rate": 0.6467
+    },
+    "youtube": {
+     "provider_occurrences": 800,
+     "distinct_per_run": 800,
+     "db_new_unique_items": 544,
+     "derived_duplicates": 256,
+     "derived_duplicate_rate": 0.32
+    }
+   },
+   "candidates": {
+    "instagram_cotag": {
+     "NEEDS_REVIEW": 12
+    },
+    "user_input": {
+     "RESOLVED": 4
+    },
+    "google_trends_rss": {
+     "NEEDS_REVIEW": 1
+    }
+   },
+   "reviews": {
+    "food": {
+     "CREATED": 4
+    },
+    "alias": {
+     "APPROVED": 4
+    },
+    "candidate": {
+     "SUBMITTED": 17,
+     "NEEDS_REVIEW": 17,
+     "RESOLVED": 4
+    }
+   },
+   "linking": {
+    "food_mentions": {
+     "instagram_graph": 164
+    },
+    "aliases_created": {
+     "ACTIVE": 4
+    },
+    "aliases_normalized": 0
+   },
+   "observations": {
+    "피자설기": {
+     "instagram_graph": {
+      "rows": 7,
+      "count_total": 301
+     }
+    },
+    "버터떡": {
+     "instagram_graph": {
+      "rows": 7,
+      "count_total": 131
+     }
+    },
+    "약과": {
+     "instagram_graph": {
+      "rows": 7,
+      "count_total": 68
+     }
+    },
+    "탕후루": {
+     "instagram_graph": {
+      "rows": 7,
+      "count_total": 70
+     }
+    },
+    "두쫀쿠": {
+     "instagram_graph": {
+      "rows": 7,
+      "count_total": 524
+     }
+    }
+   }
+  },
+  "2026-12-02": {
+   "provider_requests": {
+    "instagram_graph": {
+     "SUCCEEDED": 288
+    },
+    "youtube": {
+     "SUCCEEDED": 20
+    },
+    "google_trends_rss": {
+     "SUCCEEDED": 22
+    }
+   },
+   "jobs": {
+    "youtube": {
+     "LIMITED": 6,
+     "SUCCEEDED": 4,
+     "derived_success_rate": 1.0
+    },
+    "instagram_graph": {
+     "SUCCEEDED": 12,
+     "LIMITED": 48,
+     "derived_success_rate": 1.0
+    }
+   },
+   "raw": {
+    "instagram_graph": {
+     "provider_returned": 1918,
+     "db_accepted": 1918,
+     "runs": 60
+    },
+    "youtube": {
+     "provider_returned": 457,
+     "db_accepted": 457,
+     "runs": 10
+    },
+    "google_trends_rss": {
+     "provider_returned": 220,
+     "db_new_items": 87,
+     "classified_food": 0,
+     "classified_review": 0,
+     "runs": 22
+    }
+   },
+   "cleaning": {
+    "google_trends_rss": {
+     "provider_returned": 220,
+     "db_staged": 220,
+     "db_rejected": 0,
+     "runs": 22
+    },
+    "instagram_graph": {
+     "provider_returned": 1918,
+     "db_staged": 1918,
+     "db_rejected": 0,
+     "runs": 60
+    },
+    "youtube": {
+     "provider_returned": 457,
+     "db_staged": 457,
+     "db_rejected": 0,
+     "runs": 10
+    }
+   },
+   "quality_outcomes": {
+    "PASS": 16571,
+    "WARN": 452,
+    "NOT_APPLICABLE": 220
+   },
+   "dedup": {
+    "google_trends_rss": {
+     "provider_occurrences": 220,
+     "distinct_per_run": 220,
+     "db_new_unique_items": 87,
+     "derived_duplicates": 133,
+     "derived_duplicate_rate": 0.6045
+    },
+    "youtube": {
+     "provider_occurrences": 457,
+     "distinct_per_run": 457,
+     "db_new_unique_items": 42,
+     "derived_duplicates": 415,
+     "derived_duplicate_rate": 0.9081
+    },
+    "instagram_graph": {
+     "provider_occurrences": 1918,
+     "distinct_per_run": 1918,
+     "db_new_unique_items": 22,
+     "derived_duplicates": 1896,
+     "derived_duplicate_rate": 0.9885
+    }
+   },
+   "candidates": {
+    "instagram_cotag": {
+     "NEEDS_REVIEW": 8
+    }
+   },
+   "reviews": {
+    "candidate": {
+     "SUBMITTED": 8,
+     "NEEDS_REVIEW": 8
+    }
+   },
+   "linking": {
+    "food_mentions": {
+     "instagram_graph": 15
+    }
+   },
+   "observations": {
+    "피자설기": {
+     "instagram_graph": {
+      "rows": 12,
+      "count_total": 502
+     }
+    },
+    "버터떡": {
+     "instagram_graph": {
+      "rows": 12,
+      "count_total": 255
+     }
+    },
+    "약과": {
+     "instagram_graph": {
+      "rows": 12,
+      "count_total": 134
+     }
+    },
+    "탕후루": {
+     "instagram_graph": {
+      "rows": 12,
+      "count_total": 88
+     }
+    },
+    "두쫀쿠": {
+     "instagram_graph": {
+      "rows": 12,
+      "count_total": 939
+     }
+    }
+   }
+  }
+ },
+ "db_snapshot": {
+  "tables_rows": {
+   "AGGREGATE_INVALIDATIONS": 5,
+   "ENTITY_CHANGE_EFFECTS": 5,
+   "EXECUTION_BLOCKS": 0,
+   "EXECUTION_CALLS": 519,
+   "EXECUTION_CHECKPOINTS": 126,
+   "EXECUTION_ITEM_RECEIPTS": 4359,
+   "EXECUTION_JOBS": 126,
+   "EXECUTION_LEASES": 126,
+   "EXECUTION_MAPPINGS": 120,
+   "EXECUTION_OUTBOX": 126,
+   "EXECUTION_RESULTS": 120,
+   "EXECUTION_RUNS": 126,
+   "FOOD_ALIASES": 5,
+   "FOOD_CANDIDATES": 27,
+   "FOOD_COMMANDS": 35,
+   "FOOD_ENTITIES": 5,
+   "FOOD_EVENTS": 70,
+   "FOOD_MENTIONS": 322,
+   "FOOD_RELATIONS": 0,
+   "INGEST_RUNS": 261,
+   "ITEM_QUERY_MATCHES": 4544,
+   "ITEM_SNAPSHOTS": 2478,
+   "LEGACY_KEY_MAP": 991,
+   "METRIC_OBSERVATIONS": 1376,
+   "MIGRATION_BATCHES": 29,
+   "MIGRATION_REJECTIONS": 0,
+   "PLANNER_COMMANDS": 59,
+   "PLANNER_PLANS": 249,
+   "PLANNER_PLAN_TARGETS": 242,
+   "PLANNER_QUERIES": 36,
+   "PLANNER_QUERY_TARGETS": 30,
+   "QUALITY_RESULTS": 42253,
+   "QUOTA_ACCOUNTS": 4,
+   "QUOTA_CHARGES": 450,
+   "QUOTA_RESERVATIONS": 128,
+   "QUOTA_USAGE_LEDGER": 0,
+   "RSS_CLASSIFICATIONS": 520,
+   "RSS_CLASSIFICATION_HISTORY": 261,
+   "RSS_OBSERVATIONS": 380,
+   "RSS_RUNS": 38,
+   "RUNTIME_OWNERSHIP": 1,
+   "RUNTIME_PARTICIPANTS": 30,
+   "RUN_ITEMS": 5824,
+   "SHADOW_APPLIED": 0,
+   "SOURCE_CONTENTS": 1619,
+   "SOURCE_ITEMS": 1619,
+   "TARGET_SCHEMA_MIGRATIONS": 1,
+   "TRACKING_COMMANDS": 25,
+   "TRACKING_EVENTS": 25,
+   "TRACKING_SLOTS": 120,
+   "TRACKING_TARGETS": 11,
+   "WRITER_TRANSFER_EVENTS": 4
+  },
+  "rows_total": 69830,
+  "segment_bytes": {
+   "AGGREGATE_INVALIDATIONS": 327680,
+   "ENTITY_CHANGE_EFFECTS": 589824,
+   "EXECUTION_CALLS": 589824,
+   "EXECUTION_CHECKPOINTS": 589824,
+   "EXECUTION_ITEM_RECEIPTS": 1376256,
+   "EXECUTION_JOBS": 458752,
+   "EXECUTION_LEASES": 196608,
+   "EXECUTION_MAPPINGS": 655360,
+   "EXECUTION_OUTBOX": 262144,
+   "EXECUTION_RESULTS": 262144,
+   "EXECUTION_RUNS": 1048576,
+   "FOOD_ALIASES": 327680,
+   "FOOD_CANDIDATES": 1769472,
+   "FOOD_COMMANDS": 2686976,
+   "FOOD_ENTITIES": 262144,
+   "FOOD_EVENTS": 5505024,
+   "FOOD_MENTIONS": 720896,
+   "INGEST_RUNS": 851968,
+   "ITEM_QUERY_MATCHES": 6815744,
+   "ITEM_SNAPSHOTS": 3604480,
+   "SOURCE_CONTENTS": 10223616,
+   "PLANNER_PLAN_TARGETS": 786432,
+   "METRIC_OBSERVATIONS": 3538944,
+   "TRACKING_EVENTS": 1048576,
+   "TRACKING_SLOTS": 458752,
+   "RSS_OBSERVATIONS": 7536640,
+   "TRACKING_TARGETS": 327680,
+   "PLANNER_QUERY_TARGETS": 524288,
+   "RUNTIME_PARTICIPANTS": 262144,
+   "QUALITY_RESULTS": 32833536,
+   "QUOTA_CHARGES": 393216,
+   "PLANNER_PLANS": 7077888,
+   "RUN_ITEMS": 4194304,
+   "LEGACY_KEY_MAP": 589824,
+   "WRITER_TRANSFER_EVENTS": 589824,
+   "QUOTA_RESERVATIONS": 786432,
+   "RSS_RUNS": 983040,
+   "SOURCE_ITEMS": 917504,
+   "RSS_CLASSIFICATION_HISTORY": 786432,
+   "MIGRATION_BATCHES": 196608,
+   "RUNTIME_OWNERSHIP": 196608,
+   "RSS_CLASSIFICATIONS": 1114112,
+   "PLANNER_QUERIES": 589824,
+   "PLANNER_COMMANDS": 25690112,
+   "QUOTA_ACCOUNTS": 196608,
+   "TRACKING_COMMANDS": 524288,
+   "TARGET_SCHEMA_MIGRATIONS": 196608
+  },
+  "schema_bytes": 131465216,
+  "tracking_targets": [
+   {
+    "food": "두쫀쿠",
+    "source": "instagram_graph",
+    "status": "ACTIVE"
+   },
+   {
+    "food": "두쫀쿠",
+    "source": "naver_datalab",
+    "status": "PAUSED"
+   },
+   {
+    "food": "두쫀쿠",
+    "source": "youtube",
+    "status": "ACTIVE"
+   },
+   {
+    "food": "버터떡",
+    "source": "instagram_graph",
+    "status": "ACTIVE"
+   },
+   {
+    "food": "버터떡",
+    "source": "youtube",
+    "status": "ACTIVE"
+   },
+   {
+    "food": "약과",
+    "source": "instagram_graph",
+    "status": "ACTIVE"
+   },
+   {
+    "food": "약과",
+    "source": "youtube",
+    "status": "ACTIVE"
+   },
+   {
+    "food": "탕후루",
+    "source": "instagram_graph",
+    "status": "ACTIVE"
+   },
+   {
+    "food": "탕후루",
+    "source": "youtube",
+    "status": "ACTIVE"
+   },
+   {
+    "food": "피자설기",
+    "source": "instagram_graph",
+    "status": "ACTIVE"
+   },
+   {
+    "food": "피자설기",
+    "source": "youtube",
+    "status": "ACTIVE"
+   }
+  ],
+  "foods": [
+   {
+    "canonical_name": "두쫀쿠",
+    "entity_kind": "PRODUCT",
+    "status": "ACTIVE"
+   },
+   {
+    "canonical_name": "버터떡",
+    "entity_kind": "PRODUCT",
+    "status": "ACTIVE"
+   },
+   {
+    "canonical_name": "약과",
+    "entity_kind": "PRODUCT",
+    "status": "ACTIVE"
+   },
+   {
+    "canonical_name": "탕후루",
+    "entity_kind": "PRODUCT",
+    "status": "ACTIVE"
+   },
+   {
+    "canonical_name": "피자설기",
+    "entity_kind": "PRODUCT",
+    "status": "ACTIVE"
+   }
+  ]
+ },
+ "files_snapshot": {
+  "ledgers": {
+   "foodsafety-daily": {
+    "day": "2026-12-02",
+    "requests": 22
+   },
+   "naver-ondemand": {
+    "day": "2026-12-02",
+    "count": 3
+   }
+  },
+  "retention_last": {
+   "at": "2026-12-02T02:22:34+00:00",
+   "basis_time": "2026-12-02T02:22:34.890355+00:00",
+   "reason": "source retention and expiry",
+   "retention_days": {
+    "instagram_graph": 30,
+    "youtube": 29,
+    "naver_datalab": 0
+   },
+   "staging": {
+    "expired_items": 0,
+    "deleted_items": 0,
+    "purged_snapshots": 0,
+    "purged_contents": 0,
+    "purged_captions": 0,
+    "http_requests": 0
+   },
+   "links": {
+    "expired_matches": 0,
+    "expired_mentions": 0,
+    "expired_metrics": 0,
+    "http_requests": 0
+   },
+   "execution": {
+    "expired_item_receipts": 0,
+    "expired_checkpoints": 0,
+    "purged_schedule_commands": 42,
+    "http_requests": 0
+   },
+   "entity_changes_reprocessed": 0,
+   "api_requests": 0
+  },
+  "retention_runs": 12,
+  "foodsafety_records": 5
+ },
+ "host": {
+  "disk_bytes": {
+   "size": 102888095744,
+   "used": 19536887808,
+   "available": 83334430720
+  },
+  "memory_bytes": {
+   "total": 8319668224,
+   "used": 3004030976,
+   "available": 5315637248
+  },
+  "load_average": [
+   "0.80",
+   "0.22",
+   "0.12"
+  ],
+  "containers": {
+   "mzfoodtraker-app-1": {
+    "cpu_percent": 0.07,
+    "memory": "101.5MiB"
+   },
+   "mzfoodtraker-oracle-1": {
+    "cpu_percent": 3.41,
+    "memory": "2.065GiB"
+   },
+   "mzfoodtraker-caddy-1": {
+    "cpu_percent": 0.0,
+    "memory": "12.87MiB"
+   }
+  },
+  "volumes": {
+   "mzfoodtraker_caddy-data": "6.165kB",
+   "mzfoodtraker_oracle-data": "4.393GB",
+   "mzfoodtraker_oracle-prod": "4.531GB",
+   "mzfoodtraker_app-data": "681kB",
+   "mzfoodtraker_caddy-config": "493B"
+  }
+ }
+}
