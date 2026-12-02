@@ -257,7 +257,7 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   d.querySelector('#saved-list [data-resume="FOOD_MOCK_DUJJONKU"]').click();
   await until(() => d.getElementById("resume-evidence"), "linked evidence");
   const linked = d.getElementById("resume-evidence").textContent;
-  assert.match(linked, /2개/); assert.match(linked, /관측 스냅숏 · instagram_graph/); assert.match(linked, /제품 후보 · 두쫀쿠 생지/); assert.match(linked, /같은 메뉴/);
+  assert.match(linked, /2개/); assert.match(linked, /관측 스냅숏 · Instagram/); assert.ok(!/instagram_graph/.test(linked), "source name, not the code"); assert.match(linked, /제품 후보 · 두쫀쿠 생지/); assert.match(linked, /같은 메뉴/);
   assert.ok(!/다른 음식/.test(linked));
   assert.equal(d.querySelector("#resume-evidence a").getAttribute("href"), "#/evidence-reviews");
   assert.equal(w.localStorage.getItem("mz-maker:data-reviews:v1"), evidence, "evidence store not migrated or changed");

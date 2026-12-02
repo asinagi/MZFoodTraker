@@ -148,7 +148,7 @@ function renderLinkedEvidence(key,r){
  const items=linkedEvidence(key,r);
  const row=([,x])=>x.kind==='제품'
   ?'<li><strong>제품 후보 · '+escapeHTML(x.name||x.report_no||'이름 없음')+'</strong><small>품목보고번호 '+escapeHTML(x.report_no||'미기재')+(x.reason?' · 연결 이유: '+escapeHTML(x.reason):'')+' · '+escapeHTML(x.status||'검토 중')+'</small></li>'
-  :'<li><strong>관측 스냅숏 · '+escapeHTML(x.evidence?.source||'출처 미기재')+'</strong><small>'+escapeHTML(x.evidence?.period?(x.evidence.period.start_date+' ~ '+x.evidence.period.end_date):'기간 미기재')+' · '+escapeHTML(x.origin||'')+' · '+escapeHTML(x.status||'검토 중')+'</small></li>';
+  :'<li><strong>관측 스냅숏 · '+escapeHTML(({instagram_graph:'Instagram',google_trends_rss:'Google 트렌드 RSS',youtube:'YouTube',naver_datalab:'NAVER 데이터랩'})[x.evidence?.source]||x.evidence?.source||'출처 미기재')+'</strong><small>'+escapeHTML(x.evidence?.period?(x.evidence.period.start_date+' ~ '+x.evidence.period.end_date):'기간 미기재')+' · '+escapeHTML(x.origin||'')+' · '+escapeHTML(x.status||'검토 중')+'</small></li>';
  box.innerHTML='<h2>저장한 데이터 근거 <small>'+items.length+'개</small></h2>'+(items.length
   ?'<ul class="resume-evidence-list">'+items.map(row).join('')+'</ul><a class="app-evidence-link" href="#/evidence-reviews">근거 자세히 보기·메모 수정</a>'
   :'<p class="hint">이 메뉴로 저장한 관측 스냅숏이나 제품 후보가 아직 없어요. 상세의 “이 메뉴의 관측 기록 보기”나 “제품 자료로 후보 비교하기”에서 저장할 수 있어요.</p>');
