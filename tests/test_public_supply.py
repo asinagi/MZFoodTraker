@@ -106,12 +106,14 @@ class Sync(unittest.TestCase):
                  {'food_id': 'FOOD_Z', 'canonical_name': '약과', 'entity_kind': 'PRODUCT', 'aliases': ['약과']}]
         store, ledger = ps.FilePublicSupply(Path(self.tmp.name) / 'by_food'), Path(self.tmp.name) / 'daily.json'
         client = foodsafety.FoodSafetyClient(self.keys, fetch_json=api)
-        # build_report stamps fetched_at with the wall clock, so 'today' must be the real UTC day (a fixed date passed only on that day)
-        now = datetime.now(timezone.utc).replace(hour=8, minute=0, second=0, microsecond=0)
+        # build_report stamps fetched_at with the wall clock, so 'now' is the real time (a fixed date passed only on that day);
+        # freshness and the ledger both use the Korean day
+        now = datetime.now(timezone.utc)
+        kst_day = (now + timedelta(hours=9)).date().isoformat()
         report = ps.daily_refresh(FakeAnalytics(foods), store, ledger, client=client, now=now, daily_limit=5,
                                   cache_dir=Path(self.tmp.name) / 'cache')
         self.assertEqual((len(report['refreshed']), len(report['skipped_for_budget']), report['requests']), (2, 1, 4))
-        self.assertEqual(json.loads(ledger.read_text(encoding='utf-8')), {'day': now.date().isoformat(), 'requests': 4})   # no response kept
+        self.assertEqual(json.loads(ledger.read_text(encoding='utf-8')), {'day': kst_day, 'requests': 4})   # no response kept
         again = ps.daily_refresh(FakeAnalytics(foods), store, ledger, client=client, now=now, daily_limit=5,
                                  cache_dir=Path(self.tmp.name) / 'cache')
         self.assertEqual((again['refreshed'], again['requests']), ([], 0))                 # fetched today + budget nearly spent
@@ -122,6 +124,24 @@ class Sync(unittest.TestCase):
         from unittest.mock import patch
         with patch.object(foodsafety, 'load_keys', return_value={'I1250': '', 'C002': ''}):   # never the real .env
             self.assertIsNone(ps.daily_refresh(FakeAnalytics(foods), store, ledger, now=now))  # no key: nothing at all
+
+    def test_freshness_follows_the_korean_day_the_run_is_stamped_with(self):
+        """A run between KST 00:00 and 09:00 must not treat records fetched the previous KST day (same UTC date) as fresh."""
+        from datetime import datetime, timezone
+        api = FakeAPI({('I1250', '두쫀쿠'): DUJJON_PRODUCTS, ('C002', '두쫀쿠'): DUJJON_MATERIALS})
+        foods = [dict(REF, aliases=['두쫀쿠'])]
+        store, ledger = ps.FilePublicSupply(Path(self.tmp.name) / 'by_food'), Path(self.tmp.name) / 'daily.json'
+        client = foodsafety.FoodSafetyClient(self.keys, fetch_json=api)
+        store.put(dict(ps.record_from_report(foods[0], foodsafety.build_report('두쫀쿠', [], [], [], fetched_at='2026-12-02T01:20:00Z'))))
+        early_kst = datetime(2026, 12, 2, 16, 0, tzinfo=timezone.utc)   # 2026-12-03 01:00 KST, same UTC date as the record
+        report = ps.daily_refresh(FakeAnalytics(foods), store, ledger, client=client, now=early_kst, daily_limit=10,
+                                  cache_dir=Path(self.tmp.name) / 'cache')
+        self.assertEqual((report['day'], report['refreshed']), ('2026-12-03', ['FOOD_X']))
+        same_kst_day = datetime(2026, 12, 2, 3, 0, tzinfo=timezone.utc)  # 2026-12-02 12:00 KST: fetched that KST day -> fresh
+        store.put(dict(ps.record_from_report(foods[0], foodsafety.build_report('두쫀쿠', [], [], [], fetched_at='2026-12-02T01:20:00Z'))))
+        again = ps.daily_refresh(FakeAnalytics(foods), store, Path(self.tmp.name) / 'daily2.json', client=client, now=same_kst_day,
+                                 daily_limit=10, cache_dir=Path(self.tmp.name) / 'cache')
+        self.assertEqual(again['refreshed'], [])
 
     def test_one_failing_food_does_not_stop_the_rest(self):
         def flaky(url, timeout):
