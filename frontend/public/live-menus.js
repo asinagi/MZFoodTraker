@@ -170,20 +170,32 @@
     $("search-loading").hidden = false; $("search-error").hidden = true; $("search-results").hidden = true; $("search-empty").hidden = true;
     const checked = core.searchQuery(raw), query = checked.query;  // FE-P1-05: checked here, never sent to the API as 120 characters
     if (!checked.ok) { searchError("검색어가 너무 길어요", checked.message + " 지금 " + Array.from(query).length + "자예요.", false); return; }
+    state.searchQuery = query; state.searchItems = []; state.searchCursor = null;
+    await searchPage(seq, query, null);
+  }
+  // FE-P2-06: the count is the server's total; when it is larger than one page, "더 보기" follows next_cursor (nothing is hidden silently)
+  const resultRow = (f) => '<button class="search-result" data-open-detail="' + esc(f.food_id) + '"><span class="menu-initial" aria-hidden="true">' + esc(plainName(f.canonical_name).slice(0, 1))
+    + "</span><span><strong>" + esc(f.canonical_name) + "</strong><small>" + esc(kindText(f.entity_kind))
+    + (f.match ? " · " + esc(f.match.matched_text || "") : "") + "</small></span>" + '<svg class="icon"><use href="#i-next"></use></svg></button>';
+  async function searchPage(seq, query, cursor) {
     try {
       const qs = new URLSearchParams({limit: "50"});
       if (query) qs.set("q", query);
+      if (cursor) qs.set("cursor", cursor);
       const body = await get("/api/v1/foods?" + qs);
       if (seq !== state.searchSeq) return;
       const items = body.data.items;
       items.forEach(register);
+      state.searchItems = state.searchItems.concat(items);
+      state.searchCursor = body.page?.next_cursor || null;
+      const total = body.page?.total_items ?? state.searchItems.length;
       $("search-loading").hidden = true; $("search-results").hidden = false;
-      $("search-count").textContent = query ? "“" + query + "” 검색 결과 " + (body.page?.total_items ?? items.length) + "개" : "승인된 음식 " + (body.page?.total_items ?? items.length) + "개";
-      $("search-result-list").innerHTML = '<p class="live-mode">' + modeLine(body.meta) + " · 대표명·승인 별칭 기준</p>" + items.map((f) =>
-        '<button class="search-result" data-open-detail="' + esc(f.food_id) + '"><span class="menu-initial" aria-hidden="true">' + esc(plainName(f.canonical_name).slice(0, 1))
-        + "</span><span><strong>" + esc(f.canonical_name) + "</strong><small>" + esc(kindText(f.entity_kind))
-        + (f.match ? " · " + esc(f.match.matched_text || "") : "") + "</small></span>" + '<svg class="icon"><use href="#i-next"></use></svg></button>').join("");
-      $("search-empty").hidden = items.length !== 0; $("search-empty-query").textContent = query;
+      $("search-count").textContent = (query ? "“" + query + "” 검색 결과 " : "승인된 음식 ") + total + "개"
+        + (state.searchItems.length < total ? " 중 " + state.searchItems.length + "개 표시" : "");
+      $("search-result-list").innerHTML = '<p class="live-mode">' + modeLine(body.meta) + " · 대표명·승인 별칭 기준</p>" + state.searchItems.map(resultRow).join("")
+        + (state.searchCursor ? '<button type="button" class="secondary-button live-more" id="live-search-more">검색 결과 더 보기</button>' : "");
+      if ($("live-search-more")) $("live-search-more").onclick = (e) => { e.target.disabled = true; e.target.textContent = "불러오는 중…"; searchPage(seq, query, state.searchCursor); };
+      $("search-empty").hidden = state.searchItems.length !== 0; $("search-empty-query").textContent = query;
     } catch (error) {
       if (seq !== state.searchSeq) return;
       searchError(searchErrorTitle, error.message, true);
@@ -329,11 +341,12 @@
       const c = view.counts;
       renderSummary(id);
       $("product-count").textContent = String(c.products); // total reported products; the list below shows only the latest few
-      const peak = Math.max(1, ...view.months.map((m) => m.products));
-      box().innerHTML = '<p class="supply-count"><strong>' + esc(c.products) + (view.capped ? "건 이상" : "건") + " <small>" + esc(view.countLabel) + (view.capped ? " · 조회 상한(1,000건)에 도달해 실제 신고 제품은 더 많을 수 있어요" : "") + "</small></p>"
+      box().innerHTML = '<p class="supply-count"><strong>' + esc(c.products) + (view.capped ? "건 이상" : "건") + "</strong> <small>" + esc(view.countLabel) + (view.capped ? " · 조회 상한(1,000건)에 도달해 실제 신고 제품은 더 많을 수 있어요" : "") + "</small></p>"
         + "<p>" + esc(view.summary) + " · 원재료 기재 " + esc(c.with_raw_materials) + "건 · 허가(신고)일 " + esc(view.range[0] || "?") + " ~ " + esc(view.range[1] || "?") + "</p>" + meta
-        + (view.months.length ? '<h3 class="live-sub">월별 신고 건수</h3><div class="live-chart supply-months" role="img" aria-label="월별 신고 건수. 신고가 없는 달은 표시하지 않음">' + view.months.map((m) =>
-          '<div class="live-column"><strong>' + esc(m.products) + '</strong><div class="bar-space"><div class="live-bar" style="height:' + Math.max(4, (m.products / peak) * 70) + 'px"></div></div><span>' + esc(m.month.slice(2)) + "</span></div>").join("") + "</div>" : "")
+        // every reported month, fitted to the width with the latest month labelled (a scrolling strip opened on 1976 and hid 2026)
+        + (view.months.length ? '<h3 class="live-sub">월별 신고 건수 <small>(' + esc(view.months[0].month) + " ~ " + esc(view.months[view.months.length - 1].month) + ", 신고가 있는 " + view.months.length + "개월)</small></h3>"
+          + core.chartHtml(view.months.map((m) => ({date: m.month.slice(2), full: m.month, value: m.products, text: String(m.products), tip: m.month + " · 신고 " + m.products + "건"})),
+            {className: "supply-months", label: "월별 신고 건수 " + view.months.length + "개월. 신고가 없는 달은 빠져 있음", height: 70}) : "")
         + (view.ingredients.length ? '<h3 class="live-sub">자주 기재된 원재료 <small>(' + esc(view.basis) + ")</small></h3><ul class=\"live-ingredients\">" + view.ingredients.map((i) =>
           "<li><strong>" + esc(i.name) + "</strong> " + esc(i.products) + "개 제품 · " + esc(i.share) + (i.estimated ? " · 식품유형으로 추정" : "") + "</li>").join("") + "</ul>" : "")
         + '<h3 class="live-sub">최근 신고 제품</h3><div class="product-list">' + view.products.map((p, i) => {

@@ -191,7 +191,13 @@ def daily_refresh(analytics, store, ledger_path, *, client=None, now=None, daily
         except RecordUnreadable:
             pass
         return record['fetched_at'] if record else ''
-    due = [f for f in sorted(foods, key=age) if age(f)[:10] != now.date().isoformat()]  # a record fetched today (UTC) is fresh
+    def fetched_day(food):  # the Korean day a record was fetched on; the run is stamped and skipped by that same KST day
+        stamp = age(food)
+        try:
+            return datetime.fromisoformat(stamp.replace('Z', '+00:00')).astimezone(tz(timedelta(hours=9))).date().isoformat()
+        except ValueError:
+            return ''
+    due = [f for f in sorted(foods, key=age) if fetched_day(f) != day]  # a record fetched today (KST) is fresh
     report = {'refreshed': [], 'skipped_for_budget': [], 'failed': [], 'requests': 0, 'day': day}
     client = client or foodsafety.FoodSafetyClient(keys)
     counting = _Counting(client)
