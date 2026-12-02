@@ -160,3 +160,4 @@ P1·P2 목록과 재현 절차는 [docs/handoff/FRONTEND_AUDIT.md](../../docs/ha
   - Chrome 360·390px에서 영상 5개, `null` 값은 "비공개"로 표시됐다. 가로 넘침과 페이지 오류는 없었다.
 - 새로 찾은 문제 FE-P1-12: 영상·NAVER 구역이 `provider.origin`을 쓰지 않는다. 그래서 Mock NAVER 머리글이 "실제 조회"라고 쓰고, 가상 표시는 맨 아래에만 있다. NAVER 30·90일 그래프의 가로 스크롤은 FE-P1-08에 포함했다.
 - 수집은 GCP 서버로 옮겨 가는 중이다(배포 세션 담당). 로컬 `start-backend.ps1 -Collect`는 `data\ops-prod\run\collection-moved-to-cloud` 표시 파일 때문에 막혀 있다. 프론트엔드 개발 환경(Mock)에는 영향이 없다.
+- FE-P1-12는 자동 수집 세션이 `ba566be`에서 고쳤다(머리글 Mock 배지, "실제 조회" → "조회 시각"). 이 작업에서 같은 커밋의 프론트 테스트와 Chrome 화면으로 확인했다. 남은 P1은 FE-P1-01, 03~10이다(FE-P1-02·11·12는 해결).

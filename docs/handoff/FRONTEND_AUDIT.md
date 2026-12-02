@@ -27,8 +27,8 @@
 | 검색 `#/search` | 부분 | `foods?q=&limit=50` | 일치·결과 없음·초기화·뒤로 가기 후 검색어 유지 정상. 100자 초과 시 `요청 파라미터를 확인하세요. [INVALID_PARAMETER]`(FE-P1-05). 50개 초과 결과는 더 보기 없음(FE-P2-06) |
 | 상세 · 머리말/별칭 | 완료 | `foods/{id}` | 병합 ID → 대상 음식으로 이동, 없는 ID → "음식을 찾을 수 없어요" |
 | 상세 · 출처별 관측 기록 | 부분 | `timeline`, `metrics` | **P0 수정됨**(FE-P0-01). null/0 구분, 미관측 `—`, 7/30/90일 전환, 빠른 음식 전환 시 이전 응답 무시 정상. 기간 합계가 항상 "관측 부족"(FE-P1-02), 내부 코드 노출(FE-P1-03), UTC 시각(FE-P1-04), 30일 그래프 가독성(FE-P1-08) |
-| 상세 · 최근 YouTube 영상 | 완료 (`3da8800`) | `videos?limit=6` | 영상별 값 그대로, 출처·약관·개인정보 링크 표시, `NOT_COLLECTED`를 "0개 아님"으로 표시, `null` 조회수·좋아요는 "비공개". Mock 가상 영상(`bb7a731`) 확인. 가상 표시는 맨 아래 출처 문구에만 있음(FE-P1-12) |
-| 상세 · NAVER 검색 관심도 | 부분 (`3da8800`) | `search-interest` (버튼) | 화면을 열 때 호출하지 않고 버튼으로만 조회, 10초 버튼 잠금, "검색량 아님" 문구. 실패 사유별 문구(FE-P1-11, `e3b58c5`에서 해결). Mock은 가상 그래프(`bb7a731`)인데 머리글이 "실제 조회 …"라고 씀(FE-P1-12). 30·90일은 30·90칸 가로 스크롤(FE-P1-08) |
+| 상세 · 최근 YouTube 영상 | 완료 (`3da8800`) | `videos?limit=6` | 영상별 값 그대로, 출처·약관·개인정보 링크 표시, `NOT_COLLECTED`를 "0개 아님"으로 표시, `null` 조회수·좋아요는 "비공개". Mock 가상 영상(`bb7a731`) 확인. Mock이면 머리글에 "Mock · 가상 데이터" 배지(FE-P1-12, `ba566be`에서 해결) |
+| 상세 · NAVER 검색 관심도 | 부분 (`3da8800`) | `search-interest` (버튼) | 화면을 열 때 호출하지 않고 버튼으로만 조회, 10초 버튼 잠금, "검색량 아님" 문구. 실패 사유별 문구(FE-P1-11, `e3b58c5`에서 해결). Mock은 가상 그래프(`bb7a731`), 머리글에 Mock 배지와 "가상 응답 · NAVER에 조회하지 않음"(FE-P1-12, `ba566be`에서 해결). 실제 응답은 "조회 시각 …". 30·90일은 30·90칸 가로 스크롤(FE-P1-08) |
 | 상세 · 공공데이터 신고 제품 | 완료 | `public-supply` | `NOT_COLLECTED`를 0건과 구분, 신고 건수 ≠ 판매량 문구, 월별 그래프, 원재료 비율(함량 아님), 품목보고번호 ≠ food_id |
 | 상세 · 제품별 원재료 비교 | 미구현 (API 없음) | — | "앱 API 미지원" 안내가 화면에 있음. 백엔드 API 필요 |
 | 상세 · 도입 전 확인할 것 | 시안 | 고정 문구 | 체크 항목 3개는 고정 텍스트. 하단 문구가 "검색 관심은…"(FE-P1-06) |
@@ -63,7 +63,7 @@
 | FE-P1-07 | 내 검토 · `app.js` / `integration.js` | 검토 저장소가 둘(`mz-maker:mobile-demo:v1`, `mz-maker:data-reviews:v1`)이고 서로 연결되지 않음 | "내 검토"에 담은 메뉴와 "저장한 데이터 근거"의 제품 후보가 따로 보임 |
 | FE-P1-08 | 상세 그래프 · `live-menus.js` `sourceCard`, `data-ui.css` | 30일 그래프가 막대 30px × 30개로 가로 스크롤(1028px/350px). 첫 10일만 보이고 최근 날짜는 숨음, 스크롤 표시 없음 | 390px에서 30일 선택 ([캡처](../../reports/integration-audit-2026-12-01/browser/sections/mock-390-detail-30d.png)) |
 | FE-P1-09 | 상세 머리말 · `live-menus.js` `renderDetail` | 첫 화면에 데이터가 없음: 데이터 모드·응답 시각·Mock 안내 문장이 머리말·관측 블록·출처에서 반복되고 그래프는 스크롤 아래 | 390px 상세 첫 화면 ([캡처](../../reports/integration-audit-2026-12-01/browser/mock/390-2-detail.png)) |
-| FE-P1-12 | 상세 YouTube·NAVER · `live-menus.js` 영상·NAVER 구역 | `provider.origin`을 쓰지 않아 가상 데이터가 실제처럼 시작함 | Mock(`bb7a731`) 두쫀쿠 → NAVER "조회하기" → 머리글 "2026-10-27 ~ 2026-11-02 · **실제 조회** 2026-11-03 03:00 UTC". 가상 안내는 맨 아래 주의사항에만 있음. 영상도 머리글은 "YouTube · 조회 …"이고 가상 표시는 맨 아래 출처 문구뿐 ([캡처](../../reports/integration-audit-2026-12-01/browser/sections/mock-390-detail-naver-7d.png)) |
+| ~~FE-P1-12~~ **해결(`ba566be`)** | 상세 YouTube·NAVER · `live-menus.js` 영상·NAVER 구역 | `provider.origin`을 쓰지 않아 가상 데이터가 실제처럼 시작함 — 머리글 Mock 배지와 "조회 시각"으로 수정됨 | Mock(`bb7a731`) 두쫀쿠 → NAVER "조회하기" → 머리글 "2026-10-27 ~ 2026-11-02 · **실제 조회** 2026-11-03 03:00 UTC". 가상 안내는 맨 아래 주의사항에만 있음. 영상도 머리글은 "YouTube · 조회 …"이고 가상 표시는 맨 아래 출처 문구뿐 ([캡처](../../reports/integration-audit-2026-12-01/browser/sections/mock-390-detail-naver-7d.png)) |
 | ~~FE-P1-11~~ **해결(`e3b58c5`)** | 상세 NAVER · `data-core.js` `apiError`, `live-menus.js` NAVER 구역 | NAVER 실패 사유를 구분하지 않음 — 사유별 문구로 수정됨 | Mock에서 "조회하기" → "데이터 저장소를 지금 읽을 수 없어요. [DATA_UNAVAILABLE]". 실제 사유는 `details[0].reason=not_available_in_mock`. 일일 한도·10초 재요청·키 미설정도 같은 문구가 됨 |
 | FE-P1-10 | 홈 지금 뜨는 음식 · `data-core.js` `latestObserved` | 대체 순위가 쪽수 상한(LIMITED, 하한값) 값과 전체 관측 값을 한 순위로 섞고, 진행 중인 오늘 값(`complete:false`)을 정렬에 씀 | 실제 데이터: 두쫀쿠 56(쪽수 상한) · 피자설기 36(전체 관측) — 줄마다 표시는 있으나 순서는 직접 비교 |
 
@@ -120,3 +120,5 @@
 | Mock `/search-interest` | 7d/30d/90d 모두 200, 점 7/30/90개, 마지막 2026-11-02 = 100, `provider {NAVER 데이터랩 (Mock), stored:false, origin:mock}`, 잘못된 기간 400 |
 | 실제 Chrome 360·390px (Mock) | 영상 5개 표시, `null` → "비공개", 약관·개인정보 링크, 가로 넘침 없음, 페이지 오류 0. NAVER 7/30/90일 그래프 표시 ([영상](../../reports/integration-audit-2026-12-01/browser/sections/mock-390-detail-videos.png), [NAVER 7일](../../reports/integration-audit-2026-12-01/browser/sections/mock-390-detail-naver-7d.png), [90일](../../reports/integration-audit-2026-12-01/browser/sections/mock-390-detail-naver-90d.png)) |
 | 새로 찾은 문제 | FE-P1-12: Mock 응답인데 NAVER 머리글이 "실제 조회", 영상·NAVER 머리글에 가상 표시 없음. NAVER 30·90일이 30·90칸 가로 스크롤(730px·2170px) → FE-P1-08에 포함 |
+
+`ba566be`에서 FE-P1-12 해결을 다시 확인했다. 프론트 테스트는 33/17/12/12 통과했다. Chrome 390px Mock 두쫀쿠 화면에서는 `.live-mock-badge`가 2개 붙었고, NAVER 머리글은 "Mock · 가상 데이터 2026-10-04 ~ 2026-11-02 · 가상 응답 · NAVER에 조회하지 않음"이었다. 화면 어디에도 "실제 조회"가 없었고 페이지 오류는 0이었다([캡처](../../reports/integration-audit-2026-12-01/browser/sections/mock-390-detail-naver-mock-badge.png)).

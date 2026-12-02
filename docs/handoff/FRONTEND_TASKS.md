@@ -104,7 +104,9 @@
 - 검증: `data-core.test.cjs`에 사유별 매핑 테스트. Mock에서 조회하기 → Mock 미지원 문구. `live-dom.cjs`의 `fakeApi`에 503 사유 응답 추가.
 - 완료 조건: 7개 사유가 각각 다른 안내로 보이고 버튼 잠금(10초)은 유지.
 
-### FE-P1-12 YouTube·NAVER 구역의 Mock 표시
+### FE-P1-12 YouTube·NAVER 구역의 Mock 표시 — **완료** (`ba566be`, 백엔드 담당이 머리글 Mock 배지와 "조회 시각" 문구 적용)
+아래는 기록용.
+
 - 대상: `live-menus.js` 영상 구역·NAVER 구역(`loadNaver`)
 - 현재 문제: 응답의 `provider.origin`(`mock`/`live_api`)을 쓰지 않는다. Mock NAVER 결과 머리글이 "실제 조회 2026-11-03…"이고, 영상·NAVER 모두 가상 안내가 맨 아래(출처 문구·주의사항)에만 있다.
 - 개선 목표: 다른 화면처럼 Mock 데이터가 첫눈에 가상으로 보인다.
