@@ -16,6 +16,11 @@ function fakeApi(url, mode) {
     const norm = (s) => s.replace(/\s/g, "").toLowerCase();
     if (q.get("q")) doc.response.data.items = doc.response.data.items.filter((f) => [f.canonical_name, ...f.aliases].some((a) => norm(a).includes(norm(q.get("q")))));
     doc.response.page.total_items = doc.response.data.items.length;
+    if (mode === "paged" && q.get("limit") === "50") {  // FE-P2-06: pretend the server holds more than one page
+      const all = doc.response.data.items, cut = q.get("cursor") === "PAGE2" ? 3 : 0;
+      doc.response.data.items = cut ? all.slice(3) : all.slice(0, 3);
+      doc.response.page = {...doc.response.page, total_items: all.length, next_cursor: cut ? null : "PAGE2"};
+    }
     return reply(doc);
   }
   if (p === "/api/v1/health") return reply(ex("health"));
@@ -291,6 +296,18 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.ok(!calls.slice(before).some((c) => c.includes("q=" + encodeURIComponent("가".repeat(101)))), "never sent");
   assert.ok(!/INVALID_PARAMETER|serve\.py|8020|8030/.test(d.getElementById("search-error").textContent));
   assert.equal(d.getElementById("search-query").maxLength, 100);
+  dom.window.close();
+
+  // FE-P2-06: more results than one page -> "n개 중 m개 표시" and a "더 보기" that follows next_cursor
+  dom = await boot("#/search", {mode: "paged"}); w = dom.window; d = w.document;
+  await until(() => d.querySelectorAll("#search-result-list .search-result").length === 3, "first page");
+  assert.match(d.getElementById("search-count").textContent, /승인된 음식 8개 중 3개 표시/);
+  d.getElementById("live-search-more").click();
+  await until(() => d.querySelectorAll("#search-result-list .search-result").length === 8, "second page");
+  assert.equal(d.getElementById("live-search-more"), null, "no more pages");
+  assert.equal(d.getElementById("search-count").textContent, "승인된 음식 8개");
+  assert.ok(calls.some((c) => c.includes("cursor=PAGE2")));
+  await until(() => d.querySelector("#live-status .live-status-list") && d.querySelector("#live-trending .live-trend, #live-trending .empty-data, #live-trending .live-error"), "settled");
   dom.window.close();
 
   assert.deepEqual(errors, []);
