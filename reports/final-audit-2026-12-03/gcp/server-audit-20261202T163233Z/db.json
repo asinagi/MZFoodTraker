@@ -1,0 +1,395 @@
+{
+ "taken_at": "2026-12-02T16:32:40+00:00",
+ "db": {
+  "tracking_targets": [
+   {
+    "food": "두쫀쿠",
+    "source": "instagram_graph",
+    "status": "ACTIVE",
+    "interval_seconds": 3600,
+    "last_success_at": null,
+    "next_due_at": "2026-12-02T16:26:03.696751",
+    "registration_method": "MANUAL"
+   },
+   {
+    "food": "두쫀쿠",
+    "source": "naver_datalab",
+    "status": "PAUSED",
+    "interval_seconds": 86400,
+    "last_success_at": "2026-12-01T06:45:25.471707",
+    "next_due_at": null,
+    "registration_method": "MANUAL"
+   },
+   {
+    "food": "두쫀쿠",
+    "source": "youtube",
+    "status": "ACTIVE",
+    "interval_seconds": 21600,
+    "last_success_at": null,
+    "next_due_at": "2026-12-02T19:35:17.910881",
+    "registration_method": "MANUAL"
+   },
+   {
+    "food": "버터떡",
+    "source": "instagram_graph",
+    "status": "ACTIVE",
+    "interval_seconds": 3600,
+    "last_success_at": null,
+    "next_due_at": "2026-12-02T16:44:38.770048",
+    "registration_method": "MANUAL"
+   },
+   {
+    "food": "버터떡",
+    "source": "youtube",
+    "status": "ACTIVE",
+    "interval_seconds": 21600,
+    "last_success_at": "2026-12-02T13:35:42.571463",
+    "next_due_at": "2026-12-02T19:35:18.037536",
+    "registration_method": "MANUAL"
+   },
+   {
+    "food": "약과",
+    "source": "instagram_graph",
+    "status": "ACTIVE",
+    "interval_seconds": 3600,
+    "last_success_at": null,
+    "next_due_at": "2026-12-02T16:44:38.897199",
+    "registration_method": "MANUAL"
+   },
+   {
+    "food": "약과",
+    "source": "youtube",
+    "status": "ACTIVE",
+    "interval_seconds": 21600,
+    "last_success_at": null,
+    "next_due_at": "2026-12-02T19:35:18.104264",
+    "registration_method": "MANUAL"
+   },
+   {
+    "food": "탕후루",
+    "source": "instagram_graph",
+    "status": "ACTIVE",
+    "interval_seconds": 3600,
+    "last_success_at": null,
+    "next_due_at": "2026-12-02T16:44:39.086037",
+    "registration_method": "MANUAL"
+   },
+   {
+    "food": "탕후루",
+    "source": "youtube",
+    "status": "ACTIVE",
+    "interval_seconds": 21600,
+    "last_success_at": null,
+    "next_due_at": "2026-12-02T19:35:18.169625",
+    "registration_method": "MANUAL"
+   },
+   {
+    "food": "피자설기",
+    "source": "instagram_graph",
+    "status": "ACTIVE",
+    "interval_seconds": 3600,
+    "last_success_at": "2026-12-02T16:01:00.822147",
+    "next_due_at": "2026-12-02T16:44:38.609969",
+    "registration_method": "MANUAL"
+   },
+   {
+    "food": "피자설기",
+    "source": "youtube",
+    "status": "ACTIVE",
+    "interval_seconds": 21600,
+    "last_success_at": "2026-12-02T13:35:45.320567",
+    "next_due_at": "2026-12-02T19:35:18.000229",
+    "registration_method": "MANUAL"
+   }
+  ],
+  "jobs_by_source_24h": [
+   {
+    "source": "instagram_graph",
+    "status": "LIMITED",
+    "n": 96
+   },
+   {
+    "source": "instagram_graph",
+    "status": "SUCCEEDED",
+    "n": 24
+   },
+   {
+    "source": "youtube",
+    "status": "LIMITED",
+    "n": 12
+   },
+   {
+    "source": "youtube",
+    "status": "SUCCEEDED",
+    "n": 8
+   }
+  ],
+  "calls_by_source_24h": [
+   {
+    "source": "instagram_graph",
+    "status": "SUCCEEDED",
+    "http_status": 200,
+    "n": 576
+   },
+   {
+    "source": "youtube",
+    "status": "SUCCEEDED",
+    "http_status": 200,
+    "n": 40
+   }
+  ],
+  "calls_by_source_7d": [
+   {
+    "source": "instagram_graph",
+    "n": 794
+   },
+   {
+    "source": "naver_datalab",
+    "n": 1
+   },
+   {
+    "source": "youtube",
+    "n": 74
+   }
+  ],
+  "rss_runs_24h": [
+   {
+    "runs": 48,
+    "ok": 48,
+    "last_started": "2026-12-02T16:13:37.608991"
+   }
+  ],
+  "execution_blocks": [],
+  "quota_accounts": [
+   {
+    "source_id": "google_trends_rss",
+    "account_scope": "public-feed",
+    "usage_status": "EXCLUSIVE"
+   },
+   {
+    "source_id": "instagram_graph",
+    "account_scope": "ig:MASKED",
+    "usage_status": "EXCLUSIVE"
+   },
+   {
+    "source_id": "naver_datalab",
+    "account_scope": "local-default",
+    "usage_status": "EXCLUSIVE"
+   },
+   {
+    "source_id": "youtube",
+    "account_scope": "local-default",
+    "usage_status": "EXCLUSIVE"
+   }
+  ],
+  "candidates_by_source_status": [
+   {
+    "source": "google_trends_rss",
+    "status": "NEEDS_REVIEW",
+    "kind": "UNKNOWN",
+    "n": 1
+   },
+   {
+    "source": "instagram_cotag",
+    "status": "NEEDS_REVIEW",
+    "kind": "PRODUCT",
+    "n": 33
+   },
+   {
+    "source": "user_input",
+    "status": "REJECTED",
+    "kind": "PRODUCT",
+    "n": 1
+   },
+   {
+    "source": "user_input",
+    "status": "RESOLVED",
+    "kind": "PRODUCT",
+    "n": 5
+   }
+  ],
+  "review_events": [
+   {
+    "subject_type": "alias",
+    "action": "APPROVED",
+    "n": 5,
+    "first_at": "2026-11-07T23:26:03.534549",
+    "last_at": "2026-12-01T06:44:39.023261"
+   },
+   {
+    "subject_type": "candidate",
+    "action": "NEEDS_REVIEW",
+    "n": 40,
+    "first_at": "2026-11-07T23:26:03.481510",
+    "last_at": "2026-12-02T14:01:31.015378"
+   },
+   {
+    "subject_type": "candidate",
+    "action": "REJECTED",
+    "n": 1,
+    "first_at": "2026-11-07T23:30:28.149639",
+    "last_at": "2026-11-07T23:30:28.149639"
+   },
+   {
+    "subject_type": "candidate",
+    "action": "RESOLVED",
+    "n": 5,
+    "first_at": "2026-11-07T23:26:03.541067",
+    "last_at": "2026-12-01T06:44:39.031283"
+   },
+   {
+    "subject_type": "candidate",
+    "action": "SUBMITTED",
+    "n": 40,
+    "first_at": "2026-11-07T23:26:03.446439",
+    "last_at": "2026-12-02T14:01:31.008960"
+   },
+   {
+    "subject_type": "food",
+    "action": "CREATED",
+    "n": 5,
+    "first_at": "2026-11-07T23:26:03.518699",
+    "last_at": "2026-12-01T06:44:39.020261"
+   }
+  ],
+  "foods": [
+   {
+    "canonical_name": "두쫀쿠",
+    "entity_kind": "PRODUCT",
+    "status": "ACTIVE",
+    "created_at": "2026-11-07T23:26:03.508609"
+   },
+   {
+    "canonical_name": "피자설기",
+    "entity_kind": "PRODUCT",
+    "status": "ACTIVE",
+    "created_at": "2026-12-01T06:44:38.429489"
+   },
+   {
+    "canonical_name": "버터떡",
+    "entity_kind": "PRODUCT",
+    "status": "ACTIVE",
+    "created_at": "2026-12-01T06:44:38.707944"
+   },
+   {
+    "canonical_name": "약과",
+    "entity_kind": "PRODUCT",
+    "status": "ACTIVE",
+    "created_at": "2026-12-01T06:44:38.840939"
+   },
+   {
+    "canonical_name": "탕후루",
+    "entity_kind": "PRODUCT",
+    "status": "ACTIVE",
+    "created_at": "2026-12-01T06:44:39.018119"
+   }
+  ],
+  "aliases": [
+   {
+    "food": "두쫀쿠",
+    "surface_form": "두쫀쿠",
+    "normalized_form": "두쫀쿠",
+    "status": "ACTIVE"
+   },
+   {
+    "food": "버터떡",
+    "surface_form": "버터떡",
+    "normalized_form": "버터떡",
+    "status": "ACTIVE"
+   },
+   {
+    "food": "약과",
+    "surface_form": "약과",
+    "normalized_form": "약과",
+    "status": "ACTIVE"
+   },
+   {
+    "food": "탕후루",
+    "surface_form": "탕후루",
+    "normalized_form": "탕후루",
+    "status": "ACTIVE"
+   },
+   {
+    "food": "피자설기",
+    "surface_form": "피자설기",
+    "normalized_form": "피자설기",
+    "status": "ACTIVE"
+   }
+  ],
+  "observations_per_food": [
+   {
+    "food": "두쫀쿠",
+    "source": "instagram_graph",
+    "n": 34,
+    "last_observed": "2026-12-02T16:01:01.398603"
+   },
+   {
+    "food": "버터떡",
+    "source": "instagram_graph",
+    "n": 33,
+    "last_observed": "2026-12-02T16:01:13.401065"
+   },
+   {
+    "food": "약과",
+    "source": "instagram_graph",
+    "n": 33,
+    "last_observed": "2026-12-02T16:01:31.084680"
+   },
+   {
+    "food": "탕후루",
+    "source": "instagram_graph",
+    "n": 33,
+    "last_observed": "2026-12-02T16:01:23.779520"
+   },
+   {
+    "food": "피자설기",
+    "source": "instagram_graph",
+    "n": 33,
+    "last_observed": "2026-12-02T16:00:54.501176"
+   }
+  ]
+ },
+ "discovery_now": {
+  "settings": {
+   "window_days": 7,
+   "min_posts": 3,
+   "min_score": 5.0,
+   "max_candidates": 10,
+   "min_posts_plain": 8
+  },
+  "posts_analysed": 284,
+  "distinct_tags": 897,
+  "tag_occurrences": 1618,
+  "dropped_by_reason": {
+   "noise_suffix": 36,
+   "already_candidate": 29,
+   "too_few_posts": 526,
+   "existing_food": 5,
+   "place_prefixed": 59,
+   "place": 23,
+   "noise_substring": 89,
+   "generic": 40,
+   "symbol_or_number": 34,
+   "length": 8,
+   "no_food_word": 7
+  },
+  "proposals": 0,
+  "over_limit": 0,
+  "proposals_by_kind": {},
+  "top_proposals": [],
+  "known_names": 5,
+  "existing_candidates": 40
+ },
+ "instagram_token": {
+  "is_valid": true,
+  "type": "USER",
+  "expires_at": "2027-01-29T02:49:46+00:00",
+  "data_access_expires_at": "2027-02-28T06:19:01+00:00",
+  "required_scopes": {
+   "instagram_basic": true,
+   "pages_show_list": true,
+   "pages_read_engagement": true
+  },
+  "app_matches": true
+ }
+}

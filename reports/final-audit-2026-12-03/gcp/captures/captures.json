@@ -1,0 +1,55 @@
+{
+ "taken_at": "2026-12-02T16:35:58.826Z",
+ "url": "https://34-64-236-178.sslip.io/admin/",
+ "status": 200,
+ "masked_text_nodes": 0,
+ "blocked_non_get": [],
+ "get_paths": [
+  "/admin/",
+  "/admin/admin.js",
+  "/admin/api/execution/status",
+  "/admin/api/food-candidates",
+  "/admin/api/foods",
+  "/admin/api/instagram",
+  "/admin/api/naver",
+  "/admin/api/status",
+  "/admin/api/trends",
+  "/admin/api/youtube",
+  "/admin/app.js",
+  "/admin/execution.js",
+  "/admin/foods.js",
+  "/admin/instagram.js",
+  "/admin/naver.js",
+  "/admin/planner.js",
+  "/admin/style.css",
+  "/admin/tracking.js",
+  "/admin/youtube.js"
+ ],
+ "page_errors": [],
+ "sections": [
+  {
+   "id": "summary",
+   "captured": true,
+   "height": 115,
+   "text": "마지막 수집 2026. 12. 03. 01:13:38 최근 수집 결과 성공 누적 저장 항목 602 누적 음식 후보 0 누적 검토 필요 2"
+  },
+  {
+   "id": "recent-summary",
+   "captured": true,
+   "height": 89,
+   "text": "최근 응답 원본 항목 10 최근 신규 저장 0 최근 응답 FOOD (현재 분류) 0 최근 응답 REVIEW (현재 분류) 0 신규 발견 상태 신규 없음"
+  },
+  {
+   "id": "food-registry",
+   "captured": true,
+   "height": 5462,
+   "text": "음식 사전 · 검토와 승인 음식을 등록하고 이름을 연결하세요 목록 새로고침 RSS 후보가 없어도 등록할 수 있습니다. 새 음식과 별칭은 승인 후 연결되며, 외부 API 수집은 시작하지 않습니다. 같은 이름·범위의 재등록은 기존 후보를 반환합니다. 승인된 음식의 별칭 추가는 음식 상세에서 처리하세요. 음식명 유형 음식 상품 요리 식재료 음식 범주 브랜드 (음식 승인 불가) 매장 (음식 승인 불가) 유형 검토 필요 제안할 정확 별칭 (쉼표로 구분) 설명 (선택) 동형어 범위·관계 정보 (선택) 검토 후보 등록 기존 RSS 항목을 공통 검토 후보로 가져오기 후보 검토 두쫀쿠 RESOLVED · PRODUCT · user 검토·이력 ORACLE-PRODUCTION-CUTOVER-1 verification REJECTED · PRODUCT · user 검토·이력 피자설기 RESOLVED · PRODUCT · user 검토·이력 버터떡 RESOLVED · PRODUCT · user 검토·이력 약과 RESOLVED · PRODUCT · user 검토·이력 탕후루 RESOLVED · PRODUCT · user 검토·이력 머랭롤 NEEDS_REVIEW · PRODUCT · live_api 검토·이력 두바이쫀득쿠키 NEEDS_REVIEW · PRODUCT · live_api 검토·이력 머랭케이크 NEEDS_REVIEW · PRODUCT · live_api 검토·이력 모찌 NEEDS_REVIEW · PRODUCT · live_api 검토·이력 파블로바 NEEDS_REVIEW · PRODUCT · live_api 검토·이력 요거트모찌 NEEDS_REVIEW · PRODUCT · live_api 검토·이력 찹쌀떡 NEEDS_REVIEW · PRODUCT · live_api 검토·이력 헬로 키티 리 유저 블컵 NEEDS_REVIEW · UNKNOWN · live_api 검토·이력 인스타툰 NEEDS_REVIEW · PRODUCT · live_api 검토·이력 소금빵 NEEDS_REVIEW · PRODUCT · live_api 검토·이력 편의점디저트 NEEDS_REVIEW · PRODUCT · live_api 검토·이력 편의점신상 NEEDS_REVIEW · PRODUCT · live_api 검토·이력 shorts NEEDS_REVIEW · PRODUCT · live_api 검토·이력 콘치즈설기 NEEDS_REVIEW · PRODUCT · live_api 검토·이력 피스타치오 NEEDS_REVIEW · PRODUCT · live_api 검토·이력 카다이프 NEEDS_REVIEW · PRODUCT · live_api 검토·이력 요거트찹쌀떡 NEEDS_REVIEW · PRODUCT · live_api 검토·이력 초코설기 NEEDS_REVIEW · PRODUCT · live_api 검토·이력 마카롱 NEEDS_REVIEW · PRODUCT · live_api 검토·이력 조개마카롱 NEEDS_REVIEW · PRODUCT · live_api 검토·이력 티라미수 NEEDS_"
+  },
+  {
+   "id": "execution-overview",
+   "captured": true,
+   "height": 93432,
+   "text": "추적 실행 관리 자동 수집 실행 중 · 마지막 점검 2026. 12. 3. 오전 1:35:13 KST · 예정된 추적과 RSS를 주기에 맞춰 실행합니다. 실행 상태 새로고침 Mock 예정 작업 등록 자동 수집 일시 중지 신규 음식 발견 실행 보존 기간 정리 실행 모드 preview / live · 자동 수집 실행 중 · 마지막 성공 2026. 12. 3. 오전 1:01:00 KST · 상태 {\"SUCCEEDED\":48,\"LIMITED\":158} instagram_graph · 작업 {\"SUCCEEDED\":33,\"LIMITED\":133} · 마지막 성공 2026. 12. 3. 오전 1:01:00 KST · 최근 실패 없음 · 차단 없음 · 예산 READY_LOCAL naver_datalab · 작업 {\"SUCCEEDED\":2} · 마지막 성공 2026. 12. 1. 오후 3:45:25 KST · 최근 실패 없음 · 차단 없음 · 예산 READY_LOCAL youtube · 작업 {\"LIMITED\":25,\"SUCCEEDED\":13} · 마지막 성공 2026. 12. 2. 오후 10:35:45 KST · 최근 실패 없음 · 차단 없음 · 예산 READY_LOCAL google_trends_rss · 작업 {\"SUCCEEDED\":66,\"FAILED\":0} · 마지막 성공 2026. 12. 3. 오전 1:13:38 KST · 최근 실패 없음 · 차단 없음 · 예산 해당 없음 instagram_graph · live · LIMITED 시도 1/3 · 다음 재시도 없음 · 오류 없음 활성 결과 대상 1 · 원격 중복 가능성 기록 없음 · 수집 범위 limited_request instagram.unique_tags: 예상 상한 0 / 사용 기록 5 / 예약 0 / 남은 로컬 예산 23 instagram.lookup_calls: 예상 상한 1 / 사용 기록 85 / 예약 0 / 남은 로컬 예산 별도 상한 없음 instagram.media_calls: 예상 상한 3 / 사용 기록 255 / 예약 0 / 남은 로컬 예산 별도 상한 없음 instagram.remote_usage_calls: 예상 상한 3 / 사용 기록 255 / 예약 0 / 남은 로컬 예산 별도 상한 없음 작업·호출 이력 보기 instagram_graph · live · LIMITED 시도 1/3 · 다음 재시도 없음 · 오류 없음 활성 결과 대상 1 · 원격 중복 가능성 기록 없음 · 수집 범위 limited_request instagram.unique_tags: 예상 상한 0 / 사용 기록 5 / 예약 0 / 남은 로컬 예산 23 instagram.lookup_calls: 예상 상한 1 / 사용 기록 85 / 예약 0 / 남은 로컬 예산 별도 상한 없음 instagram.media_calls: 예상 상한 3 / 사용 기록 255 / 예약 0 / 남은 로컬 예산 별도 상한 없음 instagram.remote_usage_calls: 예상 상한 3 / 사용 기록 255 / 예약 0 / 남은 "
+  }
+ ]
+}

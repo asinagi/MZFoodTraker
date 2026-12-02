@@ -1,0 +1,31 @@
+boot: 2026-12-01 13:03:09  now: 2026-12-02T16:32:33Z  load: 0.30 0.24 0.21
+SERVICE   STATUS                    PORTS
+app       Up 52 seconds (healthy)   8080/tcp
+caddy     Up 27 hours               0.0.0.0:80->80/tcp, [::]:80->80/tcp, 0.0.0.0:443->443/tcp, [::]:443->443/tcp, 443/udp, 2019/tcp
+oracle    Up 15 hours (healthy)     1521/tcp
+/mzfoodtraker-app-1 restarts=0 started=2026-12-02T16:31:40.887599651Z image=mzfoodtraker-app:local
+/mzfoodtraker-caddy-1 restarts=0 started=2026-12-01T13:03:28.085226875Z image=docker.io/library/caddy:2-alpine
+/mzfoodtraker-oracle-1 restarts=0 started=2026-12-02T01:25:47.571397668Z image=container-registry.oracle.com/database/free:latest
+== processes in the app container
+1 python -B deploy/app/supervisor.py 
+19 /usr/local/bin/python -B -m food_trends --backend oracle-production --execution-mode live --execution-registry
+20 /usr/local/bin/python -B -m food_trends.app_api --store oracle-production --port 8020 --public-supply-dir /dat
+21 /usr/local/bin/python -B /app/deploy/app/gateway.py 
+52 python -c 
+import os
+for p in sorted(os.listdir('/proc'), key=lambda x: int(x) if x.isdigit() else 0):
+    if 
+== listening sockets on the host
+State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess
+LISTEN 0      4096         0.0.0.0:443        0.0.0.0:*          
+LISTEN 0      4096         0.0.0.0:80         0.0.0.0:*          
+LISTEN 0      4096         0.0.0.0:22         0.0.0.0:*          
+LISTEN 0      4096      127.0.0.54:53         0.0.0.0:*          
+LISTEN 0      4096   127.0.0.53%lo:53         0.0.0.0:*          
+LISTEN 0      4096       127.0.0.1:35637      0.0.0.0:*          
+LISTEN 0      4096            [::]:443           [::]:*          
+LISTEN 0      4096            [::]:80            [::]:*          
+LISTEN 0      4096            [::]:22            [::]:*          
+               total        used        free      shared  buff/cache   available
+Mem:            7934        2963        3837        1515        2909        4970
+/dev/root        96G   19G   78G  20% /

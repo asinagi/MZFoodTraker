@@ -1,0 +1,81 @@
+{
+ "taken_at": "2026-12-02T17:28:19.244Z",
+ "database": "restored copy of server backup 20261202T022251Z (127.0.0.1:1523), not production",
+ "actor": "presentation-restored-copy",
+ "steps": [
+  {
+   "step": "candidates",
+   "total": 27,
+   "needs_review": 21,
+   "names": [
+    "머랭롤",
+    "두바이쫀득쿠키",
+    "머랭케이크",
+    "모찌",
+    "파블로바",
+    "요거트모찌",
+    "찹쌀떡",
+    "헬로 키티 리 유저 블컵",
+    "인스타툰",
+    "소금빵",
+    "편의점디저트",
+    "편의점신상",
+    "shorts",
+    "콘치즈설기",
+    "피스타치오",
+    "카다이프",
+    "요거트찹쌀떡",
+    "초코설기",
+    "마카롱",
+    "조개마카롱",
+    "티라미수"
+   ]
+  },
+  {
+   "step": "chosen",
+   "create": "머랭롤",
+   "link": "두바이쫀득쿠키",
+   "reject": "인스타툰",
+   "app_foods_before": [
+    "두쫀쿠",
+    "버터떡",
+    "약과",
+    "탕후루",
+    "피자설기"
+   ]
+  },
+  {
+   "step": "restore-02-approve-create",
+   "message": "검토 결과와 변경 이력을 저장했습니다."
+  },
+  {
+   "step": "restore-03-link-existing",
+   "message": "검토 결과와 변경 이력을 저장했습니다."
+  },
+  {
+   "step": "restore-04-reject",
+   "message": "검토 결과와 변경 이력을 저장했습니다."
+  },
+  {
+   "step": "result",
+   "A": "RESOLVED",
+   "B": "RESOLVED",
+   "C": "REJECTED",
+   "app_foods_after": [
+    "두쫀쿠",
+    "머랭롤",
+    "버터떡",
+    "약과",
+    "탕후루",
+    "피자설기"
+   ],
+   "app_serves_A": true,
+   "app_search_B": [
+    "두쫀쿠"
+   ],
+   "B_resolves_to": "두쫀쿠",
+   "resolves": true,
+   "page_errors": []
+  }
+ ]
+}

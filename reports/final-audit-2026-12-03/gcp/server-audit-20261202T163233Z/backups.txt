@@ -1,0 +1,46 @@
+== SHA256SUMS-20261201T184632Z
+mz_app_20261201T184632Z.dmp: OK
+integrity_20261201T184632Z.json: OK
+app-data_20261201T184632Z.tgz: OK
+== SHA256SUMS-20261202T013401Z
+mz_app_20261202T013401Z.dmp: OK
+integrity_20261202T013401Z.json: OK
+app-data_20261202T013401Z.tgz: OK
+== SHA256SUMS-20261202T022251Z
+mz_app_20261202T022251Z.dmp: OK
+integrity_20261202T022251Z.json: OK
+app-data_20261202T022251Z.tgz: OK
+-rw-r--r-- 1 root  gjgjs    84904 Dec  1 18:40 app-data_20261201T183842Z.tgz
+-rw-r--r-- 1 root  gjgjs    85270 Dec  1 18:47 app-data_20261201T184632Z.tgz
+-rw-r--r-- 1 root  gjgjs    84749 Dec  2 01:35 app-data_20261202T013401Z.tgz
+-rw-r--r-- 1 root  gjgjs    84809 Dec  2 02:24 app-data_20261202T022251Z.tgz
+-rw-r--r-- 1 root  gjgjs    43563 Dec  1 18:31 integrity-imported-20261201T183109Z.json
+-rw-r--r-- 1 root  gjgjs    43338 Dec  1 13:04 integrity-imported.json
+-rw-r----- 1 root  gjgjs    45057 Dec  1 18:27 integrity-source-20261201T182458Z.json
+-rw-r----- 1 root  gjgjs    44832 Dec  1 12:46 integrity-source.json
+-rw-r--r-- 1 root  gjgjs    43563 Dec  1 18:40 integrity_20261201T183842Z.json
+-rw-r--r-- 1 root  gjgjs    43561 Dec  1 18:47 integrity_20261201T184632Z.json
+-rw-r--r-- 1 root  gjgjs    43602 Dec  2 01:35 integrity_20261202T013401Z.json
+-rw-r--r-- 1 root  gjgjs    43637 Dec  2 02:24 integrity_20261202T022251Z.json
+-rw-r----- 1 54321 54321 13578240 Dec  1 12:46 mz_app_20261201.dmp
+-rw-r----- 1 54321 54321 34201600 Dec  1 18:27 mz_app_20261201T182458Z.dmp
+-rw-r----- 1 54321 gjgjs 34189312 Dec  1 18:40 mz_app_20261201T183842Z.dmp
+-rw-r----- 1 54321 gjgjs 31182848 Dec  1 18:47 mz_app_20261201T184632Z.dmp
+-rw-r----- 1 54321 gjgjs 41820160 Dec  2 01:35 mz_app_20261202T013401Z.dmp
+-rw-r----- 1 54321 gjgjs 41992192 Dec  2 02:24 mz_app_20261202T022251Z.dmp
+== crontab
+SHELL=/bin/bash
+PATH=/usr/local/bin:/usr/bin:/bin
+30 18 * * * cd /srv/mzfoodtraker/repo && /srv/mzfoodtraker/repo/deploy/vm/backup.sh >> /srv/mzfoodtraker/backup/cron.log 2>&1
+55 14 * * * cd /srv/mzfoodtraker/repo && /srv/mzfoodtraker/repo/deploy/vm/metrics.sh >> /srv/mzfoodtraker/metrics/cron.log 2>&1
+== metrics
+total 52
+drwxr-xr-x 2 gjgjs gjgjs   4096 Dec  2 16:20 .
+drwxr-xr-x 6 root  root    4096 Dec  2 16:32 ..
+-rw-rw-r-- 1 gjgjs gjgjs    161 Dec  2 14:55 cron.log
+-rw-rw-r-- 1 gjgjs docker 17446 Dec  2 14:55 metrics_2026-12-02.json
+-rw-rw-r-- 1 gjgjs docker 19387 Dec  2 16:20 metrics_2026-12-03.json
+== backup cron log (last lines)
+-rw-r--r-- 1 54321 gjgjs     5795 Dec  1 18:47 mz_app_20261201T184632Z.exp.log
+-rw-r----- 1 54321 gjgjs 41820160 Dec  2 01:35 mz_app_20261202T013401Z.dmp
+-rw-r--r-- 1 54321 gjgjs     5795 Dec  2 01:35 mz_app_20261202T013401Z.exp.log

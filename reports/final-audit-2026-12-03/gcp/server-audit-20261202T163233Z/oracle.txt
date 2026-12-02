@@ -1,0 +1,12 @@
+
+NOARCHIVELOG NO
+
+FREEPDB1
+READ WRITE
+
+mzfoodtraker_oracle-prod 4.656GB
+mzfoodtraker_app-data 692kB
+mzfoodtraker_caddy-config 493B
+mzfoodtraker_caddy-data 6.166kB
+mzfoodtraker_oracle-data 4.393GB
+MZ_ORACLE_VOLUME=mzfoodtraker_oracle-prod
