@@ -18,7 +18,7 @@ GCP-DEPLOY-1. 운영 코드는 `main`. 실제 인증정보 값은 이 문서와 
 | 항목 | 값 |
 | --- | --- |
 | 프로젝트 | `mzfoodtraker-5622` (무료 체험 결제 계정) |
-| 방화벽 | `mz-allow-web` tcp:80,443(전체) · `default-allow-ssh` tcp:22(운영자 IP/32 + IAP 35.235.240.0/20만) · 1521·8000·8020·8080 규칙 없음 · RDP 규칙 삭제 |
+| 방화벽 | `mz-allow-web` tcp:80,443(전체) · `default-allow-ssh` tcp:22(Google IAP 35.235.240.0/20만) · 1521·8000·8020·8080 규칙 없음 · RDP 규칙 삭제 |
 | 서비스 계정 | 없음(VM에서 Google API 권한 없음) |
 | 예산 알림 | `mzfoodtraker-50k` 50,000원, 50%·90%·100% 이메일 |
 | 관리 화면 | `https://34-64-236-178.sslip.io/admin/` HTTP Basic(HTTPS에서만), 5회 실패 시 15분 잠금 |
@@ -28,13 +28,13 @@ GCP-DEPLOY-1. 운영 코드는 `main`. 실제 인증정보 값은 이 문서와 
 
 ```powershell
 $g = "$env:LOCALAPPDATA\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd"
-& $g compute ssh mzfoodtraker --zone asia-northeast3-a --project mzfoodtraker-5622                       # 접속
-& $g compute ssh mzfoodtraker --zone asia-northeast3-a --project mzfoodtraker-5622 --tunnel-through-iap  # 내 IP가 바뀌었을 때
+& $g compute ssh mzfoodtraker --zone asia-northeast3-a --project mzfoodtraker-5622 --tunnel-through-iap   # 접속(IAP 전용)
+& $g compute scp --tunnel-through-iap <파일> mzfoodtraker:~/ --zone asia-northeast3-a --project mzfoodtraker-5622
 ```
 
 PowerShell 한 번 실행에 gcloud를 두 번 부르면 두 번째가 실패하므로 명령마다 따로 실행합니다. 서버의 명령은 `/srv/mzfoodtraker/repo`에서 `deploy/vm/mz <docker compose 명령>`(`ps`, `logs --tail 50 app`, `restart app`)입니다.
 
-SSH 허용 IP 바꾸기(내 IP가 바뀌어 IAP도 쓰기 싫을 때): `& $g compute firewall-rules update default-allow-ssh --source-ranges "<새 IP>/32,35.235.240.0/20"`
+SSH는 IAP 터널로만 열려 있습니다(IP가 바뀌어도 접속 가능). 직접 접속이 꼭 필요하면: `& $g compute firewall-rules update default-allow-ssh --source-ranges "<내 IP>/32,35.235.240.0/20"`
 
 ## 3. 운영 전환 기록 (2026-12-01, 완료)
 
@@ -63,9 +63,10 @@ deploy/vm/update.sh <commit>     # 특정 커밋으로 되돌리기
 
 ## 6. 백업과 복구
 
-- 매일 03:30 KST: `crontab`의 `deploy/vm/backup.sh` → `/srv/mzfoodtraker/backup/` (덤프 + 무결성 스냅샷 + 앱 볼륨 + `SHA256SUMS-<시각>`, 최근 7세트)
+- 매일 03:30 KST(18:30 UTC): 로그인 사용자 `crontab`의 `cd /srv/mzfoodtraker/repo && deploy/vm/backup.sh` (로그 `/srv/mzfoodtraker/backup/cron.log`) → `/srv/mzfoodtraker/backup/` (덤프 + 무결성 스냅샷 + 앱 볼륨 + `SHA256SUMS-<시각>`, 최근 7세트)
 - 매일 04:00 KST: 디스크 스냅샷 일정 `mz-daily-snapshot`(7일 보관, VM 밖 Google 스토리지). 그날 새벽 덤프가 함께 담깁니다.
 - 이 PC로 받기: 서버에서 `tar -cf /tmp/b.tar <세트 파일들>` → `& $g compute scp mzfoodtraker:/tmp/b.tar C:\mzbackup\` (PuTTY는 원격 파일 1개씩만)
+- 복구 검증(2026-12-02): 서버 백업 `20261201T183842Z`을 이 PC로 받아(SHA-256 일치) 빈 Oracle에 가져온 결과, 서버의 같은 시각 스냅샷과 52개 테이블 49,500행 일치(`equal: true`)
 - 복구: 빈 Oracle에 `deploy/vm/import.sh <덤프> <같은 시각 integrity_*.json>` → `equal: true` 확인. 디스크가 통째로 망가졌으면 콘솔 → Compute Engine → 스냅샷 → 디스크 만들기 → 새 VM에 연결
 
 ## 7. 운영 종료 (사용자)
