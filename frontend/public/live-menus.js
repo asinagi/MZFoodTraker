@@ -341,11 +341,12 @@
       const c = view.counts;
       renderSummary(id);
       $("product-count").textContent = String(c.products); // total reported products; the list below shows only the latest few
-      const peak = Math.max(1, ...view.months.map((m) => m.products));
-      box().innerHTML = '<p class="supply-count"><strong>' + esc(c.products) + (view.capped ? "건 이상" : "건") + " <small>" + esc(view.countLabel) + (view.capped ? " · 조회 상한(1,000건)에 도달해 실제 신고 제품은 더 많을 수 있어요" : "") + "</small></p>"
+      box().innerHTML = '<p class="supply-count"><strong>' + esc(c.products) + (view.capped ? "건 이상" : "건") + "</strong> <small>" + esc(view.countLabel) + (view.capped ? " · 조회 상한(1,000건)에 도달해 실제 신고 제품은 더 많을 수 있어요" : "") + "</small></p>"
         + "<p>" + esc(view.summary) + " · 원재료 기재 " + esc(c.with_raw_materials) + "건 · 허가(신고)일 " + esc(view.range[0] || "?") + " ~ " + esc(view.range[1] || "?") + "</p>" + meta
-        + (view.months.length ? '<h3 class="live-sub">월별 신고 건수</h3><div class="live-chart supply-months" role="img" aria-label="월별 신고 건수. 신고가 없는 달은 표시하지 않음">' + view.months.map((m) =>
-          '<div class="live-column"><strong>' + esc(m.products) + '</strong><div class="bar-space"><div class="live-bar" style="height:' + Math.max(4, (m.products / peak) * 70) + 'px"></div></div><span>' + esc(m.month.slice(2)) + "</span></div>").join("") + "</div>" : "")
+        // every reported month, fitted to the width with the latest month labelled (a scrolling strip opened on 1976 and hid 2026)
+        + (view.months.length ? '<h3 class="live-sub">월별 신고 건수 <small>(' + esc(view.months[0].month) + " ~ " + esc(view.months[view.months.length - 1].month) + ", 신고가 있는 " + view.months.length + "개월)</small></h3>"
+          + core.chartHtml(view.months.map((m) => ({date: m.month.slice(2), full: m.month, value: m.products, text: String(m.products), tip: m.month + " · 신고 " + m.products + "건"})),
+            {className: "supply-months", label: "월별 신고 건수 " + view.months.length + "개월. 신고가 없는 달은 빠져 있음", height: 70}) : "")
         + (view.ingredients.length ? '<h3 class="live-sub">자주 기재된 원재료 <small>(' + esc(view.basis) + ")</small></h3><ul class=\"live-ingredients\">" + view.ingredients.map((i) =>
           "<li><strong>" + esc(i.name) + "</strong> " + esc(i.products) + "개 제품 · " + esc(i.share) + (i.estimated ? " · 식품유형으로 추정" : "") + "</li>").join("") + "</ul>" : "")
         + '<h3 class="live-sub">최근 신고 제품</h3><div class="product-list">' + view.products.map((p, i) => {

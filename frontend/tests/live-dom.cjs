@@ -127,6 +127,13 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.ok(!d.getElementById("interest").contains(d.getElementById("live-supply")), "not merged into observations");
   assert.match(d.querySelector("#products .live-unsupported").textContent, /미지원/);
   assert.equal(d.getElementById("product-count").textContent, "24", "badge = total reported products, not the 5 listed");
+  // monthly reports: every month in one fitted chart, the latest month labelled (not a strip opened on the oldest month)
+  const months = ex("food-public-supply").response.data.monthly_permits;
+  const supplyChart = d.querySelector("#live-supply .supply-months[data-chart]");
+  assert.equal(d.querySelectorAll("#live-supply strong strong, #live-supply strong .live-chart").length, 0, "the count's <strong> is closed (it used to swallow the section)");
+  assert.equal(supplyChart.querySelectorAll(".live-column").length, months.length);
+  assert.ok(![...supplyChart.querySelectorAll(".live-column")].at(-1).querySelector("span").classList.contains("label-hidden"), "latest month labelled");
+  assert.match(supplyChart.querySelector(".chart-readout").textContent, new RegExp("최근 " + months.at(-1).month));
   assert.ok(calls.includes("/api/v1/foods/FOOD_MOCK_DUJJONKU/public-supply"));
 
   // 3b. YouTube list: link to YouTube, values as given, attribution; NAVER is NOT called until the button
