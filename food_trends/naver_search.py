@@ -1,9 +1,9 @@
-"""NAVER news and blog search as an on-demand, independent check of a review candidate (admin button). Nothing stored.
+"""NAVER news, blog and cafe search as an on-demand, independent check of a review candidate (admin button). Nothing stored.
 
 Why not a discovery feed: the NAVER API HUB terms (7.3③) forbid storing (caching included), reprocessing or redistributing
 results beyond what the API allows, and the search terms (2.1) require results to be shown independently and unaltered.
 Mining food names out of article and blog text and keeping them would be exactly that, so it is not done. What is done:
-when an admin reviews a candidate, one news and one blog request return the API's own total counts and the first few
+when an admin reviews a candidate, one news, one blog and one cafe request return the API's own total counts and the first few
 results, shown as returned (title, link, date) next to the candidate, then dropped. Only the day's request count is kept
 (date + number) to hold the daily budget.
 """
@@ -19,7 +19,8 @@ from urllib.parse import urlencode
 from urllib.request import ProxyHandler, Request, build_opener
 
 BASE = 'https://naverapihub.apigw.ntruss.com/search/v1/'
-KINDS = ('news', 'blog')
+KINDS = ('news', 'blog', 'cafearticle')  # cafe added 2026-12-02 (verified HTTP 200 with the existing application)
+SEARCH_WHERE = {'news': 'news', 'blog': 'blog', 'cafearticle': 'article'}
 KST = timezone(timedelta(hours=9))
 TAGS = re.compile(r'<[^>]+>')
 
@@ -81,7 +82,7 @@ class NaverSearchCheck:
             out['results'][kind] = {
                 'total': body.get('total'),
                 'items': [{'title': _plain(i.get('title')), 'link': i.get('link') or i.get('originallink'),
-                           'date': i.get('pubDate') or i.get('postdate'), 'source': _plain(i.get('bloggername')) or None}
+                           'date': i.get('pubDate') or i.get('postdate'), 'source': _plain(i.get('bloggername') or i.get('cafename')) or None}
                           for i in items[:display]],
-                'search_url': 'https://search.naver.com/search.naver?' + urlencode({'where': 'news' if kind == 'news' else 'blog', 'query': name})}
+                'search_url': 'https://search.naver.com/search.naver?' + urlencode({'where': SEARCH_WHERE[kind], 'query': name})}
         return out

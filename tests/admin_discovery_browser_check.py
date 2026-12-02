@@ -1,7 +1,7 @@
 """Standalone browser QA of the new admin review tools on a disposable SQLite stand-in of the target schema.
 
 Run: NODE_PATH=<playwright-core> python -B tests/admin_discovery_browser_check.py --output <dir>
-Checks, in headless Chrome: the candidate card's "NAVER 뉴스·블로그 확인" (answers from a fake NAVER, nothing stored),
+Checks, in headless Chrome: the candidate card's "NAVER 뉴스·블로그·카페 확인" (answers from a fake NAVER, nothing stored),
 the 식품안전나라 new-report names in the execution panel and their "후보로 등록" (a candidate in the review queue, never a
 food), and the "승인 후 Instagram 추적 시작" option on the review form. No external request, credential, production or
 Oracle database is used.
@@ -42,11 +42,11 @@ const [base, out] = process.argv.slice(1); const r = {}, errors = [], api = [];
   await page.click("#food-reload");
   const open = page.locator("#food-candidate-list button", {hasText: "검토·이력"}).first();
   await open.waitFor({timeout: 30000}); await open.click();
-  const naver = page.locator("button", {hasText: "NAVER 뉴스·블로그 확인"}).first();
+  const naver = page.locator("button", {hasText: "NAVER 뉴스·블로그·카페 확인"}).first();
   await naver.waitFor({timeout: 30000});
-  r.naverButtons = await page.locator("button", {hasText: "NAVER 뉴스·블로그 확인"}).count();
+  r.naverButtons = await page.locator("button", {hasText: "NAVER 뉴스·블로그·카페 확인"}).count();
   await naver.click();
-  await page.waitForFunction(() => [...document.querySelectorAll("button")].some((x) => x.textContent === "NAVER 뉴스·블로그 확인" && x.nextElementSibling && /검색 결과/.test(x.nextElementSibling.textContent)), null, {timeout: 20000});
+  await page.waitForFunction(() => [...document.querySelectorAll("button")].some((x) => x.textContent === "NAVER 뉴스·블로그·카페 확인" && x.nextElementSibling && /검색 결과/.test(x.nextElementSibling.textContent)), null, {timeout: 20000});
   const result = naver.locator("xpath=following-sibling::div[1]");
   r.naverResult = (await result.textContent()).replace(/\s+/g, " ").slice(0, 600);
   r.naverLinks = await result.locator("a").evaluateAll((x) => x.map((a) => [a.textContent, a.getAttribute("href"), a.rel]));
@@ -76,11 +76,11 @@ class FakeNaver:
 
     def open(self, request, timeout=None):
         self.urls.append(request.full_url)
-        kind = 'news' if '/news?' in request.full_url else 'blog'
+        kind = request.full_url.split('/search/v1/')[1].split('?')[0]
         items = [{'title': '<b>버터떡</b> 열풍 %s %d' % (kind, i), 'link': 'https://example.invalid/%s/%d' % (kind, i),
-                  'pubDate' if kind == 'news' else 'postdate': '20261201', **({'bloggername': '블로그%d' % i} if kind == 'blog' else {})}
+                  **({'pubDate': '20261201'} if kind == 'news' else {'postdate': '20261201', 'bloggername': '블로그%d' % i} if kind == 'blog' else {'cafename': '카페%d' % i})}
                  for i in (1, 2)]
-        return io.BytesIO(json.dumps({'total': 1234 if kind == 'news' else 56789, 'items': items}).encode())
+        return io.BytesIO(json.dumps({'total': {'news': 1234, 'blog': 56789, 'cafearticle': 4321}[kind], 'items': items}).encode())
 
 
 def reports(now):
@@ -117,9 +117,9 @@ def main():
         candidates = [c['surface_form'] for c in backend.foods.candidates()]
         foods = [f['canonical_name'] for f in backend.foods.foods()]
         checks = {
-            'naver_two_requests': len(fake.urls) == 2 and ledger['count'] == 2 and set(ledger) == {'day', 'count'},
-            'naver_shown_as_returned': '1234' in r['naverResult'] and '56789' in r['naverResult'] and '저장하지 않습니다' in r['naverResult'],
-            'naver_links_open_safely': all(rel == 'noopener noreferrer' for _, _, rel in r['naverLinks']) and len(r['naverLinks']) == 6,
+            'naver_three_requests': len(fake.urls) == 3 and ledger['count'] == 3 and set(ledger) == {'day', 'count'},
+            'naver_shown_as_returned': all(x in r['naverResult'] for x in ('뉴스 검색 결과 1234건', '블로그 검색 결과 56789건', '카페 검색 결과 4321건', '저장하지 않습니다')),
+            'naver_links_open_safely': all(rel == 'noopener noreferrer' for _, _, rel in r['naverLinks']) and len(r['naverLinks']) == 9,
             'reports_panel_says_not_a_trend': '유행 지표가 아닙니다' in r['reportsPanel'],
             'report_added_as_candidate_only': '버터떡' in candidates and '버터떡' not in foods,
             'track_option_present': r['trackOption'] >= 1,
