@@ -44,8 +44,13 @@ def column_expr(name, data_type):
     return 'SUM(ORA_HASH(%s))' % quoted
 
 
-def snapshot(db):
+def snapshot(db, as_of_scn=None):
+    """as_of_scn: read every table as of that SCN (flashback query), e.g. the SCN a Data Pump export used, so the snapshot
+    describes exactly the exported rows even while the runtime keeps writing."""
     out = {'taken_at': datetime.now(timezone.utc).replace(microsecond=0).isoformat()}
+    if as_of_scn is not None:
+        out['as_of_scn'] = int(as_of_scn)
+    as_of = ' AS OF SCN %d' % int(as_of_scn) if as_of_scn is not None else ''
     with db.transaction() as cur:
         cur.execute('SET TRANSACTION READ ONLY')
         out['schema'] = cur.scalar("SELECT SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') FROM dual")
@@ -57,7 +62,7 @@ def snapshot(db):
         for table in tables:
             cols = columns.get(table, [])
             exprs = ['COUNT(*)'] + [column_expr(name, kind) for name, kind in cols]
-            values = list(cur.rows('SELECT %s FROM "%s"' % (', '.join(exprs), table))[0].values())
+            values = list(cur.rows('SELECT %s FROM "%s"%s' % (', '.join(exprs), table, as_of))[0].values())
             out['tables'][table] = {'rows': int(values[0]),
                                     'fingerprint': {name: (None if v is None else str(v)) for (name, _), v in zip(cols, values[1:])}}
         out['objects'] = {'%s %s' % (r['object_type'], r['object_name']): {'status': r['status'], 'last_ddl_time': str(r['last_ddl_time'])}
@@ -92,12 +97,13 @@ def main(argv=None):
     parser.add_argument('--mode', choices=('oracle-production', 'oracle-test'), default='oracle-production')
     parser.add_argument('--output', required=True)
     parser.add_argument('--compare', help='an earlier snapshot to compare with')
+    parser.add_argument('--as-of-scn', type=int, help='read the tables as of this SCN (the flashback_scn of a Data Pump export)')
     args = parser.parse_args(argv)
     sys.path.insert(0, str(ROOT))
     from food_trends.runtime_storage import select
     repo = select(args.mode, load_env(args.env_file))
     try:
-        snap = snapshot(repo.db)
+        snap = snapshot(repo.db, args.as_of_scn)
     finally:
         repo.db.close()
     Path(args.output).write_text(json.dumps(snap, ensure_ascii=False, indent=2), encoding='utf-8')
