@@ -572,7 +572,8 @@
         m.ingredient_pairs.map((x) => ({a: x.a, b: x.b, weight: x.products, text: x.products + "개 제품 (" + viz.pct(x.share) + ")"})),
         {label: "함께 기재된 원재료 연결 그래프. 선이 굵을수록 함께 기재된 제품이 많음", hint: "점을 누르면 그 원재료의 연결만 진하게 보여요.", head: ["원재료", "함께 기재된 원재료", "제품 수"]})
         + '<p class="hint">원재료를 적은 제품 ' + esc(m.ingredient_products) + "개 기준(" + (m.ingredient_basis === "core" ? "음식 자체 제품" : "전체 관련 제품") + ")이에요. 함량이 아니라 함께 적힌 횟수예요.</p>";
-    } else html += '<p class="empty-data">함께 기재된 원재료 연결을 만들 자료가 아직 없어요.</p>';
+    } else html += m ? '<p class="empty-data">원재료를 적은 제품이 적어 함께 기재된 원재료 연결을 만들 수 없어요.</p>'
+      : '<p class="empty-data">이 기록은 원재료 연결을 저장하기 전에 만들어졌어요. 다음 공공데이터 갱신 뒤에 보여요.</p>';
     if (freq.length) html += '<h3 class="live-sub">자주 기재된 원재료 <small>(' + esc(view.basis) + ")</small></h3>"
       + viz.bars(freq.map((i) => ({label: i.name + (i.estimated ? " *" : ""), value: i.products, text: i.products + "개", tip: i.name + " · " + i.products + "개 제품 · " + i.share + (i.estimated ? " · 식품유형으로 추정" : "")})),
         {label: "자주 기재된 원재료", head: ["원재료", "기재 제품"]}) + '<p class="hint">비율은 원재료를 적은 제품 중 그 재료가 적힌 비율이에요(함량 아님). * 표시는 식품유형으로 추정한 이름이에요.</p>';
