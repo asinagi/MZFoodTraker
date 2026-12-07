@@ -172,6 +172,10 @@ class Pipeline(unittest.TestCase):
         sent = json.dumps(w.nim.requests[0]['body'], ensure_ascii=False)
         for forbidden in ('품절 행렬', 'example.invalid', 'nvapi-test-not-a-key', '매출 증가'):
             self.assertNotIn(forbidden, sent)
+        # the reference date the trend-context rule needs: as_of (KST) and days_ago per evidence item
+        user = json.loads(w.nim.requests[0]['body']['messages'][1]['content'])
+        self.assertEqual(user['as_of'], (NOW + timedelta(hours=9)).date().isoformat())
+        self.assertTrue(all(isinstance(e['days_ago'], int) and e['days_ago'] >= 0 for c in user['candidates'] for e in c['evidence']))
         with w.store.tx() as t:
             stored = json.dumps([t.rows('SELECT * FROM tr_llm_calls'), t.rows('SELECT * FROM tr_llm_judgements')], ensure_ascii=False, default=str)
         self.assertNotIn('nvapi-test-not-a-key', stored)
