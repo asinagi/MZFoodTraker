@@ -78,6 +78,14 @@ python3.12 -m food_trends.app_mock
 - 출처 탭(Google 트렌드 / Instagram)으로 나눠 보여 주세요. 두 출처의 값이나 순위를 더하거나 평균 내서 종합 순위·유행 점수를 만들지 마세요. 단위가 다르고(트렌드 항목 수와 게시물 수) 확정된 종합 공식이 없습니다.
 - 순위 기준(출처·지표·기간)은 `data.basis`에 있고, `basis.scope`는 항상 `SINGLE_SOURCE`입니다.
 - 동점은 같은 순위이고 다음 순위는 건너뜁니다(예: 1, 2, 2, 4).
+
+### 3-1. 서버가 계산한 유행 점수는 별도 경로입니다 (TREND-UPGRADE)
+
+- `GET /api/v1/trends/lists?type=popular|rising|trend|sustained|resurgent|market|new_candidates&limit=1~30`(기본 10)과 `GET /api/v1/foods/{food_id}/trend`는 trend 워커가 저장한 점수를 읽기만 합니다. `/trends/rankings`(출처별 순위)는 그대로입니다.
+- 원시 수치를 출처끼리 더하지 않습니다. 각 항목(인기도·성장률·가속도·확산도·최근성·지속성)을 규칙대로 0~100으로 만든 뒤, 유행 점수는 여섯 항목이 모두 있을 때만 가중합으로 계산합니다(`null`은 관측 부족으로 계산하지 않은 값이며 0이 아님). 식과 가중치는 `algorithm_version`으로 구분하며 `reports/trend-upgrade/SCORING_ALGORITHM.md`에 있습니다.
+- 앱에서 출처별 순위를 직접 합쳐 점수를 만들지 말고, 이 경로의 값과 `components`·`basis`를 그대로 보여 주세요.
+- `new_candidates`는 아직 승인되지 않은 이름 후보입니다(`subject: CANDIDATE`, `food_id: null`). 확정된 음식으로 표시하지 마세요. 언론 근거는 매체명·날짜·링크만 있습니다(제목 없음).
+- 트렌드 스키마가 아직 없거나 DB를 읽을 수 없으면 `503`입니다. Mock 서버(`app_mock`)는 이 경로에 예시 데이터를 만들지 않습니다.
 - 기간 값이 `OBSERVED`가 아닌 음식은 순위에서 빠지고 `data.excluded`에 사유별 수(`insufficient_coverage`, `not_observed`, `zero_value`)로 나옵니다. 값이 0인 음식은 기본으로 빠지며 `include_zero=true`로 포함할 수 있습니다.
 
 ### 4. Mock 데이터 표시
@@ -171,6 +179,8 @@ HTTP 상태 코드로 **큰 분류**(요청 문제인지 서버 문제인지, �
 | NAVER 검색 관심도 (음식 상세, 사용자 요청 시) | `GET /api/v1/foods/{food_id}/search-interest?period=30d` | `points[]`(상대값 0~100), `queried_at`, `keywords`, `budget`, `time_unit`(180d·365d는 월요일 시작 주별), `filters`(`device`=pc·mo, `gender`=f·m, `age`=10s~60s; 조건마다 별도 기준이라 서로 비교 금지), `partial_last_point` |
 | Instagram 게시물 특성 (음식 상세 하위) | `GET /api/v1/foods/{food_id}/instagram-insights` | 최근 30일 근거 창의 확인 게시물: `media_types[]`, `posting_time`(요일×시간 KST), `co_tags`(음식 해시태그만), `co_foods[]`, `sampling`(LIMITED면 표본 비율) |
 | Google 트렌드 Explore 가져오기 (음식 상세 하위) | `GET /api/v1/foods/{food_id}/trends-explore` | 운영자가 직접 내려받아 가져온 CSV: `items[]`(`kind`, `query`(조회일·지역·기간·검색 유형), `normalization`, `time_series`·`geo`·`related`). 가져오기끼리 잇거나 비교하지 않음 |
+| 유행 점수 목록 (인기·급상승·지속·재유행·시장·새 후보) | `GET /api/v1/trends/lists?type=rising&limit=10` | `items[].rank`, `previous_rank`, `movement`, `subject`, `food_id`, `name`, `score`, `components`, `evidence_confidence`, `lifecycle_state`, `links`; `basis`, `calculated_at`, `algorithm_version` |
+| 유행 점수 상세 (음식 상세 하위) | `GET /api/v1/foods/{food_id}/trend` | `state`(SCORED·NOT_SCORED), `components`, `evidence_confidence`, `lifecycle`(state·since·previous_state), `basis`(성장 기준·확산 출처·누락 항목), `history[]`, `search_backfill[]`, `press_links[]` |
 | 최근 YouTube 영상 (음식 상세 하위) | `GET /api/v1/foods/{food_id}/videos?limit=10` | `state`, `items[]`(제목·채널·게시일·썸네일·영상별 조회수·좋아요·링크), `provider`(출처·약관 링크), `notes` |
 
 ### NAVER 검색 관심도 (사용자 요청 시 조회)

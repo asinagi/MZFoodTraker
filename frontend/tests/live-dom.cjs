@@ -30,6 +30,30 @@ function fakeApi(url, mode) {
     if (mode === "sparse") { doc.response.data.items = []; doc.response.data.excluded = {insufficient_coverage: 2, not_observed: 6, zero_value: 0}; }
     return reply(doc);
   }
+  // TREND-UPGRADE routes: app_mock answers 503 DATA_UNAVAILABLE not_available_in_mock (no Mock trend data); mode "trend"
+  // stands in for a deployed trend worker so the slots can be checked
+  if (p === "/api/v1/trends/lists" || /^\/api\/v1\/foods\/[^/]+\/trend$/.test(p)) {
+    const meta = ex("health").response.meta;
+    if (mode !== "trend") return {ok: false, status: 503, json: async () => ({meta, error: {code: "DATA_UNAVAILABLE", message: "데이터 저장소를 사용할 수 없습니다.",
+      details: [{parameter: null, reason: "not_available_in_mock", allowed: null}]}})};
+    const parts = {trend_score: null, popularity: 72.4, growth: 81.0, acceleration: null, diffusion: 63.2, recency: 90.1, persistence: 55.0, market_expansion: null, discovery_score: null};
+    const link = {source_code: "press_kfoodtimes", outlet: "한국외식신문", published_at: "2026-11-02T01:00:00Z", url: "https://example.invalid/a1"};
+    if (p === "/api/v1/trends/lists") {
+      const type = q.get("type"), items = type === "popular" ? [{rank: 1, previous_rank: 3, rank_change: 2, movement: "UP", subject: "FOOD", food_id: "FOOD_MOCK_DUJJONKU",
+        name: "[MOCK] 두쫀쿠", score: 72.4, components: parts, evidence_confidence: "MEDIUM", lifecycle_state: "RISING", verified: true, links: []}]
+        : type === "new_candidates" ? [{rank: 1, previous_rank: null, rank_change: null, movement: "NEW", subject: "CANDIDATE", food_id: null, name: "[TEST] 버터떡",
+          score: 77.0, components: {}, evidence_confidence: "LOW", lifecycle_state: "NEW", verified: false, links: [link]}] : [];
+      return {ok: true, status: 200, json: async () => ({meta, data: {type, calculated_at: "2026-11-03T00:00:00Z", algorithm_version: "trend-score-v1",
+        basis: "테스트 기준 " + type, notes: [], items}})};
+    }
+    return {ok: true, status: 200, json: async () => ({meta, data: {food: {food_id: "FOOD_MOCK_DUJJONKU", canonical_name: "[MOCK] 두쫀쿠", entity_kind: "PRODUCT"},
+      state: "SCORED", calculated_at: "2026-11-03T00:00:00Z", algorithm_version: "trend-score-v1", components: parts, evidence_confidence: "MEDIUM",
+      lifecycle: {state: "RISING", since: "2026-11-01T00:00:00Z", previous_state: "NEW"},
+      basis: {growth_basis: "instagram_graph", growth_bound: "EXACT", diffusion_sources: ["instagram_graph", "press"], press_outlets: 1, last_mention_at: "2026-11-02T01:00:00Z",
+        missing_components: ["acceleration"]},
+      history: [{calculated_at: "2026-11-02T18:00:00Z", trend_score: null, popularity: 70, growth: 80, lifecycle_state: "RISING"}],
+      search_backfill: [{job_kind: "TS_90D", status: "WAITING_PROVIDER", finished_at: null}], press_links: [link], notes: []}})};
+  }
   const traits = p.match(/^\/api\/v1\/foods\/([^/]+)\/(instagram-insights|trends-explore)$/);
   if (traits) {  // the Mock examples: 두쫀쿠 has both, every other food answers NOT_COLLECTED
     const [, fid, kind] = traits, base = kind === "instagram-insights" ? "food-instagram-insights" : "food-trends-explore";
@@ -371,6 +395,26 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.equal(d.getElementById("search-count").textContent, "승인된 음식 8개");
   assert.ok(calls.some((c) => c.includes("cursor=PAGE2")));
   await until(() => d.querySelector("#live-status .live-status-list") && d.querySelector("#live-trending .live-trend, #live-trending .empty-data, #live-trending .live-error"), "settled");
+  dom.window.close();
+
+  // TREND-UPGRADE: with a trend worker the slots show the server's scores; null is "—" (never 0), a candidate is not a food
+  dom = await boot("#/home", {mode: "trend"}); w = dom.window; d = w.document;
+  await until(() => !d.getElementById("home-trend-slots").hidden, "trend slots");
+  const slot = (k) => d.querySelector('#home-trend-slots [data-slot="' + k + '"]');
+  assert.match(slot("popular").textContent, /두쫀쿠.*점수 72.*상승 중.*▲ 2/s);
+  assert.ok(slot("popular").querySelector('[data-open-detail="FOOD_MOCK_DUJJONKU"]'), "a food opens its detail");
+  assert.match(slot("new-candidates").textContent, /버터떡.*승인 전 후보/s);
+  assert.equal(slot("new-candidates").querySelector("[data-open-detail]"), null, "a candidate is not a food");
+  assert.equal(slot("new-candidates").querySelector(".trend-links a").getAttribute("href"), "https://example.invalid/a1");
+  assert.match(slot("rising").textContent, /아직 기준을 충족한 항목이 없어요/);
+  d.querySelector('#home-trend-slots [data-open-detail="FOOD_MOCK_DUJJONKU"]').click();
+  await until(() => !d.getElementById("slot-score-breakdown").hidden && !d.getElementById("slot-backfilled-interest").hidden, "trend detail");
+  const score = d.getElementById("slot-score-breakdown").textContent;
+  assert.match(score, /유행 점수—/);
+  assert.match(score, /계산 안 함: 가속도/);
+  assert.match(score, /인기도72/);
+  assert.match(d.getElementById("slot-lifecycle").textContent, /상승 중.*이전 새로 등장/s);
+  assert.match(d.getElementById("slot-backfilled-interest").textContent, /최근 90일 · 자동 제공처 승인 대기/);
   dom.window.close();
 
   assert.deepEqual(errors, []);

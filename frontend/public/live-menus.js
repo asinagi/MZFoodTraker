@@ -105,7 +105,7 @@
       $("live-home-mode").innerHTML = modeLine(body.meta) + " · 승인 음식 " + esc(body.page?.total_items ?? "?") + "개 중 " + state.homeFoods.length + "개 표시 (최근 관측순)";
       grid.innerHTML = state.homeFoods.length ? state.homeFoods.map(card).join("") : '<p class="empty-data">승인된 음식이 아직 없어요.</p>';
       app.renderGlobal();
-      if (!more) { state.rankingReady = loadTrending(state.homeFoods); lazy("live-market-map", loadMarketMap); lazy("live-food-network", loadFoodNetwork); }
+      if (!more) { state.rankingReady = loadTrending(state.homeFoods); lazy("live-market-map", loadMarketMap); lazy("live-food-network", loadFoodNetwork);  loadTrendSlots(seq); }
     } catch (error) {
       if (seq !== state.homeSeq) return;
       $("live-trending-body").innerHTML = '<p class="empty-data">음식 목록을 불러오지 못해 순위를 만들 수 없어요.</p>';
@@ -372,6 +372,7 @@
     loadSupply(id, seq);
     loadInsights(id);
     loadExplore(id);
+    loadTrend(id, seq);
   }
   const current = (id, seq) => seq === state.detailSeq && state.detail.id === id;
   async function loadFood(id, seq) {
@@ -755,6 +756,98 @@
       + "<p>관측 기록(관심의 단서)과 품목제조보고 신고 건수는 서로 다른 지표라 합산하지 않아요. 신고 건수는 판매량·생산량이 아니에요.</p>"};
   }
 
+  // TREND-UPGRADE (feat/trend-upgrade): the multi-source trend scores the trend worker computed (/trends/lists,
+  // /foods/{id}/trend). Server values only: null means "not computed" (never 0), no example numbers, no LLM verdicts.
+  const TREND_SLOTS = [["popular", "popular", "인기 음식", "지금 많이 언급되는 승인 음식이에요."],
+    ["rising", "rising", "급상승 음식", "최근 7일 관심이 그 앞 23일보다 빠르게 는 음식이에요. 많이 언급되는 순서가 아니에요."],
+    ["new-candidates", "new_candidates", "새로 발견된 음식명", "기사·검색어에서 새로 찾은 이름이에요. 아직 승인된 음식이 아니에요."],
+    ["sustained", "sustained", "꾸준한 관심", "한 달 동안 꾸준히 언급된 음식이에요."],
+    ["resurgent", "resurgent", "다시 뜨는 음식", "한동안 잠잠했다가 다시 늘어난 음식이에요."]];
+  const LIFECYCLE_TEXT = {NEW: "새로 등장", EMERGING: "막 뜨는 중", RISING: "상승 중", HOT: "유행 중", PEAKING: "정점 부근", SUSTAINED: "관심 지속",
+    COOLING: "식는 중", DECLINING: "하락 중", DORMANT: "잠잠함", RESURGENT: "다시 상승", INSUFFICIENT_DATA: "자료 부족"};
+  const CONFIDENCE_TEXT = {HIGH: "근거 충분", MEDIUM: "근거 보통", LOW: "근거 적음", INSUFFICIENT: "근거 부족"};
+  const MOVE_TEXT = {NEW: "새로 진입", UP: "▲", DOWN: "▼", SAME: "변동 없음", RETURNING: "다시 진입"};
+  const PARTS = [["popularity", "인기도"], ["growth", "성장률"], ["acceleration", "가속도"], ["diffusion", "확산도"], ["recency", "최근성"], ["persistence", "지속성"]];
+  const BACKFILL_TEXT = {TS_90D: "최근 90일", TS_12M: "최근 12개월", TS_5Y: "최근 5년", RELATED: "관련 검색어", REGION: "지역별"};
+  const scoreText = (v) => (typeof v === "number" ? v.toFixed(0) : "—");
+  const movement = (i) => i.movement === "UP" || i.movement === "DOWN" ? MOVE_TEXT[i.movement] + " " + Math.abs(i.rank_change || 0) : (MOVE_TEXT[i.movement] || "");
+  const trendUnavailable = (error) => error?.status === 503 && ["schema_not_ready", "not_available_in_mock"].includes(error.reason);  // not deployed / Mock: keep the slots hidden
+  const pressLinks = (links) => (links || []).length
+    ? '<ul class="trend-links">' + links.map((l) => '<li><a href="' + esc(l.url) + '" target="_blank" rel="noopener noreferrer">' + esc(l.outlet || "기사") + "</a> · " + esc(when(l.published_at)) + "</li>").join("") + "</ul>"
+    : "";
+  async function loadTrendSlots(seq) {
+    const wrap = $("home-trend-slots");
+    if (!wrap) return;
+    const settled = await settleLimited(TREND_SLOTS, ([, type]) => get("/api/v1/trends/lists?" + new URLSearchParams({type, limit: "5"})), 3);
+    if (seq !== state.homeSeq) return;
+    if (settled.every((x) => x.status === "rejected" && trendUnavailable(x.reason))) { wrap.hidden = true; return; }
+    TREND_SLOTS.forEach(([slot, , title, hint], n) => {
+      const box = wrap.querySelector('[data-slot="' + slot + '"]'), x = settled[n];
+      const head = '<div class="section-head"><div class="section-title"><h2>' + title + "</h2></div></div>";
+      if (x.status === "rejected") { box.innerHTML = head + errorBlock(x.reason, "trend-slots"); box.hidden = false; return; }
+      const d = x.value.data, items = d.items || [];
+      box.innerHTML = head + '<p class="hint">' + esc(hint) + "</p>"
+        + (items.length
+          ? items.map((i) => {
+            const sub = (i.lifecycle_state ? esc(LIFECYCLE_TEXT[i.lifecycle_state] || i.lifecycle_state) + " · " : "") + esc(CONFIDENCE_TEXT[i.evidence_confidence] || "") + (movement(i) ? " · " + esc(movement(i)) : "");
+            return i.food_id
+              ? trendRow(i.rank, {food_id: i.food_id, canonical_name: i.name}, "점수 " + scoreText(i.score), sub)
+              : '<div class="search-result live-trend is-candidate"><span class="menu-initial live-rank" aria-hidden="true">' + esc(i.rank) + "</span><span><strong>" + esc(i.name)
+                + "</strong><small>발견 점수 " + scoreText(i.score) + " · 승인 전 후보</small>" + pressLinks(i.links) + "</span></div>";
+          }).join("")
+          : '<p class="empty-data">아직 기준을 충족한 항목이 없어요. 점수는 서버가 6시간마다 다시 계산해요.</p>')
+        + '<p class="hint">' + esc(d.basis) + (d.calculated_at ? " · 계산 " + esc(when(d.calculated_at)) : "") + "</p>";
+      box.hidden = false;
+    });
+    wrap.hidden = false;
+  }
+  async function loadTrend(id, seq) {
+    const score = $("slot-score-breakdown"), life = $("slot-lifecycle"), backfill = $("slot-backfilled-interest");
+    if (!score) return;
+    try {
+      const r = await get("/api/v1/foods/" + encodeURIComponent(id) + "/trend");
+      if (seq !== state.detailSeq) return;
+      const d = r.data, c = d.components || {};
+      if (d.state !== "SCORED") {
+        score.innerHTML = '<h3 class="live-sub">유행 점수</h3><p class="empty-data">아직 이 음식의 유행 점수를 계산하지 않았어요. 서버가 6시간마다 계산해요.</p>';
+      } else {
+        const missing = (d.basis.missing_components || []).map((k) => (PARTS.find((p) => p[0] === k) || [k, k])[1]);
+        score.innerHTML = '<h3 class="live-sub">유행 점수 <small>' + esc(CONFIDENCE_TEXT[d.evidence_confidence] || "") + "</small></h3>"
+          + viz.tiles([viz.tile({label: "유행 점수", value: scoreText(c.trend_score), unit: "/100",
+            sub: typeof c.trend_score === "number" ? "6개 항목 가중합" : "계산 안 함: " + (missing.join("·") || "항목 부족"),
+            spark: (d.history || []).map((h) => h.trend_score), sparkLabel: "유행 점수 추이"})]
+            .concat(PARTS.map(([k, label]) => viz.tile({label, value: scoreText(c[k]), unit: typeof c[k] === "number" ? "/100" : ""}))))
+          + '<p class="hint">성장률·가속도는 50이 변화 없음이에요. —는 관측이 부족해 계산하지 않은 값으로 0이 아니에요. '
+          + "성장률 기준: " + esc({search_interest: "검색 관심도", instagram_graph: "Instagram", press: "언론 언급"}[d.basis.growth_basis] || "없음")
+          + " · 최근 7일 언급 출처 " + esc((d.basis.diffusion_sources || []).length) + "곳, 언론 매체 " + esc(d.basis.press_outlets) + "곳"
+          + (d.calculated_at ? " · 계산 " + esc(when(d.calculated_at)) : "") + "</p>"
+          + (d.press_links?.length ? '<h3 class="live-sub">언론 근거 <small>매체·날짜·원문 링크</small></h3>' + pressLinks(d.press_links) : "");
+      }
+      score.hidden = false;
+      const lc = d.lifecycle || {};
+      life.innerHTML = '<h3 class="live-sub">관심 흐름</h3>'
+        + (lc.state
+          ? "<p><strong>" + esc(LIFECYCLE_TEXT[lc.state] || lc.state) + "</strong>" + (lc.since ? " · " + esc(when(lc.since)) + "부터" : "")
+            + (lc.previous_state ? " · 이전 " + esc(LIFECYCLE_TEXT[lc.previous_state] || lc.previous_state) : "") + "</p>"
+          : '<p class="empty-data">아직 판정하지 않았어요.</p>')
+        + '<p class="hint">관측된 상태를 나타낼 뿐 앞으로를 예측하지 않아요.</p>';
+      life.hidden = false;
+      const jobs = d.search_backfill || [];
+      backfill.innerHTML = '<h3 class="live-sub">과거 검색 추세 확보</h3>'
+        + (jobs.length
+          ? "<ul class=\"trend-jobs\">" + jobs.map((j) => "<li>" + esc(BACKFILL_TEXT[j.job_kind] || j.job_kind) + " · "
+            + esc(j.status === "WAITING_PROVIDER" ? "자동 제공처 승인 대기" : j.status === "SUCCEEDED" ? "확보 " + when(j.finished_at) : j.status === "QUEUED" ? "대기 중" : "확보 못 함") + "</li>").join("") + "</ul>"
+          : '<p class="empty-data">요청된 과거 추세 작업이 없어요.</p>')
+        + '<p class="hint">자동으로 과거 검색 추세를 가져오는 제공처는 아직 승인되지 않았어요. 운영자가 가져온 Google 트렌드 파일은 위 “Google 트렌드 Explore”에 따로 보여요.</p>';
+      backfill.hidden = false;
+    } catch (error) {
+      if (seq !== state.detailSeq) return;
+      if (trendUnavailable(error)) return;
+      score.innerHTML = '<h3 class="live-sub">유행 점수</h3>' + errorBlock(error, "trend");
+      score.hidden = false;
+    }
+  }
+
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-live-retry]");
     if (!b) return;
@@ -768,6 +861,8 @@
     else if (id && what === "supply") loadSupply(id, state.detailSeq);
     else if (id && what === "insights") loadInsights(id);
     else if (id && what === "explore") loadExplore(id);
+    else if (what === "trend-slots") loadTrendSlots(state.homeSeq);
+    else if (id && what === "trend") loadTrend(id, state.detailSeq);
   });
   window.MZLive = {enabled: true, placeholder, renderDetail, search, sourceSheet, reloadHome: () => loadHome()};
   loadHome();

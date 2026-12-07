@@ -3,7 +3,7 @@
   "info": {
     "title": "MZFoodTraker 앱 데이터 API",
     "version": "1.0.0",
-    "description": "MZFoodTraker의 읽기 전용 앱 데이터 API입니다. 모바일·웹 프레임워크와 무관한 HTTP/JSON 계약입니다.\n\n- 인증 없음(읽기 전용). 관리 토큰(X-MZ-Admin-Token)은 받지 않으며 앱에 넣으면 안 됩니다.\n- 성공 응답은 data·meta(목록은 page 포함), 오류 응답은 error·meta 형식입니다.\n- 시각은 UTC 초 단위 RFC 3339(Z), 일자는 Asia/Seoul(UTC+09:00) 달력일(YYYY-MM-DD)입니다.\n- value=null은 관측되지 않았거나 계산할 수 없음을 뜻하며 0(정상 관측 0)과 다릅니다. 상태는 value_state로 확인하세요.\n- 출처가 다른 수치는 합산하지 않으며 종합 유행 점수는 제공하지 않습니다.\n- 알 수 없는 필드와 enum 값은 무시하거나 \"알 수 없음\"으로 처리하세요(1.x에서는 필드·값이 추가될 수 있습니다).\n- meta.data_mode가 mock이면 가상 데이터입니다. 실제 유행 분석 결과로 표시하지 마세요."
+    "description": "MZFoodTraker의 읽기 전용 앱 데이터 API입니다. 모바일·웹 프레임워크와 무관한 HTTP/JSON 계약입니다.\n\n- 인증 없음(읽기 전용). 관리 토큰(X-MZ-Admin-Token)은 받지 않으며 앱에 넣으면 안 됩니다.\n- 성공 응답은 data·meta(목록은 page 포함), 오류 응답은 error·meta 형식입니다.\n- 시각은 UTC 초 단위 RFC 3339(Z), 일자는 Asia/Seoul(UTC+09:00) 달력일(YYYY-MM-DD)입니다.\n- value=null은 관측되지 않았거나 계산할 수 없음을 뜻하며 0(정상 관측 0)과 다릅니다. 상태는 value_state로 확인하세요.\n- 출처별 순위(/trends/rankings)와 통계는 출처끼리 합산하지 않습니다.\n- 유행 분석(/trends/lists, /foods/{food_id}/trend)만 서버가 계산해 저장한 다출처 점수이며, 항목별 구성값·기준·알고리즘 버전을 함께 줍니다.\n- 알 수 없는 필드와 enum 값은 무시하거나 \"알 수 없음\"으로 처리하세요(1.x에서는 필드·값이 추가될 수 있습니다).\n- meta.data_mode가 mock이면 가상 데이터입니다. 실제 유행 분석 결과로 표시하지 마세요."
   },
   "servers": [
     {
@@ -43,6 +43,10 @@
     {
       "name": "PublicData",
       "description": "공공데이터 보강 (식품안전나라 공급·원재료)"
+    },
+    {
+      "name": "TrendInsights",
+      "description": "유행 분석(다출처 점수·생애주기·새 후보)"
     }
   ],
   "security": [],
@@ -4752,6 +4756,90 @@
           }
         }
       }
+    },
+    "/api/v1/trends/lists": {
+      "get": {
+        "operationId": "listTrendLists",
+        "tags": [
+          "TrendInsights"
+        ],
+        "summary": "유행 분석 목록(다출처 점수)",
+        "description": "서버가 주기적으로 계산해 저장한 목록 스냅숏입니다(요청 시 계산 없음). 인기·급상승·유행 점수·지속·재유행·시장 확장·새 후보를 각각 하나의 점수로 정렬하며 항목별 구성값과 알고리즘 버전을 함께 줍니다. 출처별 단일 지표 순위는 /trends/rankings를 쓰세요. 유행 분석 저장소가 아직 없거나 Mock 서버이면 503 DATA_UNAVAILABLE입니다(가상 점수 없음).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TrendListType"
+          },
+          {
+            "$ref": "#/components/parameters/TrendLimit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrendListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/foods/{food_id}/trend": {
+      "get": {
+        "operationId": "getFoodTrend",
+        "tags": [
+          "TrendInsights"
+        ],
+        "summary": "음식별 유행 점수·생애주기",
+        "description": "최근 저장된 점수의 구성값, 생애주기, 점수 이력, 과거 검색 추세 확보 상태, 언론 근거 링크. 점수가 아직 없으면 state=NOT_SCORED입니다.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FoodId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoodTrendResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/FoodNotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -8191,6 +8279,575 @@
             "$ref": "#/components/schemas/Meta"
           }
         }
+      },
+      "TrendComponents": {
+        "type": "object",
+        "required": [
+          "acceleration",
+          "diffusion",
+          "discovery_score",
+          "growth",
+          "market_expansion",
+          "persistence",
+          "popularity",
+          "recency",
+          "trend_score"
+        ],
+        "properties": {
+          "trend_score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "유행 점수(6개 항목 가중합). 한 항목이라도 없으면 null",
+            "nullable": true
+          },
+          "popularity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "인기도",
+            "nullable": true
+          },
+          "growth": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "성장률(50=변화 없음)",
+            "nullable": true
+          },
+          "acceleration": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "가속도(50=변화 없음)",
+            "nullable": true
+          },
+          "diffusion": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "확산도(독립 출처·매체 수)",
+            "nullable": true
+          },
+          "recency": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "최근성",
+            "nullable": true
+          },
+          "persistence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "지속성",
+            "nullable": true
+          },
+          "market_expansion": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "시장 확장(식품안전나라 신고, 소비자 관심 아님)",
+            "nullable": true
+          },
+          "discovery_score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "새 후보의 발견 점수(후보만)",
+            "nullable": true
+          }
+        },
+        "description": "점수 구성값(0~100). null=계산하지 않음."
+      },
+      "TrendPressLink": {
+        "type": "object",
+        "required": [
+          "outlet",
+          "published_at",
+          "url"
+        ],
+        "properties": {
+          "outlet": {
+            "type": "string",
+            "description": "매체명"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "기사 게시 시각. UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z).",
+            "nullable": true
+          },
+          "url": {
+            "type": "string",
+            "description": "원문 링크(https)"
+          }
+        },
+        "description": "언론 근거. 제목·본문은 제공하지 않습니다."
+      },
+      "TrendListEntry": {
+        "type": "object",
+        "required": [
+          "components",
+          "evidence_confidence",
+          "food_id",
+          "lifecycle_state",
+          "links",
+          "movement",
+          "name",
+          "previous_rank",
+          "rank",
+          "rank_change",
+          "score",
+          "subject",
+          "verified"
+        ],
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "순위"
+          },
+          "previous_rank": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "직전 스냅숏 순위. 처음이면 null",
+            "nullable": true
+          },
+          "rank_change": {
+            "type": "integer",
+            "description": "직전 대비 순위 변화(+는 상승)",
+            "nullable": true
+          },
+          "movement": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "UP",
+              "DOWN",
+              "SAME",
+              "RETURNING"
+            ],
+            "description": "NEW=처음, RETURNING=90일 안에 있다가 다시 진입"
+          },
+          "subject": {
+            "type": "string",
+            "enum": [
+              "FOOD",
+              "CANDIDATE"
+            ],
+            "description": "FOOD=승인 음식, CANDIDATE=승인 전 새 음식명 후보"
+          },
+          "food_id": {
+            "type": "string",
+            "description": "승인 음식 ID. 후보면 null",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "description": "음식명(후보는 발견된 표기 그대로)"
+          },
+          "score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "이 목록의 정렬 기준 값"
+          },
+          "components": {
+            "$ref": "#/components/schemas/TrendComponents"
+          },
+          "evidence_confidence": {
+            "type": "string",
+            "enum": [
+              "HIGH",
+              "MEDIUM",
+              "LOW",
+              "INSUFFICIENT"
+            ],
+            "description": "근거 충분성"
+          },
+          "lifecycle_state": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "EMERGING",
+              "RISING",
+              "HOT",
+              "SUSTAINED",
+              "PEAKING",
+              "COOLING",
+              "DECLINING",
+              "DORMANT",
+              "RESURGENT",
+              "INSUFFICIENT_DATA"
+            ],
+            "description": "관측 기반 생애주기(예측 아님)"
+          },
+          "verified": {
+            "type": "boolean",
+            "description": "근거 충분성이 HIGH·MEDIUM이면 true"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrendPressLink"
+            },
+            "description": "후보의 언론 근거(최대 3). 음식은 빈 목록"
+          }
+        },
+        "description": "유행 목록 항목."
+      },
+      "TrendList": {
+        "type": "object",
+        "required": [
+          "algorithm_version",
+          "basis",
+          "calculated_at",
+          "items",
+          "notes",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "popular",
+              "rising",
+              "trend",
+              "sustained",
+              "resurgent",
+              "market",
+              "new_candidates"
+            ],
+            "description": "목록 종류"
+          },
+          "calculated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "스냅숏 계산 시각. 아직 없으면 null. UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z).",
+            "nullable": true
+          },
+          "algorithm_version": {
+            "type": "string",
+            "description": "점수 알고리즘 버전",
+            "nullable": true
+          },
+          "basis": {
+            "type": "string",
+            "description": "정렬 기준 설명"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "해석 주의 문구"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrendListEntry"
+            }
+          }
+        }
+      },
+      "TrendListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TrendList"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        }
+      },
+      "FoodTrend": {
+        "type": "object",
+        "required": [
+          "algorithm_version",
+          "basis",
+          "calculated_at",
+          "components",
+          "evidence_confidence",
+          "food",
+          "history",
+          "lifecycle",
+          "notes",
+          "press_links",
+          "search_backfill",
+          "state"
+        ],
+        "properties": {
+          "food": {
+            "$ref": "#/components/schemas/FoodRef"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "SCORED",
+              "NOT_SCORED"
+            ],
+            "description": "NOT_SCORED=아직 점수 계산 전"
+          },
+          "calculated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "최근 점수 계산 시각. UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z).",
+            "nullable": true
+          },
+          "algorithm_version": {
+            "type": "string",
+            "description": "점수 알고리즘 버전",
+            "nullable": true
+          },
+          "components": {
+            "$ref": "#/components/schemas/TrendComponents"
+          },
+          "evidence_confidence": {
+            "type": "string",
+            "enum": [
+              "HIGH",
+              "MEDIUM",
+              "LOW",
+              "INSUFFICIENT",
+              null
+            ],
+            "description": "근거 충분성",
+            "nullable": true
+          },
+          "lifecycle": {
+            "type": "object",
+            "required": [
+              "previous_state",
+              "since",
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "NEW",
+                  "EMERGING",
+                  "RISING",
+                  "HOT",
+                  "SUSTAINED",
+                  "PEAKING",
+                  "COOLING",
+                  "DECLINING",
+                  "DORMANT",
+                  "RESURGENT",
+                  "INSUFFICIENT_DATA",
+                  null
+                ],
+                "description": "현재 생애주기",
+                "nullable": true
+              },
+              "since": {
+                "type": "string",
+                "format": "date-time",
+                "description": "이 상태가 된 시각. UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z).",
+                "nullable": true
+              },
+              "previous_state": {
+                "type": "string",
+                "enum": [
+                  "NEW",
+                  "EMERGING",
+                  "RISING",
+                  "HOT",
+                  "SUSTAINED",
+                  "PEAKING",
+                  "COOLING",
+                  "DECLINING",
+                  "DORMANT",
+                  "RESURGENT",
+                  "INSUFFICIENT_DATA",
+                  null
+                ],
+                "description": "이전 생애주기",
+                "nullable": true
+              }
+            },
+            "description": "생애주기(관측 기반, 예측 아님)."
+          },
+          "basis": {
+            "type": "object",
+            "required": [
+              "diffusion_sources",
+              "growth_basis",
+              "growth_bound",
+              "last_mention_at",
+              "missing_components",
+              "press_outlets"
+            ],
+            "properties": {
+              "growth_basis": {
+                "type": "string",
+                "description": "성장률 기준(search_interest·instagram_graph·press)",
+                "nullable": true
+              },
+              "growth_bound": {
+                "type": "string",
+                "enum": [
+                  "EXACT",
+                  "LOWER",
+                  "UPPER",
+                  "UNKNOWN",
+                  null
+                ],
+                "description": "LOWER=하한값(수집 상한 도달)",
+                "nullable": true
+              },
+              "diffusion_sources": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "최근 7일 언급이 있던 독립 출처"
+              },
+              "press_outlets": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "최근 7일 언급 매체 수"
+              },
+              "last_mention_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "마지막 언급 시각. UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z).",
+                "nullable": true
+              },
+              "missing_components": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "유행 점수를 막은 누락 항목"
+              }
+            },
+            "description": "점수 근거 요약."
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "calculated_at",
+                "growth",
+                "lifecycle_state",
+                "popularity",
+                "trend_score"
+              ],
+              "properties": {
+                "calculated_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "계산 시각. UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
+                },
+                "trend_score": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "description": "유행 점수",
+                  "nullable": true
+                },
+                "popularity": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "description": "인기도",
+                  "nullable": true
+                },
+                "growth": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "description": "성장률",
+                  "nullable": true
+                },
+                "lifecycle_state": {
+                  "type": "string",
+                  "enum": [
+                    "NEW",
+                    "EMERGING",
+                    "RISING",
+                    "HOT",
+                    "SUSTAINED",
+                    "PEAKING",
+                    "COOLING",
+                    "DECLINING",
+                    "DORMANT",
+                    "RESURGENT",
+                    "INSUFFICIENT_DATA"
+                  ],
+                  "description": "생애주기"
+                }
+              }
+            },
+            "description": "최근 90일 점수 이력(최대 120)"
+          },
+          "search_backfill": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "finished_at",
+                "job_kind",
+                "status"
+              ],
+              "properties": {
+                "job_kind": {
+                  "type": "string",
+                  "description": "과거 추세 확보 작업 종류"
+                },
+                "status": {
+                  "type": "string",
+                  "description": "상태(WAITING_PROVIDER=검색 추세 제공자 승인 대기 등)"
+                },
+                "finished_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "완료 시각. UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z).",
+                  "nullable": true
+                }
+              }
+            },
+            "description": "과거 검색 추세 확보 상태"
+          },
+          "press_links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrendPressLink"
+            },
+            "description": "최근 언론 근거(최대 5)"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "해석 주의 문구"
+          }
+        }
+      },
+      "FoodTrendResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/FoodTrend"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        }
       }
     },
     "parameters": {
@@ -8435,6 +9092,36 @@
             "false"
           ],
           "default": "false"
+        }
+      },
+      "TrendListType": {
+        "name": "type",
+        "in": "query",
+        "required": true,
+        "description": "목록 종류",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "popular",
+            "rising",
+            "trend",
+            "sustained",
+            "resurgent",
+            "market",
+            "new_candidates"
+          ]
+        }
+      },
+      "TrendLimit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "항목 수",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30,
+          "default": 10
         }
       }
     },
