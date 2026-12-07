@@ -105,7 +105,7 @@ class TrendWorker:
         s = self.pipeline.settings.load()
         foods = []
         if self.analytics is not None:
-            foods = FoodScorer(self.store, self.analytics, s, manual_dir=self.explore_dir, supply=self.supply).score_all(now)
+            foods = FoodScorer(self.store, self.analytics, s, manual_dir=self.explore_dir, supply=self.supply, environ=self.env).score_all(now)
         terms = term_rows(self.store, now, self.env)
         saved = save_scores(self.store, foods, terms, now, s)
         ranks = snapshot(self.store, foods, terms, now, s, self.env)
@@ -191,6 +191,17 @@ def _supply(db=None):
     return get
 
 
+def worker_env(store, no_collect=False, environ=None):
+    """The worker's environment. The deployment kind comes from the store, never from the environment: a worker on the
+    production store is always 'production', where automatic approval needs an LLM provider whose terms permit public use
+    (trend_pipeline.mode)."""
+    env = dict(os.environ if environ is None else environ)
+    env['TREND_ENVIRONMENT'] = 'production' if store == 'oracle-production' else 'isolated-test'
+    if no_collect:
+        env['TREND_COLLECT_ENABLED'] = 'false'
+    return env
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description='TREND-UPGRADE trend worker (tr_* tables only)')
     parser.add_argument('--store', choices=('oracle-production', 'oracle-test'), required=True)
@@ -200,9 +211,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format='%(asctime)s trend-worker %(levelname)s %(message)s')
     from .runtime_storage import select
-    env = dict(os.environ)
-    if args.no_collect:
-        env['TREND_COLLECT_ENABLED'] = 'false'
+    env = worker_env(args.store, args.no_collect)
     repo = select(args.store, env)
     status = args.status_file or str(Path(env.get('MZ_DATA_DIR') or PROJECT_ROOT / 'data') / 'run' / 'trend-worker.json')
     worker = TrendWorker(repo.db, env, status_path=status, analytics=_analytics(repo), supply=_supply(repo.db))

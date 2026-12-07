@@ -341,7 +341,10 @@ def persistence(series, end, s, active=lambda v: v > 0):
 # ---------------------------------------------------------------- search-interest batches (automated + manual CSV)
 
 def search_series(batches, names):
-    """The newest daily batch (>= 30 points) for any of the food's names -> Series (0-100 within that batch only)."""
+    """The newest daily batch (>= 30 points) for any of the food's names -> Series (0-100 within that batch only; two
+    batches are never joined or averaged: each is its own scale). Newest by fetched_at, then the method precedence a gt
+    batch carries (OFFICIAL_API > MANUAL_CSV); a low-volume term (gt term quality) is marked weak, and the scorer then
+    prefers another growth basis (an older batch is never preferred over a newer one)."""
     wanted = {''.join(n.split()).casefold() for n in names}
     best = None
     for b in batches:
@@ -349,18 +352,61 @@ def search_series(batches, names):
             continue
         for keyword, points in b['series'].items():
             if ''.join(keyword.split()).casefold() in wanted and len(points) >= 30:
-                if best is None or b['fetched_at'] > best[0]['fetched_at']:
-                    best = (b, keyword, points)
+                key = (b['fetched_at'], b.get('method_rank', 0))
+                if best is None or key > best[3]:
+                    best = (b, keyword, points, key)
     if best is None:
         return None
-    b, keyword, points = best
+    b, keyword, points, _ = best
     s = Series('search_interest', 'relative_0_100_within_request')
     s.note = {'batch_id': b['batch_id'], 'provider': b['provider'], 'keyword': keyword, 'normalization': b['normalization'],
               'timeframe': b['timeframe'], 'fetched_at': b['fetched_at'].isoformat() if hasattr(b['fetched_at'], 'isoformat') else b['fetched_at']}
+    if b.get('weak'):
+        s.note['weak'] = 'LOW_VOLUME'
+    if b.get('solo') is False:
+        s.note['group_request'] = True
     for p in points:
         if p['value'] is not None and not p.get('partial'):
             s.put(p['day'], float(p['value']), 'EXACT')
     return s
+
+
+GT_METHOD_RANK = {'OFFICIAL_API': 2, 'MANUAL_CSV': 1}
+
+
+def gt_batches(db, food_id, environ=None):
+    """mz-cf's gt_* TIME_SERIES batches of one food in search_series' batch shape, or None when the gt schema is not
+    there (the caller then reads the shared CSV folder instead; once gt_* is migrated every folder CSV is also in gt_*,
+    so a food uses one of the two, never both). GtStore.scorer_batches keeps STORED batches of policy-ACTIVE methods and
+    only that food's term. Values follow gt_model.analysis_value ("<1" = 0.5, no data = no value, never 0); partial
+    points are dropped. Estimates (gt_stitched_points) are never read."""
+    try:
+        from .gt_model import analysis_value
+        from .gt_store import GtStore
+        store = GtStore(db, environ=environ)
+        if not store.ready():
+            return None
+        rows = store.scorer_batches('FOOD', food_id)
+    except Exception:
+        return None
+    out = []
+    for b in rows:
+        pts = []
+        for p in b['points']:
+            value = analysis_value(p)
+            if p['partial'] or value is None:
+                continue
+            pts.append({'day': date.fromisoformat(str(p['date'])[:10]), 'value': value, 'partial': False})
+        collected = b.get('collected_at')
+        if not isinstance(collected, datetime):
+            collected = datetime.combine(date.fromisoformat(str(b['collected_on'])[:10]), datetime.min.time(), timezone.utc)
+        elif collected.tzinfo is None:
+            collected = collected.replace(tzinfo=timezone.utc)
+        out.append({'batch_id': b['batch_id'], 'provider': 'gt_' + str(b['method']).lower(), 'resolution': str(b['resolution'] or '').lower(),
+                    'normalization': b['normalization'], 'timeframe': b['period_code'], 'fetched_at': collected, 'geo': b['geo'],
+                    'series': {b['keyword']: pts}, 'method_rank': GT_METHOD_RANK.get(b['method'], 0), 'solo': b['solo'],
+                    'weak': bool((b.get('term_quality') or {}).get('low_volume'))})
+    return out
 
 
 def manual_batches(directory, food_id):
@@ -497,9 +543,9 @@ class FoodScorer:
     """Scores every approved (ACTIVE) food on the data the policy allows: Instagram and Google Trends RSS observations (B8
     read models), press mentions of its names (tr_evidence), search-interest batches, 식품안전나라 records."""
 
-    def __init__(self, store, analytics, settings, manual_dir=None, supply=None, observed=None):
+    def __init__(self, store, analytics, settings, manual_dir=None, supply=None, observed=None, environ=None):
         self.store, self.analytics, self.s = store, analytics, settings
-        self.manual_dir, self.supply = manual_dir, supply
+        self.manual_dir, self.supply, self.environ = manual_dir, supply, environ
         self.observed = observed or {}
 
     def _press_series(self, food_id, end):
@@ -545,7 +591,8 @@ class FoodScorer:
                 if entry.get('points'):
                     series[entry['source_code']] = series_from_timeline(entry['points'], entry['source_code'])
             series['press'] = self._press_series(fid, end)
-            batches = stored_batches(self.store, names) + manual_batches(self.manual_dir, fid)
+            gt = gt_batches(self.store.db, fid, self.environ)   # gt_* when migrated, else the shared CSV folder (never both)
+            batches = stored_batches(self.store, names) + (gt if gt is not None else manual_batches(self.manual_dir, fid))
             search = search_series(batches, names)
             if search is not None:
                 series['search_interest'] = search
@@ -574,8 +621,10 @@ class FoodScorer:
                 info['popularity'] = {'basis': 'instagram_7d', 'reason': 'NOT_ENOUGH_OBSERVED_DAYS'}
             # Growth: the search series when present (a within-request ratio), else Instagram, else press.
             growth, ginfo, basis = None, {}, None
-            for src, alpha in (('search_interest', s['alpha']['search']), ('instagram_graph', s['alpha']['instagram']),
-                               ('press', s['alpha']['documents'])):
+            order = (('search_interest', s['alpha']['search']), ('instagram_graph', s['alpha']['instagram']), ('press', s['alpha']['documents']))
+            if 'search_interest' in series and series['search_interest'].note.get('weak'):
+                order = order[1:] + order[:1]   # a low-volume search term is weak evidence: the other bases first
+            for src, alpha in order:
                 if src in series:
                     g, gi = window_growth(series[src], end, s, alpha)
                     ginfo[src] = gi
@@ -704,8 +753,8 @@ def term_rows(store, now, environ=None):
     While the LLM output is not public (TREND_LLM_OUTPUT_PUBLIC, see trend_ranking), a term the LLM alone rejected or merged
     stays in the rows exactly as the rule judgement left it (info['llm_hidden']=True), so the public lists are the same as
     without the LLM. Admin and rule decisions still remove a term."""
-    import os
-    public_llm = str((os.environ if environ is None else environ).get('TREND_LLM_OUTPUT_PUBLIC') or '').strip().lower() == 'true'
+    from .llm_client import llm_output_public
+    public_llm = llm_output_public(environ)
     with store.tx() as t:
         terms = t.rows("SELECT * FROM tr_terms WHERE state IN ('NLP_FILTERED','LLM_PENDING','PROVISIONAL_TRACKING','WATCHLIST','PENDING_APPROVAL',"
                        "'REACTIVATED','REJECTED','MERGED') AND term_class IN ('FOOD','FOOD_PRODUCT','INGREDIENT','UNCERTAIN')", table='tr_terms')

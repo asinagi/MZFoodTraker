@@ -18,6 +18,7 @@ Foods whose automatic or manual approval was revoked are left out of every list.
 import os
 from datetime import timedelta
 
+from .llm_client import llm_output_public
 from .trend_settings import ALGORITHM_VERSION
 from .trend_store import new_id
 
@@ -40,7 +41,7 @@ def _entries(food_rows, term_rows, s, environ, revoked):
         'resurgent': [(r, c(r, 'growth')) for r in foods if r['lifecycle'] == 'RESURGENT' and c(r, 'growth') is not None],
         'market': [(r, c(r, 'market_expansion')) for r in foods if c(r, 'market_expansion') is not None],
     }
-    public_llm = _truthy((environ or os.environ).get('TREND_LLM_OUTPUT_PUBLIC'))
+    public_llm = llm_output_public(environ or os.environ)   # the switch, and only where the provider's terms allow public use
     entry = s['rank_entry']
     cands, early = [], []
     for r in term_rows:

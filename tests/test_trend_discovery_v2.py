@@ -412,7 +412,7 @@ class Contract(unittest.TestCase):
         self.assertEqual(sorted(r['subject_id'] for r, _ in lists['new_candidates']), ['BRD', 'NEW'])
         provisional = row('LEX', lexicon='GENERAL_FOOD')
         provisional['info']['state'] = 'PROVISIONAL_TRACKING'
-        lists = _entries([], [provisional], DEFAULTS, {'TREND_LLM_OUTPUT_PUBLIC': 'true'}, set())
+        lists = _entries([], [provisional], DEFAULTS, {'TREND_LLM_OUTPUT_PUBLIC': 'true', 'TREND_ENVIRONMENT': 'isolated-test'}, set())
         self.assertEqual([r['subject_id'] for r, _ in lists['early_candidates']], ['LEX'])   # the LLM path still decides
 
 

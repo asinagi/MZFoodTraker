@@ -1,17 +1,27 @@
-"""TREND-UPGRADE-2 LLM client: NVIDIA NIM (OpenAI-compatible chat completions) with the request 2 §10 guards.
+"""TREND-UPGRADE-2 LLM client: an OpenAI-compatible chat-completions client behind a provider registry, with the request 2 §10 guards.
 
-- Only the configured base URL host (integrate.api.nvidia.com) and the two configured models are ever called: never a
-  partner endpoint, never a paid fallback. The key comes from NVIDIA_API_KEY and is never logged, stored or returned.
+- Providers (PROVIDERS) are data: base URL, the only hosts that may be called, the key's environment variable, extra body
+  fields, and what the provider's terms let the output do. NVIDIA NIM (the evaluated GLM model) is the default; Cloudflare
+  Workers AI and Groq are registered so a later switch is configuration plus a re-evaluation, not new code. None of them
+  needs an account to exist for the service to run: without a key the LLM is simply off.
+- Terms scope per provider: EVALUATION_ONLY (the free tier forbids production use: NVIDIA API Trial Terms of Service
+  v2025-09-19 §1.2, §1.4 "internal testing and evaluation purposes, not in production", §4.2 Generated Content not made
+  available to others), UNREVIEWED (nobody checked yet: treated the same), PUBLIC_USE_PERMITTED. Public use (automatic
+  approval in a production deployment, LLM output on public screens) needs PUBLIC_USE_PERMITTED, or the owner's
+  LLM_PUBLIC_USE_CONFIRMED=<provider> after buying a subscription or reviewing the terms (public_use_allowed()).
+- Only the configured provider's hosts and the two configured models are ever called: never a partner endpoint, never a
+  paid fallback. The key is never logged, stored or returned.
 - Budgets: LLM_MAX_RPM (default 10) per minute and LLM_DAILY_REQUEST_LIMIT (default 200) per KST day, counted from
   tr_llm_calls (so a restart does not reset them). Over budget the caller keeps the work queued.
 - HTTP 429: Retry-After (or 60 s doubling to 30 min) before the next request. Five failed requests in a row open the circuit
   for 30 minutes. The fallback model is tried only when the primary fails (transport, 5xx, 429 or an unparsable reply),
   never in addition to a good primary answer.
-- Reasoning is turned off (nvext.max_thinking_tokens=0, which the hosted endpoint accepts for both models, 2026-12-07 probe)
-  and the reply is constrained by response_format json_schema. Every request is one tr_llm_calls row with tokens and latency.
+- NVIDIA: reasoning is turned off (nvext.max_thinking_tokens=0, which the hosted endpoint accepts for both models, 2026-12-07
+  probe). Every provider gets response_format json_schema. Every request is one tr_llm_calls row with tokens and latency.
 """
 import json
 import os
+import re
 import socket
 import time
 import urllib.error
@@ -22,8 +32,64 @@ from urllib.parse import urlsplit
 from .trend_store import new_id
 
 KST = timezone(timedelta(hours=9))
-ALLOWED_HOSTS = ('integrate.api.nvidia.com',)
 USER_AGENT = 'MZFoodTraker/1.0 (food-name classification; server batch)'
+TERMS_SCOPES = ('EVALUATION_ONLY', 'UNREVIEWED', 'PUBLIC_USE_PERMITTED')
+
+
+class Provider:
+    """One OpenAI-compatible provider. Adding one is an entry in PROVIDERS plus a terms review recorded in `terms`."""
+
+    def __init__(self, name, base_url, hosts, key_env, terms, terms_ref, primary=None, body=None, account_env=None, model_body=None,
+                 daily_limit=200):
+        assert terms in TERMS_SCOPES
+        self.name, self.base_url, self.hosts, self.key_env = name, base_url, tuple(hosts), key_env
+        self.terms, self.terms_ref, self.primary = terms, terms_ref, primary
+        self.body, self.account_env, self.daily_limit = dict(body or {}), account_env, daily_limit
+        self.model_body = {k: dict(v) for k, v in (model_body or {}).items()}
+
+    def extras(self, model):
+        out = json.loads(json.dumps(self.body))
+        out.update(json.loads(json.dumps(self.model_body.get(model, {}))))
+        return out
+
+
+PROVIDERS = {
+    'nvidia': Provider('nvidia', 'https://integrate.api.nvidia.com/v1', ('integrate.api.nvidia.com',), 'NVIDIA_API_KEY', 'EVALUATION_ONLY',
+                       'NVIDIA API Trial Terms of Service v2025-09-19 §1.2·§1.4(내부 시험·평가만, 운영 불가)·§4.2(생성물 제3자 제공 불가)',
+                       primary='z-ai/glm-5.3-flash', body={'nvext': {'max_thinking_tokens': 0}}),
+    # registered for a later switch; not evaluated, terms not reviewed for public use, no account needed until then.
+    # Workers Free: 10,000 neurons a day, then HTTP 429 code 3036 (never billed on the free plan; 2026-12-07 docs). At the
+    # judge's measured request size (~3,850 prompt + ~800 completion tokens per 5 candidates) glm-4.7-flash is ~50 neurons a
+    # request by the published rates (5,500/36,400 per M tokens), so 120 requests a day keeps ~40% headroom (an estimate,
+    # to be replaced by a measurement before any switch).
+    'cloudflare': Provider('cloudflare', 'https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1', ('api.cloudflare.com',),
+                           'CLOUDFLARE_API_TOKEN', 'UNREVIEWED', 'Cloudflare Workers AI(무료 플랜) — 공개 사용 약관 검토 전',
+                           account_env='CLOUDFLARE_ACCOUNT_ID', daily_limit=120,
+                           model_body={'@cf/zai-org/glm-4.7-flash': {'chat_template_kwargs': {'enable_thinking': False}},
+                                       '@cf/google/gemma-4-26b-a4b-it': {'chat_template_kwargs': {'enable_thinking': False}}}),
+    'groq': Provider('groq', 'https://api.groq.com/openai/v1', ('api.groq.com',), 'GROQ_API_KEY', 'UNREVIEWED',
+                     'Groq(무료 등급) — 공개 사용 약관 검토 전'),
+}
+
+
+def deployment(environ=None):
+    """'isolated-test' only when the environment says so (the trend worker sets it from --store, so a worker on the
+    production store is always 'production'); anything else, including nothing, is 'production'."""
+    env = os.environ if environ is None else environ
+    return 'isolated-test' if str(env.get('TREND_ENVIRONMENT') or '').strip().lower() in ('isolated-test', 'test') else 'production'
+
+
+def public_use_allowed(environ=None):
+    """(allowed, terms) for anything that lets LLM output change what visitors see. An isolated test deployment has no
+    visitors; a production deployment needs a provider whose terms permit it (or the owner's recorded confirmation)."""
+    terms = LlmConfig(environ).terms()
+    return deployment(environ) == 'isolated-test' or terms['public_use'], terms
+
+
+def llm_output_public(environ=None):
+    """TREND_LLM_OUTPUT_PUBLIC=true lets LLM verdicts change the public lists, and only where public use is allowed."""
+    env = os.environ if environ is None else environ
+    return _truthy(env.get('TREND_LLM_OUTPUT_PUBLIC')) and public_use_allowed(env)[0]
 
 
 class LlmUnavailable(Exception):
@@ -40,16 +106,21 @@ class LlmConfig:
     def __init__(self, environ=None):
         env = os.environ if environ is None else environ
         self.enabled = _truthy(env.get('LLM_ENABLED'))
-        self.provider = (env.get('LLM_PROVIDER') or 'nvidia').strip()
-        self.base_url = (env.get('LLM_BASE_URL') or 'https://integrate.api.nvidia.com/v1').strip().rstrip('/')
-        self.primary = (env.get('LLM_PRIMARY_MODEL') or 'z-ai/glm-5.3-flash').strip()
+        self.provider = (env.get('LLM_PROVIDER') or 'nvidia').strip().lower()
+        self.spec = PROVIDERS.get(self.provider)
+        account = (env.get(self.spec.account_env) or '').strip() if self.spec and self.spec.account_env else ''
+        self._account = account
+        default_url = self.spec.base_url.replace('{account}', account) if self.spec else ''
+        self.base_url = (env.get('LLM_BASE_URL') or default_url).strip().rstrip('/')
+        self.primary = (env.get('LLM_PRIMARY_MODEL') or (self.spec.primary if self.spec else None) or '').strip()
         self.fallback = (env.get('LLM_FALLBACK_MODEL') or '').strip() or None
         self.temperature = float(env.get('LLM_TEMPERATURE') or 0)
         self.max_tokens = int(env.get('LLM_MAX_TOKENS') or 1500)
         self.max_rpm = int(env.get('LLM_MAX_RPM') or 10)
-        self.daily_limit = int(env.get('LLM_DAILY_REQUEST_LIMIT') or 200)
+        self.daily_limit = int(env.get('LLM_DAILY_REQUEST_LIMIT') or (self.spec.daily_limit if self.spec else 200))
         self.timeout = float(env.get('LLM_TIMEOUT_SECONDS') or 90)
-        self._key = (env.get('NVIDIA_API_KEY') or '').strip()
+        self._key = (env.get(self.spec.key_env) or '').strip() if self.spec else ''
+        self._confirmed = (env.get('LLM_PUBLIC_USE_CONFIRMED') or '').strip().lower() == self.provider
 
     @property
     def configured(self):
@@ -57,24 +128,34 @@ class LlmConfig:
 
     def problems(self):
         out = []
+        if self.spec is None:
+            return ['PROVIDER_NOT_SUPPORTED']
         parts = urlsplit(self.base_url)
-        if parts.scheme != 'https' or parts.hostname not in ALLOWED_HOSTS:
+        if parts.scheme != 'https' or parts.hostname not in self.spec.hosts:
             out.append('BASE_URL_NOT_ALLOWED')
-        if self.provider != 'nvidia':
-            out.append('PROVIDER_NOT_SUPPORTED')
+        if self.spec.account_env and not re.fullmatch(r'[0-9a-f]{32}', self._account):
+            out.append('ACCOUNT_MISSING')
         if not self._key:
             out.append('KEY_MISSING')
+        if not self.primary:
+            out.append('MODEL_MISSING')
         if not 0 <= self.temperature <= 0.3:
             out.append('TEMPERATURE_OUT_OF_RANGE')
         if not 1 <= self.max_rpm <= 40 or not 1 <= self.daily_limit <= 5000:
             out.append('BUDGET_OUT_OF_RANGE')
         return out
 
+    def terms(self):
+        scope = self.spec.terms if self.spec else 'UNREVIEWED'
+        return {'provider': self.provider, 'scope': scope, 'reference': self.spec.terms_ref if self.spec else '',
+                'owner_confirmed_public_use': self._confirmed, 'public_use': scope == 'PUBLIC_USE_PERMITTED' or self._confirmed}
+
     def public(self):
-        """For the admin screen and reports: never the key, only whether one is set."""
-        return {'enabled': self.enabled, 'provider': self.provider, 'base_url': self.base_url, 'primary_model': self.primary,
+        """For the admin screen and reports: never the key or the account id, only whether they are set."""
+        base = self.base_url.replace(self._account, '<account>') if self._account else self.base_url
+        return {'enabled': self.enabled, 'provider': self.provider, 'base_url': base, 'primary_model': self.primary,
                 'fallback_model': self.fallback, 'temperature': self.temperature, 'max_tokens': self.max_tokens, 'max_rpm': self.max_rpm,
-                'daily_request_limit': self.daily_limit, 'key_configured': self.configured, 'problems': self.problems()}
+                'daily_request_limit': self.daily_limit, 'key_configured': self.configured, 'problems': self.problems(), 'terms': self.terms()}
 
 
 def http_transport(url, body, headers, timeout):
@@ -156,8 +237,8 @@ class LlmClient:
 
     def _once(self, model, messages, schema, purpose, candidates, prompt_version, fallback_of=None):
         body = {'model': model, 'messages': messages, 'temperature': self.config.temperature, 'max_tokens': self.config.max_tokens,
-                'response_format': {'type': 'json_schema', 'json_schema': {'name': 'food_judgements', 'schema': schema, 'strict': True}},
-                'nvext': {'max_thinking_tokens': 0}}
+                'response_format': {'type': 'json_schema', 'json_schema': {'name': 'food_judgements', 'schema': schema, 'strict': True}}}
+        body.update(self.config.spec.extras(model))   # provider and model extras (reasoning off)
         headers = {'Authorization': 'Bearer ' + self.config._key, 'Content-Type': 'application/json', 'Accept': 'application/json',
                    'User-Agent': USER_AGENT}
         call_id, started = new_id('LLMC'), self.clock()

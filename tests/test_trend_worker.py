@@ -172,7 +172,7 @@ class Ranking(unittest.TestCase):
             t.insert('tr_terms', dict(self._term('T2', 'F2'), override_json={'revoked': True}))
         snapshot(self.w.store, [row('F1', '가', popularity=50, growth=60), row('F2', '나', popularity=70, growth=40),
                                 row('F3', '다', popularity=60, growth=10)], [llm_only], NOW + timedelta(hours=6), s,
-                 {'TREND_LLM_OUTPUT_PUBLIC': 'true'})
+                 {'TREND_LLM_OUTPUT_PUBLIC': 'true', 'TREND_ENVIRONMENT': 'isolated-test'})
         items = latest(self.w.store, 'popular')['items']
         self.assertEqual([(i['subject_id'], i['rank_no'], i['movement']) for i in items], [('F3', 1, 'NEW'), ('F1', 2, 'SAME')])
         self.assertEqual([i['subject_id'] for i in latest(self.w.store, 'new_candidates')['items']], ['T1'])
@@ -202,7 +202,9 @@ class Ranking(unittest.TestCase):
         self.assertEqual([(r['subject_name'], r['info']['llm_hidden']) for r in rows], [('두쫀쿠', True)])
         snapshot(w.store, [], rows, NOW, s, {})
         self.assertEqual([i['subject_name'] for i in latest(w.store, 'new_candidates')['items']], ['두쫀쿠'])
-        public = {'TREND_LLM_OUTPUT_PUBLIC': 'true'}
+        # the switch alone does nothing in a production deployment on the evaluation-only NVIDIA trial key
+        self.assertEqual([r['subject_name'] for r in term_rows(w.store, NOW, {'TREND_LLM_OUTPUT_PUBLIC': 'true'})], ['두쫀쿠'])
+        public = {'TREND_LLM_OUTPUT_PUBLIC': 'true', 'TREND_ENVIRONMENT': 'isolated-test'}
         self.assertEqual(term_rows(w.store, NOW, public), [])
         from food_trends import trend_admin
         trend_admin.TrendAdmin(w.store, clock=w.clock, environ=w.env).act(
@@ -327,6 +329,41 @@ class ManualExplore(unittest.TestCase):
         self.assertIsNotNone(series)
         self.assertEqual(len(series.days), 59)          # "<1" is kept out, never read as 0 or 1
         self.assertEqual(series.note['provider'], 'manual_csv')
+
+    def test_gt_batches_replace_the_folder_once_migrated(self):
+        """mz-cf's gt_* store (sync_csv of the same record): read through GtStore.scorer_batches, "<1" = 0.5, partial points
+        dropped, one batch per growth; without the gt schema the scorer keeps the folder (never both for one food)."""
+        import shutil
+        import tempfile
+        from datetime import date, datetime, timedelta, timezone
+        from pathlib import Path
+        from food_trends import trends_explore as tx
+        from food_trends.gt_store import GtStore
+        from food_trends.target_db import SQLiteTarget
+        from food_trends.target_repository import TargetRepository
+        from food_trends.trend_scoring import gt_batches, search_series
+        start = date(2026, 9, 1)
+        rows = '\n'.join('%s,%s' % ((start + timedelta(days=i)).isoformat(), '<1' if i == 3 else (i % 50) + 1) for i in range(60))
+        now = datetime(2026, 12, 7, 3, tzinfo=timezone.utc)
+        rec = tx.build_record('카테고리: 모든 카테고리\n\n일,버터떡: (대한민국)\n' + rows + '\n', file_name='multiTimeline.csv', retrieved_on='2026-12-07',
+                              geo='KR', period_label='지난 90일', food_ids=['FOOD_B'], now=now)
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        db = SQLiteTarget(d / 'target.sqlite3')
+        TargetRepository(db).migrate()
+        self.assertIsNone(gt_batches(db, 'FOOD_B', {}))                     # no gt schema: the caller reads the folder
+        store = GtStore(db, lambda: now, environ={})
+        store.migrate()
+        self.assertEqual(gt_batches(db, 'FOOD_B', {}), [])                  # migrated, nothing loaded: no folder fallback
+        report = store.sync_csv([rec], {'FOOD_B': ['버터떡']})
+        self.assertEqual(report['NEW'], 1, report)
+        (batch,) = gt_batches(db, 'FOOD_B', {})
+        self.assertEqual((batch['provider'], batch['resolution'], batch['method_rank']), ('gt_manual_csv', 'day', 1))
+        self.assertEqual(gt_batches(db, 'FOOD_OTHER', {}), [])
+        series = search_series([batch], ['버터떡'])
+        self.assertEqual(len(series.days), 60)          # "<1" counts as 0.5 (gt_model.analysis_value), not left out and not 0
+        self.assertEqual(series.days[start + timedelta(days=3)][0], 0.5)
+        self.assertEqual(series.note['provider'], 'gt_manual_csv')
 
 
 class PublicApi(unittest.TestCase):

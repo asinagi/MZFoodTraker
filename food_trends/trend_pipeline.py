@@ -28,7 +28,7 @@ from collections import defaultdict
 from datetime import timedelta
 
 from . import food_judge, llm_judge
-from .llm_client import LlmClient, LlmConfig, LlmUnavailable
+from .llm_client import LlmClient, LlmConfig, LlmUnavailable, public_use_allowed
 from .term_extract import flat
 from .trend_settings import TrendSettings
 from .trend_store import digest, new_id
@@ -43,12 +43,19 @@ def _truthy(v):
 
 
 def mode(settings, environ=None):
-    """Effective approval mode: LIMITED/ON need both switches; anything else records but never approves."""
+    """Effective approval mode: LIMITED/ON need both switches, and in a production deployment an LLM provider whose terms
+    permit public use (the NVIDIA trial key does not: llm_client.PROVIDERS); anything else records but never approves.
+    An isolated test deployment (TREND_ENVIRONMENT=isolated-test, no visitors) runs LIMITED/ON for end-to-end validation."""
     env = os.environ if environ is None else environ
     wanted = settings['auto_approval']['mode']
     real = _truthy(env.get('AUTO_APPROVAL_ENABLED')) and _truthy(env.get('LLM_ENABLED'))
     if wanted in ('LIMITED', 'ON') and not real:
         return 'SHADOW', '%s 설정이지만 AUTO_APPROVAL_ENABLED/LLM_ENABLED가 꺼져 있어 기록만 함' % wanted
+    if wanted in ('LIMITED', 'ON'):
+        allowed, terms = public_use_allowed(env)
+        if not allowed:
+            return 'SHADOW', ('%s 설정이지만 LLM 제공자(%s) 약관 범위가 %s라 공개 서비스에서는 자동 승인하지 않고 기록만 함(%s)'
+                              % (wanted, terms['provider'], terms['scope'], terms['reference']))
     return wanted, ''
 
 
@@ -103,6 +110,25 @@ def good_aliases(interpreted, surface):
             continue
         keep.append(text)
     return list(dict.fromkeys(keep))
+
+
+def approval_names(term, j):
+    """The canonical name, model aliases and admin aliases an approval submits: one rule for the not_existing_food gate and
+    the bridge. j is the term's judgement row (canonical_name, aliases_json, valid) or None."""
+    ov = term['override_json'] or {}
+    canonical = ov.get('canonical_name') or term['canonical_name'] or term['surface_form']
+    model = []
+    if j and j['valid']:
+        model = good_aliases({'canonical_name': j['canonical_name'] or term['surface_form'], 'aliases': j['aliases_json']}, term['surface_form'])
+    return canonical, model, list(ov.get('aliases') or [])
+
+
+def name_clashes(term, j, known):
+    """Names the approval would submit that are already an approved food's name or alias. An approved name of a food offered
+    to the model counts as grounded, so a model that answers "not the same food" can still return that food's alias (E2E
+    2026-12-08: 두바이 초콜릿 쿠키 with 두쫀쿠); the core then refuses the alias. Such a term needs a person, not an approval."""
+    canonical, model, manual = approval_names(term, j)
+    return [n for n in dict.fromkeys([canonical] + model + manual) if flat(n) in known]
 
 
 class TrendPipeline:
@@ -348,6 +374,12 @@ class TrendPipeline:
         ov = term['override_json'] or {}
         conf = ov.get('food_confidence', term['llm_food_confidence'])
         growth = (term['discovery_parts_json'] or {}).get('growth')
+        j = None
+        if term['llm_judgement_id']:
+            with self.store.tx() as t:
+                j = t.one('SELECT trend_context_confidence, model, canonical_name, aliases_json, valid FROM tr_llm_judgements '
+                          'WHERE judgement_id=:b_j', {'b_j': term['llm_judgement_id']}, 'tr_llm_judgements')
+        clash = name_clashes(term, j, view.known)
         checks = {
             'llm_food_confidence': (conf is not None and conf >= g['min_llm_food_confidence'], conf),
             'llm_primary_model': (bool(ov), None),   # set below from the judgement row
@@ -359,16 +391,12 @@ class TrendPipeline:
             'recent_evidence': (m['mentions_72h'] > 0, m['mentions_72h']),
             'independent_docs': (m['independent_docs'] >= g['min_independent_docs'], m['independent_docs']),
             'independent_sources': (len(m['sources_7d']) >= g['min_sources'], m['sources_7d']),
-            'not_existing_food': (flat(term['surface_form']) not in view.known and not term['alias_of_food_id'], None),
+            'not_existing_food': (flat(term['surface_form']) not in view.known and not term['alias_of_food_id'] and not clash,
+                                  clash or None),
             'provisional_hours': (term['provisional_since'] is not None and (now - term['provisional_since']).total_seconds() >=
                                   g['min_provisional_hours'] * 3600,
                                   round((now - term['provisional_since']).total_seconds() / 3600, 1) if term['provisional_since'] else None),
         }
-        j = None
-        if term['llm_judgement_id']:
-            with self.store.tx() as t:
-                j = t.one('SELECT trend_context_confidence, model FROM tr_llm_judgements WHERE judgement_id=:b_j', {'b_j': term['llm_judgement_id']},
-                          'tr_llm_judgements')
         if j is not None:
             config = getattr(self.client, 'config', None)
             primary = config.primary if isinstance(config, LlmConfig) else LlmConfig(self.environ).primary
@@ -416,6 +444,9 @@ class TrendPipeline:
         with self.store.tx() as t:
             approved_today = t.scalar("SELECT count(*) n FROM tr_decisions WHERE outcome='APPROVE' AND decided_at>=:b_d",
                                       {'b_d': now - timedelta(hours=24)})
+            # the bridge could not carry out an approval of these: a person decides from here on (trend_bridge.reopen)
+            execution_failed = {r['term_id'] for r in t.rows("SELECT DISTINCT term_id FROM tr_decisions WHERE status='FAILED' "
+                                                             "AND outcome IN ('APPROVE','MANUAL_APPROVE')")}
         for term in due:
             if term['state'] == 'WATCHLIST' and term['llm_judgement_id'] is None and term['override_json'] is None:
                 # rule-only watch (no LLM judgement): only the review time moves; an admin can still approve it
@@ -434,8 +465,10 @@ class TrendPipeline:
                                     "AND occurred_at>=:b_d", {'b_t': term['term_id'], 'b_d': now - timedelta(hours=24)}):
                         self.store.event(t, 'TERM', term['term_id'], 'EXPERIMENT_EARLY', 'experiment',
                                          '실험용 조기 후보 기준 충족(기록만, 승인·상태 변경 없음)', details=early)
+            if term['term_id'] in execution_failed:
+                failed.append('previous_execution_failed')
             if effective == 'LIMITED' and not failed:
-                strict = (term['discovery_score'] >= g['min_score'] + g['limited_margin'] and
+                strict =(term['discovery_score'] >= g['min_score'] + g['limited_margin'] and
                           (term['llm_food_confidence'] or 0) >= g['min_llm_food_confidence'] + g['limited_margin'])
                 if not strict:
                     failed.append('limited_margin')
@@ -468,7 +501,9 @@ class TrendPipeline:
                         report['would_approve'] += 1
                     continue
                 changes = {'gates_json': gates, 'next_review_at': now + timedelta(hours=interval)}
-                if term['state'] == 'PENDING_APPROVAL':
+                if term['state'] == 'PENDING_APPROVAL' and 'previous_execution_failed' in failed:
+                    pass  # stays in the admin's approval queue
+                elif term['state'] == 'PENDING_APPROVAL':
                     changes['state'] = 'PROVISIONAL_TRACKING'
                 elif term['state'] == 'PROVISIONAL_TRACKING' and term['provisional_since'] and (now - term['provisional_since']).days >= 14 \
                         and metrics['mentions_7d'] == 0:

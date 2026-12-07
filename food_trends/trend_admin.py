@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 
 from . import source_policy
 from .food_service import FoodError
-from .llm_client import LlmClient, LlmConfig
+from .llm_client import LlmClient, LlmConfig, public_use_allowed
 from .term_extract import flat
 from .trend_pipeline import mode as effective_mode
 from .trend_settings import SettingsError, TrendSettings
@@ -55,7 +55,14 @@ class TrendAdmin:
                          'auto_approval_enabled_env': str((self.environ or __import__('os').environ).get('AUTO_APPROVAL_ENABLED', '')).lower() == 'true'},
                 'states': counts, 'gates': s['auto_approval_gates'], 'llm_settings': s['llm'], 'review_hours': s['review_hours'],
                 'llm': dict(client.config.public(), usage=client.usage(self.clock())), 'decisions': decisions,
-                'terms_notice': 'NVIDIA API Trial 약관: 내부 시험·평가 용도만 허용(운영·공개 서비스 불가) → 섀도 모드에서 관리자만 결과 열람'}
+                'terms_notice': self._terms_notice()}
+
+    def _terms_notice(self):
+        allowed, terms = public_use_allowed(self.environ)
+        if allowed:
+            return '%s: 공개 사용 가능(%s)' % (terms['provider'], terms['reference'] or terms['scope'])
+        return ('%s 약관 범위 %s: %s → 공개 서비스의 자동 승인·LLM 결과 공개는 보류, 섀도 모드에서 관리자만 결과 열람'
+                % (terms['provider'], terms['scope'], terms['reference']))
 
     def candidates(self, state=None, limit=200):
         where, binds = "state IN (%s)" % ','.join("'%s'" % s for s in LIST_STATES), {}

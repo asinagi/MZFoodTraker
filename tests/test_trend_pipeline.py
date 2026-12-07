@@ -201,6 +201,62 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(statuses, ['STOPPED'])
         self.assertIn(term['food_id'], [f['food_id'] for f in w.backend.foods.foods()])   # not deleted
 
+    def test_an_alias_that_names_another_food_holds_the_term_for_a_person(self):
+        # E2E 2026-12-08 with the real GLM: "not the same food" (existing_food_id null) yet an alias copied from the offered food,
+        # grounded because offered names count; the core refused it and the approval failed after the decision was taken
+        from food_trends.trend_settings import TrendSettings
+        from food_trends import trend_admin
+        w = self.w
+        doc(w.store, 'press_thinkfood', '두쫀쿠·두바이 초콜릿 디저트 나란히 인기', NOW - timedelta(hours=5))   # grounds the other name
+        w.nim.verdicts['두쫀쿠'] = dict(DJ, aliases=['두바이쫀득쿠키', '두바이 초콜릿'])
+        w.env['AUTO_APPROVAL_ENABLED'] = 'true'
+        TrendSettings(w.store).update('auto_approval', {'mode': 'ON'}, 'test', '시험')
+        w.pipeline.run(NOW)
+        second_day(w)
+        term = w.term('두쫀쿠')
+        self.assertEqual(term['gates_json']['failed'], ['not_existing_food'])
+        self.assertEqual(term['gates_json']['checks']['not_existing_food']['value'], ['두바이 초콜릿'])
+        self.assertEqual(term['state'], 'PROVISIONAL_TRACKING')
+        self.assertEqual(w.decisions(term['term_id']), [])                   # no automatic decision
+        admin = trend_admin.TrendAdmin(w.store, clock=w.clock, environ=w.env)
+        admin.act('approve', {'term_id': term['term_id'], 'actor_ref': 'reviewer', 'reason': '다른 음식으로 확인'})
+        self.assertEqual(bridge(w).run(), {'executed': 1, 'failed': 0})
+        term = w.term('두쫀쿠')
+        self.assertEqual(term['state'], 'TRACKING')
+        aliases = sorted(a['surface_form'] for a in w.backend.foods.food(term['food_id'])['approved_aliases'])
+        self.assertEqual(aliases, ['두바이 쫀득 쿠키', '두바이쫀득쿠키', '두쫀쿠'])
+        (d,) = [x for x in w.decisions(term['term_id']) if x['outcome'] == 'MANUAL_APPROVE']
+        self.assertEqual(d['result_json']['dropped_aliases'], ['두바이 초콜릿'])
+
+    def test_a_failed_approval_returns_to_a_person_and_is_never_retried_automatically(self):
+        from food_trends.trend_settings import TrendSettings
+        from food_trends import trend_admin
+        w = self.w
+        w.env['AUTO_APPROVAL_ENABLED'] = 'true'
+        TrendSettings(w.store).update('auto_approval', {'mode': 'ON'}, 'test', '시험')
+        w.pipeline.run(NOW)
+        term = w.term('두쫀쿠')
+        admin = trend_admin.TrendAdmin(w.store, clock=w.clock, environ=w.env)
+        # an admin alias that is already another food's name is passed on, so the core refuses it visibly
+        admin.act('approve', {'term_id': term['term_id'], 'actor_ref': 'reviewer', 'reason': '승인', 'aliases': ['두바이 초콜릿']})
+        self.assertEqual(bridge(w).run(), {'executed': 0, 'failed': 1})
+        term = w.term('두쫀쿠')
+        self.assertEqual((term['state'], term['food_id']), ('PENDING_APPROVAL', None))   # not left looking approved
+        (d,) = [x for x in w.decisions(term['term_id']) if x['outcome'] == 'MANUAL_APPROVE']
+        self.assertEqual(d['status'], 'FAILED')
+        self.assertIn('별칭', d['error'])
+        second_day(w)                                                        # ON mode, a later cycle
+        term = w.term('두쫀쿠')
+        self.assertEqual(term['state'], 'PENDING_APPROVAL')                  # stays in the admin's queue
+        self.assertIn('previous_execution_failed', term['gates_json']['failed'])
+        self.assertEqual([x for x in w.decisions(term['term_id']) if x['outcome'] == 'APPROVE'], [])
+        admin.act('approve', {'term_id': term['term_id'], 'actor_ref': 'reviewer', 'reason': '별칭 정정', 'aliases': []})
+        self.assertEqual(bridge(w).run(), {'executed': 1, 'failed': 0})       # a second approval of the same term goes through
+        term = w.term('두쫀쿠')
+        self.assertEqual(term['state'], 'TRACKING')
+        with w.store.tx() as t:
+            self.assertEqual(t.scalar("SELECT count(*) n FROM food_candidates WHERE source_code='trend_discovery'"), 1)
+
     def test_requests_carry_no_headline_url_or_credential(self):
         w = self.w
         w.pipeline.run(NOW)
@@ -367,9 +423,71 @@ class Offline(unittest.TestCase):
     def test_mode_needs_both_switches(self):
         from food_trends.trend_pipeline import mode
         s = {'auto_approval': {'mode': 'ON'}}
-        self.assertEqual(mode(s, {})[0], 'SHADOW')
-        self.assertEqual(mode(s, {'AUTO_APPROVAL_ENABLED': 'true'})[0], 'SHADOW')
-        self.assertEqual(mode(s, {'AUTO_APPROVAL_ENABLED': 'true', 'LLM_ENABLED': 'true'})[0], 'ON')
+        test = {'TREND_ENVIRONMENT': 'isolated-test'}
+        self.assertEqual(mode(s, test)[0], 'SHADOW')
+        self.assertEqual(mode(s, dict(test, AUTO_APPROVAL_ENABLED='true'))[0], 'SHADOW')
+        self.assertEqual(mode(s, dict(test, AUTO_APPROVAL_ENABLED='true', LLM_ENABLED='true'))[0], 'ON')
+
+    def test_public_automatic_approval_waits_for_terms_that_permit_it(self):
+        """NVIDIA API Trial ToS §1.4: internal testing and evaluation only, not production. In a production deployment
+        LIMITED/ON stays a shadow record on the trial key (or an unreviewed provider) until the owner records otherwise."""
+        from food_trends.trend_pipeline import mode
+        on = {'AUTO_APPROVAL_ENABLED': 'true', 'LLM_ENABLED': 'true'}
+        for wanted in ('LIMITED', 'ON'):
+            s = {'auto_approval': {'mode': wanted}}
+            effective, note = mode(s, on)                                   # nothing set = production
+            self.assertEqual(effective, 'SHADOW')
+            self.assertIn('EVALUATION_ONLY', note)
+            self.assertEqual(mode(s, dict(on, TREND_ENVIRONMENT='production'))[0], 'SHADOW')
+            self.assertEqual(mode(s, dict(on, TREND_ENVIRONMENT='isolated-test'))[0], wanted)
+            self.assertEqual(mode(s, dict(on, LLM_PROVIDER='cloudflare'))[0], 'SHADOW')     # UNREVIEWED is not permission
+            self.assertEqual(mode(s, dict(on, LLM_PUBLIC_USE_CONFIRMED='groq'))[0], 'SHADOW')   # another provider's confirmation
+            self.assertEqual(mode(s, dict(on, LLM_PUBLIC_USE_CONFIRMED='nvidia'))[0], wanted)   # e.g. after a subscription
+        self.assertEqual(mode({'auto_approval': {'mode': 'SHADOW'}}, on), ('SHADOW', ''))
+
+    def test_the_worker_takes_the_deployment_from_its_store(self):
+        from food_trends.trend_worker import worker_env
+        self.assertEqual(worker_env('oracle-production', environ={'TREND_ENVIRONMENT': 'isolated-test'})['TREND_ENVIRONMENT'], 'production')
+        self.assertEqual(worker_env('oracle-test', environ={})['TREND_ENVIRONMENT'], 'isolated-test')
+        self.assertEqual(worker_env('oracle-production', True, {})['TREND_COLLECT_ENABLED'], 'false')
+
+    def test_providers_are_configuration(self):
+        from food_trends.llm_client import LlmClient, LlmConfig
+        account = 'ab' * 16
+        cf = LlmConfig({'LLM_ENABLED': 'true', 'LLM_PROVIDER': 'cloudflare', 'CLOUDFLARE_ACCOUNT_ID': account, 'CLOUDFLARE_API_TOKEN': 'cf-SECRET',
+                        'LLM_PRIMARY_MODEL': '@cf/zai-org/glm-4.7-flash'})
+        self.assertEqual(cf.problems(), [])
+        self.assertEqual(cf.daily_limit, 120)
+        self.assertEqual(cf.terms()['scope'], 'UNREVIEWED')
+        public = json.dumps(cf.public())
+        self.assertNotIn(account, public)
+        self.assertNotIn('cf-SECRET', public)
+        self.assertEqual(LlmConfig({'LLM_PROVIDER': 'cloudflare', 'CLOUDFLARE_API_TOKEN': 'x'}).problems(), ['ACCOUNT_MISSING', 'MODEL_MISSING'])
+        self.assertEqual(LlmConfig({'LLM_PROVIDER': 'groq', 'GROQ_API_KEY': 'g'}).problems(), ['MODEL_MISSING'])
+        self.assertEqual(LlmConfig({'LLM_PROVIDER': 'other'}).problems(), ['PROVIDER_NOT_SUPPORTED'])
+        nv = LlmConfig({'NVIDIA_API_KEY': 'k'})
+        self.assertEqual((nv.provider, nv.primary, nv.daily_limit, nv.terms()['scope']), ('nvidia', 'z-ai/glm-5.3-flash', 200, 'EVALUATION_ONLY'))
+        sent = []
+        w = World(use_kiwi=False)
+        self.addCleanup(w.close)
+
+        def transport(url, body, headers, timeout):
+            sent.append((url, body, headers))
+            reply = {'choices': [{'message': {'content': '{"results": []}'}, 'finish_reason': 'stop'}], 'usage': {'prompt_tokens': 10}}
+            return 200, json.dumps(reply), {}
+        for cfg in (cf, LlmConfig(dict(w.env))):
+            LlmClient(w.store, cfg, transport=transport, sleep=lambda s: None, clock=w.clock).complete(
+                [{'role': 'user', 'content': '{}'}], {'type': 'object'}, purpose='EVALUATION', prompt_version='test')
+        (cf_url, cf_body, cf_headers), (nv_url, nv_body, _) = sent
+        self.assertEqual(cf_url, 'https://api.cloudflare.com/client/v4/accounts/%s/ai/v1/chat/completions' % account)
+        self.assertEqual(cf_headers['Authorization'], 'Bearer cf-SECRET')
+        self.assertEqual(cf_body['chat_template_kwargs'], {'enable_thinking': False})
+        self.assertNotIn('nvext', cf_body)
+        self.assertEqual(nv_url, 'https://integrate.api.nvidia.com/v1/chat/completions')
+        self.assertEqual(nv_body['nvext'], {'max_thinking_tokens': 0})
+        self.assertNotIn('chat_template_kwargs', nv_body)
+        with w.store.tx() as t:
+            self.assertEqual(sorted(r['provider'] for r in t.rows('SELECT provider FROM tr_llm_calls')), ['cloudflare', 'nvidia'])
 
     def test_client_refuses_other_hosts(self):
         from food_trends.llm_client import LlmConfig

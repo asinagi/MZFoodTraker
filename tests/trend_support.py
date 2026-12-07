@@ -106,7 +106,7 @@ class FakeNim:
         return 200, json.dumps(reply, ensure_ascii=False), {}
 
 
-LLM_ENV = {'LLM_ENABLED': 'true', 'NVIDIA_API_KEY': 'nvapi-test-not-a-key', 'LLM_PRIMARY_MODEL': 'z-ai/glm-5.3-flash',
+LLM_ENV = {'TREND_ENVIRONMENT': 'isolated-test', 'LLM_ENABLED': 'true', 'NVIDIA_API_KEY': 'nvapi-test-not-a-key', 'LLM_PRIMARY_MODEL': 'z-ai/glm-5.3-flash',
            'LLM_FALLBACK_MODEL': 'nvidia/nemotron-3.5-lightning-30b-a3b', 'LLM_MAX_RPM': '10', 'LLM_DAILY_REQUEST_LIMIT': '50'}
 
 

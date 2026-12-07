@@ -7,13 +7,15 @@ derived from the decision id, so a retry after a crash or a restart replays inst
 
   APPROVE / MANUAL_APPROVE  trend-submit (core candidate, source trend_discovery) -> trend-review create (AUTO_APPROVAL or
                             HUMAN_APPROVAL) -> Instagram tracking when the 7-day hashtag budget keeps its reserve
-                            -> backfill jobs -> term TRACKING
-  REVOKE                    tracking stop; the food entity is kept (no deletion) and hidden from trend rankings
+                            -> backfill jobs -> term TRACKING; a failed execution sends a term without a food back to
+                            PENDING_APPROVAL for a person (reopen)
+  REVOKE                   tracking stop; the food entity is kept (no deletion) and hidden from trend rankings
 """
 from datetime import datetime, timezone
 
 from .food_service import FoodError
-from .trend_pipeline import good_aliases, queue_backfill
+from .term_extract import flat
+from .trend_pipeline import approval_names, queue_backfill
 from .trend_settings import TrendSettings
 
 KIND = {'FOOD': 'DISH', 'FOOD_PRODUCT': 'PRODUCT', 'INGREDIENT': 'INGREDIENT'}
@@ -35,14 +37,36 @@ class TrendBridge:
                              table='tr_decisions')
         report = {'executed': 0, 'failed': 0}
         for d in pending:
+            progress = {}
             try:
-                result = self.execute(d, now)
+                result = self.execute(d, now, progress)
                 self._finish(d, 'EXECUTED', result, None, now)
                 report['executed'] += 1
             except (FoodError, ValueError, KeyError) as exc:
-                self._finish(d, 'FAILED', {}, str(exc)[:500], now)
+                self._finish(d, 'FAILED', progress, str(exc)[:500], now)
+                self.reopen(d, progress, str(exc), now)
                 report['failed'] += 1
         return report
+
+    def reopen(self, d, progress, error, now):
+        """A failed approval does not leave its term looking approved without a food. With no food created the term returns to
+        the approval queue for a person (the pipeline does not approve it automatically again: previous_execution_failed);
+        when the food was created and a later step failed, the term keeps its state and is linked to the food, so revoke and
+        tracking work as usual. The decision row keeps the error for the admin screen."""
+        if d['outcome'] not in ('APPROVE', 'MANUAL_APPROVE'):
+            return
+        try:
+            term, _ = self._term(d['term_id'])
+            if term['state'] not in ('AUTO_APPROVED', 'MANUALLY_APPROVED'):
+                return
+            if progress.get('food_id'):
+                self._set_term(term, {'food_id': progress['food_id'], 'candidate_id': progress.get('candidate_id')}, now,
+                               '음식 생성 후 단계 실패: ' + error[:200])
+            else:
+                self._set_term(term, {'state': 'PENDING_APPROVAL', 'next_review_at': None}, now,
+                               '승인 실행 실패 — 관리자 검토 필요: ' + error[:200])
+        except (FoodError, ValueError, KeyError):
+            pass  # the FAILED decision and its event already say what happened
 
     def _finish(self, d, status, result, error, now):
         with self.store.tx() as t:
@@ -70,14 +94,15 @@ class TrendBridge:
                 self.store.event(t, 'TERM', cur['term_id'], 'STATE', 'trend-bridge', reason, from_state=cur['state'], to_state=changes['state'])
             t.update('tr_terms', {'term_id': cur['term_id']}, changes)
 
-    def execute(self, d, now):
+    def execute(self, d, now, progress=None):
         if d['outcome'] in ('APPROVE', 'MANUAL_APPROVE'):
-            return self._approve(d, now)
+            return self._approve(d, now, {} if progress is None else progress)
         if d['outcome'] == 'REVOKE':
             return self._revoke(d, now)
         raise ValueError('UNSUPPORTED_OUTCOME')
 
-    def _approve(self, d, now):
+    def _approve(self, d, now, progress):
+        from .discovery_engine import CoreView
         term, j = self._term(d['term_id'])
         ov = term['override_json'] or {}
         entity = ov.get('entity_type') or term['llm_entity_type'] or ('FOOD_PRODUCT' if term['term_class'] == 'FOOD_PRODUCT' else
@@ -85,17 +110,17 @@ class TrendBridge:
         kind = KIND.get(entity)
         if kind is None:
             raise ValueError('NOT_A_FOOD_TYPE')
-        canonical = ov.get('canonical_name') or term['canonical_name'] or term['surface_form']
-        aliases = []
-        if j and j['valid']:
-            aliases = good_aliases({'canonical_name': j['canonical_name'] or term['surface_form'], 'aliases': j['aliases_json']}, term['surface_form'])
-        aliases = list(dict.fromkeys(aliases + list(ov.get('aliases') or [])))[:10]
-        summary = '유행 탐지 %s: 발견 점수 %s, LLM 음식 확신 %s, 결정 %s' % (
+        canonical, model, manual = approval_names(term, j)
+        summary ='유행 탐지 %s: 발견 점수 %s, LLM 음식 확신 %s, 결정 %s' % (
             'automatic' if d['outcome'] == 'APPROVE' else 'manual', term['discovery_score'], term['llm_food_confidence'], d['decision_id'])
-        sub = self.foods.trend_command('trend-submit', {'request_key': 'trend-submit:' + term['term_id'], 'name': term['surface_form'][:60],
+        # one key per decision: the payload names the decision, so a per-term key made a second approval after a failed one a
+        # request-key conflict; the core still keeps one candidate per name (candidate_key), so nothing is duplicated
+        sub = self.foods.trend_command('trend-submit', {'request_key': 'trend-submit:%s:%s' % (term['term_id'], d['decision_id']),
+                                                        'name': term['surface_form'][:60],
                                                         'entity_kind': kind, 'aliases': [], 'evidence': {'summary': summary,
                                                         'term_id': term['term_id'], 'decision_id': d['decision_id']}})
         result = {'candidate_id': sub['candidate_id']}
+        progress['candidate_id'] = sub['candidate_id']
         if sub['status'] == 'RESOLVED':  # the name is already an approved alias: a merge, not a new food
             food_id = (sub.get('resolution') or {}).get('food_id')
             self._set_term(term, {'state': 'MERGED', 'candidate_id': sub['candidate_id'], 'alias_of_food_id': food_id, 'merged_into': food_id},
@@ -103,13 +128,24 @@ class TrendBridge:
             return dict(result, food_id=food_id, merged=True)
         if sub['status'] != 'NEEDS_REVIEW':
             raise ValueError('CORE_CANDIDATE_' + sub['status'])
+        # a model alias that is already another food's name is refused by the core: drop it (recorded) rather than fail the
+        # approval; an admin's own alias is passed on, so a clash there fails visibly (E2E 2026-12-08). The food this candidate
+        # already became (an attempt that crashed after the review) is not "another" food: its names replay unchanged.
+        with self.store.tx() as t:
+            own = t.scalar('SELECT resolved_food_id FROM food_candidates WHERE candidate_id=:b_c', {'b_c': sub['candidate_id']})
+        known = CoreView(self.store).known
+        dropped = [a for a in model if known.get(flat(a)) not in (None, own)]
+        aliases = list(dict.fromkeys([a for a in model if a not in dropped] + manual))[:10]
         approved = self.foods.trend_command('trend-review', {
             'request_key': 'trend-review:' + d['decision_id'], 'candidate_id': sub['candidate_id'], 'expected_revision': sub['revision'],
             'canonical_name': canonical[:60], 'entity_kind': kind, 'aliases': aliases,
             'method': 'AUTO_APPROVAL' if d['outcome'] == 'APPROVE' else 'HUMAN_APPROVAL', 'actor_ref': d['actor_ref'][:100],
             'reason': d['reason'][:1000]})
         food_id = approved['resolution']['food_id']
+        progress['food_id'] = food_id
         result.update(food_id=food_id, canonical_name=canonical, aliases=aliases)
+        if dropped:
+            result['dropped_aliases'] = dropped
         result['tracking'] = self._track(d, food_id, sub['candidate_id'])
         if result['tracking'].get('target_id'):
             result['target_id'] = result['tracking']['target_id']
