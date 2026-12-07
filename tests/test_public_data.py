@@ -153,6 +153,17 @@ class Parsing(unittest.TestCase):
         self.assertEqual((from_cache['product_name'], from_cache['reported_on'], from_cache['origin']), ('old name', '2020-01-01', 'legacy_cache'))
         self.assertEqual(p['content_hash'], pd.product_from_rows(no, dict(reversed(list(i.items()))), c)['content_hash'])
 
+    def test_matcher_v2_uses_the_food_type_and_the_name_outside_brackets(self):
+        kind = foodsafety.match_kind
+        self.assertEqual(kind('대왕 두쫀쿠', ['두쫀쿠'], '과자'), 'core')
+        self.assertEqual(kind('탕후루분말B-1', ['탕후루'], '당류가공품'), 'derived')            # a powder, not the food
+        self.assertEqual(kind('버터떡', ['버터떡'], '간편조리세트'), 'derived')                  # a kit by its food type
+        self.assertEqual(kind('죽향골 김은례 한과 (약과 5호)', ['약과'], '과자'), 'core')         # named only in brackets
+        self.assertEqual(kind('설화 타르트(약과)', ['약과'], '빵류'), 'derived')
+        self.assertEqual(kind('선물세트(약과6P&누가크래커8P)', ['약과'], '과자'), 'derived')
+        self.assertEqual(kind('쿠키', ['약과'], '과자'), 'other')
+        self.assertEqual(kind('대왕 두쫀쿠', ['두쫀쿠']), 'core')                                # food type optional
+
     def test_dates_and_production_flags(self):
         self.assertEqual(pd.ymd('20260113'), '2026-01-13')
         self.assertEqual(pd.ymd('2026-01-13 10:22:33'), '2026-01-13')
@@ -718,7 +729,7 @@ class PublicDataOnTarget(TargetCase):
         self.sync()
         calls = len(self.provider.calls)
         before = self.counts()
-        with mock.patch.object(foodsafety, 'match_kind', side_effect=lambda name, names: 'derived' if '대왕' in (name or '') else 'core'):
+        with mock.patch.object(foodsafety, 'match_kind', side_effect=lambda name, names, food_type=None: 'derived' if '대왕' in (name or '') else 'core'):
             result = pd.rebuild(self.store, FOODS + [{'food_id': 'FOOD_NEW', 'canonical_name': '신메뉴', 'aliases': []}])
         self.assertEqual(len(self.provider.calls), calls)
         self.assertEqual((result['status'], result['not_synced']), ('SUCCEEDED', ['FOOD_NEW']))

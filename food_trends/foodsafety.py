@@ -185,15 +185,25 @@ DERIVED_PRODUCT_NOUNS = (
     '라떼', '음료', '아이스크림', '빙수', '소스', '시럽', '파우더', '크림', '쿠키', '빵', '바',
     '초콜릿', '젤리', '캔디', '타르트', '마카롱', '머핀', '와플', '푸딩', '우유',
 )
+# fs-match-v2: 음식명 뒤에 오면 재료·반제품·다른 과자가 되는 말 (설계 표본에서 찾음)
+DERIVED_PRODUCT_NOUNS_V2 = ('파운드', '휘낭시에', '피낭시에', '분말', '믹스', '시즈닝', '베이스')
+# fs-match-v2: 이 식품유형이면 음식명이 앞에 있어도 그 음식 자체가 아니라 재료·조미 제품
+DERIVED_FOOD_TYPES = frozenset({'향료', '향료제제', '천연향료', '합성향료', '혼합제제', '간편조리세트', '리큐르', '복합조미식품', '소스'})
+# 괄호 안에만 음식명이 있을 때 괄호 밖 이름에 있으면 다른 제품(선물세트·생지)으로 보는 말
+BRACKET_DERIVED_NOUNS = ('세트', '생지')
 
 
-def match_kind(product_name, aliases):
-    """제품명이 음식명(별칭)을 어떻게 포함하는지로 분류한다(이름 규칙 기반 추정).
+def match_kind(product_name, aliases, food_type=None):
+    """제품명이 음식명(별칭)을 어떻게 포함하는지로 분류한다(이름 규칙 기반 추정, fs-match-v2).
        'core'   : 그 음식 자체 또는 맛·포장 변형 (예: '대왕 두쫀쿠', '화정당 두바이쫀득쿠키 말차', '두바이쫀득쿠키6개입')
-       'derived': 그 음식 맛/스타일의 다른 제품 (예: '두쫀쿠케익', '하루단백바 두쫀쿠맛', '약과크림치즈쿠키')
-       'other'  : 음식명이 들어 있지 않음"""
+       'derived': 그 음식 맛/스타일의 다른 제품 (예: '두쫀쿠케익', '하루단백바 두쫀쿠맛', '약과크림치즈쿠키', '탕후루분말',
+                  식품유형이 향료·소스·간편조리세트 같은 재료형인 제품)
+       'other'  : 음식명이 들어 있지 않음
+       괄호 안에만 음식명이 있으면('설화 타르트(약과)', '한과 (약과 5호)') 괄호 밖 이름으로 판단한다.
+       정확도: reports/foodsafety-oracle-2026-12-07/matching (표본 라벨, evaluate.py)."""
     name = normalize_name(product_name)
     norm = sorted({normalize_name(a) for a in aliases if normalize_name(a)}, key=len, reverse=True)
+    nouns = DERIVED_PRODUCT_NOUNS + DERIVED_PRODUCT_NOUNS_V2
     found = False
     for alias in norm:
         idx = name.find(alias)
@@ -203,10 +213,15 @@ def match_kind(product_name, aliases):
         suffix = name[idx + len(alias):]
         if suffix.startswith(DERIVED_SUFFIX_START):
             continue
-        if any(noun in suffix for noun in DERIVED_PRODUCT_NOUNS):
+        if any(noun in suffix for noun in nouns):
             continue
-        return 'core'
-    return 'derived' if found else 'other'
+        return 'derived' if food_type in DERIVED_FOOD_TYPES else 'core'
+    if found:
+        return 'derived'
+    raw = re.sub(r'[\s_\-·.,]+', '', unicodedata.normalize('NFC', str(product_name or '')).casefold())
+    if any(alias in raw for alias in norm):  # 괄호 안에만 있음: 괄호 밖 이름에 다른 제품을 뜻하는 말이 있으면 derived
+        return 'derived' if food_type in DERIVED_FOOD_TYPES or any(n in name for n in nouns + BRACKET_DERIVED_NOUNS) else 'core'
+    return 'other'
 
 
 def split_ingredients(raw):
@@ -281,7 +296,7 @@ def build_report(food, aliases, product_rows, material_rows, fetched_at=None, so
             'food_type': r.get('PRDLST_DCNM'),
             'permitted_on': r.get('PRMS_DT'),
             'usage': r.get('USAGE') or None,
-            'match': match_kind(r.get('PRDLST_NM'), all_names),
+            'match': match_kind(r.get('PRDLST_NM'), all_names, r.get('PRDLST_DCNM')),
             'raw_materials': materials.get(no),
             # 같은 I1250 응답에 이미 들어 있던 필드(추가 호출 없음). 미기재는 None.
             'license_no': r.get('LCNS_NO') or None,
@@ -297,7 +312,7 @@ def build_report(food, aliases, product_rows, material_rows, fetched_at=None, so
             products[no] = {
                 'report_no': no, 'name': r.get('PRDLST_NM'), 'maker': r.get('BSSH_NM'),
                 'food_type': r.get('PRDLST_DCNM'), 'permitted_on': r.get('PRMS_DT'), 'usage': None,
-                'match': match_kind(r.get('PRDLST_NM'), all_names), 'raw_materials': materials.get(no),
+                'match': match_kind(r.get('PRDLST_NM'), all_names, r.get('PRDLST_DCNM')), 'raw_materials': materials.get(no),
                 'license_no': r.get('LCNS_NO') or None, 'industry': None, 'production_ended': None, 'shelf_life': None,
                 'last_updated': None,
             }

@@ -37,7 +37,7 @@ KST = timezone(timedelta(hours=9))
 I1250, C002, LEGACY = foodsafety.SERVICE_PRODUCTS, foodsafety.SERVICE_MATERIALS, 'LEGACY'
 PARSE_VERSION = 'fs-parse-v1'
 RULE_VERSION = 'fs-ingredient-rules-v1'   # foodsafety.canonical_ingredient + INGREDIENT_STOPWORDS of this commit
-MATCH_VERSION = 'fs-match-v1'             # foodsafety.match_kind of this commit
+MATCH_VERSION = 'fs-match-v2'             # foodsafety.match_kind of this commit (name, aliases, food type)
 FULL_EVERY = timedelta(days=7)            # a full re-search per food at least weekly (renames, removals, totals)
 MAX_INCREMENTAL_DAYS = 6                  # the provider refuses a CHNG_DT window over 7 days (ERROR-303)
 PROVIDER_LIMIT_CODES = ('INFO-300', 'ERROR-503', 'INFO-320')
@@ -599,8 +599,9 @@ class PublicDataStore:
         new = revoked = 0
         for no, name in found_by.items():
             payload = next((stored[(s, no)]['payload_json'] for s in (I1250, C002, LEGACY) if (s, no) in stored), {})
-            product_name = payload.get('PRDLST_NM') or payload.get('name')
-            row = {'food_id': food['food_id'], 'report_no': no, 'matched_name': name, 'match_kind': foodsafety.match_kind(product_name, names),
+            product_name, food_type = payload.get('PRDLST_NM') or payload.get('name'), payload.get('PRDLST_DCNM') or payload.get('food_type')
+            row = {'food_id': food['food_id'], 'report_no': no, 'matched_name': name,
+                   'match_kind': foodsafety.match_kind(product_name, names, food_type),
                    'match_version': MATCH_VERSION, 'status': 'ACTIVE', 'first_linked_at': now, 'last_confirmed_at': now, 'revoked_at': None}
             old = links.get(no)
             if old is None:
@@ -738,7 +739,7 @@ def import_legacy(store, foods, cache_dir, *, trigger='MANUAL'):
             status = 'PARTIAL'
             details['files'].append({'file': path.name, 'food_id': food['food_id'], 'error': exc.code})
             continue
-        mismatched = sum(1 for p in products if p.get('match') and p['match'] != foodsafety.match_kind(p.get('name'), searched))
+        mismatched = sum(1 for p in products if p.get('match') and p['match'] != foodsafety.match_kind(p.get('name'), searched, p.get('food_type')))
         details['files'].append({'file': path.name, 'food_id': food['food_id'], 'fetched_at': cache['fetched_at'], 'cache_products': len(cache['products']),
                                  'loaded_products': len(products), 'match_differs_from_cache': mismatched, **counters})
         totals['rows_fetched'] += len(products)
@@ -902,7 +903,8 @@ def rebuild(store, foods, *, trigger='MANUAL'):
                 for link in links:
                     no = link['report_no']
                     payload = next((stored[(s, no)]['payload_json'] for s in (I1250, C002, LEGACY) if (s, no) in stored), {})
-                    kind = foodsafety.match_kind(payload.get('PRDLST_NM') or payload.get('name'), names)
+                    kind = foodsafety.match_kind(payload.get('PRDLST_NM') or payload.get('name'), names,
+                                                 payload.get('PRDLST_DCNM') or payload.get('food_type'))
                     if kind != link['match_kind'] or link['match_version'] != MATCH_VERSION:
                         store._update(tx, 'fs_food_links', {'food_id': food['food_id'], 'report_no': no, 'match_kind': kind,
                                                             'match_version': MATCH_VERSION}, ['match_kind', 'match_version'])
