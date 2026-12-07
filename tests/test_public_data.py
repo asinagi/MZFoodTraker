@@ -795,6 +795,22 @@ class PublicDataOnTarget(TargetCase):
             supply.get(YAK['food_id'])
         self.assertEqual(raised.exception.reason, 'public_supply_record_food_mismatch')
 
+    def test_rebuild_relabels_ingredients_of_an_earlier_rule_version_and_keeps_the_label_text(self):
+        self.sync()
+        with self.db.transaction() as tx:
+            segments = tx.rows('SELECT report_no,position,ingredient_id,raw_segment,order_no FROM fs_product_ingredients ORDER BY report_no,position')
+            iid = tx.scalar("SELECT ingredient_id FROM fs_ingredients WHERE normalized_name='밀가루'")
+            tx.execute("UPDATE fs_ingredients SET kind='ADDITIVE', rule_group=NULL, rule_version='fs-ingredient-rules-v1' WHERE ingredient_id=:b_i", {'b_i': iid})
+            tx.execute("UPDATE fs_ingredients SET rule_version='fs-ingredient-rules-v1' WHERE normalized_name='설탕'")
+        result = pd.rebuild(self.store, FOODS)
+        self.assertEqual((result['status'], result['rule_version']), ('SUCCEEDED', pd.RULE_VERSION))
+        self.assertEqual(result['ingredients_relabelled'], [{'name': '밀가루', 'from': ['ADDITIVE', None], 'to': ['INGREDIENT', '밀가루']}])
+        self.assertEqual(self.count('fs_ingredients', 'rule_version<>:b_v', {'b_v': pd.RULE_VERSION}), 0)   # the version moved on everywhere
+        with self.db.transaction() as tx:
+            self.assertEqual(tx.rows('SELECT report_no,position,ingredient_id,raw_segment,order_no FROM fs_product_ingredients '
+                                     'ORDER BY report_no,position'), segments)                          # the label text is untouched
+        self.assertEqual(pd.rebuild(self.store, FOODS)['ingredients_relabelled'], [])                   # a second rebuild changes nothing
+
     def test_rebuild_recomputes_matches_and_records_without_a_call(self):
         self.sync()
         calls = len(self.provider.calls)

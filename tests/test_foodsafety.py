@@ -156,6 +156,16 @@ class FoodSafetyTests(unittest.TestCase):
         self.assertEqual(fs.canonical_ingredient('마시멜로'), '마시멜로')
         self.assertEqual(fs.canonical_ingredient('채종유'), '식물성 기름')
 
+    def test_labels_found_wrong_in_the_production_audit(self):
+        # fs-ingredient-rules-v2: each of these was grouped by a substring it only contains (FS-ORACLE-2 section 7)
+        self.assertEqual(fs.canonical_ingredient('메밀가루'), '메밀')                # buckwheat, not 밀가루
+        self.assertEqual(fs.canonical_ingredient('메밀볶음'), '메밀')
+        self.assertEqual(fs.canonical_ingredient('밀가루(밀:미국산)'), '밀가루')
+        self.assertEqual(fs.canonical_ingredient('면류첨가알칼리제'), None)           # an additive, not 면류(카다이프 추정)
+        self.assertEqual(fs.canonical_ingredient('건면'), '면류(카다이프 추정)')
+        self.assertEqual(fs.canonical_ingredient('합성향료(4-Hydroxy-2,5-dimethyl-3(2H)-furanone)'), None)   # nested brackets
+        self.assertEqual(fs.canonical_ingredient('초콜릿(설탕, 코코아매스(가나산))'), '초콜릿')
+
     def test_ingredient_use_filters_finished_desserts(self):
         rows = [
             {'PRDLST_REPORT_NO': '1', 'PRDLST_NM': '피스타치오 페이스트', 'BSSH_NM': 'A식품', 'PRDLST_DCNM': '땅콩 또는 견과류가공품', 'PRMS_DT': '20260110'},

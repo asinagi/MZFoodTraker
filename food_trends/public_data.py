@@ -36,7 +36,8 @@ from .target_db import IntegrityViolation, TargetError, UniqueViolation, canonic
 KST = timezone(timedelta(hours=9))
 I1250, C002, LEGACY = foodsafety.SERVICE_PRODUCTS, foodsafety.SERVICE_MATERIALS, 'LEGACY'
 PARSE_VERSION = 'fs-parse-v1'
-RULE_VERSION = 'fs-ingredient-rules-v1'   # foodsafety.canonical_ingredient + INGREDIENT_STOPWORDS of this commit
+RULE_VERSION = 'fs-ingredient-rules-v2'   # foodsafety.canonical_ingredient + INGREDIENT_STOPWORDS of this commit
+# v2 (2026-12-07): nested brackets removed whole, '…알칼리제' is an additive, '메밀…' is 메밀 (not 밀가루); rebuild relabels
 MATCH_VERSION = 'fs-match-v2'             # foodsafety.match_kind of this commit (name, aliases, food type)
 FULL_EVERY = timedelta(days=7)            # a full re-search per food at least weekly (renames, removals, totals)
 MAX_INCREMENTAL_DAYS = 6                  # the provider refuses a CHNG_DT window over 7 days (ERROR-303)
@@ -469,6 +470,20 @@ class PublicDataStore:
                 self._update(tx, 'fs_collection_runs', {'run_id': run_id, 'finished_at': now, 'status': 'FAILED', 'error_kind': 'interrupted'},
                              ['finished_at', 'status', 'error_kind'])
         return ids
+
+    def relabel_ingredients(self, tx):
+        """Every fs_ingredients label (kind, rule_group) recomputed by this RULE_VERSION. Only the labels change: the
+        normalized name, the product segments and their order are the label text and stay as they are."""
+        changed = []
+        for r in tx.rows('SELECT ingredient_id,normalized_name,kind,rule_group,rule_version FROM fs_ingredients ORDER BY ingredient_id'):
+            kind, group = classify_ingredient(r['normalized_name'])
+            if (kind, group, RULE_VERSION) == (r['kind'], r['rule_group'], r['rule_version']):
+                continue
+            self._update(tx, 'fs_ingredients', {'ingredient_id': r['ingredient_id'], 'kind': kind, 'rule_group': group,
+                                                'rule_version': RULE_VERSION}, ['kind', 'rule_group', 'rule_version'])
+            if (kind, group) != (r['kind'], r['rule_group']):
+                changed.append({'name': r['normalized_name'], 'from': [r['kind'], r['rule_group']], 'to': [kind, group]})
+        return changed
 
     # apply ----------------------------------------------------------
 
@@ -930,11 +945,18 @@ def mirror_records(store, files, food_ids):
 # ---------------------------------------------------------------- rebuild (no provider call)
 
 def rebuild(store, foods, *, trigger='MANUAL'):
-    """Recompute every synced food's link match kinds (this MATCH_VERSION) and its app record from the rows already in
-    the store: no provider call. For a new matcher or record version; sync times, totals and rows stay as they are."""
+    """Recompute the ingredient labels (this RULE_VERSION), every synced food's link match kinds (this MATCH_VERSION) and
+    its app record from the rows already in the store: no provider call. For a new rule, matcher or record version; sync
+    times, totals and rows stay as they are."""
     run_id = store.start_run('REBUILD', trigger)
-    details = {'foods': [], 'not_synced': []}
+    details = {'foods': [], 'not_synced': [], 'ingredients_relabelled': []}
     status = 'SUCCEEDED'
+    try:
+        with store.db.transaction() as tx:
+            details['ingredients_relabelled'] = store.relabel_ingredients(tx)
+    except TargetError as exc:
+        status = 'PARTIAL'
+        details['ingredients_relabelled'] = {'error': exc.code}
     for food in foods:
         try:
             with store.db.transaction() as tx:
@@ -968,7 +990,7 @@ def rebuild(store, foods, *, trigger='MANUAL'):
         details['foods'].append({'food_id': food['food_id'], 'links': len(links), 'match_changes': changed,
                                  'products': record['counts']['products'], 'core_products': record['counts'].get('core_products')})
     store.finish_run(run_id, status, {}, details)
-    return {'run_id': run_id, 'status': status, 'match_version': MATCH_VERSION, **details}
+    return {'run_id': run_id, 'status': status, 'match_version': MATCH_VERSION, 'rule_version': RULE_VERSION, **details}
 
 
 # ---------------------------------------------------------------- reads (app API)
@@ -1299,7 +1321,7 @@ def main(argv=None):
     group.add_argument('--import-legacy', metavar='DIR', help='load the earlier cache files (data/foodsafety) without any API call')
     group.add_argument('--sync', action='store_true', help='search the provider for the approved foods and store the result')
     group.add_argument('--verify-records', metavar='DIR', help='compare the records in Oracle with the files in DIR (read only)')
-    group.add_argument('--rebuild', action='store_true', help='recompute match kinds and records from the stored rows (no API call)')
+    group.add_argument('--rebuild', action='store_true', help='recompute ingredient labels, match kinds and records from the stored rows (no API call)')
     parser.add_argument('--food', action='append', default=[], help='--sync: only this FOOD_ID (repeatable)')
     parser.add_argument('--full', action='store_true', help='--sync: full re-search instead of the planned mode')
     parser.add_argument('--max-requests', type=int, default=60, help='--sync: request budget of this command (default 60)')

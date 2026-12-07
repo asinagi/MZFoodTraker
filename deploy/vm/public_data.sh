@@ -5,7 +5,7 @@
 #   deploy/vm/public_data.sh --migrate
 #   deploy/vm/public_data.sh --import-legacy /data/foodsafety          # the earlier cache files, no API call
 #   deploy/vm/public_data.sh --sync --full --max-requests 30           # counted in the app's daily ledger
-#   deploy/vm/public_data.sh --rebuild                                 # match kinds and records from stored rows
+#   deploy/vm/public_data.sh --rebuild                                 # ingredient labels, match kinds and records from stored rows
 #   deploy/vm/public_data.sh --verify-records /data/foodsafety/by_food
 # Prints the command's JSON (no secret). Run --sync outside 15:00 UTC ± 10 min (the collector's KST-day refresh).
 set -euo pipefail

@@ -76,6 +76,7 @@ INGREDIENT_SYNONYMS = (
     ('컴파운드', '초콜릿'),
     ('버터', '버터'),
     ('마가린', '마가린'),
+    ('메밀', '메밀'),                    # 메밀가루는 밀가루가 아님(부분 문자열 '밀가루'에 걸리지 않게 먼저)
     ('중력분', '밀가루'),
     ('박력분', '밀가루'),
     ('강력분', '밀가루'),
@@ -243,13 +244,17 @@ def split_ingredients(raw):
 
 def canonical_ingredient(raw):
     """원재료 하나를 대표 이름으로 바꾼다. 집계에서 뺄 항목이면 None."""
-    base = re.sub(r'\([^)]*\)|\[[^\]]*\]', '', raw)
+    base, previous = raw, None
+    while base != previous:   # 안쪽 괄호부터 모두 지움: '합성향료(4-Hydroxy-3(2H)-furanone)' → '합성향료'
+        previous, base = base, re.sub(r'\([^()]*\)|\[[^\[\]]*\]', '', base)
     base = re.sub(r'\s+', '', unicodedata.normalize('NFC', base))
     base = re.sub(r'(?:혼합제제|제제)$', '', base) if base not in INGREDIENT_STOPWORDS else base
     if not base or base in INGREDIENT_STOPWORDS:
         return None
     if base.endswith('향') or base.endswith('향료'):
         return None   # '피스타치오향', '초콜릿향'은 향료이지 재료가 아님
+    if base.endswith('알칼리제'):
+        return None   # '면류첨가알칼리제'는 식품첨가물이지 면이 아님
     for needle, canonical in INGREDIENT_SYNONYMS:
         if needle in base:
             return canonical

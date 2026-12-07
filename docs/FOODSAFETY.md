@@ -148,7 +148,7 @@ deploy/vm/public_data.sh --import-legacy /data/foodsafety   # 이전 캐시 파�
 deploy/vm/public_data.sh --sync --full --max-requests 30    # 전체 재검색 (공유 일일 한도 원장에 함께 기록)
 deploy/vm/public_data.sh --verify-records /data/foodsafety/by_food   # Oracle 기록과 파일 기록 비교 (읽기 전용)
 deploy/vm/public_data.sh --status                           # 건수·음식별 수집 상태·최근 회차 (읽기 전용)
-deploy/vm/public_data.sh --rebuild                          # 연결 분류·기록 재계산 (API 호출 없음)
+deploy/vm/public_data.sh --rebuild                          # 원재료 분류 라벨·연결 분류·기록 재계산 (API 호출 없음; 규칙 버전이 바뀐 배포 뒤 실행)
 ```
 
 - **자동 수집**: 서버의 자동 루프(`oracle_rss.refresh_supply`, live-automatic 모드에서만)가 하루 한 번(KST) `sync_due`를 실행합니다.
