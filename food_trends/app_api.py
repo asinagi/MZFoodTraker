@@ -40,6 +40,7 @@ ROUTES = ((re.compile(r'/api/v1/health'), 'health', ()),
           (re.compile(r'/api/v1/foods/([^/]+)/search-interest'), 'search_interest', ('period', 'device', 'gender', 'age')),
           (re.compile(r'/api/v1/foods/([^/]+)/instagram-insights'), 'instagram_insights', ()),
           (re.compile(r'/api/v1/foods/([^/]+)/trends-explore'), 'trends_explore', ()),
+          (re.compile(r'/api/v1/foods/([^/]+)/search-trends'), 'search_trends', ()),  # GT-PIPELINE-1 (gt_api over gt_*)
           (re.compile(r'/api/v1/foods/([^/]+)/trend'), 'food_trend', ()),  # TREND-UPGRADE (trend_public)
           (re.compile(r'/api/v1/trends/lists'), 'trend_lists', ('type', 'limit')),
           (re.compile(r'/api/v1/trends/rankings'), 'rankings', ('source', 'metric', 'period', 'end_date', 'kind', 'include_zero', 'limit', 'cursor')),
@@ -67,7 +68,7 @@ def host_allowed(host):
 
 class AppApi(PublicDataRoutes):
     def __init__(self, analytics, data_mode='database', public_supply=None, naver=None, trends_explore=None, trends=None,
-                 public_data=None):
+                 public_data=None, gt=None):
         """public_supply: get(food_id) -> 식품안전나라 기록 또는 None (public_supply.FilePublicSupply). 없으면 모두 NOT_COLLECTED."""
         if data_mode not in ('database', 'mock'):
             raise ValueError('data_mode must be database or mock')
@@ -76,6 +77,7 @@ class AppApi(PublicDataRoutes):
         self.trends_explore = trends_explore  # trends_explore.FileTrendsExploreStore: operator-imported Google Trends CSV (read only)
         self.trends = trends  # trend_public.TrendPublic: stored trend lists and scores (read-only); None = not configured
         self.public_data = public_data  # public_data_api.PublicDataSource: the fs_* tables (식품안전나라 I1250·C002) on the target
+        self.gt = gt  # gt_store.GtStore: Google Trends Explore batches (gt_*, read only); None or no schema = NOT_COLLECTED
 
     def meta(self):
         notice = None
@@ -285,6 +287,22 @@ class AppApi(PublicDataRoutes):
                          'provider': {'name': 'Google 트렌드 Explore (운영자가 내려받은 CSV)',
                                       'origin': 'mock' if self.data_mode == 'mock' else 'manual_csv'},
                          'items': [api_item(r) for r in records[:20]], 'total_imports': len(records), 'notes': list(NOTES)}}
+
+    def _search_trends(self, food_id, params):
+        """Google Trends Explore, analysed per request (one batch = one scale): long-term panels, the stitched estimate,
+        related queries/topics with their changes and the foods they name, regions, same-request comparisons."""
+        from . import gt_api
+        food = self.analytics.food(self._food_id(food_id))  # a merged ID resolves to its target
+        ids = [food['food_id']] + list(food.get('merged_food_ids') or [])
+        foods = self.analytics.foods()
+        if self.data_mode == 'mock':
+            from .app_mock import mock_search_trend_batches
+            return {'data': gt_api.search_trends(food, mock_search_trend_batches(ids[0]), [], foods, origin='mock')}
+        batches, stitches = [], []
+        if self.gt is not None and self.gt.ready():
+            batches = gt_api.from_store(self.gt, ids)
+            stitches = [s for fid in ids for s in self.gt.stitches(fid)]
+        return {'data': gt_api.search_trends(food, batches, stitches, foods)}
 
     def _videos(self, food_id, params):
         limit = self._limit(params) if 'limit' in params else 10
@@ -501,9 +519,13 @@ def main(argv=None):
             from .public_data import OraclePublicSupply
             from .public_data_api import PublicDataSource
             supply, public_data = OraclePublicSupply(db, fallback=supply), PublicDataSource(db)
+        gt = None
+        if db is not None:  # Google Trends Explore batches (gt_*); read only, absent schema = NOT_COLLECTED
+            from .gt_store import GtStore
+            gt = GtStore(db)
         api = AppApi(FoodAnalytics(store, origin=args.observation_origin), public_supply=supply, naver=naver,
                      trends_explore=FileTrendsExploreStore(args.trends_explore_dir or TRENDS_EXPLORE_DIR), trends=trends,
-                     public_data=public_data)
+                     public_data=public_data, gt=gt)
         server = make_app_server(api, port=args.port, cors_origins=args.cors_origin)
         print('App API (read-only, %s): http://127.0.0.1:%d/api/v1/health' % (args.store, server.server_port), flush=True)
         try:

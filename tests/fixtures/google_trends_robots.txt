@@ -1,0 +1,6 @@
+# Copy of https://trends.google.com/robots.txt as read on 2026-12-07 (GT-PIPELINE-1 COLLECTION_POLICY.md); a test fixture, never refreshed automatically.
+# trends.google.com/robots.txt
+
+User-agent: *
+Disallow: /explore?
+Disallow: /trends/explore?

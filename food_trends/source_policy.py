@@ -101,6 +101,20 @@ SOURCES = {
     'trends_api_official': {
         'name': 'Google Trends API (공식, 알파)', 'kind': 'backfill', 'status': 'NOT_CONFIGURED', 'feeds': {}, 'operations': [],
         'evidence': 'developers.google.com/search/apis/trends: 알파 테스터 신청서로만 접근. 소유자 신청 필요.', 'checked': '2026-12-07'},
+    'trends_explore_direct_http': {
+        'name': 'Google Trends Explore 내부 위젯 API 직접 호출(/trends/api/*)', 'kind': 'backfill', 'status': 'BLOCKED_POLICY', 'feeds': {},
+        'operations': [],
+        'evidence': 'trends.google.com/robots.txt(2026-12-07): User-agent * 에 Disallow /explore? 와 /trends/explore? 만 있고 '
+                    '/trends/api/는 적혀 있지 않음. 그러나 공개 문서가 없는 화면용 내부 엔드포인트이고 Google은 같은 데이터의 공식 '
+                    'API(알파)를 따로 운영함. 허용 여부가 불명확하므로 실제 요청을 하지 않음(요청 코드 없음). 소유자 승인과 Google의 '
+                    '명시적 허용이 확인되면 다시 검토.', 'checked': '2026-12-07'},
+    'trends_explore_browser': {
+        'name': 'Google Trends Explore 화면 브라우저 자동화(Playwright·Selenium·확장 프로그램)', 'kind': 'backfill',
+        'status': 'BLOCKED_POLICY', 'feeds': {}, 'operations': [],
+        'evidence': 'trends.google.com/robots.txt: User-agent * Disallow /explore?, /trends/explore? → 조회 조건이 붙은 Explore 화면의 '
+                    '자동 접근 금지. Google 서비스 약관 "robots.txt 등 기계 판독 지침을 위반하는 자동화된 방식의 콘텐츠 접근" 금지. '
+                    'google-trends-browser-fetch의 Playwright 경로(자동화 표식 숨김, 로그인 세션 재사용 포함)는 가져오지 않음.',
+        'checked': '2026-12-07'},
     'public_food_lexicon': {
         'name': '식약처 식품영양성분DB OpenAPI (data.go.kr 15127578)', 'kind': 'lexicon', 'status': 'NOT_CONFIGURED', 'feeds': {},
         'operations': [], 'evidence': 'data.go.kr 서비스키 필요(이용허락범위 제한 없음). 현재 키 없음 → 식품안전나라 I1250 식품유형과 '

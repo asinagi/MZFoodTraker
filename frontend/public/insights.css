@@ -18,6 +18,15 @@
 .viz-dot{fill:none;stroke:var(--viz-ink,#476438);stroke-width:8;stroke-linecap:round}
 .viz-grid{stroke:var(--viz-grid,#D9DED2);stroke-width:1}
 .viz-median{stroke:#B9C0B1;stroke-width:1}
+/* an overlay on the same axis (moving average): dashed gray, thinner than the series; a marked point (peak): ink ring */
+.viz-overlay{fill:none;stroke:#5F6957;stroke-width:1.5;stroke-dasharray:4 3;stroke-linejoin:round}
+.viz-mark{fill:none;stroke:var(--viz-ink,#476438);stroke-width:11;stroke-linecap:round}
+.viz-mark-hole{fill:none;stroke:var(--base,#fff);stroke-width:5;stroke-linecap:round}
+.viz-key{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 0;font-size:11px;color:var(--muted,#66705F)}
+.viz-key span{display:inline-flex;align-items:center;gap:5px}
+.viz-key i{display:inline-block;width:16px;height:0;border-top:2px solid var(--viz-ink,#476438)}
+.viz-key-overlay i{border-top:2px dashed #5F6957}
+.viz-key-mark i{width:9px;height:9px;border:2px solid var(--viz-ink,#476438);border-radius:50%;box-sizing:border-box}
 /* area chart: svg plot + transparent hit columns (MZDataCore.bindCharts) + html labels */
 .mobile-app .viz-area{position:relative;margin:8px 0 0;padding:8px 8px 6px;background:var(--surface,#F5F6F3);border-radius:8px;touch-action:pan-y;cursor:crosshair}
 .viz-area:focus-visible{outline:2px solid #1f2a1a;outline-offset:2px}
@@ -103,3 +112,12 @@
 .trend-links li{display:inline-block;margin-right:8px}
 .trend-jobs{margin:4px 0;padding-left:18px;font-size:.9rem}
 .live-trend.is-candidate{cursor:default}
+/* Google 트렌드 분석 (GT-PIPELINE-1): tabs over one detail section; the stitched estimate is hatched and dashed so it never
+   reads as an observed series */
+.mobile-app .gt-tabs{display:flex;gap:2px;margin:8px 0 4px;overflow-x:auto;border-bottom:1px solid var(--viz-grid,#D9DED2)}
+.mobile-app .gt-tabs button{flex:0 0 auto;min-height:40px;padding:8px 12px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;font:inherit;font-size:13px;color:var(--muted,#66705F);cursor:pointer}
+.mobile-app .gt-tabs button[aria-selected="true"]{color:var(--ink,#202820);font-weight:700;border-bottom-color:var(--viz-ink,#476438)}
+.mobile-app .gt-tabs button:focus-visible{outline:2px solid #1f2a1a;outline-offset:-2px}
+.mobile-app .viz-area.is-estimate{background:repeating-linear-gradient(135deg,var(--surface,#F5F6F3) 0 6px,#ECEEE8 6px 7px)}
+.viz-area.is-estimate .viz-line{stroke-dasharray:5 3}
+.mobile-app .gt-attribution{font-size:11px;margin-top:6px}

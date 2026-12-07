@@ -82,6 +82,9 @@ def make_server(service, host='127.0.0.1', port=8000, instagram=None, naver=None
                     return food_http.get(self, foods, url.path, params)
                 if url.path in ('/api/trends-explore', '/api/trends-explore/plan'):
                     return trends_explore_http.get(self, trends_explore, url.path, params, foods)
+                if url.path.startswith('/api/gt/'):  # GT-PIPELINE-1 Explore pipeline status (food_trends.gt_admin_http)
+                    from . import gt_admin_http
+                    return gt_admin_http.get(self, execution, foods, url.path, params)
                 if url.path == '/api/youtube':
                     return self.send(200, youtube.status()) if youtube else self.send(503, {'error': 'YouTube 서비스 미연결'})
                 if url.path == '/api/naver':
@@ -150,6 +153,8 @@ def make_server(service, host='127.0.0.1', port=8000, instagram=None, naver=None
                     return self.send(200, (STATIC / 'execution.js').read_bytes(), 'text/javascript; charset=utf-8')
                 if url.path == '/trends_explore.js':
                     return self.send(200, (STATIC / 'trends_explore.js').read_bytes(), 'text/javascript; charset=utf-8')
+                if url.path == '/gt_admin.js':
+                    return self.send(200, (STATIC / 'gt_admin.js').read_bytes(), 'text/javascript; charset=utf-8')
                 self.send(404, {'error': '경로 없음'})
             except Exception:
                 self.send(500, {'error': '저장 데이터 조회 실패. 서버 로그를 확인하세요.'})
@@ -166,7 +171,7 @@ def make_server(service, host='127.0.0.1', port=8000, instagram=None, naver=None
 
         def do_POST(self):
             self._read_body()
-            if self.path != '/api/collect' and not self.path.startswith(('/api/instagram/', '/api/naver/', '/api/youtube/', '/api/foods/', '/api/tracking/', '/api/planner/', '/api/execution/', '/api/trends-explore/', '/api/trend-admin/')):
+            if self.path != '/api/collect' and not self.path.startswith(('/api/instagram/', '/api/naver/', '/api/youtube/', '/api/foods/', '/api/tracking/', '/api/planner/', '/api/execution/', '/api/trends-explore/', '/api/trend-admin/', '/api/gt/')):
                 return self.send(404, {'error': '경로 없음'})
             if not self.local_host():
                 return self.send(403, {'error': '로컬 주소에서 요청하세요'})
@@ -188,7 +193,10 @@ def make_server(service, host='127.0.0.1', port=8000, instagram=None, naver=None
             if self.path.startswith('/api/foods/'):
                 return food_http.post(self, foods)
             if self.path.startswith('/api/trends-explore/'):
-                return trends_explore_http.post(self, trends_explore, foods)
+                return trends_explore_http.post(self, trends_explore, foods, execution)
+            if self.path.startswith('/api/gt/'):
+                from . import gt_admin_http
+                return gt_admin_http.post(self, execution, foods)
             if self.path.startswith('/api/youtube/'):
                 if youtube is None:
                     return self.send(503, {'error': 'YouTube 서비스 미연결'})

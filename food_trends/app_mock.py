@@ -428,6 +428,51 @@ class MockTrendsExplore:
         return [dict(record, import_id='GTX_' + '0' * 32, imported_at='2026-11-03T03:00:00Z')]
 
 
+def mock_search_trend_batches(food_id):
+    """Synthetic Explore requests for the mock 두쫀쿠 screen (origin mock), built through the real CSV parser and the common
+    model: 12-month weekly and 90-day daily one-term series, related queries, regions and one 3-food comparison."""
+    if food_id != 'FOOD_MOCK_DUJJONKU':
+        return []
+    from datetime import timedelta
+    from . import gt_api, gt_model
+    from .trends_explore import build_record
+    weeks = [date(2025, 11, 2) + timedelta(days=7 * i) for i in range(53)]
+    shape = [4, 5, 6, 9, 14, 22, 35, 52, 71, 88, 100, 93, 80, 66, 52, 41, 33, 27, 22, 19, 16, 14, 13, 12, 11, 10, 10, 9, 9, 9,
+             10, 12, 16, 22, 30, 37, 41, 39, 34, 29, 25, 22, 20, 19, 18, 17, 17, 16, 16, 15, 15, 16, 14]
+    days = [date(2026, 8, 5) + timedelta(days=i) for i in range(90)]
+    daily = [max(1, int(30 + 25 * ((i % 7) in (5, 6)) + i * 0.4 - (i > 60) * (i - 60) * 0.9)) for i in range(90)]
+    top = max(daily)
+    daily = [round(100 * v / top) for v in daily]
+
+    def record(text, name, plan, foods):
+        rec = build_record(text, file_name=name, retrieved_on='2026-11-02', geo='KR', period_label='가상 데이터 (Mock)', food_ids=foods,
+                           note='가상 데이터입니다.', now=MOCK_NOW)
+        rec['query']['plan_id'] = plan
+        rec['query']['terms'] = rec['query']['terms'] or [term]  # a related-list file does not name its term; a plan row does
+        return rec
+    nl = chr(10)
+    term = '두쫀쿠 + 두바이쫀득쿠키'
+    ts12 = 'Week,%s: (South Korea)' % term + nl + nl.join('%s,%d' % (d.isoformat(), v) for d, v in zip(weeks, shape)) + nl
+    ts90 = 'Day,%s: (South Korea)' % term + nl + nl.join('%s,%d' % (d.isoformat(), v) for d, v in zip(days, daily)) + nl
+    rq = nl.join(('TOP', '두바이쫀득쿠키 만들기,100', '두쫀쿠 파는곳,64', '버터떡,22', '두쫀쿠 칼로리,18', '', 'RISING', '버터떡,+350%',
+                  '두쫀쿠 키링,Breakout', '흑임자 라떼,+120%')) + nl
+    geo = nl.join(('Region,%s: (25. 11. 2.~26. 11. 2.)' % term, '서울특별시,100', '경기도,86', '부산광역시,71', '제주특별자치도,')) + nl
+    rows = nl.join('%s,%d,%s,%d' % (d.isoformat(), v, '<1' if i < 30 else str(max(1, (i - 28) * 2)), 6 + (i % 3))
+                   for i, (d, v) in enumerate(zip(weeks, shape)))
+    group = 'Week,%s: (South Korea),버터떡: (South Korea),약과: (South Korea)' % term + nl + rows + nl
+    names = {'FOOD_MOCK_DUJJONKU': ['두쫀쿠', '두바이쫀득쿠키'], 'FOOD_MOCK_BUTTERTTEOK': ['버터떡'], 'FOOD_MOCK_YAKGWA': ['약과']}
+    out = []
+    for n, (text, name, plan, foods) in enumerate((
+            (ts12, 'mock-multiTimeline.csv', 'solo-mock-12m', ['FOOD_MOCK_DUJJONKU']),
+            (ts90, 'mock-multiTimeline.csv', 'solo-mock-90d', ['FOOD_MOCK_DUJJONKU']),
+            (rq, 'mock-relatedQueries.csv', 'solo-mock-90d', ['FOOD_MOCK_DUJJONKU']),
+            (geo, 'mock-geoMap.csv', 'solo-mock-12m', ['FOOD_MOCK_DUJJONKU']),
+            (group, 'mock-multiTimeline.csv', 'group-mock-12m', ['FOOD_MOCK_DUJJONKU', 'FOOD_MOCK_BUTTERTTEOK', 'FOOD_MOCK_YAKGWA']))):
+        batch = gt_model.from_csv_record(record(text, name, plan, foods), food_names=names)
+        out.append(gt_api.from_model(batch, 'GTB_MOCK_%02d' % n))
+    return out
+
+
 def mock_api(storage):
     from .public_supply import StaticPublicSupply
     return AppApi(FoodAnalytics(SQLiteAnalyticsStore(storage), clock=lambda: MOCK_NOW, origin='mock'), data_mode='mock',
@@ -468,6 +513,8 @@ EXAMPLES = (
     ('food-instagram-insights-not-collected', 'Instagram 확인 게시물 없음 (NOT_COLLECTED)', 'GET', F + 'FOOD_MOCK_MALATANG/instagram-insights', {}, {}, True),
     ('food-trends-explore', 'Google 트렌드 Explore 가져오기 (가상 값)', 'GET', F + 'FOOD_MOCK_DUJJONKU/trends-explore', {}, {}, True),
     ('food-trends-explore-not-collected', 'Explore 가져오기 없음 (NOT_COLLECTED)', 'GET', F + 'FOOD_MOCK_MALATANG/trends-explore', {}, {}, True),
+    ('food-search-trends', 'Google 트렌드 장기·연관·비교·지역 (가상 값)', 'GET', F + 'FOOD_MOCK_DUJJONKU/search-trends', {}, {}, True),
+    ('food-search-trends-not-collected', 'Google 트렌드 조회 없음 (NOT_COLLECTED)', 'GET', F + 'FOOD_MOCK_MALATANG/search-trends', {}, {}, True),
     ('rankings-instagram-7d', 'Instagram 7일 순위', 'GET', D + '/trends/rankings', {'source': 'instagram_graph', 'period': '7d'}, {}, True),
     ('rankings-rss-7d', 'Google 트렌드 RSS 7일 순위', 'GET', D + '/trends/rankings', {'source': 'google_trends_rss', 'period': '7d'}, {}, True),
     ('rankings-rss-30d-zero', 'Google 트렌드 RSS 30일 순위 (정상 관측 0 포함)', 'GET', D + '/trends/rankings',

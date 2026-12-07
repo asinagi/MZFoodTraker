@@ -308,6 +308,8 @@ test("NAVER 실패 사유는 저장소 장애가 아니라 사유별 안내로 �
 test("새 상세 경로(Instagram 게시물 특성, Google 트렌드 Explore)를 허용하고 비슷한 경로는 거부한다", () => {
   assert.equal(core.validEndpoint("/api/v1/foods/FOOD_A/instagram-insights"), true);
   assert.equal(core.validEndpoint("/api/v1/foods/FOOD_A/trends-explore"), true);
+  assert.equal(core.validEndpoint("/api/v1/foods/FOOD_A/search-trends"), true);
+  assert.equal(core.validEndpoint("/api/v1/foods/FOOD_A/search-trends/x"), false);
   ["/api/v1/foods/FOOD_A/instagram-insights/x", "/api/v1/foods/FOOD_A/trends-explore-admin", "/api/trends-explore", "/api/trends-explore/import"]
     .forEach((x) => assert.equal(core.validEndpoint(x), false, x));
 });

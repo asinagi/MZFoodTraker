@@ -25,6 +25,10 @@ TREND_OWNED = {t.name.upper() for t in _TREND_TABLES} | {_TREND_MIGRATIONS.upper
 OWNED |= TREND_OWNED
 # The 식품안전나라 tables (FS-ORACLE-1, public_data_schema) likewise.
 OWNED |= owned_public_data_tables()
+# The Google Trends Explore pipeline tables (GT-PIPELINE-1, gt_schema) likewise; drop_trend_tables drops them with the trend tables.
+from food_trends.gt_schema import MIGRATIONS_TABLE as _GT_MIGRATIONS, TABLES as _GT_TABLES  # noqa: E402
+GT_OWNED = {t.name.upper() for t in _GT_TABLES} | {_GT_MIGRATIONS.upper()}
+OWNED |= GT_OWNED
 
 
 class UnsafeSchema(RuntimeError):
@@ -128,7 +132,7 @@ def drop_trend_tables(db):
         production = os.environ.get('ORACLE_PRODUCTION_SCHEMA', '').strip().upper()
         if user != expected or user in PROTECTED or 'DBA' in roles or not user.endswith('_TEST') or user == production:
             raise UnsafeSchema('connected account is not the disposable test schema')
-        tables = {r['table_name'] for r in tx.rows('SELECT table_name FROM user_tables')} & TREND_OWNED
+        tables = {r['table_name'] for r in tx.rows('SELECT table_name FROM user_tables')} & (TREND_OWNED | GT_OWNED)
         for name in sorted(tables):
             tx.execute('DROP TABLE %s CASCADE CONSTRAINTS PURGE' % name)
     return sorted(tables)

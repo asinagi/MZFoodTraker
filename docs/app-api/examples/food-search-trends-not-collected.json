@@ -1,0 +1,46 @@
+{
+  "summary": "Google 트렌드 조회 없음 (NOT_COLLECTED)",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/foods/FOOD_MOCK_MALATANG/search-trends",
+    "query": {},
+    "headers": {}
+  },
+  "status": 200,
+  "in_spec": true,
+  "response": {
+    "data": {
+      "food": {
+        "food_id": "FOOD_MOCK_MALATANG",
+        "canonical_name": "[MOCK] 마라탕",
+        "entity_kind": "DISH"
+      },
+      "origin": "mock",
+      "attribution": "Data source: Google Trends (https://www.google.com/trends)",
+      "long_term": [],
+      "estimate": null,
+      "related": {
+        "queries": null,
+        "topics": null
+      },
+      "network": [],
+      "regions": [],
+      "comparisons": [],
+      "notes": [
+        "값은 Google 트렌드가 조회 1건마다 따로 매긴 0~100 상대값입니다(그 조회에서 가장 높은 지점 = 100). 검색량이 아닙니다.",
+        "서로 다른 조회의 값은 잇거나 비교하지 않습니다. 비교 그래프는 한 조회에 함께 넣은 음식끼리만 그립니다.",
+        "\"<1\"은 0보다 크지만 1 미만, 빈 칸은 데이터 부족입니다. 분석에서 \"<1\"은 0.5로, 빈 칸은 빼고 계산합니다. 진행 중인 마지막 구간은 분석에서 뺍니다.",
+        "장기 일별 추정은 겹치는 일별 조회를 비율로 이어 주간 기준에 맞춘 추정치이며, 원본 값과 따로 보관합니다."
+      ],
+      "state": "NOT_COLLECTED"
+    },
+    "meta": {
+      "api_version": "1.0.0",
+      "data_mode": "mock",
+      "observation_origin": "mock",
+      "generated_at": "2026-11-03T03:00:00Z",
+      "timezone": "Asia/Seoul",
+      "notice": "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+    }
+  }
+}

@@ -6,8 +6,12 @@ POST /api/trends-explore/import     {csv_text, file_name, retrieved_on, plan_id,
                                     or, without a plan row: {csv_text, file_name, retrieved_on, geo, period_label,
                                     search_property, food_ids[], note}
 POST /api/trends-explore/delete     {import_id}
+
+With an Oracle runtime whose gt_* schema exists (GT-PIPELINE-1), an import is also loaded into gt_* right away and a
+delete withdraws it there; a failure there never fails the import (the trend worker's explore step syncs again).
 """
 import json
+import logging
 
 from .trends_explore import PLAN_PERIODS, FileTrendsExploreStore, ImportRejected, build_plan, build_record, summary
 
@@ -43,7 +47,39 @@ def _active_food(foods, food_id):
     return bool(food) and food.get('status') == 'ACTIVE'
 
 
-def post(handler, store, foods):
+def _gt(execution):
+    """The gt store of the admin server's Oracle runtime, or None (SQLite runtime, schema not migrated)."""
+    db = getattr(getattr(execution, 'execution', None), 'db', None)
+    if db is None or not hasattr(db, 'transaction'):
+        return None
+    from .gt_store import GtStore
+    gt = GtStore(db)
+    return gt if gt.ready() else None
+
+
+def _gt_load(execution, record, foods):
+    try:
+        gt = _gt(execution)
+        if gt is None:
+            return None
+        from .gt_model import from_csv_record
+        from .gt_store import food_names
+        return gt.load(from_csv_record(record, food_names=food_names(foods.foods())), details={'source': 'admin_import'})['outcome']
+    except Exception as exc:  # the file import stands; the next sync retries
+        logging.getLogger(__name__).warning('gt load after import failed: %s', type(exc).__name__)
+        return 'DEFERRED'
+
+
+def _gt_withdraw(execution, import_id):
+    try:
+        gt = _gt(execution)
+        return gt.withdraw('MANUAL_CSV', import_id) if gt is not None else None
+    except Exception as exc:
+        logging.getLogger(__name__).warning('gt withdraw failed: %s', type(exc).__name__)
+        return None
+
+
+def post(handler, store, foods, execution=None):
     try:
         size = int(handler.headers.get('Content-Length', '0'))
         if not 0 < size <= 1 << 20:
@@ -73,12 +109,14 @@ def post(handler, store, foods):
             store.put(record)
         except ImportRejected as error:
             return handler.send(409 if error.reason in ('duplicate', 'already_imported') else 400, {'error': str(error), 'reason': error.reason})
-        return handler.send(200, {'imported': summary(record)})
+        return handler.send(200, {'imported': summary(record), 'gt_load': _gt_load(execution, record, foods)})
     if handler.path == '/api/trends-explore/delete':
         try:
             deleted = store.delete(body.get('import_id') or '')
         except ValueError:
             return handler.send(400, {'error': '가져오기 ID 형식이 올바르지 않습니다.'})
+        if deleted:
+            _gt_withdraw(execution, body.get('import_id'))
         return handler.send(200 if deleted else 404, {'deleted': deleted})
     return handler.send(404, {'error': '경로 없음'})
 

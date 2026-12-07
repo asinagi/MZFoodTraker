@@ -39,7 +39,9 @@
   }
   const tiles = (list) => '<div class="viz-tiles' + (list.length % 2 ? " is-odd" : "") + '">' + list.join("") + "</div>";
 
-  // ---- area chart (one series). points: [{label, full, value|null, tip}]; hit columns reuse MZDataCore.bindCharts
+  // ---- area chart (one series). points: [{label, full, value|null, tip}]; hit columns reuse MZDataCore.bindCharts.
+  //      o.overlay: values on the same axis and unit (a moving average), dashed and never bridged over a gap;
+  //      o.mark: the index of one point to ring (the peak); o.key: [[kind, text]] legend rows when there is an overlay or mark
   function area(points, o = {}) {
     const n = points.length, values = points.map((p) => (num(p.value) ? p.value : null));
     if (!values.some((v) => v !== null)) return empty(o.empty || "그릴 값이 없어요.");
@@ -57,12 +59,23 @@
       + runs.filter((r) => r.length === 1).map((r) => '<path class="viz-dot" d="M' + x(r[0]).toFixed(1) + " " + y(values[r[0]]).toFixed(1) + ' h0" vector-effect="non-scaling-stroke"></path>').join("");
     let latest = -1; values.forEach((v, i) => { if (v !== null) latest = i; });
     const end = '<path class="viz-dot" d="M' + x(latest).toFixed(1) + " " + y(values[latest]).toFixed(1) + ' h0" vector-effect="non-scaling-stroke"></path>';
+    let extra = "";
+    if (o.overlay) {
+      let d = "", pen = false;
+      o.overlay.forEach((v, i) => { if (num(v)) { d += (pen ? " L" : " M") + x(i).toFixed(1) + " " + y(Math.min(v, max)).toFixed(1); pen = true; } else pen = false; });
+      if (d) extra += '<path class="viz-overlay" d="' + d.trim() + '" vector-effect="non-scaling-stroke"></path>';
+    }
+    if (num(o.mark) && values[o.mark] !== null && values[o.mark] !== undefined) {
+      const at = "M" + x(o.mark).toFixed(1) + " " + y(values[o.mark]).toFixed(1) + " h0";
+      extra += '<path class="viz-mark" d="' + at + '" vector-effect="non-scaling-stroke"></path><path class="viz-mark-hole" d="' + at + '" vector-effect="non-scaling-stroke"></path>';
+    }
     const ticks = [0, Math.floor((n - 1) / 2), n - 1].filter((v, i, a) => a.indexOf(v) === i);
     return '<div class="viz-area' + (o.className ? " " + esc(o.className) : "") + '" data-chart tabindex="0" role="group" aria-label="' + esc((o.label || "영역 그래프")
       + ". 누르거나 좌우 화살표로 값을 확인할 수 있어요.") + '" style="--n:' + n + ";--h:" + H + 'px"><div class="viz-plot"><span class="viz-y-max">' + esc(o.maxLabel || fmt(max)) + '</span>'
       + '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" aria-hidden="true"><line class="viz-grid" x1="0" x2="' + W + '" y1="' + (H - 0.5) + '" y2="' + (H - 0.5) + '" vector-effect="non-scaling-stroke"></line>'
-      + svg + end + '</svg><div class="chart-bars viz-hit">' + points.map((p, i) => '<div class="live-column viz-col' + (values[i] === null ? " is-missing" : "") + '" data-i="' + i + '" data-tip="' + esc(p.tip) + '"></div>').join("")
+      + svg + end + extra + '</svg><div class="chart-bars viz-hit">' + points.map((p, i) => '<div class="live-column viz-col' + (values[i] === null ? " is-missing" : "") + '" data-i="' + i + '" data-tip="' + esc(p.tip) + '"></div>').join("")
       + '</div></div><div class="viz-x">' + ticks.map((i) => '<span style="left:' + (((i + 0.5) / n) * 100).toFixed(2) + '%">' + esc(points[i].label) + "</span>").join("") + "</div>"
+      + (o.key ? '<p class="viz-key">' + o.key.map(([k, text]) => '<span class="viz-key-' + esc(k) + '"><i aria-hidden="true"></i>' + esc(text) + "</span>").join("") + "</p>" : "")
       + readout(latest >= 0 ? "최근 " + points[latest].tip : "") + "</div>"
       + table((o.tableTitle || "값 전체 보기") + " (" + n + "개)", [o.xName || "기간", o.yName || "값"], points.map((p) => [p.full || p.label, p.text ?? (values[points.indexOf(p)] === null ? "—" : fmt(p.value))]));
   }
@@ -181,19 +194,20 @@
     if (points.length < 2) return empty(o.empty || "두 축 값이 모두 있는 음식이 두 개 이상이어야 그려요.");
     const W = 340, H = 240, L = 40, B = 28, T = 12, Rp = 16;
     const xs = points.map((p) => p.x), ys = points.map((p) => p.y), med = (a) => { const s = [...a].sort((m, n) => m - n), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
-    const xMax = Math.max(1, ...xs), yMax = Math.max(1, ...ys);
-    const X = (v) => L + (v / xMax) * (W - L - Rp), Y = (v) => H - B - (v / yMax) * (H - B - T);
+    const xMax = Math.max(1, ...xs), yMax = Math.max(1, ...ys), yMin = Math.min(0, ...ys), yf = o.yFmt || fmt;
+    const X = (v) => L + (v / xMax) * (W - L - Rp), Y = (v) => H - B - ((v - yMin) / (yMax - yMin)) * (H - B - T);
     const mx = med(xs), my = med(ys);
     return '<div class="viz-quadrant" data-viz tabindex="0" role="group" aria-label="' + esc((o.label || "사분면") + ". 점을 누르거나 화살표로 값을 확인해요.") + '"><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(o.label || "사분면") + '">'
       + '<line class="viz-grid" x1="' + L + '" x2="' + (W - Rp) + '" y1="' + (H - B) + '" y2="' + (H - B) + '"></line><line class="viz-grid" x1="' + L + '" x2="' + L + '" y1="' + T + '" y2="' + (H - B) + '"></line>'
       + '<line class="viz-median" x1="' + X(mx).toFixed(1) + '" x2="' + X(mx).toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '"></line><line class="viz-median" x1="' + L + '" x2="' + (W - Rp) + '" y1="' + Y(my).toFixed(1) + '" y2="' + Y(my).toFixed(1) + '"></line>'
-      + '<text class="viz-axis" x="' + (L - 4) + '" y="' + (T + 8) + '" text-anchor="end">' + esc(fmt(yMax)) + '</text><text class="viz-axis" x="' + (L - 4) + '" y="' + (H - B) + '" text-anchor="end">0</text>'
+      + (yMin < 0 ? '<line class="viz-grid" x1="' + L + '" x2="' + (W - Rp) + '" y1="' + Y(0).toFixed(1) + '" y2="' + Y(0).toFixed(1) + '"></line><text class="viz-axis" x="' + (L - 4) + '" y="' + (Y(0) + 3).toFixed(1) + '" text-anchor="end">0</text>' : "")
+      + '<text class="viz-axis" x="' + (L - 4) + '" y="' + (T + 8) + '" text-anchor="end">' + esc(yf(yMax)) + '</text><text class="viz-axis" x="' + (L - 4) + '" y="' + (H - B) + '" text-anchor="end">' + esc(yMin < 0 ? yf(yMin) : "0") + "</text>"
       + '<text class="viz-axis" x="' + (W - Rp) + '" y="' + (H - 8) + '" text-anchor="end">' + esc(fmt(xMax)) + '</text><text class="viz-axis" x="' + L + '" y="' + (H - 8) + '">0</text>'
       + '<text class="viz-axis-title" x="' + ((L + W - Rp) / 2).toFixed(0) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(o.xName) + "</text>"
       + '<text class="viz-axis-title" x="' + (L + 6) + '" y="' + (T + 8) + '">' + esc(o.yName) + "</text>"
       + points.map((p) => '<g data-viz-cell data-tip="' + esc(p.tip) + '"><circle class="viz-node viz-ring" cx="' + X(p.x).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="5"></circle><circle class="viz-hit-dot" cx="' + X(p.x).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="13"></circle>'
         + '<text x="' + (X(p.x) + (X(p.x) > W - 90 ? -9 : 9)).toFixed(1) + '" y="' + (Y(p.y) + 4).toFixed(1) + '" text-anchor="' + (X(p.x) > W - 90 ? "end" : "start") + '">' + esc(String(p.label).slice(0, 8)) + "</text></g>").join("")
-      + "</svg>" + readout("") + "</div>" + table(o.tableTitle || "값 전체 보기", ["음식", o.xName, o.yName], points.map((p) => [p.label, fmt(p.x), fmt(p.y)]));
+      + "</svg>" + readout("") + "</div>" + table(o.tableTitle || "값 전체 보기", ["음식", o.xName, o.yName], points.map((p) => [p.label, fmt(p.x), yf(p.y)]));
   }
 
   // ---- slope chart: rank in the previous window -> rank now (only foods ranked in both; new ones listed apart)

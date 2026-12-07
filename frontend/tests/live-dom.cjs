@@ -54,9 +54,9 @@ function fakeApi(url, mode) {
       history: [{calculated_at: "2026-11-02T18:00:00Z", trend_score: null, popularity: 70, growth: 80, lifecycle_state: "RISING"}],
       search_backfill: [{job_kind: "TS_90D", status: "WAITING_PROVIDER", finished_at: null}], press_links: [link], notes: []}})};
   }
-  const traits = p.match(/^\/api\/v1\/foods\/([^/]+)\/(instagram-insights|trends-explore)$/);
+  const traits = p.match(/^\/api\/v1\/foods\/([^/]+)\/(instagram-insights|trends-explore|search-trends)$/);
   if (traits) {  // the Mock examples: 두쫀쿠 has both, every other food answers NOT_COLLECTED
-    const [, fid, kind] = traits, base = kind === "instagram-insights" ? "food-instagram-insights" : "food-trends-explore";
+    const [, fid, kind] = traits, base = kind === "instagram-insights" ? "food-instagram-insights" : kind === "search-trends" ? "food-search-trends" : "food-trends-explore";
     if (fid === "FOOD_GONE") return reply(ex("error-food-not-found"));
     return reply(ex(fid === "FOOD_MOCK_DUJJONKU" ? base : base + "-not-collected"));
   }
@@ -248,6 +248,31 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.match(d.getElementById("live-explore-body").textContent, /이 파일의 가장 높은 지점 = 100/);
   assert.match(d.getElementById("live-explore-body").textContent, /조회일 2026-11-02/);
   for (const slot of ["slot-score-breakdown", "slot-lifecycle", "slot-backfilled-interest"]) assert.ok(d.getElementById(slot)?.hidden, slot + " is left empty and hidden");
+  // 3a'. Google 트렌드 분석 (GT-PIPELINE-1): tabs over one request at a time; the estimate is apart; comparisons only within a request
+  await until(() => d.querySelector("#live-gt-body [role=tablist]"), "search-trends tabs");
+  const gt = ex("food-search-trends").response.data, gtBody = () => d.getElementById("live-gt-body");
+  assert.deepEqual([...d.querySelectorAll("#live-gt-body [role=tab]")].map((b) => b.textContent), ["장기 추세", "연관 검색어", "비교", "지역"]);
+  assert.equal(d.querySelector("#live-gt-body [aria-selected=true]").dataset.gtTab, "long");
+  assert.equal(d.getElementById("live-gt-period").value, "12m", "the 12-month panel opens first when there is one");
+  const p12 = gt.long_term.find((p) => p.period_code === "12m");
+  assert.match(gtBody().textContent, new RegExp("지금 단계" + p12.analysis.lifecycle_label));
+  assert.ok(gtBody().querySelector(".viz-area .viz-overlay") && gtBody().querySelector(".viz-area .viz-mark"), "moving average and peak drawn on the one axis");
+  assert.match(gtBody().textContent, /이 조회의 가장 높은 지점 = 100/);
+  assert.match(gtBody().textContent, /Data source: Google Trends/);
+  const periodSelect = d.getElementById("live-gt-period");
+  periodSelect.value = "90d";
+  periodSelect.dispatchEvent(new w.Event("change", {bubbles: true}));
+  assert.equal(d.querySelectorAll("#live-gt-body .viz-area .live-column").length, gt.long_term.find((p) => p.period_code === "90d").points.length);
+  d.querySelector('#live-gt-body [data-gt-tab="related"]').click();
+  assert.equal(d.querySelector("#live-gt-body [aria-selected=true]").dataset.gtTab, "related");
+  assert.equal(d.querySelectorAll("#live-gt-body .viz-network .viz-node").length, gt.network.length + 1, "this food plus each named food");
+  assert.match(gtBody().textContent, /운영자가 승인 절차로 따로/);
+  d.querySelector('#live-gt-body [data-gt-tab="compare"]').click();
+  assert.equal(d.querySelectorAll("#live-gt-body .live-explore-card").length, gt.comparisons.length, "one card per several-food request");
+  assert.ok(gtBody().querySelector(".viz-treemap") && gtBody().querySelector(".viz-quadrant"), "treemap and interest x growth");
+  d.querySelector('#live-gt-body [data-gt-tab="compare"]').dispatchEvent(new w.KeyboardEvent("keydown", {key: "ArrowRight", bubbles: true}));
+  assert.equal(d.querySelector("#live-gt-body [aria-selected=true]").dataset.gtTab, "regions", "arrow keys move between tabs");
+  assert.equal(d.querySelectorAll("#live-gt-body .viz-bars li").length, gt.regions.reduce((s, r) => s + r.regions.length, 0));
 
   // 3b. YouTube list: link to YouTube, values as given, attribution; NAVER is NOT called until the button
   await until(() => d.querySelector("#live-videos .live-video"), "videos");

@@ -39,7 +39,7 @@ Windows 한 번에 켜기(`.venv` 필요): `powershell -ExecutionPolicy Bypass -
 | 검색 | `GET /api/v1/foods?q=` (대표명·승인 별칭) |
 | 상세 `#/menus/{FOOD_ID}` | 탭 **최근 동향 · 장기 추세 · 시장 제품화 · 연관 관계 · 확인할 것**. `/foods/{id}`(병합 ID는 대상으로 이동), `/timeline`(`end_date`=API 시계의 오늘), `/metrics`(`end_date` 생략 = 어제까지), `/public-supply` |
 | 상세 · 최근 동향 | 요약 카드(7일 게시물·변화, 마지막 관측, 신고 제품 수)와 출처별 관측 기록, `/foods/{id}/instagram-insights`(30일 확인 게시물의 게시물 유형 막대, 요일×시간 히트맵(KST), 최근 YouTube 영상) |
-| 상세 · 장기 추세 | NAVER 검색 관심도(아래), `/foods/{id}/trends-explore`(운영자가 가져온 Google 트렌드 Explore CSV, 가져오기마다 따로 그림) |
+| 상세 · 장기 추세 | NAVER 검색 관심도(아래), `/foods/{id}/search-trends`("Google 트렌드 분석": 장기 추세·연관 검색어·비교·지역 탭, 조회 한 건씩 분석, 추정치는 따로 표시), `/foods/{id}/trends-explore`(운영자가 가져온 Google 트렌드 Explore CSV, 가져오기마다 따로 그림) |
 | 상세 · 시장 제품화 | `/public-supply`의 `market`: 누적 신고 제품(월별, 48개월이 넘으면 연말 누계), 제조사 트리맵(상위 3곳 점유·HHI), 식품 유형 막대, 생산 여부 막대. 판매량·생산량이 아님 |
 | 상세 · 연관 관계 | `instagram-insights`의 함께 쓴 음식 해시태그(승인·알려진 음식만, 그 밖은 개수만), `/public-supply`의 원재료 쌍 네트워크·빈도·첫 원재료(함량 아님) |
 | 상세 · 최근 YouTube 영상 | `/foods/{id}/videos?limit=6` — 영상별 값 그대로(합산·순위 없음), YouTube 출처·약관·개인정보 링크. Mock은 두쫀쿠·약과만 가상 영상 5개(그 밖은 `NOT_COLLECTED`) |

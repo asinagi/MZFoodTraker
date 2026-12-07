@@ -12,7 +12,7 @@
   const coverageText = (c) => core.codeLabel("coverage", c).text;
   const availabilityText = (s) => s.availability_reason || core.codeLabel("availability", s.availability).text;
   const PERIODS = {"7d": "7일", "30d": "30일", "90d": "90일 · 주 단위"};
-  const state = {meta: null, homeSeq: 0, searchSeq: 0, detailSeq: 0, period: "7d", cursor: null, homeFoods: [], detail: {}, ingredients: new Map(), openProduct: null};
+  const state = {meta: null, homeSeq: 0, searchSeq: 0, detailSeq: 0, period: "7d", cursor: null, homeFoods: [], detail: {}, ingredients: new Map(), openProduct: null, gt: null};
   const plainName = (name) => String(name || "").replace(/^\[MOCK\]\s*/, "");
   const when = (iso) => core.formatKst(iso);  // KST "12월 1일 16:17" (FE-P1-04)
   core.bindCharts(document);
@@ -355,6 +355,7 @@
       + selectHtml("live-naver-gender", "성별", {"": "모든 성별", f: "여성", m: "남성"}, "")
       + selectHtml("live-naver-age", "연령", {"": "모든 연령", "10s": "13~18세", "20s": "19~29세", "30s": "30대", "40s": "40대", "50s": "50대", "60s": "60세+"}, "")
       + '<button type="button" id="live-naver-go" class="secondary-button">조회하기</button></div><div id="live-naver-body"></div></section>'
+      + '<section class="product-section" id="live-gt"><h3 class="live-sub">Google 트렌드 분석 <small>조회 한 건씩 분석</small></h3><div id="live-gt-body" aria-live="polite"><p class="loading-caption">불러오는 중…</p></div></section>'
       + '<section class="product-section" id="live-explore"><h3 class="live-sub">Google 트렌드 Explore <small>운영자가 내려받아 가져온 파일</small></h3><div id="live-explore-body" aria-live="polite"><p class="loading-caption">불러오는 중…</p></div></section>'
       + "<!-- slots for feat/trend-upgrade (mz-6b): lifecycle, backfilled search interest. Hidden until that branch fills them. -->"
       + '<section class="trend-slot" id="slot-lifecycle" data-slot="lifecycle" hidden></section><section class="trend-slot" id="slot-backfilled-interest" data-slot="backfilled-search-interest" hidden></section>'
@@ -371,6 +372,7 @@
     loadObservations(id, seq);
     loadSupply(id, seq);
     loadInsights(id);
+    loadSearchTrends(id);
     loadExplore(id);
     loadTrend(id, seq);
   }
@@ -734,6 +736,165 @@
     }
   }
 
+  // ---- Google 트렌드 분석 (GT-PIPELINE-1): GET /api/v1/foods/{id}/search-trends. Every chart reads ONE Explore request (its own
+  //      0-100 scale, one normalization group); the stitched daily series is an estimate drawn apart and labelled; a comparison
+  //      only places foods that were in the same request. Nothing is joined across requests here.
+  const GT_TABS = [["long", "장기 추세"], ["related", "연관 검색어"], ["compare", "비교"], ["regions", "지역"]];
+  const GT_METHOD = {MANUAL_CSV: "운영자가 가져온 파일", OFFICIAL_API: "Google Trends API", TRENDSPYG_HTTP: "자동 수집", DIRECT_HTTP: "자동 수집", BROWSER: "자동 수집"};
+  const GT_NORM = {MAX_POINT_IN_REQUEST_100: "이 조회의 가장 높은 지점 = 100", TOP_REGION_100: "이 조회의 가장 높은 지역 = 100",
+    SHARE_ACROSS_TERMS_PER_REGION: "지역마다 함께 조회한 검색어끼리 나눈 비중(합 100)", TOP_RELATIVE_100_RISING_GROWTH_TEXT: "인기 = 1위 대비 상대값, 급상승 = 증가율 문구"};
+  const GT_UNIT = {DAY: "일", WEEK: "주", MONTH: "개월", HOUR: "시간"};
+  const gtSigned = (v, unit = "%") => (typeof v === "number" ? (v > 0 ? "+" : "") + v.toLocaleString("ko-KR") + unit : "—");
+  const gtNum = (v) => (typeof v === "number" ? viz.fmt(Math.round(v * 10) / 10) : "—");  // means to one decimal
+  const gtText = (p) => (p.value_text == null ? "데이터 없음" : p.value_text === "<1" ? "<1 (0보다 크고 1 미만)" : p.value_text);
+  const gtTick = (res, d) => (res === "DAY" ? d.slice(5) : res === "HOUR" ? d.slice(5, 13).replace("T", " ") + "시" : d.slice(2, 7));
+  const gtName = (food, term) => plainName(food ? food.canonical_name : term);
+  const gtSource = (b) => '<p class="live-mode">' + esc(GT_METHOD[b.method] || b.method) + " · 조회일 " + esc(b.collected_on)
+    + (b.period_start ? " · " + esc(b.period_start) + "~" + esc(b.period_end) : "") + "<br>기준: " + esc(GT_NORM[b.normalization] || "확인 필요")
+    + (b.quality_state === "LOW_VOLUME" ? " · <strong>값이 작아 해석에 주의</strong>" : "") + "</p>";
+  const gtLink = (food, label) => (food ? '<a href="#" data-open-detail="' + esc(food.food_id) + '">' + esc(label) + "</a>" : esc(label));
+
+  function gtLong(d, period) {
+    const panels = d.long_term;
+    if (!panels.length) return '<p class="empty-data">이 음식만 넣은 관심도 조회가 아직 없어요.</p>' + gtEstimate(d.estimate);
+    const p = panels.find((x) => x.period_code === period) || panels[panels.length - 1], a = p.analysis, res = p.batch.resolution || "DAY";
+    const ma = new Map((a.moving_average || []).map((m) => [m.date, m.value]));
+    const unit = GT_UNIT[res] || "구간", peakAt = a.peak ? p.points.findIndex((x) => x.date === a.peak.date) : -1;
+    const partial = p.points.filter((x) => x.partial).length, small = p.points.filter((x) => x.state === "BELOW_ONE").length;
+    const last = a.resurgences[a.resurgences.length - 1];
+    let html = (panels.length > 1 ? '<div class="data-controls">' + selectHtml("live-gt-period", "기간", Object.fromEntries(panels.map((x) => [x.period_code, x.label])), p.period_code) + "</div>" : "")
+      + gtSource(p.batch)
+      + viz.tiles([
+        viz.tile({label: "지금 단계", value: a.lifecycle_label, sub: "관측된 모양이며 예측이 아니에요"}),
+        viz.tile({label: "정점", value: a.peak ? viz.fmt(a.peak.value) : "—", sub: a.peak ? a.peak.date + (a.peak.value >= 100 ? " · 이 조회의 최고점" : "") : "값이 없어요"}),
+        viz.tile({label: "최근 변화", value: a.recent ? gtSigned(a.recent.change_pct) : "—",
+          sub: a.recent ? "최근 " + a.recent.window_points + unit + " 평균 " + gtNum(a.recent.recent_mean) + " · 그 앞 " + gtNum(a.recent.previous_mean) : "비교할 구간이 부족해요"}),
+        viz.tile({label: "재유행", value: a.resurgences.length + "번", sub: last ? last.trough_date + " 저점 → " + last.peak_date + " 다시 " + gtNum(last.peak_value) : "한 번 꺼졌다 다시 오른 적이 없어요"})])
+      + viz.area(p.points.map((x) => ({label: gtTick(res, x.date), full: x.date + (x.partial ? " (진행 중)" : ""), value: x.value, text: gtText(x),
+        tip: x.date + " · " + gtText(x) + (ma.get(x.date) != null ? " · 이동평균 " + gtNum(ma.get(x.date)) : "") + (x.partial ? " · 진행 중이라 분석에서 뺌" : "")})),
+      {max: 100, maxLabel: "100", label: p.label + " 상대 관심도 " + p.points.length + "개 지점, 이 조회 안 최고 = 100", xName: "날짜", yName: "상대값",
+        overlay: p.points.map((x) => ma.get(x.date) ?? null), mark: peakAt >= 0 ? peakAt : undefined,
+        key: [["line", "상대 관심도"], ["overlay", "이동평균(" + a.ma_window + unit + ")"], ["mark", "정점"]], empty: "숫자로 된 값이 없어요."})
+      + ((small || partial) ? '<p class="hint">' + (small ? "“<1” " + small + "개 지점은 선에서 비워 두고 이동평균에서는 0.5로 셌어요. " : "")
+        + (partial ? "마지막 " + partial + "개 지점은 아직 진행 중인 구간이라 분석에서 뺐어요." : "") + "</p>" : "")
+      + (a.resurgences.length > 1 ? '<details class="source-guide"><summary>재유행 ' + a.resurgences.length + "번 모두 보기</summary><ul>"
+        + a.resurgences.map((r) => "<li>" + esc(r.trough_date) + " 저점 " + esc(gtNum(r.trough_value)) + " → " + esc(r.peak_date) + " " + esc(gtNum(r.peak_value)) + "</li>").join("") + "</ul></details>" : "");
+    return html + gtEstimate(d.estimate);
+  }
+  function gtEstimate(e) {
+    if (!e) return "";
+    const m = e.metrics || {};
+    return '<h4 class="live-sub5">장기 일별 추정 <small>추정치 · 원본 값 아님</small></h4><p class="hint">' + esc(e.note) + "</p>"
+      + viz.area(e.points.map((x) => ({label: x.date.slice(2), full: x.date, value: x.value, text: x.value == null ? "추정 못 함" : viz.fmt(x.value),
+        tip: x.date + " · 추정 " + (x.value == null ? "못 함" : viz.fmt(x.value))})),
+      {label: "장기 일별 추정치 " + e.points.length + "일", className: "is-estimate", xName: "날짜", yName: "추정값", tableTitle: "추정값 전체 보기"})
+      + '<p class="live-mode">이음 ' + esc(m.joins ?? "—") + "곳 · 이음새 흔들림 최대 " + esc(m.worst_dispersion == null ? "—" : Math.round(m.worst_dispersion * 100) + "%")
+      + " · 주간 기준과 상관 " + esc(m.calibration_corr == null ? "—" : m.calibration_corr.toFixed(2)) + "</p>";
+  }
+
+  function gtRelatedBlock(title, block) {
+    if (!block) return "";
+    let html = '<h4 class="live-sub5">' + esc(title) + "</h4>" + gtSource(block.batch);
+    html += block.top.length ? viz.bars(block.top.map((r) => ({label: r.label, foodId: r.food?.food_id, value: r.value ?? 0, text: r.value_text ?? "—",
+      tip: r.rank + "위 " + r.label + " · " + (r.value_text ?? "—") + (r.food ? " · 등록된 음식" : "")})), {label: "인기 " + title, head: ["항목", "상대값"]}) : "";
+    if (block.rising.length) html += '<p class="live-sub5">급상승</p><ol class="live-related">' + block.rising.map((r) => "<li>" + gtLink(r.food, r.label)
+      + " <small>" + esc(r.breakout ? "급등(Breakout)" : r.value_text || "—") + "</small></li>").join("") + "</ol>";
+    const c = block.changes;
+    if (c) {
+      const sec = (s) => (s === "TOP" ? "인기" : "급상승");
+      const rows = c.new.map((x) => "<li>새로 등장 · " + sec(x.section) + " " + x.rank + "위 " + esc(x.label) + "</li>")
+        .concat(c.moved.map((x) => "<li>순위 이동 · " + sec(x.section) + " " + esc(x.label) + " " + x.from + "위 → " + x.to + "위</li>"))
+        .concat(c.dropped.map((x) => "<li>빠짐 · " + sec(x.section) + " " + esc(x.label) + " (전에 " + x.rank + "위)</li>"));
+      html += '<details class="source-guide"><summary>지난 조회(' + esc(c.compared_collected_on) + ") 대비 바뀐 검색어 " + rows.length + "개</summary>"
+        + (rows.length ? "<ul>" + rows.join("") + "</ul>" : "<p>바뀐 항목이 없어요.</p>") + "</details>";
+    }
+    return html;
+  }
+  function gtRelated(d) {
+    const q = d.related.queries, t = d.related.topics;
+    if (!q && !t) return '<p class="empty-data">관련 검색어 조회가 아직 없어요.</p>';
+    const self = d.food, top = Math.max(1, ...d.network.map((e) => e.via.length));
+    const net = d.network.length
+      ? viz.network([{id: self.food_id, label: plainName(self.canonical_name), weight: top, tip: plainName(self.canonical_name) + " · 이 음식"}]
+        .concat(d.network.map((e) => ({id: e.food.food_id, label: plainName(e.food.canonical_name), weight: e.via.length,
+          tip: plainName(e.food.canonical_name) + " · 관련 검색어 " + e.via.join(", ") + " (" + e.sections.map((s) => (s === "TOP" ? "인기" : "급상승")).join("·") + ")"}))),
+      d.network.map((e) => ({a: self.food_id, b: e.food.food_id, weight: e.via.length, text: e.via.join(", ")})),
+      {label: "관련 검색어로 이어진 등록 음식", head: ["음식", "연결된 음식", "관련 검색어"], hint: "점을 누르면 어떤 검색어로 이어졌는지 보여요."})
+      : '<p class="empty-data">관련 검색어 중 등록된 음식 이름과 같은 것이 없어요.</p>';
+    return gtRelatedBlock("관련 검색어", q) + gtRelatedBlock("관련 주제", t)
+      + '<h4 class="live-sub5">연관 음식 네트워크</h4>' + net
+      + '<p class="hint">관련 검색어는 화면에만 보여요. 새 음식 후보로 올리는 일은 운영자가 승인 절차로 따로 해요.</p>';
+  }
+
+  function gtComparison(c) {
+    const ms = c.members, named = (m) => gtName(m.food, m.term);
+    const low = ms.filter((m) => m.low_volume);
+    const quad = ms.filter((m) => m.mean_recent != null && m.growth_pct != null);
+    const ranked = ms.filter((m) => m.rank && m.previous_rank);
+    return '<article class="live-explore-card"><header><h4>' + esc(c.label) + " · " + ms.length + "개 음식을 한 조회에</h4></header>" + gtSource(c.batch)
+      + '<h5 class="live-sub5">최근 관심도 비중</h5>'
+      + viz.treemap(ms.map((m) => ({label: named(m), value: m.mean_recent, short: m.share_pct == null ? "" : m.share_pct + "%",
+        tip: named(m) + " · 최근 평균 " + gtNum(m.mean_recent) + " (" + (m.share_pct ?? "—") + "%)" + (m.low_volume ? " · 값이 작음" : "")})),
+      {label: c.label + " 최근 관심도 비중", head: ["음식", "최근 평균 (비중)"], empty: "최근 값이 있는 음식이 없어요."})
+      + '<h5 class="live-sub5">관심도 × 성장</h5>'
+      + viz.quadrant(quad.map((m) => ({label: named(m), x: m.mean_recent, y: m.growth_pct, tip: named(m) + " · 최근 평균 " + gtNum(m.mean_recent) + " · 성장 " + gtSigned(m.growth_pct)})),
+        {label: "최근 관심도와 성장률", xName: "최근 평균", yName: "성장률", yFmt: (v) => gtSigned(Math.round(v))})
+      + (ranked.length ? '<h5 class="live-sub5">순위 변화</h5>' + viz.slope(ranked.map((m) => ({label: named(m), before: m.previous_rank, after: m.rank,
+        tip: named(m) + " · " + m.previous_rank + "위 → " + m.rank + "위"})), {label: "앞 구간과 최근 구간의 순위", beforeName: "앞 " + c.window_points + "구간", afterName: "최근 " + c.window_points + "구간"}) : "")
+      + (low.length ? '<p class="data-error">' + esc(low.map(named).join(", ")) + "은(는) 이 조회에서 값이 대부분 0이나 1 미만이라 오르내림을 읽기 어려워요.</p>" : "")
+      + '<p class="hint">' + esc(c.note) + "</p></article>";
+  }
+  function gtRegions(d) {
+    if (!d.regions.length) return '<p class="empty-data">지역별 관심도 조회가 아직 없어요.</p>';
+    return d.regions.map((r) => '<h4 class="live-sub5">' + esc(r.scope === "SOLO" ? "이 음식만 조회" : "여러 음식을 함께 조회 · " + plainName(r.term)) + "</h4>" + gtSource(r.batch)
+      + viz.bars(r.regions.map((x) => ({label: x.region, value: x.value ?? 0, text: x.value_text ?? "—", muted: x.value == null, tip: x.region + " · " + gtText(x)})),
+        {label: "지역별 상대 관심도", head: ["지역", "상대값"]})).join("");
+  }
+  function gtRender(id) {
+    const d = state.gt.data, tab = state.gt.tab, box = $("live-gt-body");
+    if (!box || state.detail.id !== id) return;
+    const body = {long: () => gtLong(d, state.gt.period), related: () => gtRelated(d),
+      compare: () => (d.comparisons.length ? d.comparisons.map(gtComparison).join("") : '<p class="empty-data">이 음식을 다른 음식과 한 조회에 넣은 비교가 아직 없어요.</p>'),
+      regions: () => gtRegions(d)}[tab]();
+    box.innerHTML = '<div class="gt-tabs" role="tablist" aria-label="Google 트렌드 분석 보기">' + GT_TABS.map(([k, t]) => '<button type="button" role="tab" id="gt-tab-' + k
+      + '" aria-controls="gt-panel" aria-selected="' + (k === tab) + '" tabindex="' + (k === tab ? 0 : -1) + '" data-gt-tab="' + k + '">' + t + "</button>").join("") + "</div>"
+      + '<div id="gt-panel" role="tabpanel" aria-labelledby="gt-tab-' + tab + '">' + body + "</div>"
+      + '<details class="source-guide"><summary>해석할 때 주의할 점</summary><ul>' + d.notes.map((n) => "<li>" + esc(n) + "</li>").join("") + "</ul></details>"
+      + '<p class="hint gt-attribution">' + esc(d.attribution) + "</p>";
+    const sel = $("live-gt-period");
+    if (sel) sel.onchange = (e) => { state.gt.period = e.target.value; gtRender(id); $("live-gt-period")?.focus(); };
+    box.querySelectorAll("[data-gt-tab]").forEach((b) => {
+      b.onclick = () => { state.gt.tab = b.dataset.gtTab; gtRender(id); box.querySelector('[data-gt-tab="' + state.gt.tab + '"]')?.focus(); };
+      b.onkeydown = (e) => {
+        const i = GT_TABS.findIndex(([k]) => k === b.dataset.gtTab), next = {ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: GT_TABS.length - 1}[e.key];
+        if (next === undefined) return;
+        e.preventDefault();
+        state.gt.tab = GT_TABS[(next + GT_TABS.length) % GT_TABS.length][0];
+        gtRender(id);
+        box.querySelector('[data-gt-tab="' + state.gt.tab + '"]')?.focus();
+      };
+    });
+  }
+  async function loadSearchTrends(id) {
+    const box = () => $("live-gt-body");
+    try {
+      const body = await get("/api/v1/foods/" + encodeURIComponent(id) + "/search-trends");
+      if (state.detail.id !== id || !box()) return;
+      const d = body.data;
+      if (d.state !== "AVAILABLE") {
+        box().innerHTML = originBadge(body) + '<p class="empty-data">이 음식의 Google 트렌드 분석 자료가 아직 없어요.</p>'
+          + '<p class="hint">자동 수집은 Google의 접근 허가가 확인된 경로에서만 켜요. 지금은 운영자가 가져온 Explore 파일로만 채워요.</p>';
+        return;
+      }
+      const periods = d.long_term.map((p) => p.period_code);
+      state.gt = {data: d, tab: "long", period: periods.includes("12m") ? "12m" : periods[periods.length - 1]};
+      gtRender(id);
+      if (isMock(body)) box().insertAdjacentHTML("afterbegin", '<p class="live-mode">' + originBadge(body) + "</p>");
+    } catch (error) {
+      if (state.detail.id === id && box()) box().innerHTML = errorBlock(error, "search-trends");
+    }
+  }
+
   // ---- YouTube: recent videos of this food's own search, values exactly as the API returned them (no sum, no ranking)
   const count = (n) => (typeof n === "number" ? n.toLocaleString("ko-KR") : "비공개");
   // provider.origin "mock" (older answers without origin: meta.data_mode) = the Mock server's synthetic answer, marked in the header
@@ -912,6 +1073,7 @@
     else if (id && what === "supply") loadSupply(id, state.detailSeq);
     else if (id && what === "insights") loadInsights(id);
     else if (id && what === "explore") loadExplore(id);
+    else if (id && what === "search-trends") loadSearchTrends(id);
     else if (what === "trend-slots") loadTrendSlots(state.homeSeq);
     else if (id && what === "trend") loadTrend(id, state.detailSeq);
   });

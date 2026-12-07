@@ -25,7 +25,7 @@ from pathlib import Path
 from . import source_policy
 from .paths import PROJECT_ROOT
 
-STEPS = ('press', 'pipeline', 'scores', 'retention')
+STEPS = ('press', 'pipeline', 'scores', 'retention', 'explore')
 
 
 def _truthy(v):
@@ -55,6 +55,8 @@ class TrendWorker:
         self.explore_dir = self.env.get('TRENDS_EXPLORE_IMPORT_DIR') or str(EXPLORE_DIR)
         self.pipeline_every = timedelta(minutes=int(self.env.get('TREND_PIPELINE_MINUTES') or 30))
         self.score_every = timedelta(hours=int(self.env.get('TREND_SCORE_HOURS') or 6))
+        # GT-PIPELINE (mz-cf): Google Trends Explore jobs; a no-op without GT_JOBS_ENABLED=true (no read, no write, no migration)
+        self.explore_every = timedelta(minutes=int(self.env.get('GT_JOBS_MINUTES') or 60))
         self.state = {s: {'last_at': None, 'last_ok_at': None, 'errors': 0, 'last_error': None, 'last_result': None} for s in STEPS}
         self.started_at = self.clock()
         self.stop_event = threading.Event()
@@ -117,6 +119,10 @@ class TrendWorker:
             old_calls = t.execute('DELETE FROM tr_llm_calls WHERE started_at<:b_c', {'b_c': now - timedelta(days=180)}).rowcount
         return {'titles_purged': purged, 'instagram_evidence_expired': expired, 'llm_call_rows_deleted': old_calls}
 
+    def step_explore(self, now):
+        from .gt_jobs import explore_step
+        return explore_step(self.db, self.env, self.analytics, now, csv_dir=self.explore_dir)
+
     def cycle(self, force=False):
         now = self.clock()
         if self.collect_enabled:
@@ -127,6 +133,8 @@ class TrendWorker:
             self._run('scores', self.step_scores)
         if force or self._due('retention', timedelta(hours=24), now):
             self._run('retention', self.step_retention)
+        if force or self._due('explore', self.explore_every, now):
+            self._run('explore', self.step_explore)
         self.write_status()
 
     def status(self):

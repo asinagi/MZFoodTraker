@@ -63,7 +63,8 @@ def main(argv=None):
     check('search', any(f['food_id'] == fid for f in found), name[:2])
     for path in ('/api/v1/foods/%s' % fid, '/api/v1/foods/%s/timeline?period=30d&granularity=day' % fid, '/api/v1/foods/%s/metrics?period=30d' % fid,
                  '/api/v1/sources/status', '/api/v1/trends/rankings?source=instagram_graph&period=7d&limit=10', '/api/v1/foods/%s/public-supply' % fid,
-                 '/api/v1/foods/%s/videos' % fid, '/api/v1/foods/%s/instagram-insights' % fid, '/api/v1/foods/%s/trends-explore' % fid):
+                 '/api/v1/foods/%s/videos' % fid, '/api/v1/foods/%s/instagram-insights' % fid, '/api/v1/foods/%s/trends-explore' % fid,
+                 '/api/v1/foods/%s/search-trends' % fid):
         check('GET ' + path.split('?')[0].replace(fid, '{id}'), call(path)[0] == 200)
     # FS-ORACLE-1: 식품안전나라 rows in Oracle. Before the operator's one-time migration the routes answer 503 public_data_not_ready.
     s, b, _ = call('/api/v1/public-data/status')
