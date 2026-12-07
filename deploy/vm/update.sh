@@ -18,6 +18,8 @@ deploy() {
   git checkout -q --detach "$1"
   "$MZ" build app
   "$MZ" up -d
+  # TREND-UPGRADE: the trend worker shares the app image; recreate it on the new build (absent in older revisions)
+  "$MZ" up -d --no-deps --force-recreate trend 2>/dev/null || true
   for _ in $(seq 1 30); do
     if "$MZ" exec -T app python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=8).status == 200 else 1)" 2>/dev/null; then
       return 0

@@ -1,0 +1,207 @@
+"""TREND-UPGRADE public read side for the app API (/api/v1/trends/lists, /api/v1/foods/{food_id}/trend).
+
+Reads what the trend worker stored (tr_rank_history snapshots, tr_scores, tr_lifecycle, tr_jobs, press evidence) in one
+read-only transaction per request (SET TRANSACTION READ ONLY on Oracle); nothing is computed or written here and no external
+API is called. What is public:
+  - the lists and scores this service computed, each with its components, basis and algorithm version;
+  - press evidence as outlet, date and link only (the papers' terms: no headline is shown);
+  - new candidates only from the service's own rule judgement and scores. The LLM verdict stays admin-side while the
+    NVIDIA trial terms allow evaluation use only (TREND_LLM_OUTPUT_PUBLIC=true once a provider permits it, trend_ranking);
+  - nothing from Instagram, YouTube or NAVER beyond the derived scores (no post, caption, video or response).
+These two routes are a separate trend-score surface: /trends/rankings stays the single-source ranking (B8) and is unchanged.
+"""
+import os
+from contextlib import contextmanager
+from datetime import timedelta
+
+from .analytics_reader import AnalyticsUnavailable
+from .analytics_service import stamp
+from .trend_schema import CONFIDENCE, LIFECYCLE, MIGRATIONS_TABLE, TREND_SCHEMA_VERSION
+from .trend_store import Tx
+
+TYPES = ('popular', 'rising', 'trend', 'sustained', 'resurgent', 'market', 'new_candidates')
+COMPONENTS = ('trend_score', 'popularity', 'growth', 'acceleration', 'diffusion', 'recency', 'persistence', 'market_expansion',
+              'discovery_score')
+MOVEMENTS = ('NEW', 'UP', 'DOWN', 'SAME', 'RETURNING')
+PRESS_SOURCES = ('press_kfoodtimes', 'press_thinkfood')
+BASIS = {
+    'popular': '승인 음식의 인기도(Instagram 최근 7일 일평균 게시물, 모든 음식 같은 기준, 로그 정규화 0~100)',
+    'rising': '승인 음식의 성장률(최근 7일 대 이전 21일; 검색 관심도 → Instagram → 언론 언급 순으로 관측된 기준 하나)',
+    'trend': '유행 점수: 인기도·성장률·가속도·확산도·최근성·지속성 6개 항목 가중합(한 항목이라도 없으면 산출하지 않음)',
+    'sustained': '생애주기 SUSTAINED 음식의 지속성(최근 30일 중 언급이 있던 날의 비율)',
+    'resurgent': '생애주기 RESURGENT(침체 후 재상승) 음식의 성장률',
+    'market': '식품안전나라 품목제조보고로 본 시장 확장(신고 증가·제조사·식품유형; 소비자 관심 아님)',
+    'new_candidates': '아직 승인되지 않은 새 음식명 후보의 발견 점수(독립 기사 수·출처 다양성·최근성·증가). 확정된 음식이 아닙니다.',
+}
+NOTES = ('점수는 서버가 저장한 계산 결과이며 algorithm_version이 바뀌면 같은 값도 다르게 계산될 수 있습니다.',
+         '값이 null인 항목은 관측이 부족해 계산하지 않은 것으로 0과 다릅니다.',
+         '언론 근거는 매체명·날짜·원문 링크만 제공합니다(기사 제목·본문 없음).')
+
+
+def _num(v):
+    return None if v is None else round(float(v), 1)
+
+
+class TrendPublic:
+    def __init__(self, db, environ=None):
+        self.db = db
+        self.environ = os.environ if environ is None else environ
+
+    @contextmanager
+    def _read(self):
+        from .target_db import TargetError
+        try:
+            with self.db.transaction() as cur:
+                t = Tx(cur, self.db.dialect)
+                if self.db.dialect == 'oracle':
+                    t.execute('SET TRANSACTION READ ONLY')
+                    present = t.scalar('SELECT count(*) n FROM user_tables WHERE table_name=UPPER(:b_n)', {'b_n': MIGRATIONS_TABLE})
+                else:
+                    present = t.scalar("SELECT count(*) n FROM sqlite_master WHERE type='table' AND lower(name)=lower(:b_n)", {'b_n': MIGRATIONS_TABLE})
+                if not present or (t.scalar('SELECT max(version) v FROM %s' % MIGRATIONS_TABLE) or 0) != TREND_SCHEMA_VERSION:
+                    raise AnalyticsUnavailable('schema_not_ready')
+                yield t
+        except TargetError:
+            raise AnalyticsUnavailable('storage_unavailable') from None
+
+    @staticmethod
+    def _components(row):
+        c = row.get('components_json') or {}
+        return {k: _num(c.get(k)) for k in COMPONENTS}
+
+    def _links(self, t, where, binds, limit=5):
+        rows = t.rows("SELECT DISTINCT d.outlet, d.published_at, d.url, d.source_code FROM tr_evidence e JOIN tr_documents d ON d.doc_id=e.doc_id "
+                      "JOIN tr_terms m ON m.term_id=e.term_id WHERE " + where + " AND e.status='ACTIVE' AND d.status='ACTIVE' AND d.promo=0 "
+                      "AND e.source_code IN ('press_kfoodtimes','press_thinkfood') ORDER BY d.published_at DESC" + t.limit(limit),
+                      binds, 'tr_documents')
+        return [{'outlet': r['outlet'], 'published_at': stamp(r['published_at']), 'url': r['url']} for r in rows
+                if str(r['url'] or '').startswith('https://')]
+
+    def lists(self, rank_type, limit):
+        with self._read() as t:
+            last = t.one('SELECT snapshot_id, calculated_at FROM tr_rank_history WHERE rank_type=:b_r ORDER BY calculated_at DESC' + t.limit(1),
+                         {'b_r': rank_type}, 'tr_rank_history')
+            rows = []
+            if last:
+                rows = t.rows('SELECT * FROM tr_rank_history WHERE snapshot_id=:b_s AND rank_type=:b_r ORDER BY rank_no' + t.limit(limit),
+                              {'b_s': last['snapshot_id'], 'b_r': rank_type}, 'tr_rank_history')
+            items = []
+            for r in rows:
+                food = r['subject_kind'] == 'FOOD'
+                items.append({'rank': r['rank_no'], 'previous_rank': r['previous_rank'], 'rank_change': r['rank_change'],
+                              'movement': r['movement'], 'subject': 'FOOD' if food else 'CANDIDATE',
+                              'food_id': r['subject_id'] if food else None, 'name': r['subject_name'], 'score': _num(r['score']),
+                              'components': self._components(r), 'evidence_confidence': r['evidence_confidence'],
+                              'lifecycle_state': r['lifecycle_state'], 'verified': bool(r['verified']),
+                              'links': [] if food else self._links(t, 'm.term_id=:b_t', {'b_t': r['subject_id']}, 3)})
+        return {'type': rank_type, 'calculated_at': stamp(last['calculated_at']) if last else None,
+                'algorithm_version': rows[0]['algorithm_version'] if rows else None, 'basis': BASIS[rank_type],
+                'notes': list(NOTES), 'items': items}
+
+    def food(self, food_ref):
+        """food_ref: the resolved app API food reference {food_id, canonical_name, entity_kind}."""
+        fid = food_ref['food_id']
+        with self._read() as t:
+            score = t.one("SELECT * FROM tr_scores WHERE subject_kind='FOOD' AND subject_id=:b_f ORDER BY calculated_at DESC" + t.limit(1),
+                          {'b_f': fid}, 'tr_scores')
+            life = t.one("SELECT * FROM tr_lifecycle WHERE subject_kind='FOOD' AND subject_id=:b_f", {'b_f': fid}, 'tr_lifecycle')
+            since = (score['calculated_at'] if score else None)
+            history = t.rows("SELECT calculated_at, trend_score, popularity, growth, lifecycle_state FROM tr_scores WHERE subject_kind='FOOD' "
+                             "AND subject_id=:b_f AND calculated_at>=:b_c ORDER BY calculated_at", {'b_f': fid, 'b_c': since - timedelta(days=90)},
+                             'tr_scores') if since else []
+            jobs = t.rows("SELECT job_kind, status, finished_at FROM tr_jobs WHERE subject_kind='FOOD' AND subject_id=:b_f ORDER BY job_kind",
+                          {'b_f': fid}, 'tr_jobs')
+            links = self._links(t, '(m.food_id=:b_f OR m.alias_of_food_id=:b_f)', {'b_f': fid}, 5)
+        info = ((score or {}).get('components_json') or {}).get('info') or {}
+        growth, diffusion, recency = info.get('growth') or {}, info.get('diffusion') or {}, info.get('recency') or {}
+        components = {k: _num(score.get(k)) for k in COMPONENTS} if score else {k: None for k in COMPONENTS}
+        components['discovery_score'] = None
+        return {'food': food_ref, 'state': 'SCORED' if score else 'NOT_SCORED',
+                'calculated_at': stamp(score['calculated_at']) if score else None,
+                'algorithm_version': score['algorithm_version'] if score else None, 'components': components,
+                'evidence_confidence': score['evidence_confidence'] if score else None,
+                'lifecycle': {'state': life['state'] if life else None, 'since': stamp(life['since']) if life else None,
+                              'previous_state': life['previous_state'] if life else None},
+                'basis': {'growth_basis': growth.get('basis'), 'growth_bound': growth.get('bound'),
+                          'diffusion_sources': list(diffusion.get('sources') or []), 'press_outlets': int(diffusion.get('press_outlets') or 0),
+                          'last_mention_at': recency.get('last_mention_at') and stamp(_parse(recency['last_mention_at'])),
+                          'missing_components': list((info.get('trend_score') or {}).get('missing') or [])},
+                'history': [{'calculated_at': stamp(h['calculated_at']), 'trend_score': _num(h['trend_score']), 'popularity': _num(h['popularity']),
+                             'growth': _num(h['growth']), 'lifecycle_state': h['lifecycle_state']} for h in history][-120:],
+                'search_backfill': [{'job_kind': j['job_kind'], 'status': j['status'], 'finished_at': stamp(j['finished_at'])} for j in jobs],
+                'press_links': links, 'notes': list(NOTES)}
+
+
+def _parse(text):
+    from datetime import datetime
+    return datetime.fromisoformat(str(text).replace('Z', '+00:00'))
+
+
+# ------------------------------------------------------------------------------------------- OpenAPI parts (app_contract)
+
+def contract_parts():
+    """(paths, schemas, tags) added to the published document by app_contract.openapi()."""
+    from . import app_contract as c
+    score = lambda d: c.scalar('number', d, True, minimum=0, maximum=100)  # noqa: E731
+    components = c.obj({
+        'trend_score': score('유행 점수(6개 항목 가중합). 한 항목이라도 없으면 null'),
+        'popularity': score('인기도'), 'growth': score('성장률(50=변화 없음)'), 'acceleration': score('가속도(50=변화 없음)'),
+        'diffusion': score('확산도(독립 출처·매체 수)'), 'recency': score('최근성'), 'persistence': score('지속성'),
+        'market_expansion': score('시장 확장(식품안전나라 신고, 소비자 관심 아님)'),
+        'discovery_score': score('새 후보의 발견 점수(후보만)')}, '점수 구성값(0~100). null=계산하지 않음.')
+    link = c.obj({'outlet': c.text('매체명'), 'published_at': c.moment('기사 게시 시각.', nullable=True),
+                  'url': c.text('원문 링크(https)')}, '언론 근거. 제목·본문은 제공하지 않습니다.')
+    entry = c.obj({
+        'rank': c.scalar('integer', '순위', minimum=1), 'previous_rank': c.scalar('integer', '직전 스냅숏 순위. 처음이면 null', True, minimum=1),
+        'rank_change': c.scalar('integer', '직전 대비 순위 변화(+는 상승)', True),
+        'movement': c.enum(MOVEMENTS, 'NEW=처음, RETURNING=90일 안에 있다가 다시 진입'),
+        'subject': c.enum(('FOOD', 'CANDIDATE'), 'FOOD=승인 음식, CANDIDATE=승인 전 새 음식명 후보'),
+        'food_id': c.text('승인 음식 ID. 후보면 null', True), 'name': c.text('음식명(후보는 발견된 표기 그대로)'),
+        'score': c.scalar('number', '이 목록의 정렬 기준 값', minimum=0, maximum=100), 'components': c.ref('TrendComponents'),
+        'evidence_confidence': c.enum(CONFIDENCE, '근거 충분성'), 'lifecycle_state': c.enum(LIFECYCLE, '관측 기반 생애주기(예측 아님)'),
+        'verified': c.scalar('boolean', '근거 충분성이 HIGH·MEDIUM이면 true'),
+        'links': c.array(c.ref('TrendPressLink'), '후보의 언론 근거(최대 3). 음식은 빈 목록')}, '유행 목록 항목.')
+    trend_list = c.obj({'type': c.enum(TYPES, '목록 종류'), 'calculated_at': c.moment('스냅숏 계산 시각. 아직 없으면 null.', nullable=True),
+                        'algorithm_version': c.text('점수 알고리즘 버전', True), 'basis': c.text('정렬 기준 설명'),
+                        'notes': c.array(c.text(), '해석 주의 문구'), 'items': c.array(c.ref('TrendListEntry'))})
+    food_trend = c.obj({
+        'food': c.ref('FoodRef'), 'state': c.enum(('SCORED', 'NOT_SCORED'), 'NOT_SCORED=아직 점수 계산 전'),
+        'calculated_at': c.moment('최근 점수 계산 시각.', nullable=True), 'algorithm_version': c.text('점수 알고리즘 버전', True),
+        'components': c.ref('TrendComponents'), 'evidence_confidence': c.enum(CONFIDENCE, '근거 충분성', nullable=True),
+        'lifecycle': c.obj({'state': c.enum(LIFECYCLE, '현재 생애주기', nullable=True), 'since': c.moment('이 상태가 된 시각.', nullable=True),
+                            'previous_state': c.enum(LIFECYCLE, '이전 생애주기', nullable=True)}, '생애주기(관측 기반, 예측 아님).'),
+        'basis': c.obj({'growth_basis': c.text('성장률 기준(search_interest·instagram_graph·press)', True),
+                        'growth_bound': c.enum(('EXACT', 'LOWER', 'UPPER', 'UNKNOWN'), 'LOWER=하한값(수집 상한 도달)', nullable=True),
+                        'diffusion_sources': c.array(c.text(), '최근 7일 언급이 있던 독립 출처'),
+                        'press_outlets': c.count('최근 7일 언급 매체 수'),
+                        'last_mention_at': c.moment('마지막 언급 시각.', nullable=True),
+                        'missing_components': c.array(c.text(), '유행 점수를 막은 누락 항목')}, '점수 근거 요약.'),
+        'history': c.array(c.obj({'calculated_at': c.moment('계산 시각.'), 'trend_score': score('유행 점수'), 'popularity': score('인기도'),
+                                  'growth': score('성장률'), 'lifecycle_state': c.enum(LIFECYCLE, '생애주기')}), '최근 90일 점수 이력(최대 120)'),
+        'search_backfill': c.array(c.obj({'job_kind': c.text('과거 추세 확보 작업 종류'),
+                                          'status': c.text('상태(WAITING_PROVIDER=검색 추세 제공자 승인 대기 등)'),
+                                          'finished_at': c.moment('완료 시각.', nullable=True)}), '과거 검색 추세 확보 상태'),
+        'press_links': c.array(c.ref('TrendPressLink'), '최근 언론 근거(최대 5)'),
+        'notes': c.array(c.text(), '해석 주의 문구')})
+    schemas = {'TrendComponents': components, 'TrendPressLink': link, 'TrendListEntry': entry, 'TrendList': trend_list,
+               'TrendListResponse': c.obj({'data': c.ref('TrendList'), 'meta': c.ref('Meta')}),
+               'FoodTrend': food_trend, 'FoodTrendResponse': c.obj({'data': c.ref('FoodTrend'), 'meta': c.ref('Meta')})}
+    parameters = {'TrendListType': c._param('type', 'query', {'type': 'string', 'enum': list(TYPES)}, '목록 종류', True),
+                  'TrendLimit': c._param('limit', 'query', {'type': 'integer', 'minimum': 1, 'maximum': 30, 'default': 10}, '항목 수')}
+    paths = {
+        c.BASE_PATH + '/trends/lists': c._operation(
+            'listTrendLists', 'TrendInsights', '유행 분석 목록(다출처 점수)',
+            '서버가 주기적으로 계산해 저장한 목록 스냅숏입니다(요청 시 계산 없음). 인기·급상승·유행 점수·지속·재유행·시장 확장·새 후보를 '
+            '각각 하나의 점수로 정렬하며 항목별 구성값과 알고리즘 버전을 함께 줍니다. 출처별 단일 지표 순위는 /trends/rankings를 쓰세요. '
+            '유행 분석 저장소가 아직 없거나 Mock 서버이면 503 DATA_UNAVAILABLE입니다(가상 점수 없음).',
+            ('TrendListType', 'TrendLimit'), 'TrendListResponse'),
+        c.BASE_PATH + '/foods/{food_id}/trend': _food_trend_operation(c),
+    }
+    return paths, schemas, parameters, {'name': 'TrendInsights', 'description': '유행 분석(다출처 점수·생애주기·새 후보)'}
+
+
+def _food_trend_operation(c):
+    return c._operation(
+        'getFoodTrend', 'TrendInsights', '음식별 유행 점수·생애주기',
+        '최근 저장된 점수의 구성값, 생애주기, 점수 이력, 과거 검색 추세 확보 상태, 언론 근거 링크. 점수가 아직 없으면 state=NOT_SCORED입니다.',
+        ('FoodId',), 'FoodTrendResponse', (('404', 'FoodNotFound'),))

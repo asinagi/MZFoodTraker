@@ -1,0 +1,364 @@
+"""TREND-UPGRADE: the parts around the candidate pipeline. Press RSS collection (policy, budgets, duplicates, retention, no
+article lead stored), the trend worker (no request unless TREND_COLLECT_ENABLED, failure isolation per step, status file
+without secrets), the rankings (movement, revoked foods left out, LLM output not public) and the admin routes through the
+real admin server (token, loopback, validation, manual approval carried out by the bridge with HUMAN_APPROVAL)."""
+import json
+import tempfile
+import threading
+import unittest
+from datetime import timedelta
+from pathlib import Path
+
+from trend_support import LLM_ENV, NOW, Clock, World, approve, doc, press_runs, target
+
+try:
+    import kiwipiepy  # noqa: F401
+    KIWI = True
+except ImportError:
+    KIWI = False
+
+RSS = '''<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>t</title>
+<item><title>두쫀쿠 품절 행렬… 디저트 카페 매출 증가</title><link>https://www.kfoodtimes.com/news/1?utm_source=x</link>
+<description>본문 앞부분 비밀문장</description><pubDate>2026-12-07 10:00:00</pubDate><author>기자A</author></item>
+<item><title>[보도자료] 두쫀쿠 출시 기념 할인 이벤트</title><link>https://www.kfoodtimes.com/news/2</link>
+<pubDate>Mon, 07 Dec 2026 01:00:00 +0000</pubDate><author>홍보팀</author></item>
+<item><title>두쫀쿠 품절 행렬... 디저트 카페 매출 증가!</title><link>https://www.kfoodtimes.com/news/3</link>
+<pubDate>2026-12-07T02:00:00Z</pubDate></item>
+</channel></rss>'''.encode()
+
+
+class FakeFeed:
+    def __init__(self, status=200, body=RSS, error=None):
+        self.status, self.body, self.error, self.calls = status, body, error, []
+
+    def __call__(self, url, headers=None):
+        self.calls.append((url, dict(headers or {})))
+        if self.error:
+            raise self.error
+        return self.status, self.body if self.status == 200 else b'', {'ETag': '"v1"'}
+
+
+class Press(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.clock = Clock()
+        from food_trends.trend_store import TrendStore
+        self.store = TrendStore(target(self.tmp.name), self.clock)
+        self.store.migrate()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def collector(self, fetch):
+        from food_trends.press_rss import PressCollector
+        return PressCollector(self.store, fetch, {})
+
+    def docs(self):
+        with self.store.tx() as t:
+            return t.rows('SELECT * FROM tr_documents ORDER BY url', table='tr_documents')
+
+    def test_items_are_stored_without_the_lead_and_copies_cluster(self):
+        out = self.collector(FakeFeed()).collect('press_kfoodtimes', 'all', NOW)
+        self.assertEqual((out['status'], out['new_docs']), ('SUCCEEDED', 3))
+        docs = self.docs()
+        self.assertNotIn('비밀문장', json.dumps(docs, ensure_ascii=False, default=str))   # description never stored
+        by_url = {d['url'].rsplit('/', 1)[1]: d for d in docs}
+        self.assertEqual(by_url['2']['promo'], 1)                                         # press release flagged
+        self.assertEqual(by_url['3']['status'], 'DUPLICATE')                              # same headline = one cluster
+        self.assertEqual(by_url['3']['cluster_id'], by_url['1?utm_source=x']['cluster_id'])
+        self.assertEqual(by_url['1?utm_source=x']['published_at'].utcoffset(), timedelta(0))  # KST pubDate stored as an instant
+
+    def test_conditional_request_budget_and_failures_never_raise(self):
+        from food_trends.press_rss import FetchError
+        feed = FakeFeed()
+        c = self.collector(feed)
+        c.collect('press_kfoodtimes', 'all', NOW)
+        feed.status = 304
+        self.assertEqual(c.collect('press_kfoodtimes', 'all', NOW + timedelta(hours=2))['status'], 'NOT_MODIFIED')
+        self.assertEqual(feed.calls[1][1], {'If-None-Match': '"v1"'})
+        blocked = self.collector(FakeFeed(error=FetchError('blocked', 403))).collect('press_thinkfood', 'all', NOW)
+        self.assertEqual((blocked['status'], blocked['error_kind']), ('BLOCKED', 'blocked'))
+        with self.store.tx() as t:   # spend the rest of the day's ceiling (24 requests)
+            t.execute("UPDATE tr_runs SET requests=24 WHERE source_code='press_kfoodtimes' AND status='NOT_MODIFIED'")
+        before = len(feed.calls)
+        self.assertEqual(c.collect('press_kfoodtimes', 'all', NOW + timedelta(hours=4))['status'], 'SKIPPED_BUDGET')
+        self.assertEqual(len(feed.calls), before)
+
+    def test_only_active_feeds_are_due_and_titles_expire(self):
+        c = self.collector(FakeFeed())
+        due = c.due(NOW)
+        self.assertEqual(sorted(due), [('press_kfoodtimes', 'all'), ('press_thinkfood', 'all'), ('press_thinkfood', 'new_products')])
+        c.collect('press_kfoodtimes', 'all', NOW)
+        self.assertNotIn(('press_kfoodtimes', 'all'), c.due(NOW + timedelta(minutes=30)))   # interval honoured
+        self.assertEqual(c.purge_titles(NOW + timedelta(days=29)), 0)
+        self.assertEqual(c.purge_titles(NOW + timedelta(days=31)), 3)
+        self.assertTrue(all(d['title'] is None and d['url'] for d in self.docs()))
+
+
+class Worker(unittest.TestCase):
+    def setUp(self):
+        self.w = World(use_kiwi=KIWI)
+        approve(self.w.backend.foods, '두바이 초콜릿')
+        press_runs(self.w.store, NOW)
+        doc(self.w.store, 'press_kfoodtimes', '두쫀쿠 인기에 디저트 카페 매출 증가', NOW - timedelta(hours=10))
+        doc(self.w.store, 'press_thinkfood', '편의점 업계, 두쫀쿠 디저트 잇따라 선보여', NOW - timedelta(days=1))
+        self.status = Path(self.w.tmp.name) / 'run' / 'trend-worker.json'
+
+    def tearDown(self):
+        self.w.close()
+
+    def worker(self, **env):
+        from food_trends.trend_worker import TrendWorker
+        feed = FakeFeed()
+        worker = TrendWorker(self.w.db, dict(LLM_ENV, LLM_ENABLED='false', **env), clock=self.w.clock, status_path=self.status,
+                             fetch=feed, use_kiwi=KIWI)
+        worker.stop_event.wait = lambda s: False
+        worker.setup()
+        return worker, feed
+
+    def test_no_request_without_the_collection_switch_and_no_secret_in_the_status(self):
+        worker, feed = self.worker()
+        worker.cycle(force=True)
+        self.assertEqual(feed.calls, [])
+        status = json.loads(self.status.read_text(encoding='utf-8'))
+        self.assertFalse(status['collect_enabled'])
+        self.assertNotIn('nvapi-test-not-a-key', self.status.read_text(encoding='utf-8'))
+        for step in ('pipeline', 'scores', 'retention'):
+            self.assertIsNone(status['steps'][step]['last_error'], status['steps'][step])
+            self.assertIsNotNone(status['steps'][step]['last_ok_at'])
+        self.assertGreaterEqual(status['steps']['pipeline']['last_result']['discovery']['terms'], 1)
+        self.assertIn('new_candidates', status['steps']['scores']['last_result']['ranks'])
+
+    def test_one_failing_step_does_not_stop_the_others(self):
+        worker, feed = self.worker(TREND_COLLECT_ENABLED='true')
+        worker.pipeline.run = lambda now: (_ for _ in ()).throw(RuntimeError('boom'))
+        worker.cycle(force=True)
+        self.assertEqual([c[0] for c in feed.calls], ['https://www.thinkfood.co.kr/rss/S1N8.xml'])   # the one feed not run in the last 2 h
+        st = worker.status()['steps']
+        self.assertEqual((st['pipeline']['errors'], st['pipeline']['last_error']), (1, 'RuntimeError: boom'))
+        self.assertIsNone(st['scores']['last_error'])
+        self.assertEqual({r['status'] for r in st['press']['last_result']['runs']}, {'SUCCEEDED'})
+        worker.cycle()                          # nothing due again within the interval
+        self.assertEqual(len(feed.calls), 1)
+
+
+def row(food_id, name, **components):
+    return {'subject_kind': 'FOOD', 'subject_id': food_id, 'subject_name': name, 'components': components, 'confidence': 'MEDIUM',
+            'lifecycle': components.pop('lifecycle', 'RISING'), 'info': {'growth': {'bound': 'EXACT'}}}
+
+
+class Ranking(unittest.TestCase):
+    def setUp(self):
+        self.w = World(use_kiwi=False)
+
+    def tearDown(self):
+        self.w.close()
+
+    def test_movement_revoked_foods_and_private_llm_output(self):
+        from food_trends.trend_ranking import latest, snapshot
+        from food_trends.trend_settings import TrendSettings
+        s = TrendSettings(self.w.store).load()
+        llm_only = {'subject_kind': 'TERM', 'subject_id': 'T1', 'subject_name': '두쫀쿠', 'confidence': 'LOW', 'lifecycle': 'NEW',
+                    'components': {'discovery_score': 80, 'rule_confidence': 10},
+                    'info': {'term_class': 'UNCERTAIN', 'state': 'PROVISIONAL_TRACKING', 'discovery_parts': {'clusters': 3}}}
+        first = snapshot(self.w.store, [row('F1', '가', popularity=50, growth=60), row('F2', '나', popularity=70, growth=40)], [llm_only],
+                         NOW, s, {})
+        self.assertEqual((first['popular'], first['new_candidates']), (2, 0))   # LLM verdict alone stays admin-side
+        self.assertEqual([(i['subject_id'], i['movement']) for i in latest(self.w.store, 'popular')['items']], [('F2', 'NEW'), ('F1', 'NEW')])
+        with self.w.store.tx() as t:   # F2's approval was revoked
+            t.insert('tr_terms', dict(self._term('T2', 'F2'), override_json={'revoked': True}))
+        snapshot(self.w.store, [row('F1', '가', popularity=50, growth=60), row('F2', '나', popularity=70, growth=40),
+                                row('F3', '다', popularity=60, growth=10)], [llm_only], NOW + timedelta(hours=6), s,
+                 {'TREND_LLM_OUTPUT_PUBLIC': 'true'})
+        items = latest(self.w.store, 'popular')['items']
+        self.assertEqual([(i['subject_id'], i['rank_no'], i['movement']) for i in items], [('F3', 1, 'NEW'), ('F1', 2, 'SAME')])
+        self.assertEqual([i['subject_id'] for i in latest(self.w.store, 'new_candidates')['items']], ['T1'])
+
+    def _term(self, term_id, food_id):
+        return {'term_id': term_id, 'normalized_form': term_id.lower(), 'surface_form': term_id, 'first_seen_at': NOW, 'last_seen_at': NOW,
+                'term_class': 'FOOD', 'food_confidence': 80, 'class_reasons_json': [], 'state': 'REJECTED', 'state_changed_at': NOW,
+                'food_id': food_id, 'classifier_version': 'test', 'revision': 1, 'updated_at': NOW, 'llm_attempts': 0}
+
+
+    @unittest.skipUnless(KIWI, 'kiwipiepy is not installed')
+    def test_an_llm_only_rejection_does_not_change_the_public_candidates(self):
+        """Trial-terms shadow: the public list is what the rule judgement gives; only a public LLM switch lets the verdict act."""
+        from food_trends.trend_ranking import latest, snapshot
+        from food_trends.trend_scoring import term_rows
+        from food_trends.trend_settings import TrendSettings
+        from trend_support import verdict
+        w = World(verdicts={'두쫀쿠': verdict('두쫀쿠', entity_type='GENERAL_KEYWORD', is_food=False, food_confidence=5, decision='REJECT')})
+        self.addCleanup(w.close)
+        press_runs(w.store, NOW)
+        doc(w.store, 'press_kfoodtimes', '두쫀쿠 인기에 디저트 카페 매출 증가', NOW - timedelta(hours=10))
+        doc(w.store, 'press_thinkfood', '편의점 업계, 두쫀쿠 디저트 잇따라 선보여', NOW - timedelta(days=1))
+        w.pipeline.run(NOW)
+        self.assertEqual(w.term('두쫀쿠')['state'], 'REJECTED')
+        s = TrendSettings(w.store).load()
+        rows = term_rows(w.store, NOW, {})
+        self.assertEqual([(r['subject_name'], r['info']['llm_hidden']) for r in rows], [('두쫀쿠', True)])
+        snapshot(w.store, [], rows, NOW, s, {})
+        self.assertEqual([i['subject_name'] for i in latest(w.store, 'new_candidates')['items']], ['두쫀쿠'])
+        public = {'TREND_LLM_OUTPUT_PUBLIC': 'true'}
+        self.assertEqual(term_rows(w.store, NOW, public), [])
+        from food_trends import trend_admin
+        trend_admin.TrendAdmin(w.store, clock=w.clock, environ=w.env).act(
+            'override', {'term_id': w.term('두쫀쿠')['term_id'], 'entity_type': 'GENERAL_KEYWORD', 'actor_ref': 'reviewer', 'reason': '일반어'})
+        self.assertEqual(term_rows(w.store, NOW, {}), [])          # an admin decision does act publicly
+
+
+TOKEN = 'b2' * 20
+
+
+@unittest.skipUnless(KIWI, 'kiwipiepy is not installed')
+class AdminRoutes(unittest.TestCase):
+    """/api/trend-admin/* on the real admin server (oracle_admin_server over the SQLite stand-in)."""
+
+    def setUp(self):
+        from food_trends.__main__ import oracle_admin_server
+        from food_trends.discovery_engine import DiscoveryEngine
+        from food_trends.target_repository import TargetRepository
+        from food_trends.term_extract import Extractor
+        from food_trends.trend_pipeline import TrendPipeline
+        from food_trends.trend_store import TrendStore
+        from test_admin_oracle import AdminClient
+        from test_oracle_backend import Feed
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(self.tmp.cleanup)   # runs last: the server and the lease go first
+        self.clock = Clock()
+        db = target(self.tmp.name)
+        repo = TargetRepository(db, clock=self.clock)
+        server, self.backend = oracle_admin_server(repo, 0, TOKEN, lambda timeout: (b'', 200), self.clock, Feed())
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(self.backend.execution.release)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.http = AdminClient(server)
+        self.store = TrendStore(db, self.clock)
+        self.store.migrate()
+        press_runs(self.store, NOW)
+        doc(self.store, 'press_kfoodtimes', '두쫀쿠 인기에 디저트 카페 매출 증가', NOW - timedelta(hours=10))
+        doc(self.store, 'press_thinkfood', '편의점 업계, 두쫀쿠 디저트 잇따라 선보여', NOW - timedelta(days=1))
+        TrendPipeline(self.store, DiscoveryEngine(self.store, Extractor([]), environ={}), environ={'LLM_ENABLED': 'false'}).run(NOW)
+
+    def call(self, method, path, body=None, **kw):
+        return self.http.call(method, path, body, **dict({'token': TOKEN}, **kw))
+
+    def test_reads_need_no_secret_and_actions_are_guarded_and_audited(self):
+        status, overview = self.call('GET', '/api/trend-admin/overview')
+        self.assertEqual(status, 200, overview)
+        self.assertEqual(overview['mode']['effective'], 'OFF' if overview['mode']['setting'] == 'OFF' else overview['mode']['effective'])
+        self.assertNotIn('NVIDIA_API_KEY', json.dumps(overview))
+        status, cands = self.call('GET', '/api/trend-admin/candidates')
+        term = next(c for c in cands['items'] if c['surface_form'] == '두쫀쿠')
+        self.assertEqual(self.call('GET', '/api/trend-admin/candidates?state=NOPE')[0], 400)
+        self.assertEqual(self.call('GET', '/api/trend-admin/terms/none')[0], 404)
+        body = {'term_id': term['term_id'], 'actor_ref': 'reviewer', 'reason': '근거 확인 후 승인'}
+        self.assertEqual(self.call('POST', '/api/trend-admin/approve', body, token='wrong')[0], 401)
+        self.assertEqual(self.call('POST', '/api/trend-admin/approve', dict(body, reason=' '))[0], 400)
+        self.assertEqual(self.call('POST', '/api/trend-admin/approve', dict(body, expected_revision=-1))[0], 409)
+        self.assertEqual(self.call('POST', '/api/trend-admin/explode', body)[0], 404)
+        status, detail = self.call('POST', '/api/trend-admin/approve', body)
+        self.assertEqual(status, 200, detail)
+        self.assertEqual(detail['state'], 'TRACKING')                     # the bridge ran in the same request
+        (d,) = detail['decisions']
+        self.assertEqual((d['outcome'], d['status'], d['stage']), ('MANUAL_APPROVE', 'EXECUTED', 'MANUAL'))
+        self.assertEqual(d['result_json']['tracking']['status'], 'NO_LIVE_ACCOUNT')   # mock accounts: no Instagram request
+        foods = {f['food_id']: f for f in self.backend.foods.foods()}
+        self.assertEqual(foods[detail['food_id']]['canonical_name'], '두쫀쿠')
+        again = self.call('POST', '/api/trend-admin/approve', body)
+        self.assertEqual(again[0], 409)                                      # approved once; replays never duplicate
+        status, setting = self.call('POST', '/api/trend-admin/setting', {'key': 'auto_approval', 'value': {'mode': 'BOGUS'},
+                                                                         'actor_ref': 'reviewer', 'reason': '시험'})
+        self.assertEqual(status, 400, setting)
+        status, page = self.call('GET', '/trend_admin.js')
+        self.assertEqual(status, 200)
+        self.assertIn(b"'/api/trend-admin/overview'", page)
+        status, html = self.call('GET', '/')
+        self.assertIn(b'id="trend-admin"', html)
+
+
+
+class PublicApi(unittest.TestCase):
+    """/api/v1/trends/lists and /api/v1/foods/{id}/trend: stored values only, schema-valid, no headline, 503 without data."""
+
+    def setUp(self):
+        from food_trends import app_contract as contract
+        from food_trends.analytics_reader import TargetAnalyticsStore
+        from food_trends.analytics_service import FoodAnalytics
+        from food_trends.app_api import AppApi
+        from food_trends.target_repository import TargetRepository
+        from food_trends.trend_public import TrendPublic
+        from food_trends.trend_ranking import snapshot
+        from food_trends.trend_scoring import save_scores
+        from food_trends.trend_settings import TrendSettings
+        self.contract, self.doc = contract, contract.openapi()
+        from trend_support import verdict
+        self.w = World(use_kiwi=KIWI, verdicts={'두쫀쿠': verdict('두쫀쿠')})
+        self.addCleanup(self.w.close)
+        self.food_id = approve(self.w.backend.foods, '두바이 초콜릿')
+        press_runs(self.w.store, NOW)
+        doc(self.w.store, 'press_kfoodtimes', '두쫀쿠 인기에 디저트 카페 매출 증가', NOW - timedelta(hours=10))
+        doc(self.w.store, 'press_thinkfood', '편의점 업계, 두쫀쿠 디저트 잇따라 선보여', NOW - timedelta(days=1))
+        doc(self.w.store, 'press_kfoodtimes', '두바이 초콜릿 디저트 인기 계속', NOW - timedelta(hours=5))
+        self.w.pipeline.run(NOW)
+        s = TrendSettings(self.w.store).load()
+        food = dict(row(self.food_id, '두바이 초콜릿', popularity=70, growth=62, acceleration=55, diffusion=40, recency=90, persistence=60,
+                        trend_score=64.5, lifecycle='RISING'),
+                    info={'growth': {'basis': 'instagram_graph', 'bound': 'EXACT'}, 'diffusion': {'sources': ['instagram_graph', 'press'], 'press_outlets': 1},
+                          'recency': {'last_mention_at': (NOW - timedelta(hours=5)).isoformat()}})
+        from food_trends.trend_scoring import term_rows
+        terms = term_rows(self.w.store, NOW)
+        save_scores(self.w.store, [food], terms, NOW, s)
+        snapshot(self.w.store, [food], terms, NOW, s, {})
+        repo = TargetRepository(self.w.db, clock=self.w.clock)
+        self.analytics = FoodAnalytics(TargetAnalyticsStore(repo))
+        self.api = AppApi(self.analytics, trends=TrendPublic(self.w.db))
+        self.AppApi, self.TrendPublic = AppApi, TrendPublic
+
+    def get(self, target, api=None):
+        status, body, _ = (api or self.api).handle('GET', target, {'Host': '127.0.0.1'})
+        _, operation = self.contract.operation_for(self.doc, target.split('?')[0])
+        schema = self.contract.response_schema(self.doc, operation, status) if operation and str(status) in operation['responses']             else {'$ref': '#/components/schemas/ErrorResponse'}
+        self.assertEqual(self.contract.check(self.doc, body, schema), [], (target, body))
+        return status, body
+
+    def test_lists_and_detail_follow_the_contract(self):
+        status, body = self.get('/api/v1/trends/lists?type=popular')
+        self.assertEqual(status, 200, body)
+        (item,) = body['data']['items']
+        self.assertEqual((item['food_id'], item['subject'], item['movement'], item['score']), (self.food_id, 'FOOD', 'NEW', 70.0))
+        self.assertEqual(item['components']['trend_score'], 64.5)
+        status, body = self.get('/api/v1/trends/lists?type=new_candidates&limit=5')
+        self.assertEqual(status, 200, body)
+        names = [i['name'] for i in body['data']['items']]
+        self.assertIn('두쫀쿠', names)
+        text = json.dumps(body, ensure_ascii=False)
+        self.assertNotIn('매출 증가', text)                                   # links only, never a headline
+        cand = body['data']['items'][names.index('두쫀쿠')]
+        self.assertTrue(cand['links'] and all(l['url'].startswith('https://') for l in cand['links']))
+        status, body = self.get('/api/v1/foods/%s/trend' % self.food_id)
+        self.assertEqual(status, 200, body)
+        data = body['data']
+        self.assertEqual((data['state'], data['lifecycle']['state'], data['components']['trend_score']), ('SCORED', 'RISING', 64.5))
+        self.assertEqual(data['basis']['diffusion_sources'], ['instagram_graph', 'press'])
+        self.assertEqual(len(data['history']), 1)
+        self.assertNotIn('인기 계속', json.dumps(body, ensure_ascii=False))
+
+    def test_parameters_and_unavailable_states(self):
+        self.assertEqual(self.get('/api/v1/trends/lists')[0], 400)
+        self.assertEqual(self.get('/api/v1/trends/lists?type=all')[0], 400)
+        self.assertEqual(self.get('/api/v1/trends/lists?type=popular&limit=31')[0], 400)
+        self.assertEqual(self.get('/api/v1/foods/FOOD_NONE/trend')[0], 404)
+        status, body = self.get('/api/v1/trends/lists?type=rising', self.AppApi(self.analytics))
+        self.assertEqual((status, body['error']['details'][0]['reason']), (503, 'schema_not_ready'))
+        status, body = self.get('/api/v1/trends/lists?type=rising', self.AppApi(self.analytics, data_mode='mock', trends=self.api.trends))
+        self.assertEqual((status, body['error']['details'][0]['reason']), (503, 'not_available_in_mock'))
+        fresh = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(fresh.cleanup)
+        status, body = self.get('/api/v1/trends/lists?type=rising', self.AppApi(self.analytics, trends=self.TrendPublic(target(fresh.name))))
+        self.assertEqual((status, body['error']['details'][0]['reason']), (503, 'schema_not_ready'))
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -547,14 +547,17 @@ DESCRIPTION = '''MZFoodTraker의 읽기 전용 앱 데이터 API입니다. 모�
 - 성공 응답은 data·meta(목록은 page 포함), 오류 응답은 error·meta 형식입니다.
 - 시각은 UTC 초 단위 RFC 3339(Z), 일자는 Asia/Seoul(UTC+09:00) 달력일(YYYY-MM-DD)입니다.
 - value=null은 관측되지 않았거나 계산할 수 없음을 뜻하며 0(정상 관측 0)과 다릅니다. 상태는 value_state로 확인하세요.
-- 출처가 다른 수치는 합산하지 않으며 종합 유행 점수는 제공하지 않습니다.
+- 출처별 순위(/trends/rankings)와 통계는 출처끼리 합산하지 않습니다.
+- 유행 분석(/trends/lists, /foods/{food_id}/trend)만 서버가 계산해 저장한 다출처 점수이며, 항목별 구성값·기준·알고리즘 버전을 함께 줍니다.
 - 알 수 없는 필드와 enum 값은 무시하거나 "알 수 없음"으로 처리하세요(1.x에서는 필드·값이 추가될 수 있습니다).
 - meta.data_mode가 mock이면 가상 데이터입니다. 실제 유행 분석 결과로 표시하지 마세요.'''
 
 
 def openapi(examples=None):
     """The published document. examples: {(path, status): [(name, summary, body)]} embedded as response examples."""
-    paths = json.loads(json.dumps(OPERATIONS))
+    from .trend_public import contract_parts  # TREND-UPGRADE trend-score routes, kept apart from the single-source B8 routes
+    trend_paths, trend_schemas, trend_parameters, trend_tag = contract_parts()
+    paths = json.loads(json.dumps(dict(OPERATIONS, **trend_paths)))
     components_responses = json.loads(json.dumps(RESPONSES))
     for (path, status), entries in sorted((examples or {}).items()):
         target = paths[path]['get']['responses'][status]
@@ -570,10 +573,11 @@ def openapi(examples=None):
         'tags': [{'name': 'Health', 'description': '연결 확인'}, {'name': 'Foods', 'description': '음식 목록·검색·상세'},
                  {'name': 'Analytics', 'description': '음식별 추이·출처 통계'}, {'name': 'Rankings', 'description': '출처별 순위'},
                  {'name': 'Sources', 'description': '데이터 갱신·수집 범위'},
-                 {'name': 'PublicData', 'description': '공공데이터 보강 (식품안전나라 공급·원재료)'}],
+                 {'name': 'PublicData', 'description': '공공데이터 보강 (식품안전나라 공급·원재료)'}, trend_tag],
         'security': [],
         'paths': paths,
-        'components': {'schemas': _schemas(), 'parameters': PARAMETERS, 'responses': components_responses},
+        'components': {'schemas': dict(_schemas(), **trend_schemas), 'parameters': dict(PARAMETERS, **trend_parameters),
+                       'responses': components_responses},
     }
 
 

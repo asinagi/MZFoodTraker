@@ -71,6 +71,9 @@ def make_server(service, host='127.0.0.1', port=8000, instagram=None, naver=None
                     return self.send(200, page.replace(TOKEN_META, TOKEN_META[:-2] + token.encode() + b'">'), 'text/html; charset=utf-8')
                 if url.path.startswith('/api/execution/'):
                     return execution_http.get(self, execution, url.path, params)
+                if url.path.startswith('/api/trend-admin/'):  # TREND-UPGRADE-2 candidate pipeline (food_trends.trend_http)
+                    from . import trend_http
+                    return trend_http.get(self, execution, url.path, params)
                 if url.path.startswith('/api/planner/'):
                     return planner_http.get(self, planner, url.path, params)
                 if url.path.startswith('/api/tracking/'):
@@ -126,7 +129,8 @@ def make_server(service, host='127.0.0.1', port=8000, instagram=None, naver=None
                     rows = service.storage.trends(item_id=item_id)
                     return self.send(200, rows[0]) if rows else self.send(404, {'error': '항목 없음'})
                 files = {'/app.js': ('app.js', 'text/javascript; charset=utf-8'), '/style.css': ('style.css', 'text/css; charset=utf-8'),
-                         '/admin.js': ('admin.js', 'text/javascript; charset=utf-8')}
+                         '/admin.js': ('admin.js', 'text/javascript; charset=utf-8'),
+                         '/trend_admin.js': ('trend_admin.js', 'text/javascript; charset=utf-8')}
                 if url.path in files:
                     filename, mime = files[url.path]
                     return self.send(200, (STATIC / filename).read_bytes(), mime)
@@ -162,7 +166,7 @@ def make_server(service, host='127.0.0.1', port=8000, instagram=None, naver=None
 
         def do_POST(self):
             self._read_body()
-            if self.path != '/api/collect' and not self.path.startswith(('/api/instagram/', '/api/naver/', '/api/youtube/', '/api/foods/', '/api/tracking/', '/api/planner/', '/api/execution/', '/api/trends-explore/')):
+            if self.path != '/api/collect' and not self.path.startswith(('/api/instagram/', '/api/naver/', '/api/youtube/', '/api/foods/', '/api/tracking/', '/api/planner/', '/api/execution/', '/api/trends-explore/', '/api/trend-admin/')):
                 return self.send(404, {'error': '경로 없음'})
             if not self.local_host():
                 return self.send(403, {'error': '로컬 주소에서 요청하세요'})
@@ -174,6 +178,9 @@ def make_server(service, host='127.0.0.1', port=8000, instagram=None, naver=None
                 return self.send(401, {'error': '관리 요청 인증이 필요합니다. 로컬 화면을 새로 고친 뒤 다시 시도하세요.'})
             if self.path.startswith('/api/execution/'):
                 return execution_http.post(self, execution)
+            if self.path.startswith('/api/trend-admin/'):
+                from . import trend_http
+                return trend_http.post(self, execution)
             if self.path.startswith('/api/planner/'):
                 return planner_http.post(self, planner)
             if self.path.startswith('/api/tracking/'):

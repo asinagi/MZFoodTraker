@@ -38,6 +38,8 @@ ROUTES = ((re.compile(r'/api/v1/health'), 'health', ()),
           (re.compile(r'/api/v1/foods/([^/]+)/search-interest'), 'search_interest', ('period', 'device', 'gender', 'age')),
           (re.compile(r'/api/v1/foods/([^/]+)/instagram-insights'), 'instagram_insights', ()),
           (re.compile(r'/api/v1/foods/([^/]+)/trends-explore'), 'trends_explore', ()),
+          (re.compile(r'/api/v1/foods/([^/]+)/trend'), 'food_trend', ()),  # TREND-UPGRADE (trend_public)
+          (re.compile(r'/api/v1/trends/lists'), 'trend_lists', ('type', 'limit')),
           (re.compile(r'/api/v1/trends/rankings'), 'rankings', ('source', 'metric', 'period', 'end_date', 'kind', 'include_zero', 'limit', 'cursor')),
           (re.compile(r'/api/v1/sources/status'), 'status', ('period',)))
 MOCK_NOTICE = '가상 데이터입니다. 실제 유행 분석 결과가 아닙니다.'
@@ -73,13 +75,14 @@ def host_allowed(host):
 
 
 class AppApi:
-    def __init__(self, analytics, data_mode='database', public_supply=None, naver=None, trends_explore=None):
+    def __init__(self, analytics, data_mode='database', public_supply=None, naver=None, trends_explore=None, trends=None):
         """public_supply: get(food_id) -> 식품안전나라 기록 또는 None (public_supply.FilePublicSupply). 없으면 모두 NOT_COLLECTED."""
         if data_mode not in ('database', 'mock'):
             raise ValueError('data_mode must be database or mock')
         self.analytics, self.data_mode, self.public_supply = analytics, data_mode, public_supply
         self.naver = naver  # naver_ondemand.NaverOnDemand: the only route that calls an external API, on a user's request
         self.trends_explore = trends_explore  # trends_explore.FileTrendsExploreStore: operator-imported Google Trends CSV (read only)
+        self.trends = trends  # trend_public.TrendPublic: stored trend lists and scores (read-only); None = not configured
 
     def meta(self):
         notice = None
@@ -323,6 +326,30 @@ class AppApi:
         data['items'], page = self._page('rankings', params, data['items'], offset, limit, end)
         return {'data': data, 'page': page}
 
+    # TREND-UPGRADE: the trend worker's stored lists and scores (trend_public). No synthetic scores: mock mode answers 503.
+
+    def _trend_reader(self):
+        if self.data_mode == 'mock':
+            raise AnalyticsUnavailable('not_available_in_mock')
+        if self.trends is None:
+            raise AnalyticsUnavailable('schema_not_ready')
+        return self.trends
+
+    def _trend_lists(self, params):
+        from .trend_public import TYPES
+        rank_type = self._choice(params, 'type', list(TYPES), required=True)
+        raw = params.get('limit', '10')
+        if not re.fullmatch(r'\d{1,3}', raw):
+            raise ApiError('INVALID_PARAMETER', [detail('limit', 'invalid_format')])
+        if not 1 <= int(raw) <= 30:
+            raise ApiError('INVALID_PARAMETER', [detail('limit', 'out_of_range')])
+        return {'data': self._trend_reader().lists(rank_type, int(raw))}
+
+    def _food_trend(self, food_id, params):
+        reader = self._trend_reader()
+        food = self.analytics.food(self._food_id(food_id))  # FoodNotFound -> 404; a merged ID resolves to its target
+        return {'data': reader.food({k: food[k] for k in ('food_id', 'canonical_name', 'entity_kind')})}
+
     def _status(self, params):
         return {'data': self.analytics.sources_status(self._period(params, '7d'))}
 
@@ -471,8 +498,12 @@ def main(argv=None):
             load_env()  # NAVER_DATALAB_* from .env (process variables first); never printed
             naver = from_env(args.naver_ledger)
         from .trends_explore import RECORD_DIR as TRENDS_EXPLORE_DIR, FileTrendsExploreStore
+        trends = None
+        if args.store != 'sqlite':
+            from .trend_public import TrendPublic
+            trends = TrendPublic(store.repo.db)
         api = AppApi(FoodAnalytics(store, origin=args.observation_origin), public_supply=FilePublicSupply(args.public_supply_dir), naver=naver,
-                     trends_explore=FileTrendsExploreStore(args.trends_explore_dir or TRENDS_EXPLORE_DIR))
+                     trends_explore=FileTrendsExploreStore(args.trends_explore_dir or TRENDS_EXPLORE_DIR), trends=trends)
         server = make_app_server(api, port=args.port, cors_origins=args.cors_origin)
         print('App API (read-only, %s): http://127.0.0.1:%d/api/v1/health' % (args.store, server.server_port), flush=True)
         try:

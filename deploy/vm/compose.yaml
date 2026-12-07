@@ -1,6 +1,8 @@
-# VM-DEPLOY-1: one VM, three containers. Run through deploy/vm/mz (it passes --env-file /etc/mzfoodtraker/compose.env).
+# VM-DEPLOY-1: one VM, four containers. Run through deploy/vm/mz (it passes --env-file /etc/mzfoodtraker/compose.env).
 #   caddy   the only published ports (80, 443): HTTPS with an automatic certificate, reverse proxy to the app's gateway
 #   app     the app image (Dockerfile): gateway + admin server + B8 app API, collection off unless enabled
+#   trend   TREND-UPGRADE worker from the same image (deploy/app/trend_entry.py): press RSS, discovery, LLM check, scores,
+#           rankings; writes only tr_* tables, capped memory/CPU, restarts alone (a failure never stops the app)
 #   oracle  Oracle AI Database 26ai Free (same image as the local production container), on an internal network only
 # Nothing publishes the database or the admin/app ports; the oracle network has no route to the internet.
 name: mzfoodtraker
@@ -48,6 +50,28 @@ services:
       timeout: 10s
       retries: 3
       start_period: 120s
+    logging: *logging
+
+  trend:
+    image: mzfoodtraker-app:local
+    pull_policy: never
+    restart: unless-stopped
+    command: ["python", "-B", "deploy/app/trend_entry.py"]
+    env_file:
+      - ${MZ_APP_ENV_FILE:-/etc/mzfoodtraker/app.env}
+    environment:
+      ORACLE_DSN: oracle:1521/FREEPDB1
+      MZ_DATA_DIR: /data
+      TREND_COLLECT_ENABLED: ${TREND_COLLECT_ENABLED:-true}
+    volumes:
+      - app-data:/data
+    depends_on:
+      oracle:
+        condition: service_healthy
+    mem_limit: ${MZ_TREND_MEMORY:-1g}
+    cpus: ${MZ_TREND_CPUS:-0.75}
+    stop_grace_period: 30s
+    networks: [internal, edge]
     logging: *logging
 
   caddy:

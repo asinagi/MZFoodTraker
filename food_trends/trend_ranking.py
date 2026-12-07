@@ -1,0 +1,97 @@
+"""TREND-UPGRADE Rankings (request 1 §7): separate lists, each from one score, with the previous rank and the movement.
+
+  popular        approved foods by popularity (one shared basis for all; never independent 0-100 indices)
+  rising         approved foods by growth (momentum); a limited baseline gives no rank
+  trend          approved foods by the six-part trend score (only where every part exists)
+  sustained      lifecycle SUSTAINED by persistence
+  resurgent      lifecycle RESURGENT by growth
+  market         식품안전나라 market expansion (product reports; not consumer interest)
+  new_candidates candidate names by discovery score. Built from this service's own rule judgement and scores only: the
+                 LLM verdict stays admin-side while the NVIDIA trial terms allow evaluation use only (switch
+                 TREND_LLM_OUTPUT_PUBLIC=true once a provider permits it); never mixed into the food lists.
+Foods whose automatic or manual approval was revoked are left out of every list.
+"""
+import os
+from datetime import timedelta
+
+from .trend_settings import ALGORITHM_VERSION
+from .trend_store import new_id
+
+TYPES = ('popular', 'rising', 'trend', 'sustained', 'resurgent', 'market', 'new_candidates')
+LIMIT = 30
+
+
+def _truthy(v):
+    return str(v or '').strip().lower() == 'true'
+
+
+def _entries(food_rows, term_rows, s, environ, revoked):
+    foods = [r for r in food_rows if r['subject_id'] not in revoked]
+    c = lambda r, k: r['components'].get(k)  # noqa: E731
+    lists = {
+        'popular': [(r, c(r, 'popularity')) for r in foods if c(r, 'popularity') is not None],
+        'rising': [(r, c(r, 'growth')) for r in foods if c(r, 'growth') is not None and (r['info'].get('growth') or {}).get('bound') in ('EXACT', 'LOWER')],
+        'trend': [(r, c(r, 'trend_score')) for r in foods if c(r, 'trend_score') is not None],
+        'sustained': [(r, c(r, 'persistence')) for r in foods if r['lifecycle'] == 'SUSTAINED' and c(r, 'persistence') is not None],
+        'resurgent': [(r, c(r, 'growth')) for r in foods if r['lifecycle'] == 'RESURGENT' and c(r, 'growth') is not None],
+        'market': [(r, c(r, 'market_expansion')) for r in foods if c(r, 'market_expansion') is not None],
+    }
+    public_llm = _truthy((environ or os.environ).get('TREND_LLM_OUTPUT_PUBLIC'))
+    entry = s['rank_entry']
+    cands = []
+    for r in term_rows:
+        info = r['info']
+        parts = info.get('discovery_parts') or {}
+        rule_ok = info.get('term_class') in ('FOOD', 'FOOD_PRODUCT') and (r['components'].get('rule_confidence') or 0) >= s['watchlist']['min_food_confidence']
+        llm_ok = public_llm and info.get('state') in ('PROVISIONAL_TRACKING', 'PENDING_APPROVAL')
+        if (rule_ok or llm_ok) and r['components'].get('discovery_score') is not None and (parts.get('clusters') or 0) >= entry['min_documents'] - 1:
+            cands.append((r, r['components']['discovery_score']))
+    lists['new_candidates'] = cands
+    return lists
+
+
+def snapshot(store, food_rows, term_rows, now, s, environ=None):
+    """Write one snapshot of every list; returns {type: count}."""
+    with store.tx() as t:
+        revoked = {r['food_id'] for r in t.rows("SELECT food_id, override_json FROM tr_terms WHERE food_id IS NOT NULL AND state='REJECTED'",
+                                                 table='tr_terms') if (r['override_json'] or {}).get('revoked')}
+    lists = _entries(food_rows, term_rows, s, environ, revoked)
+    snap = new_id('SNAP')
+    out = {}
+    with store.tx() as t:
+        for rank_type, items in lists.items():
+            items = sorted(items, key=lambda x: (-x[1], x[0]['subject_name']))[:LIMIT]
+            last = t.one('SELECT snapshot_id FROM tr_rank_history WHERE rank_type=:b_r ORDER BY calculated_at DESC' + t.limit(1),
+                         {'b_r': rank_type})
+            previous = {}
+            if last:
+                previous = {r['subject_id']: r['rank_no'] for r in t.rows('SELECT subject_id, rank_no FROM tr_rank_history WHERE snapshot_id=:b_s '
+                                                                          'AND rank_type=:b_r', {'b_s': last['snapshot_id'], 'b_r': rank_type})}
+            ever = set()
+            if items:
+                ever = {r['subject_id'] for r in t.rows('SELECT DISTINCT subject_id FROM tr_rank_history WHERE rank_type=:b_r AND calculated_at>=:b_c',
+                                                        {'b_r': rank_type, 'b_c': now - timedelta(days=90)})}
+            for n, (r, score) in enumerate(items, start=1):
+                prev = previous.get(r['subject_id'])
+                movement = ('UP' if prev > n else 'DOWN' if prev < n else 'SAME') if prev else ('RETURNING' if r['subject_id'] in ever else 'NEW')
+                t.insert('tr_rank_history', dict(entry_id=new_id('RANK'), snapshot_id=snap, calculated_at=now, rank_type=rank_type,
+                                                 subject_kind=r['subject_kind'], subject_id=r['subject_id'], subject_name=r['subject_name'][:1000],
+                                                 rank_no=n, previous_rank=prev, rank_change=(prev - n) if prev else None, movement=movement,
+                                                 score=round(score, 1), components_json={k: v for k, v in r['components'].items() if k != 'prior_peak'},
+                                                 evidence_confidence=r['confidence'], lifecycle_state=r['lifecycle'],
+                                                 verified=1 if r['confidence'] in ('HIGH', 'MEDIUM') else 0, algorithm_version=ALGORITHM_VERSION))
+            out[rank_type] = len(items)
+    return dict(out, snapshot_id=snap)
+
+
+def latest(store, rank_type, limit=20):
+    """The newest snapshot of one list, for the API (no recomputation)."""
+    with store.tx() as t:
+        last = t.one('SELECT snapshot_id, calculated_at FROM tr_rank_history WHERE rank_type=:b_r ORDER BY calculated_at DESC' + t.limit(1),
+                     {'b_r': rank_type}, 'tr_rank_history')
+        if not last:
+            return {'rank_type': rank_type, 'calculated_at': None, 'items': []}
+        rows = t.rows('SELECT subject_kind, subject_id, subject_name, rank_no, previous_rank, rank_change, movement, score, components_json, '
+                      'evidence_confidence, lifecycle_state, verified FROM tr_rank_history WHERE snapshot_id=:b_s AND rank_type=:b_r '
+                      'ORDER BY rank_no' + t.limit(limit), {'b_s': last['snapshot_id'], 'b_r': rank_type}, 'tr_rank_history')
+    return {'rank_type': rank_type, 'calculated_at': last['calculated_at'].isoformat(), 'algorithm_version': ALGORITHM_VERSION, 'items': rows}

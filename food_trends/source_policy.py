@@ -133,7 +133,7 @@ def llm_transfer(source, environ=None):
     """The transfer level for one source; an owner switch can allow press titles only after the publisher's permission."""
     env = os.environ if environ is None else environ
     level = LLM_TRANSFER.get(source, ('NONE', ''))[0]
-    if level == 'TERM_AND_FEATURES' and source.startswith('press_') and             source in {s.strip() for s in env.get('TREND_LLM_PRESS_TITLES_PERMITTED', '').split(',') if s.strip()}:
+    if level == 'TERM_AND_FEATURES' and source.startswith('press_') and source in {s.strip() for s in env.get('TREND_LLM_PRESS_TITLES_PERMITTED', '').split(',') if s.strip()}:
         return 'TITLE'
     return level
 

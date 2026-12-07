@@ -34,15 +34,22 @@ class ComposeTests(unittest.TestCase):
         self.services = services(self.text)
 
     def test_only_the_reverse_proxy_publishes_ports(self):
-        self.assertEqual(set(self.services), {'oracle', 'app', 'caddy'})
+        self.assertEqual(set(self.services), {'oracle', 'app', 'caddy', 'trend'})
         self.assertNotIn('ports:', self.services['oracle'])
         self.assertNotIn('ports:', self.services['app'])
+        self.assertNotIn('ports:', self.services['trend'])
         self.assertNotIn('1521', self.text.replace('oracle:1521/FREEPDB1', ''))  # the DSN inside the network only
         self.assertRegex(self.services['caddy'], r'"\$\{MZ_HTTP_PORT:-80\}:80"')
         self.assertRegex(self.services['caddy'], r'"\$\{MZ_HTTPS_PORT:-443\}:443"')
 
     def test_app_waits_for_a_healthy_database_and_the_database_volume_is_named_by_setting(self):
         self.assertIn('condition: service_healthy', self.services['app'])
+        # TREND-UPGRADE worker: same image, own capped resources, never builds or pulls on its own
+        trend = self.services['trend']
+        self.assertIn('condition: service_healthy', trend)
+        self.assertIn('image: mzfoodtraker-app:local', trend)
+        self.assertIn('pull_policy: never', trend)
+        self.assertRegex(trend, r'mem_limit: \$\{MZ_TREND_MEMORY:-1g\}')
         self.assertIn('name: ${MZ_ORACLE_VOLUME:-mzfoodtraker_oracle-data}', self.text)
 
     def test_database_network_is_internal_and_every_service_restarts_with_capped_logs(self):

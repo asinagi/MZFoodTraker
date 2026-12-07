@@ -115,7 +115,7 @@ class OpenApiDocument(unittest.TestCase):
     def test_document_is_structurally_valid(self):
         doc = json.loads((DOCS / 'openapi.json').read_text(encoding='utf-8'))
         self.assertEqual(document_problems(doc), [])
-        self.assertEqual(len(doc['paths']), 12)  # 7 B8 routes + public-supply, videos, search-interest, instagram-insights, trends-explore
+        self.assertEqual(len(doc['paths']), 14)  # 7 B8 routes + public-supply, videos, search-interest, instagram-insights, trends-explore + TREND-UPGRADE lists, food trend
         self.assertTrue(all(p.startswith(contract.BASE_PATH + '/') for p in doc['paths']))
         self.assertEqual(doc['security'], [])
 
@@ -127,9 +127,14 @@ class OpenApiDocument(unittest.TestCase):
         self.assertNotIn('\u2028', text)
         self.assertIn('"yes": "no"', text)
 
-    # 11: no composite trend score exists in the contract
+    # 11: no composite trend score exists in the single-source (B8) part of the contract. TREND-UPGRADE (user brief: multi-source
+    # popular/rising scores and lifecycle on the user screens) adds a separate trend-score surface (/trends/lists,
+    # /foods/{food_id}/trend, schemas Trend*/FoodTrend*) that always carries its components and algorithm version.
     def test_contract_has_no_composite_score(self):
         doc = contract.openapi()
+        from food_trends.trend_public import contract_parts
+        trend_paths, trend_schemas, _, _ = contract_parts()
+        doc['components']['schemas'] = {k: v for k, v in doc['components']['schemas'].items() if k not in trend_schemas}
         names = set()
 
         def walk(node):
@@ -145,6 +150,11 @@ class OpenApiDocument(unittest.TestCase):
         self.assertEqual(doc['components']['schemas']['RankingBasis']['properties']['scope']['enum'], ['SINGLE_SOURCE'])
         self.assertTrue(doc['components']['parameters']['RankingSource']['required'])
         self.assertEqual(doc['components']['parameters']['Metric']['schema']['enum'], [contract.METRIC_CODE])
+        full = contract.openapi()
+        self.assertEqual(set(trend_paths), {contract.BASE_PATH + '/trends/lists', contract.BASE_PATH + '/foods/{food_id}/trend'})
+        for name in ('TrendListEntry', 'FoodTrend'):
+            self.assertIn('components', full['components']['schemas'][name]['properties'])
+        self.assertIn('algorithm_version', full['components']['schemas']['TrendList']['properties'])
 
     def test_error_codes_and_reasons_are_documented(self):
         errors = (DOCS / 'ERRORS.md').read_text(encoding='utf-8')

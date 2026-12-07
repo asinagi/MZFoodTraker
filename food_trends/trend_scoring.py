@@ -403,11 +403,8 @@ class FoodScorer:
             search = search_series(batches, names)
             if search is not None:
                 series['search_interest'] = search
-            last = None
-            for src in ('instagram_graph', 'google_trends_rss'):
-                if f.get('last_observed_at'):
-                    last = max(last or datetime.fromisoformat(f['last_observed_at'].replace('Z', '+00:00')),
-                               datetime.fromisoformat(f['last_observed_at'].replace('Z', '+00:00')))
+            # the food's last B8 observation (Instagram, Google Trends RSS) and its last press mention
+            last = datetime.fromisoformat(f['last_observed_at'].replace('Z', '+00:00')) if f.get('last_observed_at') else None
             if series['press'].last_at:
                 last = max(last or series['press'].last_at, series['press'].last_at)
             population[fid] = {'food': f, 'series': series, 'last': last, 'batches': batches}
@@ -535,18 +532,40 @@ def save_scores(store, rows, term_rows, now, settings):
     return saved
 
 
-def term_rows(store, now):
-    """Candidate terms (WATCHLIST / PENDING_APPROVAL / REACTIVATED / VALIDATING) as score rows (discovery side only)."""
+def term_rows(store, now, environ=None):
+    """Candidate terms as score rows (discovery side only). Rule judgement and the service's own scores; the LLM verdict is
+    kept in info for the admin and is not a component.
+
+    While the LLM output is not public (TREND_LLM_OUTPUT_PUBLIC, see trend_ranking), a term the LLM alone rejected or merged
+    stays in the rows exactly as the rule judgement left it (info['llm_hidden']=True), so the public lists are the same as
+    without the LLM. Admin and rule decisions still remove a term."""
+    import os
+    public_llm = str((os.environ if environ is None else environ).get('TREND_LLM_OUTPUT_PUBLIC') or '').strip().lower() == 'true'
     with store.tx() as t:
-        terms = t.rows("SELECT * FROM tr_terms WHERE state IN ('VALIDATING','WATCHLIST','PENDING_APPROVAL','REACTIVATED') "
-                       "AND term_class IN ('FOOD','FOOD_PRODUCT','INGREDIENT')", table='tr_terms')
+        terms = t.rows("SELECT * FROM tr_terms WHERE state IN ('NLP_FILTERED','LLM_PENDING','PROVISIONAL_TRACKING','WATCHLIST','PENDING_APPROVAL',"
+                       "'REACTIVATED','REJECTED','MERGED') AND term_class IN ('FOOD','FOOD_PRODUCT','INGREDIENT','UNCERTAIN')", table='tr_terms')
+        last = {}
+        if not public_llm:
+            for e in t.rows("SELECT e.subject_id, e.actor_ref, e.to_state FROM tr_events e JOIN tr_terms m ON m.term_id=e.subject_id "
+                            "WHERE e.subject_kind='TERM' AND e.action='STATE' AND m.state IN ('REJECTED','MERGED') ORDER BY e.occurred_at",
+                            table='tr_events'):
+                last[e['subject_id']] = e
     out = []
     for term in terms:
+        hidden = False
+        if term['state'] in ('REJECTED', 'MERGED'):
+            e = last.get(term['term_id'])
+            hidden = (not public_llm and not term['override_json'] and e is not None and e['actor_ref'] == 'llm'
+                      and e['to_state'] == term['state'])
+            if not hidden:
+                continue
         parts = term['discovery_parts_json'] or {}
-        c = {'discovery_score': term['discovery_score'], 'food_confidence': term['food_confidence'], 'recency': parts.get('recency'),
-             'growth': parts.get('growth'), 'momentum': parts.get('growth')}
+        c = {'discovery_score': term['discovery_score'], 'food_confidence': term['food_confidence'], 'rule_confidence': term['food_confidence'],
+             'recency': parts.get('recency'), 'growth': parts.get('growth'), 'momentum': parts.get('growth')}
+        age = (now - term['first_seen_at']).days
         out.append({'subject_kind': 'TERM', 'subject_id': term['term_id'], 'subject_name': term['surface_form'], 'components': c,
-                    'info': {'discovery_parts': parts, 'state': term['state'], 'term_class': term['term_class']},
-                    'lifecycle': 'NEW' if (now - term['first_seen_at']).days <= 14 else 'EMERGING' if (c['growth'] or 0) >= 65 else 'INSUFFICIENT_DATA',
+                    'info': {'discovery_parts': parts, 'state': term['state'], 'term_class': term['term_class'], 'llm_hidden': hidden,
+                             'llm': {'entity_type': term['llm_entity_type'], 'food_confidence': term['llm_food_confidence']}},
+                    'lifecycle': 'NEW' if age <= 14 else 'EMERGING' if (c['growth'] or 0) >= 65 else 'INSUFFICIENT_DATA',
                     'confidence': term['evidence_confidence'] or 'INSUFFICIENT'})
     return out

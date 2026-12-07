@@ -1,3 +1,6 @@
 # MZFoodTraker runtime dependency (everything else is the Python 3.12 standard library).
 # The mock API and the mobile frontend run without it; the Oracle backend needs it.
 oracledb==26.1.0
+# TREND-UPGRADE: Korean morphological analysis for new food names (trend worker). Apache-2.0 (package metadata, 0.25.x); free, no service.
+kiwipiepy==0.25.1
+kiwipiepy_model==0.25.0
