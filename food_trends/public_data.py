@@ -923,7 +923,9 @@ class OraclePublicSupply:
 
     def get(self, food_id):
         from .analytics_reader import AnalyticsUnavailable
-        from .public_supply import FOOD_ID, RECORD_VERSION, RecordUnreadable
+        from . import public_supply
+        from .public_supply import FOOD_ID, RecordUnreadable
+        readable = getattr(public_supply, 'READABLE_VERSIONS', (public_supply.RECORD_VERSION,))
         if not FOOD_ID.fullmatch(food_id or ''):
             raise ValueError('invalid food_id')
         try:
@@ -943,7 +945,7 @@ class OraclePublicSupply:
             raise AnalyticsUnavailable('storage_unavailable') from None
         if record is None:
             return None
-        if not isinstance(record, dict) or record.get('record_version') != RECORD_VERSION:
+        if not isinstance(record, dict) or record.get('record_version') not in readable:
             raise RecordUnreadable('public_supply_record_version')
         if record.get('food_id') != food_id:
             raise RecordUnreadable('public_supply_record_food_mismatch')
