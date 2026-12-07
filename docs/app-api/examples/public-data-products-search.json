@@ -16,7 +16,7 @@
     "data": {
       "items": [
         {
-          "report_no": "9999000004002",
+          "report_no": "9999000004003",
           "name": "[MOCK] 가상 약과쿠키",
           "maker": {
             "maker_id": "LCNS_9999000004",
@@ -26,8 +26,8 @@
             "food_type_id": "FT_8cbae77b051c729ee93f89ab",
             "name": "과자"
           },
-          "reported_on": "2026-05-12",
-          "last_updated_on": "2026-05-12",
+          "reported_on": "2026-04-15",
+          "last_updated_on": "2026-04-15",
           "production": "active",
           "datasets": [
             "I1250",

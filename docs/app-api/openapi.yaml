@@ -1754,31 +1754,31 @@ paths:
                           share: 0.381
                           estimated: false
                       recent_products:
-                        - report_no: "MOCK-DUJJONKU-01"
+                        - report_no: "9999000001001"
                           name: "[MOCK] 가상 두쫀쿠 A"
                           maker: "[MOCK] 가상제과"
                           food_type: "과자"
                           permitted_on: "2026-10-20"
                           match: "core"
-                        - report_no: "MOCK-DUJJONKU-02"
+                        - report_no: "9999000002001"
                           name: "[MOCK] 가상 두쫀쿠 말차"
                           maker: "[MOCK] 가상베이커리"
                           food_type: "과자"
                           permitted_on: "2026-10-02"
                           match: "core"
-                        - report_no: "MOCK-DUJJONKU-03"
+                        - report_no: "9999000003001"
                           name: "[MOCK] 가상 두쫀쿠 케이크"
                           maker: "[MOCK] 가상디저트"
                           food_type: "빵류"
                           permitted_on: "2026-09-15"
                           match: "derived"
-                        - report_no: "MOCK-DUJJONKU-04"
-                          name: "[MOCK] 가상 두쫀쿠 B"
+                        - report_no: "9999000001002"
+                          name: "[MOCK] 가상 두바이쫀득쿠키 B"
                           maker: "[MOCK] 가상제과"
                           food_type: "과자"
                           permitted_on: "2026-08-11"
                           match: "core"
-                        - report_no: "MOCK-DUJJONKU-05"
+                        - report_no: "9999000004001"
                           name: "[MOCK] 가상 두쫀쿠 C"
                           maker: "[MOCK] 가상식품"
                           food_type: "당류가공품"
@@ -3536,7 +3536,7 @@ paths:
                   value:
                     data:
                       items:
-                        - report_no: "9999000004002"
+                        - report_no: "9999000004003"
                           name: "[MOCK] 가상 약과쿠키"
                           maker:
                             maker_id: "LCNS_9999000004"
@@ -3544,8 +3544,8 @@ paths:
                           food_type:
                             food_type_id: "FT_8cbae77b051c729ee93f89ab"
                             name: "과자"
-                          reported_on: "2026-05-12"
-                          last_updated_on: "2026-05-12"
+                          reported_on: "2026-04-15"
+                          last_updated_on: "2026-04-15"
                           production: "active"
                           datasets:
                             - "I1250"
@@ -4037,8 +4037,8 @@ paths:
                         - maker_id: "LCNS_9999000004"
                           name: "[MOCK] 가상식품"
                           industry: "식품제조가공업"
-                          products: 2
-                          first_reported_on: "2026-05-12"
+                          products: 3
+                          first_reported_on: "2026-04-15"
                           latest_reported_on: "2026-06-03"
                         - maker_id: "LCNS_9999000001"
                           name: "[MOCK] 가상제과"
@@ -4182,17 +4182,17 @@ paths:
                   value:
                     data:
                       counts:
-                        products: 8
-                        products_with_both_datasets: 7
+                        products: 9
+                        products_with_both_datasets: 8
                         products_from_legacy_cache_only: 0
                         makers: 5
                         food_types: 3
                         ingredients: 19
-                        product_ingredient_links: 29
-                        food_product_links: 8
+                        product_ingredient_links: 33
+                        food_product_links: 9
                         source_rows:
-                          I1250: 8
-                          C002: 7
+                          I1250: 9
+                          C002: 8
                           LEGACY: 0
                         source_row_versions_replaced: 0
                       foods:
@@ -4206,8 +4206,8 @@ paths:
                           last_error: null
                         - food_id: "FOOD_MOCK_YAKGWA"
                           canonical_name: "[MOCK] 약과"
-                          linked_products: 3
-                          provider_i1250_total_for_names: 3
+                          linked_products: 4
+                          provider_i1250_total_for_names: 4
                           last_mode: "FULL"
                           last_success_at: "2026-11-03T03:00:00Z"
                           last_full_success_at: "2026-11-03T03:00:00Z"
@@ -4221,8 +4221,8 @@ paths:
                           started_at: "2026-11-03T03:00:00Z"
                           finished_at: "2026-11-03T03:00:00Z"
                           requests: 10
-                          rows_fetched: 15
-                          products_new: 8
+                          rows_fetched: 17
+                          products_new: 9
                           products_changed: 0
                           error_kind: null
                       provider:

@@ -11,17 +11,17 @@
   "response": {
     "data": {
       "counts": {
-        "products": 8,
-        "products_with_both_datasets": 7,
+        "products": 9,
+        "products_with_both_datasets": 8,
         "products_from_legacy_cache_only": 0,
         "makers": 5,
         "food_types": 3,
         "ingredients": 19,
-        "product_ingredient_links": 29,
-        "food_product_links": 8,
+        "product_ingredient_links": 33,
+        "food_product_links": 9,
         "source_rows": {
-          "I1250": 8,
-          "C002": 7,
+          "I1250": 9,
+          "C002": 8,
           "LEGACY": 0
         },
         "source_row_versions_replaced": 0
@@ -40,8 +40,8 @@
         {
           "food_id": "FOOD_MOCK_YAKGWA",
           "canonical_name": "[MOCK] 약과",
-          "linked_products": 3,
-          "provider_i1250_total_for_names": 3,
+          "linked_products": 4,
+          "provider_i1250_total_for_names": 4,
           "last_mode": "FULL",
           "last_success_at": "2026-11-03T03:00:00Z",
           "last_full_success_at": "2026-11-03T03:00:00Z",
@@ -58,8 +58,8 @@
           "started_at": "2026-11-03T03:00:00Z",
           "finished_at": "2026-11-03T03:00:00Z",
           "requests": 10,
-          "rows_fetched": 15,
-          "products_new": 8,
+          "rows_fetched": 17,
+          "products_new": 9,
           "products_changed": 0,
           "error_kind": null
         }

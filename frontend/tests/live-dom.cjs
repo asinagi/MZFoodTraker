@@ -60,6 +60,8 @@ function fakeApi(url, mode) {
     if (fid === "FOOD_GONE") return reply(ex("error-food-not-found"));
     return reply(ex(fid === "FOOD_MOCK_DUJJONKU" ? base : base + "-not-collected"));
   }
+  const product = p.match(/^\/api\/v1\/public-data\/products\/([0-9]+)$/);   // FS-ORACLE-1: one product's C002 ingredients
+  if (product) return reply(ex(product[1] === "9999000001001" ? "public-data-product" : "error-product-not-found"));
   const extra = p.match(/^\/api\/v1\/foods\/([^/]+)\/(videos|search-interest)$/);
   if (extra) {
     const [, fid, kind] = extra, food = {food_id: fid, canonical_name: "[MOCK] 두쫀쿠", entity_kind: "PRODUCT"};
@@ -174,7 +176,8 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.match(supply, /11월 3일 \d\d:\d\d/); assert.ok(!/UTC/.test(supply), "KST, no UTC (FE-P1-04)"); assert.match(supply, /가상 데이터/);
   assert.ok(!/(\d{2,})개 제품 \(1\d\d%\)/.test(supply), "maker shares never exceed the whole");
   assert.ok(!d.getElementById("interest").contains(d.getElementById("live-supply")), "not merged into observations");
-  assert.match(d.querySelector("#products .live-unsupported").textContent, /미지원/);
+  assert.match(d.querySelector("#products .live-unsupported").textContent, /원재료\(C002\)/);            // per product, from the server DB
+  assert.match(d.querySelector("#products .live-unsupported").textContent, /나란히 비교하는 화면은 아직 없어요/); // what is still missing is said
   assert.equal(d.getElementById("product-count").textContent, "24", "badge = total reported products, not the 5 listed");
   // monthly reports: every month in one fitted chart, the latest month labelled (not a strip opened on the oldest month)
   const months = ex("food-public-supply").response.data.monthly_permits;
@@ -235,16 +238,23 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.ok(!/실제 조회/.test(d.getElementById("live-detail")?.textContent || d.body.textContent), "no \"실제 조회\" wording");
   assert.ok(!calls.some((c) => c.includes("/metrics?") && c.includes("end_date")), "period statistics use the API default end");
 
-  // 4. product sheet: report_no is the product identifier, raw materials marked unsupported
+  // 4. product sheet: report_no is the product identifier; its C002 ingredients load from /public-data/products/{report_no}
   d.querySelector("#live-supply [data-product]").click();
-  assert.match(d.querySelector(".product-sheet .hint").textContent, /품목보고번호 MOCK-DUJJONKU-01/);
-  assert.match(d.getElementById("product-ingredients").textContent, /제공하지 않아요/);
+  assert.match(d.querySelector(".product-sheet .hint").textContent, /품목보고번호 9999000001001/);
+  await until(() => /C002 원재료 5개/.test(d.getElementById("product-ingredients").textContent), "product ingredients");
+  assert.match(d.getElementById("product-ingredients").textContent, /^카다이프, 피스타치오스프레드\(피스타치오, 설탕\), 마시멜로/);
+  assert.ok(calls.includes("/api/v1/public-data/products/9999000001001"));
+  d.querySelectorAll("#live-supply [data-product]")[1].click();                   // a product the server DB does not hold yet
+  await until(() => /아직 없어요/.test(d.getElementById("product-ingredients").textContent), "product not in the DB");
+  d.querySelector("#live-supply [data-product]").click();                         // cached: no second request
+  assert.equal(calls.filter((c) => c === "/api/v1/public-data/products/9999000001001").length, 1);
+  assert.match(d.getElementById("product-ingredients").textContent, /C002 원재료 5개/);
 
   // 5. save the candidate: snapshot keeps report_no separate from FOOD_ID; old records survive
   d.querySelector("[data-save-product]").click();
   let stored = JSON.parse(w.localStorage.getItem("mz-maker:mobile-demo:v1")).records;
   assert.equal(stored.FOOD_MOCK_DUJJONKU.food_id, "FOOD_MOCK_DUJJONKU");
-  assert.equal(stored.FOOD_MOCK_DUJJONKU.productInfo.report_no, "MOCK-DUJJONKU-01");
+  assert.equal(stored.FOOD_MOCK_DUJJONKU.productInfo.report_no, "9999000001001");
   assert.equal(stored.butter.memo, "기존 시안 메모");
   assert.deepEqual(stored["bad key!"], {kept: "as is"});
   assert.equal(w.localStorage.getItem("mz-maker:data-reviews:v1"), dataReviews);

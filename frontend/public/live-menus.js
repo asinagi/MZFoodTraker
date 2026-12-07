@@ -12,7 +12,7 @@
   const coverageText = (c) => core.codeLabel("coverage", c).text;
   const availabilityText = (s) => s.availability_reason || core.codeLabel("availability", s.availability).text;
   const PERIODS = {"7d": "7일", "30d": "30일", "90d": "90일 · 주 단위"};
-  const state = {meta: null, homeSeq: 0, searchSeq: 0, detailSeq: 0, period: "7d", cursor: null, homeFoods: [], detail: {}};
+  const state = {meta: null, homeSeq: 0, searchSeq: 0, detailSeq: 0, period: "7d", cursor: null, homeFoods: [], detail: {}, ingredients: new Map(), openProduct: null};
   const plainName = (name) => String(name || "").replace(/^\[MOCK\]\s*/, "");
   const when = (iso) => core.formatKst(iso);  // KST "12월 1일 16:17" (FE-P1-04)
   core.bindCharts(document);
@@ -341,8 +341,8 @@
       + '<button class="source-link" data-source="" style="width:100%"><span><svg class="icon tiny"><use href="#i-info"></use></svg>자료 출처 · 조회 조건</span><svg class="icon"><use href="#i-next"></use></svg></button>';
     $("products").innerHTML = head('시장 제품화 <span class="count" id="product-count"></span>', "box")
       + '<p class="hint">식품안전나라 품목제조보고에 신고된 제품이에요. 신고 건수는 판매량·생산량이 아니며, 관측 기록과 합산하지 않아요.</p><div id="live-supply" aria-live="polite"><p class="loading-caption">공공데이터를 불러오는 중…</p></div>'
-      + '<div class="live-unsupported" role="note"><strong>제품별 원재료 상세 비교 · 앱 API 미지원</strong><p>현재 public-supply 응답에는 제품별 원재료 원문이 없어 두 제품을 원재료로 비교할 수 없어요. '
-      + '위의 “제품 자료로 후보 비교하기”에서 식품안전나라 JSON 파일을 열면 비교할 수 있어요(파일은 서버로 보내지 않아요).</p></div>';
+      + '<div class="live-unsupported" role="note"><strong>제품별 원재료</strong><p>제품을 누르면 서버 DB에 저장된 식품안전나라 원재료(C002)를 표시 순서대로 보여줘요. '
+      + '두 제품을 나란히 비교하는 화면은 아직 없어요. 위의 “제품 자료로 후보 비교하기”에서 식품안전나라 JSON 파일을 열면 비교할 수 있어요(파일은 서버로 보내지 않아요).</p></div>';
     $("live-period").onchange = (e) => { state.period = e.target.value; loadObservations(id, ++state.detailSeq); };
     ["live-extra", "live-relations"].forEach((x) => document.getElementById(x)?.remove());
     // 장기 추세: NAVER on demand (nothing stored) and Google Trends Explore files an operator imported, each on its own scale
@@ -476,8 +476,31 @@
     const missing = points.filter((p) => core.pointValue(p) === null).length, zero = points.filter((p) => core.pointValue(p) === 0).length;
     return html + '<p class="hint">관측 0건 ' + zero + "칸 · 미관측 " + missing + "칸" + (metricSource?.last_observed_at ? " · 마지막 관측 " + esc(when(metricSource.last_observed_at)) : "") + "</p></article>";
   }
+  // FS-ORACLE-1: a reported product's C002 ingredients from the server DB, loaded when its sheet opens (one request, then cached).
+  const REPORT_NO = /^[0-9]{1,20}$/;
+  function ingredientsText(data) {
+    if (!data.ingredients.length) return "식품안전나라 원재료(C002) 행이 없는 제품이에요. 원재료가 없다는 뜻이 아니라 제공되지 않은 거예요.";
+    return data.ingredients.map((x) => x.label).join(", ") + " (식품안전나라 C002 원재료 " + data.ingredients.length + "개, 표시 순서)";
+  }
+  async function loadProductIngredients(key, entry) {
+    state.openProduct = key;
+    if (!REPORT_NO.test(entry.report_no || "") || state.ingredients.has(entry.report_no)) return;
+    let text;
+    try {
+      text = ingredientsText((await get("/api/v1/public-data/products/" + entry.report_no)).data);
+      state.ingredients.set(entry.report_no, text);
+    } catch (error) {
+      const reason = error.reason || "";
+      text = error.code === "PRODUCT_NOT_FOUND" ? "이 제품은 서버의 식품안전나라 DB에 아직 없어요(다음 수집 뒤 다시 확인)."
+        : /^public_data_not_(ready|configured)$/.test(reason) ? "서버의 식품안전나라 DB가 아직 준비되지 않아 제품별 원재료를 보여줄 수 없어요."
+        : "제품별 원재료를 불러오지 못했어요 · " + error.message;
+    }
+    entry.ingredients = text;
+    const field = $("product-ingredients");
+    if (state.openProduct === key && field && $("product-name")?.textContent === (entry.name || "미기재")) field.textContent = text;
+  }
   async function loadSupply(id, seq) {
-    const box = () => $("live-supply"), net = () => $("live-ingredient-net");
+    const box = () => $("live-supply"), net = () => $("live-ingredient-net"), entries = {};
     try {
       const body = await get("/api/v1/foods/" + encodeURIComponent(id) + "/public-supply");
       if (state.detail.id !== id || !box()) return;
@@ -506,9 +529,9 @@
             {className: "supply-months", label: "월별 신고 건수 " + view.months.length + "개월. 신고가 없는 달은 빠져 있음", height: 70}) : "")
         + '<h3 class="live-sub">최근 신고 제품</h3><div class="product-list">' + view.products.map((p, i) => {
           const key = "ps:" + id + ":" + (p.report_no || "row" + i);
-          app.registerProduct(key, {
+          app.registerProduct(key, entries[key] = {
             name: p.name, maker: p.maker, type: p.food_type, report_no: p.report_no, source: view.provider + " I1250 · 조회 " + (view.fetchedAt || "?"),
-            ingredients: "제품별 원재료 원문은 현재 앱 API에서 제공하지 않아요. 제품 자료 화면에서 식품안전나라 JSON 파일로 확인할 수 있어요.",
+            ingredients: state.ingredients.get(p.report_no) || (REPORT_NO.test(p.report_no || "") ? "원재료를 불러오는 중…" : "품목보고번호가 없는 기록이라 제품별 원재료를 찾을 수 없어요."),
             date: (p.permitted_on || "미기재") + " (허가·신고일, 출시일과 다를 수 있음)",
             hint: "식품안전나라 I1250 품목제조보고 · 품목보고번호 " + esc(p.report_no || "미제공") + "<br>조회 " + esc(when(view.fetchedAt)) + " · " + esc(view.originLabel)
               + "<br>신고된 제품이며 판매·구매 가능 여부를 뜻하지 않아요.",
@@ -517,6 +540,10 @@
             + esc(p.name || "제품명 미제공") + "</strong><span>" + esc(p.maker || "제조사 미기재") + " · " + esc(p.food_type || "유형 미기재") + " · " + (p.match === "core" ? "음식 자체·변형 후보" : "파생 제품 후보") + "</span></span>"
             + '<svg class="icon"><use href="#i-next"></use></svg></button>';
         }).join("") + "</div>" + notes;
+      box().querySelector(".product-list")?.addEventListener("click", (e) => {   // before app.js opens the sheet (document listener)
+        const key = e.target.closest("[data-product]")?.dataset.product;
+        if (key && entries[key]) loadProductIngredients(key, entries[key]);
+      });
       if (net()) net().innerHTML = ingredientHtml(view);
     } catch (error) {
       if (state.detail.id !== id || !box()) return;

@@ -203,7 +203,8 @@ def cached_dataset(directory):
     return Storage(copy)
 
 
-# Synthetic 식품안전나라 records for /foods/{food_id}/public-supply. Not real products, makers or counts:
+# Synthetic 식품안전나라 records for /foods/{food_id}/public-supply. Not real products, makers or counts (report numbers are
+# the MOCK_PD_ROWS ones below, so a product's ingredients come from /public-data/products/{report_no}):
 # every name is marked [MOCK]. Foods not listed here answer state=NOT_COLLECTED.
 def _mock_supply(suffix, name, months, ingredients, products):
     total = sum(n for _, n, _ in months)
@@ -216,9 +217,9 @@ def _mock_supply(suffix, name, months, ingredients, products):
             'ingredient_basis': 'core',
             'top_ingredients': [{'ingredient': i, 'products': n, 'share': round(n / core, 3), 'estimated': '추정' in i}
                                 for i, n in ingredients],
-            'recent_products': [{'report_no': 'MOCK-%s-%02d' % (suffix, i), 'name': '[MOCK] ' + n, 'maker': '[MOCK] ' + m,
+            'recent_products': [{'report_no': no, 'name': '[MOCK] ' + n, 'maker': '[MOCK] ' + m,
                                  'food_type': t, 'permitted_on': d, 'match': k}
-                                for i, (n, m, t, d, k) in enumerate(products, 1)],
+                                for n, m, t, d, k, no in products],
             'market': _mock_market(total, ingredients, products)}
 
 
@@ -252,14 +253,17 @@ MOCK_SUPPLY = (
     _mock_supply('DUJJONKU', '두쫀쿠',
                  (('2026-06', 2, 2), ('2026-07', 6, 5), ('2026-08', 9, 8), ('2026-09', 5, 4), ('2026-10', 2, 2)),
                  (('카카오', 19), ('캔디류(마시멜로 추정)', 14), ('면류(카다이프 추정)', 13), ('버터', 11), ('피스타치오', 8)),
-                 (('가상 두쫀쿠 A', '가상제과', '과자', '2026-10-20', 'core'), ('가상 두쫀쿠 말차', '가상베이커리', '과자', '2026-10-02', 'core'),
-                  ('가상 두쫀쿠 케이크', '가상디저트', '빵류', '2026-09-15', 'derived'), ('가상 두쫀쿠 B', '가상제과', '과자', '2026-08-11', 'core'),
-                  ('가상 두쫀쿠 C', '가상식품', '당류가공품', '2026-06-03', 'core'))),
+                 (('가상 두쫀쿠 A', '가상제과', '과자', '2026-10-20', 'core', '9999000001001'),
+                  ('가상 두쫀쿠 말차', '가상베이커리', '과자', '2026-10-02', 'core', '9999000002001'),
+                  ('가상 두쫀쿠 케이크', '가상디저트', '빵류', '2026-09-15', 'derived', '9999000003001'),
+                  ('가상 두바이쫀득쿠키 B', '가상제과', '과자', '2026-08-11', 'core', '9999000001002'),
+                  ('가상 두쫀쿠 C', '가상식품', '당류가공품', '2026-06-03', 'core', '9999000004001'))),
     _mock_supply('YAKGWA', '약과',
                  (('2026-05', 3, 3), ('2026-07', 4, 3), ('2026-09', 2, 2)),
                  (('밀가루', 8), ('물엿', 7), ('식물성 기름', 6), ('계피', 3)),
-                 (('가상 꿀약과', '가상한과', '과자', '2026-09-21', 'core'), ('가상 미니약과', '가상한과', '과자', '2026-07-08', 'core'),
-                  ('가상 약과', '가상식품', '과자', '2026-05-12', 'core'))),
+                 (('가상 꿀약과', '가상한과', '과자', '2026-09-21', 'core', '9999000005001'),
+                  ('가상 미니약과', '가상한과', '과자', '2026-07-08', 'core', '9999000005002'),
+                  ('가상 약과', '가상식품', '과자', '2026-05-12', 'core', '9999000004002'))),
 )
 
 
@@ -275,7 +279,8 @@ MOCK_PD_ROWS = (  # report_no, product name, PRMS_DT, maker, licence, food type,
     ('9999000004001', '가상 두쫀쿠 C', '20260603', '가상식품', '9999000004', '당류가공품', '마시멜로, 카다이프, 코코아분말', '예'),
     ('9999000005001', '가상 꿀약과', '20260921', '가상한과', '9999000005', '과자', '밀가루, 조청, 참기름, 생강', '아니오'),
     ('9999000005002', '가상 미니약과', '20260708', '가상한과', '9999000005', '과자', '밀가루, 물엿, 식물성유지, 계피', '아니오'),
-    ('9999000004002', '가상 약과쿠키', '20260512', '가상식품', '9999000004', '과자', '밀가루, 약과(밀가루, 조청), 설탕, 버터', '아니오'),
+    ('9999000004002', '가상 약과', '20260512', '가상식품', '9999000004', '과자', '밀가루, 조청, 참기름, 계피', '아니오'),
+    ('9999000004003', '가상 약과쿠키', '20260415', '가상식품', '9999000004', '과자', '밀가루, 약과(밀가루, 조청), 설탕, 버터', '아니오'),
 )
 
 
