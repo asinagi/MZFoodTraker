@@ -1,0 +1,22 @@
+food FOOD_3007c29a43654e0fb9571c2a2c8c1c86 revision 2 aliases [('두쫀쿠', 'food:ko')]
+candidate CAND_6240502c8c5a4031b6e3554d691f7a40 NEEDS_REVIEW rev 2 scope food:ko resolved None
+target TARGET_20564d995f504268865a37e1df6b0f70 instagram_graph ACTIVE ACTIVE rev 149 blockers [] next_due 2026-12-07T09:26:03.696751+00:00
+target TARGET_5d7f72098b1145199ad18b51c10c7735 youtube ACTIVE ACTIVE rev 31 blockers [] next_due 2026-12-07T13:35:17.910881+00:00
+target TARGET_fe1055b7b5d54ba68077acd1ef14b1f0 naver_datalab PAUSED PAUSED rev 5 blockers [] next_due None
+preview plans 10 rejections [('TARGET_fe1055b7b5d54ba68077acd1ef14b1f0', ['PAUSED'])]
+words for this food {'instagram_graph': ['두쫀쿠'], 'youtube': ['두쫀쿠']}
+all preview words {'instagram_graph': ['두쫀쿠', '버터떡', '약과', '탕후루', '피자설기'], 'youtube': ['두쫀쿠', '버터떡', '약과', '탕후루', '피자설기']}
+alias approve 200 {'alias_id': 'ALIAS_55e300bcb706446685888925188ce15f', 'surface_form': '두바이쫀득쿠키', 'scope': 'match:ko', 'status': 'ACTIVE', 'error': None}
+candidate link 200 {'candidate_id': 'CAND_6240502c8c5a4031b6e3554d691f7a40', 'status': 'RESOLVED', 'resolved_food_id': 'FOOD_3007c29a43654e0fb9571c2a2c8c1c86', 'error': None}
+refresh instagram_graph 200 {'status': 'ACTIVE', 'effective_status': 'ACTIVE', 'blockers': [], 'next_due_at': '2026-12-07T09:35:51.438817+00:00', 'error': None}
+refresh youtube 200 {'status': 'ACTIVE', 'effective_status': 'ACTIVE', 'blockers': [], 'next_due_at': '2026-12-07T09:35:51.633250+00:00', 'error': None}
+refresh naver_datalab 200 {'status': 'PAUSED', 'effective_status': 'PAUSED', 'blockers': [], 'next_due_at': None, 'error': None}
+--- after
+food FOOD_3007c29a43654e0fb9571c2a2c8c1c86 revision 3 aliases [('두쫀쿠', 'food:ko'), ('두바이쫀득쿠키', 'match:ko')]
+candidate CAND_6240502c8c5a4031b6e3554d691f7a40 RESOLVED rev 3 scope food:ko resolved FOOD_3007c29a43654e0fb9571c2a2c8c1c86
+target TARGET_20564d995f504268865a37e1df6b0f70 instagram_graph ACTIVE ACTIVE rev 150 blockers [] next_due 2026-12-07T09:35:51.438817+00:00
+target TARGET_5d7f72098b1145199ad18b51c10c7735 youtube ACTIVE ACTIVE rev 32 blockers [] next_due 2026-12-07T09:35:51.633250+00:00
+target TARGET_fe1055b7b5d54ba68077acd1ef14b1f0 naver_datalab PAUSED PAUSED rev 6 blockers [] next_due None
+preview plans 10 rejections [('TARGET_fe1055b7b5d54ba68077acd1ef14b1f0', ['PAUSED'])]
+words for this food {'instagram_graph': ['두쫀쿠'], 'youtube': ['두쫀쿠']}
+all preview words {'instagram_graph': ['두쫀쿠', '버터떡', '약과', '탕후루', '피자설기'], 'youtube': ['두쫀쿠', '버터떡', '약과', '탕후루', '피자설기']}

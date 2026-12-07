@@ -1,0 +1,305 @@
+{
+ "read_only": true,
+ "generated_at": "2026-12-07T09:24:23Z",
+ "tables": {
+  "fs_products": 1637,
+  "fs_food_links": 1637,
+  "fs_source_rows": 4704,
+  "fs_source_row_history": 0,
+  "fs_makers": 414,
+  "fs_food_types": 23,
+  "fs_ingredients": 772,
+  "fs_product_ingredients": 14931,
+  "fs_food_sync": 5,
+  "fs_collection_runs": 3
+ },
+ "orphans": {
+  "links_without_product": 0,
+  "links_without_food": 0,
+  "product_maker_missing": 0,
+  "product_maker_key_mismatch": 0,
+  "product_type_missing": 0,
+  "ingredient_missing": 0,
+  "ingredient_product_missing": 0,
+  "source_rows_without_product": 0,
+  "products_with_no_null_maker": 0
+ },
+ "source_rows": [
+  {
+   "service": "C002",
+   "origin": "live_api",
+   "n": 1637
+  },
+  {
+   "service": "I1250",
+   "origin": "live_api",
+   "n": 1637
+  },
+  {
+   "service": "LEGACY",
+   "origin": "legacy_cache",
+   "n": 1430
+  }
+ ],
+ "products_by_origin": [
+  {
+   "origin": "live_api",
+   "source_status": "ACTIVE",
+   "n": 1637
+  }
+ ],
+ "double_counting": {
+  "sum_of_per_food_active": 1637,
+  "distinct_active_products": 1637,
+  "products_on_two_or_more_foods": 0,
+  "fs_products": 1637
+ },
+ "per_food": {
+  "두쫀쿠": {
+   "food_id": "FOOD_3007c29a43654e0fb9571c2a2c8c1c86",
+   "searched_names": [
+    "두쫀쿠"
+   ],
+   "cache_file": "두쫀쿠-8c567ff8f1.json",
+   "cache_fetched_at": "2026-12-06T15:42:35Z",
+   "cache_products": 42,
+   "cache_total_in_source": null,
+   "oracle_active": 42,
+   "oracle_revoked": 0,
+   "in_both": 42,
+   "only_in_cache": 0,
+   "only_in_oracle": 0,
+   "only_in_cache_sample": [],
+   "only_in_oracle_sample": [],
+   "match_kind_oracle": {
+    "core": 29,
+    "derived": 13
+   },
+   "match_kind_cache": {
+    "core": 29,
+    "derived": 13
+   },
+   "match_shifts": {},
+   "oracle_products_missing_row": 0,
+   "sync": {
+    "canonical_name": "두쫀쿠",
+    "last_mode": "INCREMENTAL",
+    "last_success_at": "2026-12-07 09:21:25.054015",
+    "last_full_success_at": "2026-12-07 09:20:33.019753",
+    "record_version": "2",
+    "record_computed_at": "2026-12-07 09:21:25.054015"
+   },
+   "record_file": {
+    "record_version": 1,
+    "counts": {
+     "products": 42,
+     "core_products": 29,
+     "derived_products": 13,
+     "with_raw_materials": 42
+    },
+    "fetched_at": "2026-12-06T15:42:35Z",
+    "market": false
+   }
+  },
+  "버터떡": {
+   "food_id": "FOOD_713c8ca555e84a759e240c6866869064",
+   "searched_names": [
+    "버터떡"
+   ],
+   "cache_file": "버터떡-05a5af181c.json",
+   "cache_fetched_at": "2026-12-06T15:42:45Z",
+   "cache_products": 168,
+   "cache_total_in_source": null,
+   "oracle_active": 168,
+   "oracle_revoked": 0,
+   "in_both": 168,
+   "only_in_cache": 0,
+   "only_in_oracle": 0,
+   "only_in_cache_sample": [],
+   "only_in_oracle_sample": [],
+   "match_kind_oracle": {
+    "derived": 16,
+    "core": 152
+   },
+   "match_kind_cache": {
+    "derived": 10,
+    "core": 158
+   },
+   "match_shifts": {
+    "core->derived": 6
+   },
+   "oracle_products_missing_row": 0,
+   "sync": {
+    "canonical_name": "버터떡",
+    "last_mode": "INCREMENTAL",
+    "last_success_at": "2026-12-07 09:21:25.054015",
+    "last_full_success_at": "2026-12-07 09:20:33.019753",
+    "record_version": "2",
+    "record_computed_at": "2026-12-07 09:21:25.054015"
+   },
+   "record_file": {
+    "record_version": 1,
+    "counts": {
+     "products": 168,
+     "core_products": 158,
+     "derived_products": 10,
+     "with_raw_materials": 168
+    },
+    "fetched_at": "2026-12-06T15:42:45Z",
+    "market": false
+   }
+  },
+  "약과": {
+   "food_id": "FOOD_49438d4a6bb0463b9f85a82080f599e2",
+   "searched_names": [
+    "약과"
+   ],
+   "cache_file": "약과-d796a71e99.json",
+   "cache_fetched_at": "2026-12-06T15:42:55Z",
+   "cache_products": 1000,
+   "cache_total_in_source": null,
+   "oracle_active": 1205,
+   "oracle_revoked": 0,
+   "in_both": 1000,
+   "only_in_cache": 0,
+   "only_in_oracle": 205,
+   "only_in_cache_sample": [],
+   "only_in_oracle_sample": [
+    "1967008600113",
+    "197102750035337",
+    "1989037201823",
+    "1989037201829",
+    "1989037201831"
+   ],
+   "match_kind_oracle": {
+    "core": 1011,
+    "derived": 194
+   },
+   "match_kind_cache": {
+    "core": 842,
+    "derived": 146,
+    "other": 12
+   },
+   "match_shifts": {
+    "other->core": 7,
+    "core->derived": 20,
+    "other->derived": 5
+   },
+   "oracle_products_missing_row": 0,
+   "sync": {
+    "canonical_name": "약과",
+    "last_mode": "INCREMENTAL",
+    "last_success_at": "2026-12-07 09:21:25.054015",
+    "last_full_success_at": "2026-12-07 09:20:33.019753",
+    "record_version": "2",
+    "record_computed_at": "2026-12-07 09:21:25.054015"
+   },
+   "record_file": {
+    "record_version": 1,
+    "counts": {
+     "products": 1000,
+     "core_products": 842,
+     "derived_products": 146,
+     "with_raw_materials": 1000
+    },
+    "fetched_at": "2026-12-06T15:42:55Z",
+    "market": false
+   }
+  },
+  "탕후루": {
+   "food_id": "FOOD_fb8431149850473d9a3f81c1508c25a6",
+   "searched_names": [
+    "탕후루"
+   ],
+   "cache_file": "탕후루-76db7fdff0.json",
+   "cache_fetched_at": "2026-12-06T15:43:04Z",
+   "cache_products": 141,
+   "cache_total_in_source": null,
+   "oracle_active": 141,
+   "oracle_revoked": 0,
+   "in_both": 141,
+   "only_in_cache": 0,
+   "only_in_oracle": 0,
+   "only_in_cache_sample": [],
+   "only_in_oracle_sample": [],
+   "match_kind_oracle": {
+    "core": 114,
+    "derived": 27
+   },
+   "match_kind_cache": {
+    "core": 131,
+    "derived": 10
+   },
+   "match_shifts": {
+    "core->derived": 17
+   },
+   "oracle_products_missing_row": 0,
+   "sync": {
+    "canonical_name": "탕후루",
+    "last_mode": "INCREMENTAL",
+    "last_success_at": "2026-12-07 09:21:25.054015",
+    "last_full_success_at": "2026-12-07 09:20:33.019753",
+    "record_version": "2",
+    "record_computed_at": "2026-12-07 09:21:25.054015"
+   },
+   "record_file": {
+    "record_version": 1,
+    "counts": {
+     "products": 141,
+     "core_products": 131,
+     "derived_products": 10,
+     "with_raw_materials": 141
+    },
+    "fetched_at": "2026-12-06T15:43:04Z",
+    "market": false
+   }
+  },
+  "피자설기": {
+   "food_id": "FOOD_8a50b4db087f4f6bb4240bbec77852c9",
+   "searched_names": [
+    "피자설기"
+   ],
+   "cache_file": "피자설기-13e33de23d.json",
+   "cache_fetched_at": "2026-12-06T15:43:14Z",
+   "cache_products": 79,
+   "cache_total_in_source": null,
+   "oracle_active": 81,
+   "oracle_revoked": 0,
+   "in_both": 79,
+   "only_in_cache": 0,
+   "only_in_oracle": 2,
+   "only_in_cache_sample": [],
+   "only_in_oracle_sample": [
+    "20130622115160",
+    "2020032408661"
+   ],
+   "match_kind_oracle": {
+    "core": 81
+   },
+   "match_kind_cache": {
+    "core": 79
+   },
+   "match_shifts": {},
+   "oracle_products_missing_row": 0,
+   "sync": {
+    "canonical_name": "피자설기",
+    "last_mode": "INCREMENTAL",
+    "last_success_at": "2026-12-07 09:21:25.054015",
+    "last_full_success_at": "2026-12-07 09:20:33.019753",
+    "record_version": "2",
+    "record_computed_at": "2026-12-07 09:21:25.054015"
+   },
+   "record_file": {
+    "record_version": 1,
+    "counts": {
+     "products": 79,
+     "core_products": 79,
+     "derived_products": 0,
+     "with_raw_materials": 79
+    },
+    "fetched_at": "2026-12-06T15:43:14Z",
+    "market": false
+   }
+  }
+ }
+}

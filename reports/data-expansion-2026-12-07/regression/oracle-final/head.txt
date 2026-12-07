@@ -1,0 +1,1 @@
+c725f1a fix(frontend): public-data block follows the record — no "조회 상한" when market.truncated is false; all-active production said in words

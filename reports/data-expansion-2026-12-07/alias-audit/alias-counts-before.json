@@ -1,0 +1,1813 @@
+{
+ "두쫀쿠": {
+  "food_id": "FOOD_3007c29a43654e0fb9571c2a2c8c1c86",
+  "timeline_30d": [
+   [
+    "2026-11-07",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-08",
+    28,
+    "OBSERVED"
+   ],
+   [
+    "2026-11-09",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-10",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-11",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-12",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-13",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-14",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-15",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-16",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-17",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-18",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-19",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-20",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-21",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-22",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-23",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-24",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-25",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-26",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-27",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-28",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-29",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-30",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-12-01",
+    87,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-02",
+    99,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-03",
+    91,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-04",
+    98,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-05",
+    100,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-06",
+    100,
+    "OBSERVED"
+   ]
+  ],
+  "timeline_sum": 603,
+  "metrics_7d": {
+   "period": {
+    "start_date": "2026-11-30",
+    "end_date": "2026-12-06",
+    "days": 7,
+    "timezone": "Asia/Seoul"
+   },
+   "previous_period": {
+    "start_date": "2026-11-23",
+    "end_date": "2026-11-29",
+    "days": 7,
+    "timezone": "Asia/Seoul"
+   },
+   "sources": [
+    {
+     "source_code": "google_trends_rss",
+     "source_name": "Google 트렌드 RSS",
+     "availability": "INCLUDED",
+     "availability_reason": null,
+     "metrics": [
+      {
+       "metric_code": "confirmed_items",
+       "unit": "distinct_items",
+       "item_label": "트렌드 항목",
+       "origin": "live_api",
+       "current": {
+        "value": null,
+        "value_state": "INSUFFICIENT_COVERAGE",
+        "coverage": "NONE",
+        "day_counts": {
+         "observed": 6,
+         "not_observed": 1,
+         "evidence_expired": 0
+        },
+        "includes_incomplete_day": false
+       },
+       "previous": {
+        "value": null,
+        "value_state": "NOT_OBSERVED",
+        "coverage": "NONE",
+        "day_counts": {
+         "observed": 0,
+         "not_observed": 7,
+         "evidence_expired": 0
+        },
+        "includes_incomplete_day": false
+       },
+       "change": {
+        "state": "NOT_COMPARABLE",
+        "reason": "CURRENT_PERIOD_INSUFFICIENT",
+        "absolute": null,
+        "ratio": null
+       },
+       "rankable": true
+      }
+     ],
+     "provider_values": [],
+     "quality": {
+      "checked_items": 1,
+      "warn_items": 1,
+      "failed_runs": 0
+     },
+     "last_observed_at": "2026-12-04T06:44:38Z",
+     "legacy_unknown": null
+    },
+    {
+     "source_code": "instagram_graph",
+     "source_name": "Instagram",
+     "availability": "INCLUDED",
+     "availability_reason": null,
+     "metrics": [
+      {
+       "metric_code": "confirmed_items",
+       "unit": "distinct_items",
+       "item_label": "게시물",
+       "origin": "live_api",
+       "current": {
+        "value": null,
+        "value_state": "INSUFFICIENT_COVERAGE",
+        "coverage": "NONE",
+        "day_counts": {
+         "observed": 6,
+         "not_observed": 1,
+         "evidence_expired": 0
+        },
+        "includes_incomplete_day": false
+       },
+       "previous": {
+        "value": null,
+        "value_state": "NOT_OBSERVED",
+        "coverage": "NONE",
+        "day_counts": {
+         "observed": 0,
+         "not_observed": 7,
+         "evidence_expired": 0
+        },
+        "includes_incomplete_day": false
+       },
+       "change": {
+        "state": "NOT_COMPARABLE",
+        "reason": "CURRENT_PERIOD_INSUFFICIENT",
+        "absolute": null,
+        "ratio": null
+       },
+       "rankable": true
+      }
+     ],
+     "provider_values": [],
+     "quality": {
+      "checked_items": 335,
+      "warn_items": 0,
+      "failed_runs": 0
+     },
+     "last_observed_at": "2026-12-07T08:01:17Z",
+     "legacy_unknown": null
+    },
+    {
+     "source_code": "youtube",
+     "source_name": "YouTube",
+     "availability": "POLICY_BLOCKED",
+     "availability_reason": "YouTube 영상의 음식 언급 추출·파생 지표는 현재 정책상 비활성입니다.",
+     "metrics": [],
+     "provider_values": [],
+     "quality": null,
+     "last_observed_at": null,
+     "legacy_unknown": null
+    },
+    {
+     "source_code": "naver_datalab",
+     "source_name": "NAVER 데이터랩",
+     "availability": "NOT_STORED",
+     "availability_reason": "NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 관측 기록 집계에 포함하지 않습니다.",
+     "metrics": [],
+     "provider_values": [],
+     "quality": null,
+     "last_observed_at": null,
+     "legacy_unknown": null
+    }
+   ]
+  },
+  "insight_posts": 395,
+  "co_foods": [
+   [
+    "버터떡",
+    24
+   ],
+   [
+    "피자설기",
+    4
+   ],
+   [
+    "탕후루",
+    2
+   ]
+  ],
+  "co_tags": [
+   [
+    "머랭롤",
+    73,
+    null
+   ],
+   [
+    "두바이쫀득쿠키",
+    62,
+    null
+   ],
+   [
+    "모찌",
+    50,
+    null
+   ],
+   [
+    "파블로바",
+    30,
+    null
+   ],
+   [
+    "버터떡",
+    24,
+    "버터떡"
+   ],
+   [
+    "딸기찹쌀떡",
+    15,
+    null
+   ],
+   [
+    "초코찹쌀떡",
+    14,
+    null
+   ],
+   [
+    "마카롱",
+    13,
+    null
+   ],
+   [
+    "요거트찹쌀떡",
+    13,
+    null
+   ],
+   [
+    "머랭케이크",
+    12,
+    null
+   ],
+   [
+    "두바이",
+    11,
+    null
+   ],
+   [
+    "티라미수",
+    10,
+    null
+   ],
+   [
+    "생딸기파블로바",
+    9,
+    null
+   ],
+   [
+    "조개마카롱",
+    9,
+    null
+   ],
+   [
+    "쫀득쿠키",
+    9,
+    null
+   ]
+  ]
+ },
+ "버터떡": {
+  "food_id": "FOOD_713c8ca555e84a759e240c6866869064",
+  "timeline_30d": [
+   [
+    "2026-11-07",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-08",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-09",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-10",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-11",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-12",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-13",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-14",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-15",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-16",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-17",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-18",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-19",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-20",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-21",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-22",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-23",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-24",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-25",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-26",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-27",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-28",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-29",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-30",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-12-01",
+    11,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-02",
+    28,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-03",
+    34,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-04",
+    35,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-05",
+    26,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-06",
+    14,
+    "OBSERVED"
+   ]
+  ],
+  "timeline_sum": 148,
+  "metrics_7d": {
+   "period": {
+    "start_date": "2026-11-30",
+    "end_date": "2026-12-06",
+    "days": 7,
+    "timezone": "Asia/Seoul"
+   },
+   "previous_period": {
+    "start_date": "2026-11-23",
+    "end_date": "2026-11-29",
+    "days": 7,
+    "timezone": "Asia/Seoul"
+   },
+   "sources": [
+    {
+     "source_code": "google_trends_rss",
+     "source_name": "Google 트렌드 RSS",
+     "availability": "INCLUDED",
+     "availability_reason": null,
+     "metrics": [
+      {
+       "metric_code": "confirmed_items",
+       "unit": "distinct_items",
+       "item_label": "트렌드 항목",
+       "origin": "live_api",
+       "current": {
+        "value": null,
+        "value_state": "INSUFFICIENT_COVERAGE",
+        "coverage": "NONE",
+        "day_counts": {
+         "observed": 6,
+         "not_observed": 1,
+         "evidence_expired": 0
+        },
+        "includes_incomplete_day": false
+       },
+       "previous": {
+        "value": null,
+        "value_state": "NOT_OBSERVED",
+        "coverage": "NONE",
+        "day_counts": {
+         "observed": 0,
+         "not_observed": 7,
+         "evidence_expired": 0
+        },
+        "includes_incomplete_day": false
+       },
+       "change": {
+        "state": "NOT_COMPARABLE",
+        "reason": "CURRENT_PERIOD_INSUFFICIENT",
+        "absolute": null,
+        "ratio": null
+       },
+       "rankable": true
+      }
+     ],
+     "provider_values": [],
+     "quality": {
+      "checked_items": 1,
+      "warn_items": 1,
+      "failed_runs": 0
+     },
+     "last_observed_at": "2026-12-04T06:44:38Z",
+     "legacy_unknown": null
+    },
+    {
+     "source_code": "instagram_graph",
+     "source_name": "Instagram",
+     "availability": "INCLUDED",
+     "availability_reason": null,
+     "metrics": [
+      {
+       "metric_code": "confirmed_items",
+       "unit": "distinct_items",
+       "item_label": "게시물",
+       "origin": "live_api",
+       "current": {
+        "value": null,
+        "value_state": "INSUFFICIENT_COVERAGE",
+        "coverage": "NONE",
+        "day_counts": {
+         "observed": 6,
+         "not_observed": 1,
+         "evidence_expired": 0
+        },
+        "includes_incomplete_day": false
+       },
+       "previous": {
+        "value": null,
+        "value_state": "NOT_OBSERVED",
+        "coverage": "NONE",
+        "day_counts": {
+         "observed": 0,
+         "not_observed": 7,
+         "evidence_expired": 0
+        },
+        "includes_incomplete_day": false
+       },
+       "change": {
+        "state": "NOT_COMPARABLE",
+        "reason": "CURRENT_PERIOD_INSUFFICIENT",
+        "absolute": null,
+        "ratio": null
+       },
+       "rankable": true
+      }
+     ],
+     "provider_values": [],
+     "quality": {
+      "checked_items": 80,
+      "warn_items": 0,
+      "failed_runs": 0
+     },
+     "last_observed_at": "2026-12-07T08:01:17Z",
+     "legacy_unknown": null
+    },
+    {
+     "source_code": "youtube",
+     "source_name": "YouTube",
+     "availability": "POLICY_BLOCKED",
+     "availability_reason": "YouTube 영상의 음식 언급 추출·파생 지표는 현재 정책상 비활성입니다.",
+     "metrics": [],
+     "provider_values": [],
+     "quality": null,
+     "last_observed_at": null,
+     "legacy_unknown": null
+    },
+    {
+     "source_code": "naver_datalab",
+     "source_name": "NAVER 데이터랩",
+     "availability": "NOT_STORED",
+     "availability_reason": "NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 관측 기록 집계에 포함하지 않습니다.",
+     "metrics": [],
+     "provider_values": [],
+     "quality": null,
+     "last_observed_at": null,
+     "legacy_unknown": null
+    }
+   ]
+  },
+  "insight_posts": 87,
+  "co_foods": [
+   [
+    "두쫀쿠",
+    24
+   ],
+   [
+    "피자설기",
+    4
+   ]
+  ],
+  "co_tags": [
+   [
+    "두쫀쿠",
+    24,
+    "두쫀쿠"
+   ],
+   [
+    "머랭롤",
+    11,
+    null
+   ],
+   [
+    "소금빵",
+    9,
+    null
+   ],
+   [
+    "두바이쫀득쿠키",
+    6,
+    null
+   ],
+   [
+    "수제쿠키",
+    6,
+    null
+   ],
+   [
+    "휘낭시에",
+    6,
+    null
+   ],
+   [
+    "베이글",
+    5,
+    null
+   ],
+   [
+    "양지쿠키",
+    4,
+    null
+   ],
+   [
+    "에그타르트",
+    4,
+    null
+   ],
+   [
+    "피자설기",
+    4,
+    "피자설기"
+   ],
+   [
+    "상하이버터떡",
+    3,
+    null
+   ],
+   [
+    "찹쌀떡",
+    3,
+    null
+   ],
+   [
+    "냠냠쿠키",
+    2,
+    null
+   ],
+   [
+    "마들렌",
+    2,
+    null
+   ],
+   [
+    "마카롱",
+    2,
+    null
+   ]
+  ]
+ },
+ "약과": {
+  "food_id": "FOOD_49438d4a6bb0463b9f85a82080f599e2",
+  "timeline_30d": [
+   [
+    "2026-11-07",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-08",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-09",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-10",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-11",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-12",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-13",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-14",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-15",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-16",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-17",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-18",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-19",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-20",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-21",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-22",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-23",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-24",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-25",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-26",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-27",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-28",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-29",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-30",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-12-01",
+    6,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-02",
+    9,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-03",
+    15,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-04",
+    16,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-05",
+    12,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-06",
+    8,
+    "OBSERVED"
+   ]
+  ],
+  "timeline_sum": 66,
+  "metrics_7d": {
+   "period": {
+    "start_date": "2026-11-30",
+    "end_date": "2026-12-06",
+    "days": 7,
+    "timezone": "Asia/Seoul"
+   },
+   "previous_period": {
+    "start_date": "2026-11-23",
+    "end_date": "2026-11-29",
+    "days": 7,
+    "timezone": "Asia/Seoul"
+   },
+   "sources": [
+    {
+     "source_code": "google_trends_rss",
+     "source_name": "Google 트렌드 RSS",
+     "availability": "INCLUDED",
+     "availability_reason": null,
+     "metrics": [
+      {
+       "metric_code": "confirmed_items",
+       "unit": "distinct_items",
+       "item_label": "트렌드 항목",
+       "origin": "live_api",
+       "current": {
+        "value": null,
+        "value_state": "INSUFFICIENT_COVERAGE",
+        "coverage": "NONE",
+        "day_counts": {
+         "observed": 6,
+         "not_observed": 1,
+         "evidence_expired": 0
+        },
+        "includes_incomplete_day": false
+       },
+       "previous": {
+        "value": null,
+        "value_state": "NOT_OBSERVED",
+        "coverage": "NONE",
+        "day_counts": {
+         "observed": 0,
+         "not_observed": 7,
+         "evidence_expired": 0
+        },
+        "includes_incomplete_day": false
+       },
+       "change": {
+        "state": "NOT_COMPARABLE",
+        "reason": "CURRENT_PERIOD_INSUFFICIENT",
+        "absolute": null,
+        "ratio": null
+       },
+       "rankable": true
+      }
+     ],
+     "provider_values": [],
+     "quality": {
+      "checked_items": 0,
+      "warn_items": 0,
+      "failed_runs": 0
+     },
+     "last_observed_at": null,
+     "legacy_unknown": null
+    },
+    {
+     "source_code": "instagram_graph",
+     "source_name": "Instagram",
+     "availability": "INCLUDED",
+     "availability_reason": null,
+     "metrics": [
+      {
+       "metric_code": "confirmed_items",
+       "unit": "distinct_items",
+       "item_label": "게시물",
+       "origin": "live_api",
+       "current": {
+        "value": null,
+        "value_state": "INSUFFICIENT_COVERAGE",
+        "coverage": "NONE",
+        "day_counts": {
+         "observed": 6,
+         "not_observed": 1,
+         "evidence_expired": 0
+        },
+        "includes_incomplete_day": false
+       },
+       "previous": {
+        "value": null,
+        "value_state": "NOT_OBSERVED",
+        "coverage": "NONE",
+        "day_counts": {
+         "observed": 0,
+         "not_observed": 7,
+         "evidence_expired": 0
+        },
+        "includes_incomplete_day": false
+       },
+       "change": {
+        "state": "NOT_COMPARABLE",
+        "reason": "CURRENT_PERIOD_INSUFFICIENT",
+        "absolute": null,
+        "ratio": null
+       },
+       "rankable": true
+      }
+     ],
+     "provider_values": [],
+     "quality": {
+      "checked_items": 38,
+      "warn_items": 0,
+      "failed_runs": 0
+     },
+     "last_observed_at": "2026-12-07T08:01:37Z",
+     "legacy_unknown": null
+    },
+    {
+     "source_code": "youtube",
+     "source_name": "YouTube",
+     "availability": "POLICY_BLOCKED",
+     "availability_reason": "YouTube 영상의 음식 언급 추출·파생 지표는 현재 정책상 비활성입니다.",
+     "metrics": [],
+     "provider_values": [],
+     "quality": null,
+     "last_observed_at": null,
+     "legacy_unknown": null
+    },
+    {
+     "source_code": "naver_datalab",
+     "source_name": "NAVER 데이터랩",
+     "availability": "NOT_STORED",
+     "availability_reason": "NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 관측 기록 집계에 포함하지 않습니다.",
+     "metrics": [],
+     "provider_values": [],
+     "quality": null,
+     "last_observed_at": null,
+     "legacy_unknown": null
+    }
+   ]
+  },
+  "insight_posts": 43,
+  "co_foods": [],
+  "co_tags": [
+   [
+    "양갱",
+    5,
+    null
+   ],
+   [
+    "찹쌀떡",
+    5,
+    null
+   ],
+   [
+    "개성약과",
+    2,
+    null
+   ],
+   [
+    "찹쌀약과",
+    2,
+    null
+   ]
+  ]
+ },
+ "탕후루": {
+  "food_id": "FOOD_fb8431149850473d9a3f81c1508c25a6",
+  "timeline_30d": [
+   [
+    "2026-11-07",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-08",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-09",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-10",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-11",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-12",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-13",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-14",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-15",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-16",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-17",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-18",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-19",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-20",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-21",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-22",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-23",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-24",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-25",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-26",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-27",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-28",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-29",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-30",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-12-01",
+    13,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-02",
+    13,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-03",
+    10,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-04",
+    19,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-05",
+    21,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-06",
+    14,
+    "OBSERVED"
+   ]
+  ],
+  "timeline_sum": 90,
+  "metrics_7d": {
+   "period": {
+    "start_date": "2026-11-30",
+    "end_date": "2026-12-06",
+    "days": 7,
+    "timezone": "Asia/Seoul"
+   },
+   "previous_period": {
+    "start_date": "2026-11-23",
+    "end_date": "2026-11-29",
+    "days": 7,
+    "timezone": "Asia/Seoul"
+   },
+   "sources": [
+    {
+     "source_code": "google_trends_rss",
+     "source_name": "Google 트렌드 RSS",
+     "availability": "INCLUDED",
+     "availability_reason": null,
+     "metrics": [
+      {
+       "metric_code": "confirmed_items",
+       "unit": "distinct_items",
+       "item_label": "트렌드 항목",
+       "origin": "live_api",
+       "current": {
+        "value": null,
+        "value_state": "INSUFFICIENT_COVERAGE",
+        "coverage": "NONE",
+        "day_counts": {
+         "observed": 6,
+         "not_observed": 1,
+         "evidence_expired": 0
+        },
+        "includes_incomplete_day": false
+       },
+       "previous": {
+        "value": null,
+        "value_state": "NOT_OBSERVED",
+        "coverage": "NONE",
+        "day_counts": {
+         "observed": 0,
+         "not_observed": 7,
+         "evidence_expired": 0
+        },
+        "includes_incomplete_day": false
+       },
+       "change": {
+        "state": "NOT_COMPARABLE",
+        "reason": "CURRENT_PERIOD_INSUFFICIENT",
+        "absolute": null,
+        "ratio": null
+       },
+       "rankable": true
+      }
+     ],
+     "provider_values": [],
+     "quality": {
+      "checked_items": 0,
+      "warn_items": 0,
+      "failed_runs": 0
+     },
+     "last_observed_at": null,
+     "legacy_unknown": null
+    },
+    {
+     "source_code": "instagram_graph",
+     "source_name": "Instagram",
+     "availability": "INCLUDED",
+     "availability_reason": null,
+     "metrics": [
+      {
+       "metric_code": "confirmed_items",
+       "unit": "distinct_items",
+       "item_label": "게시물",
+       "origin": "live_api",
+       "current": {
+        "value": null,
+        "value_state": "INSUFFICIENT_COVERAGE",
+        "coverage": "NONE",
+        "day_counts": {
+         "observed": 6,
+         "not_observed": 1,
+         "evidence_expired": 0
+        },
+        "includes_incomplete_day": false
+       },
+       "previous": {
+        "value": null,
+        "value_state": "NOT_OBSERVED",
+        "coverage": "NONE",
+        "day_counts": {
+         "observed": 0,
+         "not_observed": 7,
+         "evidence_expired": 0
+        },
+        "includes_incomplete_day": false
+       },
+       "change": {
+        "state": "NOT_COMPARABLE",
+        "reason": "CURRENT_PERIOD_INSUFFICIENT",
+        "absolute": null,
+        "ratio": null
+       },
+       "rankable": true
+      }
+     ],
+     "provider_values": [],
+     "quality": {
+      "checked_items": 51,
+      "warn_items": 0,
+      "failed_runs": 0
+     },
+     "last_observed_at": "2026-12-07T08:01:28Z",
+     "legacy_unknown": null
+    },
+    {
+     "source_code": "youtube",
+     "source_name": "YouTube",
+     "availability": "POLICY_BLOCKED",
+     "availability_reason": "YouTube 영상의 음식 언급 추출·파생 지표는 현재 정책상 비활성입니다.",
+     "metrics": [],
+     "provider_values": [],
+     "quality": null,
+     "last_observed_at": null,
+     "legacy_unknown": null
+    },
+    {
+     "source_code": "naver_datalab",
+     "source_name": "NAVER 데이터랩",
+     "availability": "NOT_STORED",
+     "availability_reason": "NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 관측 기록 집계에 포함하지 않습니다.",
+     "metrics": [],
+     "provider_values": [],
+     "quality": null,
+     "last_observed_at": null,
+     "legacy_unknown": null
+    }
+   ]
+  },
+  "insight_posts": 55,
+  "co_foods": [
+   [
+    "두쫀쿠",
+    2
+   ]
+  ],
+  "co_tags": [
+   [
+    "두바이쫀득쿠키",
+    2,
+    null
+   ],
+   [
+    "두쫀쿠",
+    2,
+    "두쫀쿠"
+   ],
+   [
+    "마라탕후루",
+    2,
+    null
+   ],
+   [
+    "붕어빵",
+    2,
+    null
+   ],
+   [
+    "치즈",
+    2,
+    null
+   ],
+   [
+    "호떡",
+    2,
+    null
+   ]
+  ]
+ },
+ "피자설기": {
+  "food_id": "FOOD_8a50b4db087f4f6bb4240bbec77852c9",
+  "timeline_30d": [
+   [
+    "2026-11-07",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-08",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-09",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-10",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-11",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-12",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-13",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-14",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-15",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-16",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-17",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-18",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-19",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-20",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-21",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-22",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-23",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-24",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-25",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-26",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-27",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-28",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-29",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-11-30",
+    null,
+    "NOT_OBSERVED"
+   ],
+   [
+    "2026-12-01",
+    46,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-02",
+    60,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-03",
+    52,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-04",
+    56,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-05",
+    53,
+    "OBSERVED"
+   ],
+   [
+    "2026-12-06",
+    44,
+    "OBSERVED"
+   ]
+  ],
+  "timeline_sum": 311,
+  "metrics_7d": {
+   "period": {
+    "start_date": "2026-11-30",
+    "end_date": "2026-12-06",
+    "days": 7,
+    "timezone": "Asia/Seoul"
+   },
+   "previous_period": {
+    "start_date": "2026-11-23",
+    "end_date": "2026-11-29",
+    "days": 7,
+    "timezone": "Asia/Seoul"
+   },
+   "sources": [
+    {
+     "source_code": "google_trends_rss",
+     "source_name": "Google 트렌드 RSS",
+     "availability": "INCLUDED",
+     "availability_reason": null,
+     "metrics": [
+      {
+       "metric_code": "confirmed_items",
+       "unit": "distinct_items",
+       "item_label": "트렌드 항목",
+       "origin": "live_api",
+       "current": {
+        "value": null,
+        "value_state": "INSUFFICIENT_COVERAGE",
+        "coverage": "NONE",
+        "day_counts": {
+         "observed": 6,
+         "not_observed": 1,
+         "evidence_expired": 0
+        },
+        "includes_incomplete_day": false
+       },
+       "previous": {
+        "value": null,
+        "value_state": "NOT_OBSERVED",
+        "coverage": "NONE",
+        "day_counts": {
+         "observed": 0,
+         "not_observed": 7,
+         "evidence_expired": 0
+        },
+        "includes_incomplete_day": false
+       },
+       "change": {
+        "state": "NOT_COMPARABLE",
+        "reason": "CURRENT_PERIOD_INSUFFICIENT",
+        "absolute": null,
+        "ratio": null
+       },
+       "rankable": true
+      }
+     ],
+     "provider_values": [],
+     "quality": {
+      "checked_items": 0,
+      "warn_items": 0,
+      "failed_runs": 0
+     },
+     "last_observed_at": null,
+     "legacy_unknown": null
+    },
+    {
+     "source_code": "instagram_graph",
+     "source_name": "Instagram",
+     "availability": "INCLUDED",
+     "availability_reason": null,
+     "metrics": [
+      {
+       "metric_code": "confirmed_items",
+       "unit": "distinct_items",
+       "item_label": "게시물",
+       "origin": "live_api",
+       "current": {
+        "value": null,
+        "value_state": "INSUFFICIENT_COVERAGE",
+        "coverage": "NONE",
+        "day_counts": {
+         "observed": 6,
+         "not_observed": 1,
+         "evidence_expired": 0
+        },
+        "includes_incomplete_day": false
+       },
+       "previous": {
+        "value": null,
+        "value_state": "NOT_OBSERVED",
+        "coverage": "NONE",
+        "day_counts": {
+         "observed": 0,
+         "not_observed": 7,
+         "evidence_expired": 0
+        },
+        "includes_incomplete_day": false
+       },
+       "change": {
+        "state": "NOT_COMPARABLE",
+        "reason": "CURRENT_PERIOD_INSUFFICIENT",
+        "absolute": null,
+        "ratio": null
+       },
+       "rankable": true
+      }
+     ],
+     "provider_values": [],
+     "quality": {
+      "checked_items": 176,
+      "warn_items": 0,
+      "failed_runs": 0
+     },
+     "last_observed_at": "2026-12-07T08:01:00Z",
+     "legacy_unknown": null
+    },
+    {
+     "source_code": "youtube",
+     "source_name": "YouTube",
+     "availability": "POLICY_BLOCKED",
+     "availability_reason": "YouTube 영상의 음식 언급 추출·파생 지표는 현재 정책상 비활성입니다.",
+     "metrics": [],
+     "provider_values": [],
+     "quality": null,
+     "last_observed_at": null,
+     "legacy_unknown": null
+    },
+    {
+     "source_code": "naver_datalab",
+     "source_name": "NAVER 데이터랩",
+     "availability": "NOT_STORED",
+     "availability_reason": "NAVER 상대 검색 지수는 요청 범위 안에서만 의미가 있고 저장하지 않으므로 관측 기록 집계에 포함하지 않습니다.",
+     "metrics": [],
+     "provider_values": [],
+     "quality": null,
+     "last_observed_at": null,
+     "legacy_unknown": null
+    }
+   ]
+  },
+  "insight_posts": 192,
+  "co_foods": [
+   [
+    "두쫀쿠",
+    4
+   ],
+   [
+    "버터떡",
+    4
+   ]
+  ],
+  "co_tags": [
+   [
+    "초코설기",
+    11,
+    null
+   ],
+   [
+    "블루베리설기",
+    10,
+    null
+   ],
+   [
+    "피자",
+    9,
+    null
+   ],
+   [
+    "초코바람떡",
+    8,
+    null
+   ],
+   [
+    "콘치즈설기",
+    8,
+    null
+   ],
+   [
+    "과일모찌",
+    7,
+    null
+   ],
+   [
+    "초코꿀떡",
+    7,
+    null
+   ],
+   [
+    "과일찹쌀떡",
+    6,
+    null
+   ],
+   [
+    "꿀떡",
+    4,
+    null
+   ],
+   [
+    "두쫀쿠",
+    4,
+    "두쫀쿠"
+   ],
+   [
+    "딸기모찌",
+    4,
+    null
+   ],
+   [
+    "백설기",
+    4,
+    null
+   ],
+   [
+    "버터떡",
+    4,
+    "버터떡"
+   ],
+   [
+    "이색떡",
+    4,
+    null
+   ],
+   [
+    "저당피자설기",
+    4,
+    null
+   ]
+  ]
+ }
+}

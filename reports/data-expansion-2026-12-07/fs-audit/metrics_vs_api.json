@@ -1,0 +1,417 @@
+{
+ "버터떡": {
+  "ok": {
+   "products": true,
+   "core": true,
+   "makers_distinct": true,
+   "hhi": true,
+   "top3_share": true,
+   "top_makers": true,
+   "production": false,
+   "types": true,
+   "pairs": true,
+   "ingredient_products": true,
+   "main_ingredients": true,
+   "analysis_months": true,
+   "analysis_products": true,
+   "analysis_cum_makers": true,
+   "analysis_last": true,
+   "record_monthly_permits": true,
+   "first_latest": true
+  },
+  "diff": {
+   "production": [
+    {
+     "active": 168
+    },
+    {
+     "active": 168,
+     "ended": 0,
+     "unknown": 0
+    }
+   ]
+  },
+  "facts": {
+   "related": 168,
+   "core": 152,
+   "makers": 90,
+   "makers_by_license": 90,
+   "hhi": 0.0182,
+   "hhi_by_license": 0.0182,
+   "top3": 0.125,
+   "license_with_several_names": 0,
+   "name_with_several_licenses": 0,
+   "production": {
+    "active": 168
+   },
+   "types": 9,
+   "top_type": [
+    "빵류",
+    112,
+    0.667
+   ],
+   "ingredient_products": 152,
+   "top_pair": [
+    [
+     "버터",
+     "설탕",
+     146,
+     0.961
+    ]
+   ],
+   "grouped_products": 152,
+   "top_group_pair": [
+    [
+     "버터",
+     "설탕",
+     146,
+     0.961
+    ],
+    [
+     "설탕",
+     "우유",
+     138,
+     0.908
+    ]
+   ],
+   "months_core": 14,
+   "core_without_month": 0,
+   "cum_products_last": 152,
+   "first": "2019-10-04",
+   "latest": "2026-11-23",
+   "truncated": false
+  }
+ },
+ "두쫀쿠": {
+  "ok": {
+   "products": true,
+   "core": true,
+   "makers_distinct": true,
+   "hhi": true,
+   "top3_share": true,
+   "top_makers": true,
+   "production": false,
+   "types": true,
+   "pairs": true,
+   "ingredient_products": true,
+   "main_ingredients": true,
+   "analysis_months": true,
+   "analysis_products": true,
+   "analysis_cum_makers": true,
+   "analysis_last": true,
+   "record_monthly_permits": true,
+   "first_latest": true
+  },
+  "diff": {
+   "production": [
+    {
+     "active": 42
+    },
+    {
+     "active": 42,
+     "ended": 0,
+     "unknown": 0
+    }
+   ]
+  },
+  "facts": {
+   "related": 42,
+   "core": 29,
+   "makers": 28,
+   "makers_by_license": 28,
+   "hhi": 0.102,
+   "hhi_by_license": 0.102,
+   "top3": 0.381,
+   "license_with_several_names": 0,
+   "name_with_several_licenses": 0,
+   "production": {
+    "active": 42
+   },
+   "types": 11,
+   "top_type": [
+    "과자",
+    26,
+    0.619
+   ],
+   "ingredient_products": 29,
+   "top_pair": [
+    [
+     "마가린",
+     "카카오",
+     16,
+     0.552
+    ]
+   ],
+   "grouped_products": 29,
+   "top_group_pair": [
+    [
+     "마가린",
+     "카카오",
+     16,
+     0.552
+    ],
+    [
+     "물엿",
+     "설탕",
+     16,
+     0.552
+    ]
+   ],
+   "months_core": 8,
+   "core_without_month": 0,
+   "cum_products_last": 29,
+   "first": "2025-12-30",
+   "latest": "2026-10-16",
+   "truncated": false
+  }
+ },
+ "약과": {
+  "ok": {
+   "products": true,
+   "core": true,
+   "makers_distinct": true,
+   "hhi": true,
+   "top3_share": true,
+   "top_makers": true,
+   "production": false,
+   "types": true,
+   "pairs": true,
+   "ingredient_products": true,
+   "main_ingredients": true,
+   "analysis_months": true,
+   "analysis_products": true,
+   "analysis_cum_makers": true,
+   "analysis_last": true,
+   "record_monthly_permits": true,
+   "first_latest": true
+  },
+  "diff": {
+   "production": [
+    {
+     "active": 1205
+    },
+    {
+     "active": 1205,
+     "ended": 0,
+     "unknown": 0
+    }
+   ]
+  },
+  "facts": {
+   "related": 1205,
+   "core": 1011,
+   "makers": 258,
+   "makers_by_license": 258,
+   "hhi": 0.0175,
+   "hhi_by_license": 0.0175,
+   "top3": 0.148,
+   "license_with_several_names": 0,
+   "name_with_several_licenses": 0,
+   "production": {
+    "active": 1205
+   },
+   "types": 16,
+   "top_type": [
+    "과자",
+    1054,
+    0.875
+   ],
+   "ingredient_products": 1011,
+   "top_pair": [
+    [
+     "물엿",
+     "밀가루",
+     825,
+     0.816
+    ]
+   ],
+   "grouped_products": 975,
+   "top_group_pair": [
+    [
+     "물엿",
+     "밀가루",
+     825,
+     0.846
+    ],
+    [
+     "밀가루",
+     "설탕",
+     629,
+     0.645
+    ]
+   ],
+   "months_core": 217,
+   "core_without_month": 0,
+   "cum_products_last": 1011,
+   "first": "1976-02-25",
+   "latest": "2026-12-04",
+   "truncated": false
+  }
+ },
+ "탕후루": {
+  "ok": {
+   "products": true,
+   "core": true,
+   "makers_distinct": true,
+   "hhi": true,
+   "top3_share": true,
+   "top_makers": true,
+   "production": false,
+   "types": true,
+   "pairs": true,
+   "ingredient_products": true,
+   "main_ingredients": true,
+   "analysis_months": true,
+   "analysis_products": true,
+   "analysis_cum_makers": true,
+   "analysis_last": true,
+   "record_monthly_permits": true,
+   "first_latest": true
+  },
+  "diff": {
+   "production": [
+    {
+     "active": 141
+    },
+    {
+     "active": 141,
+     "ended": 0,
+     "unknown": 0
+    }
+   ]
+  },
+  "facts": {
+   "related": 141,
+   "core": 114,
+   "makers": 36,
+   "makers_by_license": 36,
+   "hhi": 0.0637,
+   "hhi_by_license": 0.0637,
+   "top3": 0.312,
+   "license_with_several_names": 0,
+   "name_with_several_licenses": 0,
+   "production": {
+    "active": 141
+   },
+   "types": 10,
+   "top_type": [
+    "과.채가공품",
+    104,
+    0.738
+   ],
+   "ingredient_products": 114,
+   "top_pair": [
+    [
+     "구아검",
+     "설탕",
+     39,
+     0.342
+    ]
+   ],
+   "grouped_products": 114,
+   "top_group_pair": [
+    [
+     "구아검",
+     "설탕",
+     39,
+     0.342
+    ],
+    [
+     "물엿",
+     "설탕",
+     39,
+     0.342
+    ]
+   ],
+   "months_core": 33,
+   "core_without_month": 0,
+   "cum_products_last": 114,
+   "first": "2019-07-22",
+   "latest": "2026-08-26",
+   "truncated": false
+  }
+ },
+ "피자설기": {
+  "ok": {
+   "products": true,
+   "core": true,
+   "makers_distinct": true,
+   "hhi": true,
+   "top3_share": true,
+   "top_makers": true,
+   "production": false,
+   "types": true,
+   "pairs": true,
+   "ingredient_products": true,
+   "main_ingredients": true,
+   "analysis_months": true,
+   "analysis_products": true,
+   "analysis_cum_makers": true,
+   "analysis_last": true,
+   "record_monthly_permits": true,
+   "first_latest": true
+  },
+  "diff": {
+   "production": [
+    {
+     "active": 81
+    },
+    {
+     "active": 81,
+     "ended": 0,
+     "unknown": 0
+    }
+   ]
+  },
+  "facts": {
+   "related": 81,
+   "core": 81,
+   "makers": 42,
+   "makers_by_license": 42,
+   "hhi": 0.0404,
+   "hhi_by_license": 0.0404,
+   "top3": 0.259,
+   "license_with_several_names": 0,
+   "name_with_several_licenses": 0,
+   "production": {
+    "active": 81
+   },
+   "types": 1,
+   "top_type": [
+    "떡류",
+    81,
+    1.0
+   ],
+   "ingredient_products": 81,
+   "top_pair": [
+    [
+     "설탕",
+     "소금",
+     61,
+     0.753
+    ]
+   ],
+   "grouped_products": 80,
+   "top_group_pair": [
+    [
+     "설탕",
+     "소금",
+     61,
+     0.762
+    ],
+    [
+     "멥쌀",
+     "소금",
+     52,
+     0.65
+    ]
+   ],
+   "months_core": 9,
+   "core_without_month": 0,
+   "cum_products_last": 81,
+   "first": "2020-07-20",
+   "latest": "2026-12-05",
+   "truncated": false
+  }
+ }
+}
