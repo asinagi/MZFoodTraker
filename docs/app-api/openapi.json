@@ -3587,19 +3587,28 @@
                               "tag": "피스타치오",
                               "posts": 9,
                               "share": 0.014,
-                              "food": null
+                              "food": null,
+                              "variants": [
+                                "피스타치오"
+                              ]
                             },
                             {
                               "tag": "카다이프",
                               "posts": 7,
                               "share": 0.011,
-                              "food": null
+                              "food": null,
+                              "variants": [
+                                "카다이프"
+                              ]
                             },
                             {
                               "tag": "쫀득쿠키",
                               "posts": 5,
                               "share": 0.008,
-                              "food": null
+                              "food": null,
+                              "variants": [
+                                "쫀득쿠키"
+                              ]
                             }
                           ]
                         },
@@ -3717,11 +3726,26 @@
                               "period_label": "가상 데이터 (Mock)",
                               "category": "All categories",
                               "search_property": "web",
-                              "retrieved_on": "2026-11-02"
+                              "retrieved_on": "2026-11-02",
+                              "plan_id": null
                             },
                             "normalization": "RELATIVE_0_100_MAX_POINT_IN_FILE",
                             "imported_at": "2026-11-03T03:00:00Z",
                             "note": "가상 데이터입니다. Google 트렌드에서 내려받은 파일이 아닙니다.",
+                            "quality": {
+                              "terms": [
+                                {
+                                  "term": "두쫀쿠",
+                                  "points": 10,
+                                  "zero": 0,
+                                  "below_one": 0,
+                                  "missing": 0,
+                                  "peak": 100,
+                                  "low_resolution": false
+                                }
+                              ],
+                              "warnings": []
+                            },
                             "time_series": {
                               "resolution": "month",
                               "start": "2026-01-01",
@@ -7936,7 +7960,8 @@
           "food",
           "posts",
           "share",
-          "tag"
+          "tag",
+          "variants"
         ],
         "properties": {
           "tag": {
@@ -7957,9 +7982,16 @@
           },
           "food": {
             "$ref": "#/components/schemas/OptionalFoodRef"
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "이 항목으로 묶인 해시태그 표기(승인 음식이면 이름·별칭 표기들, 많이 쓰인 순). tag는 그 첫 번째"
           }
         },
-        "description": "함께 쓴 음식 해시태그."
+        "description": "함께 쓴 음식 해시태그. 승인 음식은 이름과 별칭을 한 항목으로 묶고, 게시물은 한 번만 셉니다."
       },
       "InstagramInsights": {
         "type": "object",
@@ -8286,6 +8318,7 @@
           "kind",
           "normalization",
           "note",
+          "quality",
           "query",
           "related",
           "time_series"
@@ -8310,6 +8343,7 @@
               "category",
               "geo",
               "period_label",
+              "plan_id",
               "retrieved_on",
               "search_property",
               "terms"
@@ -8348,6 +8382,11 @@
                 "type": "string",
                 "format": "date",
                 "description": "운영자가 내려받은 날"
+              },
+              "plan_id": {
+                "type": "string",
+                "description": "관리자 조회 계획의 행(예: solo-3007c29a-12m). 계획 없이 가져왔으면 null",
+                "nullable": true
               }
             },
             "description": "조회 조건(운영자 입력 + 파일 머리글)."
@@ -8369,6 +8408,74 @@
           "note": {
             "type": "string",
             "description": "메모",
+            "nullable": true
+          },
+          "quality": {
+            "type": "object",
+            "required": [
+              "terms",
+              "warnings"
+            ],
+            "properties": {
+              "terms": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "below_one",
+                    "low_resolution",
+                    "missing",
+                    "peak",
+                    "points",
+                    "term",
+                    "zero"
+                  ],
+                  "properties": {
+                    "term": {
+                      "type": "string"
+                    },
+                    "points": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "점(지역) 수"
+                    },
+                    "zero": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "0인 점"
+                    },
+                    "below_one": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "\"<1\"인 점"
+                    },
+                    "missing": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "빈 칸"
+                    },
+                    "peak": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100,
+                      "description": "이 파일 안 최댓값",
+                      "nullable": true
+                    },
+                    "low_resolution": {
+                      "type": "boolean",
+                      "description": "대부분 0·<1이거나 함께 조회한 검색어에 눌려 모양을 읽기 어려움"
+                    }
+                  }
+                }
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "검색어별 바닥값 비율. TIME_SERIES·GEO일 때만",
             "nullable": true
           },
           "time_series": {

@@ -641,8 +641,10 @@
       if (!rel()) return;
       const tags = d.co_tags;
       rel().innerHTML = (tags.items.length
-        ? viz.bars(tags.items.map((x) => ({label: "#" + x.tag, value: x.posts, text: viz.fmt(x.posts) + "건", foodId: x.food?.food_id,
-            tip: "#" + x.tag + " · " + viz.fmt(x.posts) + "건 (태그가 있는 게시물의 " + viz.pct(x.share) + ")" + (x.food ? " · 승인 음식" : "")})), {label: "함께 쓰인 음식 해시태그", head: ["해시태그", "게시물"]})
+        ? viz.bars(tags.items.map((x) => { const more = (x.variants || []).length > 1 ? " 외 " + (x.variants.length - 1) + "개 표기" : "";
+            return {label: (x.food ? plainName(x.food.canonical_name) : "#" + x.tag) + more, value: x.posts, text: viz.fmt(x.posts) + "건", foodId: x.food?.food_id,
+              tip: (x.variants || [x.tag]).map((v) => "#" + v).join(", ") + " · " + viz.fmt(x.posts) + "건 (태그가 있는 게시물의 " + viz.pct(x.share) + ")" + (x.food ? " · 승인 음식, 표기가 달라도 게시물은 한 번만 셈" : "")}; }),
+            {label: "함께 쓰인 음식 해시태그", head: ["해시태그", "게시물"]})
         : '<p class="empty-data">' + esc(tags.min_posts) + "건 이상 함께 쓰인 음식 해시태그가 없어요.</p>")
         + '<p class="hint">음식 이름 해시태그만 보여줘요(일반어·계정처럼 보이는 태그 ' + esc(tags.excluded_tags) + "개 제외, " + esc(tags.min_posts) + "건 이상). 원문 캡션은 30일 뒤 지워져요.</p>"
         + '<h4 class="live-sub4">같은 게시물에서 확인된 다른 음식</h4>' + (d.co_foods.length
@@ -674,7 +676,9 @@
         return (ts.series.length > 1 ? '<h5 class="live-sub5">' + esc(s.term) + "</h5>" : "")
           + viz.area(s.points.map((p) => ({label: tick(p.at), full: p.at, value: p.value, text: exploreText(p), tip: p.at.slice(0, 10) + " · " + exploreText(p)})),
             {max: 100, maxLabel: "100", label: s.term + " 상대 관심도 " + s.points.length + "개 지점, 이 파일 안 최고 = 100", xName: "날짜", yName: "상대값", empty: "숫자로 된 값이 없어요."})
-          + (small || blank ? '<p class="hint">' + (small ? "“<1” " + small + "개 지점은 정확한 값이 없어 점을 찍지 않았어요. " : "") + (blank ? "빈 칸 " + blank + "개는 데이터 부족이에요." : "") + "</p>" : "");
+          + (small || blank ? '<p class="hint">' + (small ? "“<1” " + small + "개 지점은 정확한 값이 없어 점을 찍지 않았어요. " : "") + (blank ? "빈 칸 " + blank + "개는 데이터 부족이에요." : "") + "</p>" : "")
+          + (((item.quality && item.quality.terms) || []).some((t) => t.term === s.term && t.low_resolution)
+            ? '<p class="data-error">이 파일에서는 값이 대부분 0이나 1 미만이라 오르내림을 읽기 어려워요. 이 음식만 조회한 파일을 함께 보세요.</p>' : "");
       }).join("") + (ts.series.length > 1 ? '<p class="hint">같은 파일 안의 검색어끼리는 같은 기준이라 비교할 수 있어요. 다른 파일과는 비교하지 않아요.</p>' : "");
     } else if (item.geo) {
       html += item.geo.terms.map((t, k) => (item.geo.terms.length > 1 ? '<h5 class="live-sub5">' + esc(t.term) + "</h5>" : "")

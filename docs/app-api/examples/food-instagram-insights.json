@@ -306,19 +306,28 @@
             "tag": "피스타치오",
             "posts": 9,
             "share": 0.014,
-            "food": null
+            "food": null,
+            "variants": [
+              "피스타치오"
+            ]
           },
           {
             "tag": "카다이프",
             "posts": 7,
             "share": 0.011,
-            "food": null
+            "food": null,
+            "variants": [
+              "카다이프"
+            ]
           },
           {
             "tag": "쫀득쿠키",
             "posts": 5,
             "share": 0.008,
-            "food": null
+            "food": null,
+            "variants": [
+              "쫀득쿠키"
+            ]
           }
         ]
       },

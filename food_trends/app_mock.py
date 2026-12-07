@@ -410,7 +410,7 @@ def mock_instagram_insights(food):
                 posting_time={'timezone': 'Asia/Seoul', 'weekday_hour': [{'weekday': d, 'hours': heat[d]} for d in range(7)], 'by_weekday': [sum(r) for r in heat],
                               'by_hour': [sum(heat[d][h] for d in range(7)) for h in range(24)], 'posts_with_time': posts},
                 co_tags={'posts_with_tags': posts, 'min_posts': 2, 'excluded_tags': 12,
-                         'items': [{'tag': t, 'posts': c, 'share': round(c / posts, 3), 'food': None} for t, c in tags]},
+                         'items': [{'tag': t, 'posts': c, 'share': round(c / posts, 3), 'food': None, 'variants': [t]} for t, c in tags]},
                 co_foods=[])
 
 

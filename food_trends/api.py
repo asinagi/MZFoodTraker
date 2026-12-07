@@ -80,8 +80,8 @@ def make_server(service, host='127.0.0.1', port=8000, instagram=None, naver=None
                     return tracking_http.get(self, tracking, url.path, params)
                 if url.path.startswith(('/api/foods', '/api/food-candidates', '/api/food-events')):
                     return food_http.get(self, foods, url.path, params)
-                if url.path == '/api/trends-explore':
-                    return trends_explore_http.get(self, trends_explore, url.path, params)
+                if url.path in ('/api/trends-explore', '/api/trends-explore/plan'):
+                    return trends_explore_http.get(self, trends_explore, url.path, params, foods)
                 if url.path == '/api/youtube':
                     return self.send(200, youtube.status()) if youtube else self.send(503, {'error': 'YouTube 서비스 미연결'})
                 if url.path == '/api/naver':

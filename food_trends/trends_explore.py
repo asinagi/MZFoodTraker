@@ -23,8 +23,9 @@ import json
 import re
 import unicodedata
 import uuid
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import quote
 
 from .paths import PROJECT_ROOT
 
@@ -52,6 +53,20 @@ _TIME_HEADERS = {'day': 'day', 'week': 'week', 'month': 'month', 'time': 'time',
 _GEO_HEADERS = ('region', 'country', 'metro', 'city', 'subregion', 'dma', '지역', '국가', '시/도', '도시', '대도시권', '하위 지역')
 _SECTIONS = {'top': 'TOP', 'rising': 'RISING', '인기': 'TOP', '급상승': 'RISING', '상위': 'TOP'}
 _BREAKOUT = ('breakout', '급등', '급상승')
+KST = timezone(timedelta(hours=9))
+EXPLORE_URL = 'https://trends.google.com/trends/explore'
+# The planned queries (manual downloads). Explore picks the resolution from the period; the span check catches a file
+# downloaded with another period (days between the first and the last point).
+PLAN_PERIODS = {
+    '30d': {'date': 'today 1-m', 'label': '지난 30일', 'resolution': ('day',), 'span': (25, 35)},
+    '90d': {'date': 'today 3-m', 'label': '지난 90일', 'resolution': ('day',), 'span': (80, 95)},
+    '12m': {'date': 'today 12-m', 'label': '지난 12개월', 'resolution': ('week',), 'span': (340, 371)},
+    '5y': {'date': 'today 5-y', 'label': '지난 5년', 'resolution': ('week', 'month'), 'span': (1750, 1860)},
+}
+KIND_CODES = {'TIME_SERIES': 'TS', 'GEO': 'GEO', 'RELATED_QUERIES': 'RQ', 'RELATED_TOPICS': 'RT'}
+MAX_TERM_NAMES = 4          # canonical name + up to 3 aliases joined with " + " (Explore's OR) in one term
+LOW_RESOLUTION_SHARE = 0.5  # a term with at least half of its points at 0 or "<1" says little in that file
+LOW_VOLUME_PEAK = 10        # in a comparison file, a term whose highest point is <= 10 is drawn near the floor
 
 
 class ImportRejected(ValueError):
@@ -232,14 +247,22 @@ def _related(body):
 
 
 def build_record(csv_text, *, file_name, retrieved_on, geo, period_label, search_property='web', food_ids=(), note=None,
-                 imported_by='admin', now=None):
-    """Validate operator metadata, parse the CSV and return the record to store."""
+                 imported_by='admin', now=None, plan=None, encoding='utf-8'):
+    """Validate operator metadata, parse the CSV and return the record to store.
+
+    plan: one row of build_plan(). The query facts then come from the plan (period, region, terms, foods), and the file must
+    match them: same search terms in the header, a time series of that period's length, related lists only for one-term
+    queries. encoding: what the browser decoded the file as (recorded only)."""
+    if isinstance(csv_text, str) and '\ufffd' in csv_text:
+        raise ImportRejected('encoding', '글자가 깨진 파일입니다. Google 트렌드에서 받은 CSV를 열어 다시 저장하지 말고 그대로 올리세요(UTF-8).')
     parsed = parse_csv(csv_text)
+    if plan is not None:
+        geo, period_label, search_property, food_ids = plan['geo'], plan['period_label'], 'web', plan['food_ids']
     hint = _clean(file_name).casefold().replace(' ', '')
     if parsed['kind'] in ('RELATED_QUERIES', 'RELATED_TOPICS'):  # the exported file name settles queries vs topics
-        if 'relatedentities' in hint or 'relatedtopics' in hint:
+        if 'relatedentities' in hint or 'relatedtopics' in hint or '_rt_' in hint:  # _RT_/_RQ_: the plan's file names
             parsed['kind'] = 'RELATED_TOPICS'
-        elif 'relatedqueries' in hint:
+        elif 'relatedqueries' in hint or '_rq_' in hint:
             parsed['kind'] = 'RELATED_QUERIES'
         if parsed['kind'] == 'RELATED_QUERIES':
             for item in parsed['related']:
@@ -267,17 +290,166 @@ def build_record(csv_text, *, file_name, retrieved_on, geo, period_label, search
     if parsed['kind'] == 'TIME_SERIES' and parsed['end'] > retrieved.isoformat():
         raise ImportRejected('retrieved_before_data', '조회일이 데이터의 마지막 날짜보다 이릅니다.')
     terms = [s['term'] for s in parsed.get('series', [])] or [t['term'] for t in parsed.get('terms', [])]
+    if plan is not None:
+        _check_plan(parsed, terms, plan)
+        if parsed['kind'] in ('RELATED_QUERIES', 'RELATED_TOPICS'):
+            terms = list(plan['terms'])  # the file does not name its term; a one-term plan row does
     digest = hashlib.sha256(csv_text.lstrip('﻿').replace('\r\n', '\n').encode('utf-8')).hexdigest()
+    data = {k: v for k, v in parsed.items() if k not in ('kind', 'category')}
+    data['quality'] = quality(parsed)
+    plan_id = plan['plan_id'] if plan is not None else None
+    normalized = 'GT_%s_%s_%s_%s.csv' % (plan_id or 'manual', geo, KIND_CODES[parsed['kind']], retrieved.strftime('%Y%m%d'))
     return {
         'record_version': RECORD_VERSION, 'import_id': 'GTX_' + uuid.uuid4().hex, 'kind': parsed['kind'],
         'provider': 'Google 트렌드 Explore (수동 CSV)', 'origin': 'manual_csv',
         'query': {'terms': terms, 'geo': geo, 'period_label': period_label, 'category': parsed.get('category'),
-                  'search_property': search_property, 'retrieved_on': retrieved.isoformat()},
+                  'search_property': search_property, 'retrieved_on': retrieved.isoformat(), 'plan_id': plan_id},
         'normalization': NORMALIZATION[parsed['kind']],
-        'food_ids': food_ids, 'file': {'name': file_name, 'sha256': digest, 'bytes': len(csv_text.encode('utf-8'))},
+        'food_ids': food_ids, 'file': {'name': file_name, 'normalized_name': normalized, 'sha256': digest,
+                                       'bytes': len(csv_text.encode('utf-8')), 'encoding': _clean(encoding)[:20] or 'utf-8'},
         'imported_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'), 'imported_by': imported_by, 'note': note,
-        'data': {k: v for k, v in parsed.items() if k not in ('kind', 'category')},
+        'data': data,
     }
+
+
+def _names(term):
+    """'두쫀쿠 + 두바이쫀득쿠키' -> frozenset({'두쫀쿠', '두바이쫀득쿠키'}): Explore's OR term, spacing and case ignored."""
+    return frozenset(n for n in (unicodedata.normalize('NFC', x).replace(' ', '').casefold() for x in str(term).split('+')) if n)
+
+
+def _check_plan(parsed, terms, plan):
+    kind = parsed['kind']
+    if kind not in plan['accepts']:
+        raise ImportRejected('kind_not_planned', '이 계획 행은 %s 파일을 받지 않습니다(%s).' % (
+            KIND_LABELS.get(kind, kind), ', '.join(KIND_LABELS[k] for k in plan['accepts'])))
+    if kind in ('TIME_SERIES', 'GEO'):
+        if sorted(map(sorted, map(_names, terms))) != sorted(map(sorted, map(_names, plan['terms']))):
+            raise ImportRejected('term_mismatch', '파일의 검색어(%s)가 계획한 검색어(%s)와 다릅니다. 다른 조회에서 받은 파일인지 확인하세요.' % (
+                ', '.join(terms)[:120], ', '.join(plan['terms'])[:120]))
+    if kind == 'TIME_SERIES':
+        rule = PLAN_PERIODS[plan['period']]
+        span = (date.fromisoformat(parsed['end']) - date.fromisoformat(parsed['start'])).days
+        if parsed['resolution'] not in rule['resolution'] or not rule['span'][0] <= span <= rule['span'][1]:
+            raise ImportRejected('period_mismatch', '파일의 기간(%s ~ %s, %s 단위)이 계획한 기간(%s)과 다릅니다.' % (
+                parsed['start'], parsed['end'], parsed['resolution'], rule['label']))
+
+
+KIND_LABELS = {'TIME_SERIES': '시간별 관심도', 'GEO': '지역별 관심도', 'RELATED_QUERIES': '연관 검색어', 'RELATED_TOPICS': '연관 주제'}
+
+
+def quality(parsed):
+    """Per term: how many points (regions) are 0, "<1" or empty. A term that is mostly at the floor says little in this file
+    (a low-volume food next to a popular one); low_resolution flags it, values stay as the file has them."""
+    if parsed['kind'] == 'TIME_SERIES':
+        columns = [(s['term'], s['points']) for s in parsed['series']]
+    elif parsed['kind'] == 'GEO':
+        columns = [(t['term'], [r['values'][i] for r in parsed['regions']]) for i, t in enumerate(parsed['terms'])]
+    else:
+        return None
+    out = []
+    for term, cells in columns:
+        n = len(cells)
+        zero = sum(1 for c in cells if c['value'] == 0)
+        below = sum(1 for c in cells if c['value_text'] == '<1')
+        missing = sum(1 for c in cells if c['value'] is None and c['value_text'] is None)
+        values = [c['value'] for c in cells if c['value'] is not None]
+        peak = max(values) if values else None
+        if parsed['kind'] == 'GEO':  # few regions above "<1" is how a small or local term looks, not a resolution problem
+            low = bool(n) and not peak
+        else:
+            low = bool(n) and ((zero + below + missing) / n >= LOW_RESOLUTION_SHARE or (len(columns) > 1 and (peak or 0) <= LOW_VOLUME_PEAK))
+        out.append({'term': term, 'points': n, 'zero': zero, 'below_one': below, 'missing': missing, 'peak': peak,
+                    'low_resolution': low})
+    if parsed['kind'] == 'GEO':
+        warnings = ['"%s"는 이 파일에서 값이 있는 지역이 없습니다.' % t['term'] for t in out if t['low_resolution']]
+    else:
+        warnings = ['"%s"는 이 파일에서 대부분 0이거나 1 미만이라 모양을 읽기 어렵습니다. 단독 조회를 쓰세요.' % t['term']
+                    for t in out if t['low_resolution']]
+    return {'terms': out, 'warnings': warnings}
+
+
+def term_for(food):
+    """One Explore term per food: the canonical name OR its approved aliases ('두쫀쿠 + 두바이쫀득쿠키')."""
+    names, seen = [], set()
+    for name in [food['canonical_name']] + list(food.get('aliases') or []):
+        flat = unicodedata.normalize('NFC', name).replace(' ', '').casefold()
+        if name and flat not in seen and '+' not in name and ',' not in name:
+            seen.add(flat)
+            names.append(unicodedata.normalize('NFC', name).strip())
+    return ' + '.join(names[:MAX_TERM_NAMES])
+
+
+def explore_url(terms, period, geo='KR', hl='ko'):
+    """The Explore page with the query filled in (the operator opens it and downloads; nothing is fetched here)."""
+    return '%s?date=%s&geo=%s&q=%s&hl=%s' % (EXPLORE_URL, quote(PLAN_PERIODS[period]['date']), quote(geo),
+                                            ','.join(quote(t, safe='') for t in terms), hl)
+
+
+def _row(plan_id, kind, title, foods, period, accepts, recommended, geo):
+    terms = [term_for(f) for f in foods]
+    return {'plan_id': plan_id, 'kind': kind, 'title': title, 'period': period, 'period_label': PLAN_PERIODS[period]['label'],
+            'geo': geo, 'food_ids': [f['food_id'] for f in foods], 'foods': [f['canonical_name'] for f in foods], 'terms': terms,
+            'explore_url': explore_url(terms, period, geo), 'accepts': list(accepts), 'recommended': list(recommended),
+            'file_names': {k: 'GT_%s_%s_%s_<조회일>.csv' % (plan_id, geo, KIND_CODES[k]) for k in accepts}}
+
+
+def _low_volume(records, row):
+    """Food IDs whose term sat near the floor in the newest import of this comparison row (same terms)."""
+    mine = [r for r in records if r['query'].get('plan_id') == row['plan_id'] and r['kind'] == 'TIME_SERIES'
+            and sorted(map(sorted, map(_names, r['query']['terms']))) == sorted(map(sorted, map(_names, row['terms'])))]
+    if not mine:
+        return []
+    newest = max(mine, key=lambda r: (r['query']['retrieved_on'], r['imported_at']))
+    flags = {frozenset(_names(t['term'])): t['low_resolution'] for t in (newest['data'].get('quality') or quality(
+        dict(newest['data'], kind='TIME_SERIES')))['terms']}
+    return [fid for fid, term in zip(row['food_ids'], row['terms']) if flags.get(frozenset(_names(term)))]
+
+
+def build_plan(foods, records=(), geo='KR'):
+    """The downloads that cover every approved food, as rows an operator works through (open the URL, download, import).
+
+    - group rows: up to 5 foods in one request, 12 months and 5 years; the only place where foods share one 0~100 scale.
+    - a low-volume row appears after a 12-month group import shows two or more foods near the floor: those foods are then
+      compared among themselves (a new request; its values are never joined with the group's).
+    - solo rows: each food on its own scale for 30 days, 90 days, 12 months (+ regions and related lists) and 5 years.
+    foods: [{'food_id', 'canonical_name', 'aliases': [surface forms]}], ACTIVE only."""
+    foods = sorted(foods, key=lambda f: (f['canonical_name'], f['food_id']))
+    records = list(records)
+    rows = []
+    groups = -(-len(foods) // 5)  # Explore compares at most 5 terms; split evenly so no food is left alone
+    chunks = [foods[i::groups] for i in range(groups)] if len(foods) >= 2 else []
+    for n, chunk in enumerate(chunks, 1):
+        for period in ('12m', '5y'):
+            group = _row('group%d-%s' % (n, period), 'GROUP', '비교 그룹 %d · %s' % (n, PLAN_PERIODS[period]['label']), chunk, period,
+                         ('TIME_SERIES', 'GEO'), ('TIME_SERIES',), geo)
+            rows.append(group)
+            if period == '12m':
+                low = set(_low_volume(records, group))
+                low_foods = [f for f in chunk if f['food_id'] in low]
+                if len(low_foods) >= 2:
+                    rows.append(_row('low%d-12m' % n, 'LOW_VOLUME', '저검색량 비교 %d · 지난 12개월' % n, low_foods, '12m',
+                                     ('TIME_SERIES',), ('TIME_SERIES',), geo))
+    shorts = [f['food_id'].replace('FOOD_', '', 1)[:8].lower() for f in foods]
+    for food, short in zip(foods, shorts):
+        if shorts.count(short) > 1:
+            short = food['food_id'].replace('FOOD_', '', 1).lower()
+        for period in ('30d', '90d', '12m', '5y'):
+            accepts = tuple(KIND_CODES) if period == '12m' else ('TIME_SERIES',)
+            rows.append(_row('solo-%s-%s' % (short, period), 'SOLO', '%s · %s' % (food['canonical_name'], PLAN_PERIODS[period]['label']),
+                             [food], period, accepts, accepts, geo))
+    for row in rows:
+        done = {}
+        for r in records:
+            if r['query'].get('plan_id') == row['plan_id'] and (r['kind'] not in ('TIME_SERIES', 'GEO') or sorted(
+                    map(sorted, map(_names, r['query']['terms']))) == sorted(map(sorted, map(_names, row['terms'])))):
+                best = done.get(r['kind'])
+                if best is None or (r['query']['retrieved_on'], r['imported_at']) > (best['retrieved_on'], best['imported_at']):
+                    done[r['kind']] = {'import_id': r['import_id'], 'retrieved_on': r['query']['retrieved_on'], 'imported_at': r['imported_at'],
+                                       'low_resolution_terms': [t['term'] for t in ((r['data'].get('quality') or {}).get('terms') or [])
+                                                                if t['low_resolution']]}
+        row['imported'] = done
+        row['done'] = all(k in done for k in row['recommended'])
+    return rows
 
 
 class FileTrendsExploreStore:
@@ -314,8 +486,13 @@ class FileTrendsExploreStore:
         return [r for r in self.all() if wanted & set(r['food_ids'])]
 
     def put(self, record):
-        if any(r['file']['sha256'] == record['file']['sha256'] and r['query'] == record['query'] for r in self.all()):
+        existing = self.all()
+        if any(r['file']['sha256'] == record['file']['sha256'] and r['query'] == record['query'] for r in existing):
             raise ImportRejected('duplicate', '같은 파일과 조회 조건이 이미 가져와져 있습니다.')
+        plan_id = record['query'].get('plan_id')
+        if plan_id and any(r['query'].get('plan_id') == plan_id and r['kind'] == record['kind']
+                           and r['query']['retrieved_on'] == record['query']['retrieved_on'] for r in existing):
+            raise ImportRejected('already_imported', '이 계획 행의 같은 종류 파일을 같은 조회일에 이미 가져왔습니다. 바꾸려면 먼저 삭제하세요.')
         path = self._path(record['import_id'])
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix('.tmp')
@@ -338,14 +515,17 @@ def summary(record):
             else len(data.get('regions', [])) if record['kind'] == 'GEO' else len(data.get('related', [])))
     return {'import_id': record['import_id'], 'kind': record['kind'], 'query': record['query'], 'food_ids': record['food_ids'],
             'file': record['file'], 'imported_at': record['imported_at'], 'note': record['note'], 'rows': size,
-            'normalization': record['normalization']}
+            'normalization': record['normalization'], 'warnings': ((data.get('quality') or {}).get('warnings') or [])}
 
 
 def api_item(record):
     """The app API view of one import (everything except who imported it)."""
     data = record['data']
-    return {'import_id': record['import_id'], 'kind': record['kind'], 'query': record['query'],
+    q = record['query']
+    return {'import_id': record['import_id'], 'kind': record['kind'],
+            'query': {k: q.get(k) for k in ('terms', 'geo', 'period_label', 'category', 'search_property', 'retrieved_on', 'plan_id')},
             'normalization': record['normalization'], 'imported_at': record['imported_at'], 'note': record['note'],
+            'quality': data.get('quality') or quality(dict(data, kind=record['kind'])) if record['kind'] in ('TIME_SERIES', 'GEO') else None,
             'time_series': ({'resolution': data['resolution'], 'start': data['start'], 'end': data['end'],
                              'max_value_in_file': data['max_value_in_file'], 'series': data['series']}
                             if record['kind'] == 'TIME_SERIES' else None),

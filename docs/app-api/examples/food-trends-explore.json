@@ -32,11 +32,26 @@
             "period_label": "가상 데이터 (Mock)",
             "category": "All categories",
             "search_property": "web",
-            "retrieved_on": "2026-11-02"
+            "retrieved_on": "2026-11-02",
+            "plan_id": null
           },
           "normalization": "RELATIVE_0_100_MAX_POINT_IN_FILE",
           "imported_at": "2026-11-03T03:00:00Z",
           "note": "가상 데이터입니다. Google 트렌드에서 내려받은 파일이 아닙니다.",
+          "quality": {
+            "terms": [
+              {
+                "term": "두쫀쿠",
+                "points": 10,
+                "zero": 0,
+                "below_one": 0,
+                "missing": 0,
+                "peak": 100,
+                "low_resolution": false
+              }
+            ],
+            "warnings": []
+          },
           "time_series": {
             "resolution": "month",
             "start": "2026-01-01",

@@ -3,9 +3,10 @@ import json
 import tempfile
 import threading
 import unittest
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.error import HTTPError
+from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 
 from food_trends import app_contract as contract
@@ -28,6 +29,29 @@ GEO = 'Category: All categories\n\nRegion,탕후루: (12/7/25 - 12/7/26)\nSeoul,
 QUERIES = ('Category: All categories\n\nTOP\n탕후루 만들기,100\n탕후루 - 가게,<1\n탕후루 만들기,40\n\n'
            'RISING\n두바이 탕후루,Breakout\n탕후루 가게,"+1,250%"\n')
 TOPICS = 'Category: All categories\n\nTOP\nTanghulu - Food,100\nCandied fruit - Topic,23\n\nRISING\nTanghulu - Food,+90%\n'
+
+
+# 계획 시험용 음식 5개(지어낸 ID). 두쫀쿠에는 의미 별칭과 띄어쓰기 변형이 함께 있다.
+PLAN_FOODS = [
+    {'food_id': 'FOOD_DUJJONKU', 'canonical_name': '두쫀쿠', 'aliases': ['두쫀쿠', '두바이쫀득쿠키', '두바이 쫀득쿠키']},
+    {'food_id': 'FOOD_BUTTERTTEOK', 'canonical_name': '버터떡', 'aliases': ['버터떡']},
+    {'food_id': 'FOOD_YAKGWA', 'canonical_name': '약과', 'aliases': ['약과']},
+    {'food_id': 'FOOD_TANGHULU', 'canonical_name': '탕후루', 'aliases': ['탕후루']},
+    {'food_id': 'FOOD_PIZZASEOLGI', 'canonical_name': '피자설기', 'aliases': ['피자설기']},
+]
+
+
+def series_csv(terms, start, days, step, values):
+    """An Explore time-series export: header 'Week'/'Day', one column per term; values(i, column) gives the cell."""
+    head = ('주' if step == 7 else '일') + ',' + ','.join('%s: (대한민국)' % t for t in terms)
+    lines = ['카테고리: 모든 카테고리', '', head]
+    for i in range(days // step + 1):
+        lines.append((start + timedelta(days=i * step)).isoformat() + ',' + ','.join(values(i, c) for c in range(len(terms))))
+    return '\ufeff' + '\n'.join(lines) + '\n'
+
+
+def row_of(rows, plan_id):
+    return next(r for r in rows if r['plan_id'] == plan_id)
 
 
 def record(text=WEEKLY_KO, **kw):
@@ -102,7 +126,8 @@ class Record(unittest.TestCase):
         rec = record(food_ids=['FOOD_A', 'FOOD_A', 'FOOD_B'], note='  한국 웹 검색  ', search_property='youtube')
         self.assertRegex(rec['import_id'], r'^GTX_[0-9a-f]{32}$')
         self.assertEqual(rec['query'], {'terms': ['탕후루', '약과'], 'geo': 'KR', 'period_label': '지난 12개월', 'category': '모든 카테고리',
-                                        'search_property': 'youtube', 'retrieved_on': '2026-12-07'})
+                                        'search_property': 'youtube', 'retrieved_on': '2026-12-07', 'plan_id': None})
+        self.assertEqual(rec['file']['normalized_name'], 'GT_manual_KR_TS_20261207.csv')
         self.assertEqual((rec['kind'], rec['normalization'], rec['origin']), ('TIME_SERIES', 'RELATIVE_0_100_MAX_POINT_IN_FILE', 'manual_csv'))
         self.assertEqual((rec['food_ids'], rec['note'], rec['imported_at']), (['FOOD_A', 'FOOD_B'], '한국 웹 검색', '2026-12-07T03:00:00Z'))
 
@@ -166,8 +191,122 @@ class Store(unittest.TestCase):
         self.assertTrue(all('imported_by' not in i and 'file' not in i for i in items))
 
 
+class Plan(unittest.TestCase):
+    def test_one_term_per_food_with_its_aliases(self):
+        self.assertEqual(tx.term_for(PLAN_FOODS[0]), '두쫀쿠 + 두바이쫀득쿠키')  # the spacing variant is the same search
+        self.assertEqual(tx.term_for({'canonical_name': '약과', 'aliases': ['a', 'b', 'c', 'd', 'x+y', 'p,q']}), '약과 + a + b + c')
+
+    def test_explore_url_has_the_query_filled_in(self):
+        url = tx.explore_url(['두쫀쿠 + 두바이쫀득쿠키', '약과'], '12m')
+        parts = urlsplit(url)
+        self.assertEqual((parts.scheme, parts.netloc, parts.path), ('https', 'trends.google.com', '/trends/explore'))
+        self.assertEqual(parse_qs(parts.query), {'date': ['today 12-m'], 'geo': ['KR'], 'q': ['두쫀쿠 + 두바이쫀득쿠키,약과'], 'hl': ['ko']})
+        self.assertIn('%2B', url)  # '+' is Explore's OR, so it must not reach Google as a space
+        self.assertEqual({p: parse_qs(urlsplit(tx.explore_url(['약과'], p)).query)['date'][0] for p in tx.PLAN_PERIODS},
+                         {'30d': 'today 1-m', '90d': 'today 3-m', '12m': 'today 12-m', '5y': 'today 5-y'})
+
+    def test_rows_cover_every_food_and_period(self):
+        rows = tx.build_plan(PLAN_FOODS)
+        self.assertEqual(len(rows), 2 + 5 * 4)
+        self.assertEqual(len({r['plan_id'] for r in rows}), len(rows))
+        group = row_of(rows, 'group1-12m')
+        self.assertEqual((group['kind'], len(group['terms']), group['accepts'], group['recommended']),
+                         ('GROUP', 5, ['TIME_SERIES', 'GEO'], ['TIME_SERIES']))
+        solo = row_of(rows, 'solo-dujjonku-12m')
+        self.assertEqual((solo['terms'], solo['food_ids'], solo['period_label']), (['두쫀쿠 + 두바이쫀득쿠키'], ['FOOD_DUJJONKU'], '지난 12개월'))
+        self.assertEqual(solo['accepts'], ['TIME_SERIES', 'GEO', 'RELATED_QUERIES', 'RELATED_TOPICS'])
+        self.assertEqual(solo['file_names']['RELATED_TOPICS'], 'GT_solo-dujjonku-12m_KR_RT_<조회일>.csv')
+        self.assertEqual(row_of(rows, 'solo-dujjonku-30d')['accepts'], ['TIME_SERIES'])
+        self.assertFalse(any(r['done'] or r['imported'] for r in rows))
+        self.assertFalse(any(r['kind'] == 'LOW_VOLUME' for r in rows))  # only after a group file shows who is pressed down
+        six = tx.build_plan(PLAN_FOODS + [{'food_id': 'FOOD_X', 'canonical_name': '마라탕', 'aliases': []}])
+        self.assertEqual(sorted(len(r['terms']) for r in six if r['kind'] == 'GROUP'), [3, 3, 3, 3])  # nobody is left alone
+        self.assertEqual([r['kind'] for r in tx.build_plan(PLAN_FOODS[:1])], ['SOLO'] * 4)
+
+    def test_low_volume_foods_get_their_own_comparison(self):
+        group = row_of(tx.build_plan(PLAN_FOODS), 'group1-12m')
+        pressed = {'약과', '피자설기'}
+        text = series_csv(group['terms'], date(2025, 12, 7), 364, 7,
+                          lambda i, c: ('<1' if i % 2 else '1') if group['foods'][c] in pressed else str(40 + (i * 7 + c) % 60))
+        rec = tx.build_record(text, file_name='multiTimeline.csv', retrieved_on='2026-12-07', geo='', period_label='', now=NOW, plan=group)
+        flags = {t['term']: t['low_resolution'] for t in rec['data']['quality']['terms']}
+        self.assertEqual({t for t, low in flags.items() if low}, pressed)
+        self.assertEqual(len(rec['data']['quality']['warnings']), 2)
+        self.assertEqual(rec['data']['series'][2]['points'][1]['value_text'], '<1')  # values stay as the file has them
+        rows = tx.build_plan(PLAN_FOODS, [rec])
+        low = row_of(rows, 'low1-12m')
+        self.assertEqual((low['kind'], sorted(low['foods']), low['accepts']), ('LOW_VOLUME', sorted(pressed), ['TIME_SERIES']))
+        self.assertTrue(row_of(rows, 'group1-12m')['done'])
+        self.assertEqual(sorted(row_of(rows, 'group1-12m')['imported']['TIME_SERIES']['low_resolution_terms']), sorted(pressed))
+
+    def test_planned_file_must_match_its_row(self):
+        rows = tx.build_plan(PLAN_FOODS)
+        solo30, solo12, group = row_of(rows, 'solo-tanghulu-30d'), row_of(rows, 'solo-tanghulu-12m'), row_of(rows, 'group1-12m')
+        daily = series_csv(['탕후루'], date(2026, 11, 7), 29, 1, lambda i, c: str(30 + i))
+        weekly = series_csv(['탕후루'], date(2025, 12, 7), 364, 7, lambda i, c: str(30 + i))
+
+        def rejected(text, plan, file_name='multiTimeline.csv'):
+            with self.assertRaises(tx.ImportRejected) as caught:
+                tx.build_record(text, file_name=file_name, retrieved_on='2026-12-07', geo='', period_label='', now=NOW, plan=plan)
+            return caught.exception.reason
+
+        rec = tx.build_record(daily, file_name='multiTimeline (3).csv', retrieved_on='2026-12-07', geo='', period_label='', now=NOW,
+                              plan=solo30, encoding='utf-8')
+        self.assertEqual((rec['query']['plan_id'], rec['query']['period_label'], rec['query']['geo'], rec['food_ids']),
+                         ('solo-tanghulu-30d', '지난 30일', 'KR', ['FOOD_TANGHULU']))
+        self.assertEqual((rec['file']['name'], rec['file']['normalized_name'], rec['file']['encoding']),
+                         ('multiTimeline (3).csv', 'GT_solo-tanghulu-30d_KR_TS_20261207.csv', 'utf-8'))
+        self.assertEqual((rec['record_version'], rec['data']['resolution']), (1, 'day'))  # the trend scorer's reader is unchanged
+        self.assertEqual(rejected(weekly, solo30), 'period_mismatch')  # a 12-month file on the 30-day row
+        self.assertEqual(rejected(daily, solo12), 'period_mismatch')
+        self.assertEqual(rejected(series_csv(['약과'], date(2025, 12, 7), 364, 7, lambda i, c: '5'), solo12), 'term_mismatch')
+        self.assertEqual(rejected(weekly, group), 'term_mismatch')  # one term where five were planned
+        self.assertEqual(rejected(QUERIES, group, 'relatedQueries.csv'), 'kind_not_planned')
+        self.assertEqual(rejected(daily.replace('탕후루', '\ufffd\ufffd'), solo30), 'encoding')
+        related = tx.build_record(QUERIES, file_name='relatedQueries.csv', retrieved_on='2026-12-07', geo='', period_label='', now=NOW,
+                                  plan=solo12)
+        self.assertEqual((related['kind'], related['query']['terms'], related['data']['quality']), ('RELATED_QUERIES', ['탕후루'], None))
+        for name, kind in (('GT_solo-tanghulu-12m_KR_RT_20261207.csv', 'RELATED_TOPICS'), ('GT_solo-tanghulu-12m_KR_RQ_20261207.csv', 'RELATED_QUERIES')):
+            renamed = tx.build_record(TOPICS, file_name=name, retrieved_on='2026-12-07', geo='', period_label='', now=NOW, plan=solo12)
+            self.assertEqual(renamed['kind'], kind)  # the recommended names keep queries and topics apart
+        spaced = series_csv(['탕 후루'], date(2025, 12, 7), 364, 7, lambda i, c: str(30 + i))  # spacing differs only
+        self.assertEqual(tx.build_record(spaced, file_name='m.csv', retrieved_on='2026-12-07', geo='', period_label='', now=NOW,
+                                         plan=solo12)['query']['plan_id'], 'solo-tanghulu-12m')
+
+    def test_store_refuses_a_second_file_for_the_same_row_and_day(self):
+        with tempfile.TemporaryDirectory() as temp:
+            store = tx.FileTrendsExploreStore(Path(temp))
+            row = row_of(tx.build_plan(PLAN_FOODS), 'solo-tanghulu-12m')
+            make = lambda v, day='2026-12-07': tx.build_record(series_csv(['탕후루'], date(2025, 12, 7), 364, 7, lambda i, c: str(v + i % 3)),
+                                                               file_name='m.csv', retrieved_on=day, geo='', period_label='', now=NOW, plan=row)
+            store.put(make(10))
+            with self.assertRaises(tx.ImportRejected) as caught:
+                store.put(make(20))
+            self.assertEqual(caught.exception.reason, 'already_imported')
+            store.put(make(20, '2026-12-08') if False else tx.build_record(QUERIES, file_name='relatedQueries.csv', retrieved_on='2026-12-07',
+                                                                            geo='', period_label='', now=NOW, plan=row))
+            done = row_of(tx.build_plan(PLAN_FOODS, store.all()), 'solo-tanghulu-12m')
+            self.assertEqual(sorted(done['imported']), ['RELATED_QUERIES', 'TIME_SERIES'])
+            self.assertFalse(done['done'])  # regions and related topics are still to come
+
+    def test_quality_counts_floor_values_per_term(self):
+        q = record()['data']['quality']['terms']
+        self.assertEqual([(t['term'], t['points'], t['zero'], t['below_one'], t['missing'], t['peak'], t['low_resolution']) for t in q],
+                         [('탕후루', 3, 0, 1, 0, 100, False), ('약과', 3, 0, 0, 1, 12, False)])
+        geo = record(GEO, file_name='geoMap.csv')['data']['quality']['terms'][0]
+        self.assertEqual((geo['points'], geo['below_one'], geo['missing'], geo['low_resolution']), (4, 1, 1, False))
+        item = tx.api_item(record())
+        self.assertEqual(item['quality']['terms'][0]['term'], '탕후루')
+        self.assertIsNone(tx.api_item(record(QUERIES, file_name='relatedQueries.csv'))['quality'])
+
+
 class StubFoods:
-    """Only what the import route asks: is this an approved, active food?"""
+    """Only what the import routes ask: is this an approved, active food, and which foods and aliases are approved?"""
+
+    def foods(self):
+        return [{'food_id': f['food_id'], 'canonical_name': f['canonical_name'], 'status': 'ACTIVE',
+                 'approved_aliases': [{'surface_form': a, 'scope': 'food:ko'} for a in f['aliases']]} for f in PLAN_FOODS] + [
+            {'food_id': 'FOOD_GONE', 'canonical_name': '사라진 음식', 'status': 'MERGED', 'approved_aliases': []}]
 
     def food(self, food_id):
         if food_id == 'FOOD_GONE':
@@ -229,6 +368,42 @@ class AdminRoutes(unittest.TestCase):
         self.assertEqual(self.call('/api/trends-explore/delete', {'import_id': imported['import_id']})[0], 200)
         self.assertEqual(self.call('/api/trends-explore/delete', {'import_id': imported['import_id']})[0], 404)
 
+    def test_plan_and_planned_import(self):
+        status, raw = self.call('/api/trends-explore/plan')
+        plan = json.loads(raw)
+        self.assertEqual((status, plan['total'], plan['done']), (200, 22, 0))
+        self.assertNotIn('FOOD_GONE', {f for r in plan['rows'] for f in r['food_ids']})
+        row = row_of(plan['rows'], 'solo-tanghulu-90d')
+        text = series_csv(['탕후루'], date(2026, 9, 8), 89, 1, lambda i, c: str(10 + i % 50))
+        upload = {'csv_text': text, 'file_name': 'multiTimeline.csv', 'retrieved_on': '2026-12-06', 'plan_id': row['plan_id'], 'encoding': 'utf-8'}
+        self.assertEqual(self.call('/api/trends-explore/import', upload, token=None)[0], 401)
+        status, raw = self.call('/api/trends-explore/import', dict(upload, plan_id='solo-nope-90d'))
+        self.assertEqual((status, json.loads(raw)['reason']), (400, 'unknown_plan'))
+        status, raw = self.call('/api/trends-explore/import', dict(upload, plan_id='solo-tanghulu-30d'))
+        self.assertEqual((status, json.loads(raw)['reason']), (400, 'period_mismatch'))
+        status, raw = self.call('/api/trends-explore/import', dict(upload, csv_text=text.replace('탕후루', '\ufffd')))
+        self.assertEqual((status, json.loads(raw)['reason']), (400, 'encoding'))
+        status, raw = self.call('/api/trends-explore/import', dict(upload, csv_text=None))
+        self.assertEqual((status, json.loads(raw)['reason']), (400, 'empty'))
+        status, raw = self.call('/api/trends-explore/import', upload)
+        self.assertEqual(status, 200, raw)
+        imported = json.loads(raw)['imported']
+        self.assertEqual((imported['query']['plan_id'], imported['file']['normalized_name'], imported['food_ids'], imported['warnings']),
+                         ('solo-tanghulu-90d', 'GT_solo-tanghulu-90d_KR_TS_20261206.csv', ['FOOD_TANGHULU'], []))
+        self.assertEqual(json.loads(self.call('/api/trends-explore/import', upload)[1])['reason'], 'duplicate')
+        again = dict(upload, csv_text=text.replace(',10\n', ',11\n', 1))
+        status, raw = self.call('/api/trends-explore/import', again)
+        self.assertEqual((status, json.loads(raw)['reason']), (409, 'already_imported'))
+        plan = json.loads(self.call('/api/trends-explore/plan')[1])
+        self.assertEqual((plan['done'], row_of(plan['rows'], 'solo-tanghulu-90d')['imported']['TIME_SERIES']['retrieved_on']), (1, '2026-12-06'))
+        self.assertEqual(self.call('/api/trends-explore/delete', {'import_id': imported['import_id']})[0], 200)
+
+    def test_plan_is_local_only(self):
+        request = Request(self.base + '/api/trends-explore/plan', headers={'Host': 'evil.example'})
+        with self.assertRaises(HTTPError) as caught:
+            urlopen(request, timeout=10)
+        self.assertEqual(caught.exception.code, 403)
+
     def test_admin_page_ships_the_import_panel(self):
         status, page = self.call('/')
         self.assertEqual(status, 200)
@@ -237,6 +412,8 @@ class AdminRoutes(unittest.TestCase):
         status, script = self.call('/trends_explore.js')
         self.assertEqual(status, 200)
         self.assertIn(b'/api/trends-explore/import', script)
+        self.assertIn(b'/api/trends-explore/plan', script)
+        self.assertNotIn(b'https://', script)  # Explore links come from the plan API; the page itself calls no outside URL
 
 
 class AppRoute(unittest.TestCase):

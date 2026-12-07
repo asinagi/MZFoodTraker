@@ -464,22 +464,41 @@ class FoodAnalytics:
                 heat[local.weekday()][local.hour] += 1
                 published_days.append(local.date())
         settings = DiscoverySettings()
-        tag_posts, tagged, dropped = Counter(), 0, set()
+        # One entry per approved food (its name and aliases are spellings of one food: a post using two of them counts once)
+        # and one per other food-like tag; the food's own names are not "used together" with it.
+        entry_posts, variant_posts, tagged, dropped = Counter(), Counter(), 0, set()
         for _, _, tags in posts.values():
             if tags is None:
                 continue
             tagged += 1
-            for tag in set(tags):
-                flat = tag.replace(' ', '').casefold()
-                if flat in own:
+            entries = set()
+            for flat in {normalize(t).replace(' ', '').casefold() for t in tags if isinstance(t, str)}:
+                if not flat or flat in own:
                     continue
-                if flat in known or (tag_kind(flat, settings) is None and any(w in flat for w in FOOD_WORDS)):
-                    tag_posts[flat] += 1
+                if flat in known:
+                    entries.add(('FOOD', known[flat]))
+                elif tag_kind(flat, settings) is None and any(w in flat for w in FOOD_WORDS):
+                    entries.add(('TAG', flat))
                 else:
                     dropped.add(flat)
-        co_tags = [{'tag': t, 'posts': c, 'share': round(c / tagged, 3) if tagged else None,
-                    'food': catalog.ref(known[t]) if t in known and known[t] != root else None}
-                   for t, c in sorted(tag_posts.items(), key=lambda kv: (-kv[1], kv[0])) if c >= INSIGHT_MIN_TAG_POSTS][:INSIGHT_TAGS]
+                    continue
+                variant_posts[(known.get(flat), flat)] += 1
+            entry_posts.update(entries)
+
+        def spellings(kind, value):
+            if kind == 'TAG':
+                return [value]
+            name = normalize(catalog.foods[value]['canonical_name']).replace(' ', '').casefold()
+            return [t for (f, t), _ in sorted(variant_posts.items(), key=lambda kv: (-kv[1], kv[0][1] != name, kv[0][1])) if f == value]
+
+        co_tags = []
+        for (kind, value), c in sorted(entry_posts.items(), key=lambda kv: (-kv[1], kv[0][1])):
+            if c < INSIGHT_MIN_TAG_POSTS:
+                continue
+            variants = spellings(kind, value)
+            co_tags.append({'tag': variants[0], 'posts': c, 'share': round(c / tagged, 3) if tagged else None,
+                            'food': catalog.ref(value) if kind == 'FOOD' else None, 'variants': variants})
+        co_tags = co_tags[:INSIGHT_TAGS]
         shared = Counter()
         post_foods = defaultdict(set)
         for link in links:
