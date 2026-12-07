@@ -1,0 +1,39 @@
+PASS status 200 from oracle | {'products': 1637, 'products_with_both_datasets': 1637, 'products_from_legacy_cache_only': 0, 'makers': 414, 'food_types': 23, 'ingredients': 772, 'product_ingredient_links': 14931, 'food_product_links': 1637, 'source_rows': {'I1250': 1637, 'C002': 1637, 'LEGACY': 1430}, 'source_row_versions_replaced': 0}
+PASS 두쫀쿠: screen record from Oracle (AVAILABLE) | 2026-12-07T09:21:25Z
+PASS 두쫀쿠: products on screen = Oracle links | 42 / 42 / 42
+PASS 두쫀쿠: core = Oracle core | 29 / 29
+PASS 두쫀쿠: derived = Oracle derived | 13 / 13
+PASS 두쫀쿠: monthly core reports (screen) = analysis | 29 / 29
+PASS 두쫀쿠: newest product detail with C002 ingredients | {'report_no': '20110275040824', 'status': 200, 'ingredients': 9, 'datasets': ['I1250', 'C002'], 'name_equal': False}
+PASS 버터떡: screen record from Oracle (AVAILABLE) | 2026-12-07T09:21:25Z
+PASS 버터떡: products on screen = Oracle links | 168 / 168 / 168
+PASS 버터떡: core = Oracle core | 152 / 152
+PASS 버터떡: derived = Oracle derived | 16 / 16
+PASS 버터떡: monthly core reports (screen) = analysis | 152 / 152
+PASS 버터떡: newest product detail with C002 ingredients | {'report_no': '202602564578', 'status': 200, 'ingredients': 10, 'datasets': ['I1250', 'C002'], 'name_equal': False}
+PASS 약과: screen record from Oracle (AVAILABLE) | 2026-12-07T09:21:25Z
+PASS 약과: products on screen = Oracle links | 1205 / 1205 / 1205
+PASS 약과: core = Oracle core | 1011 / 1011
+PASS 약과: derived = Oracle derived | 194 / 194
+PASS 약과: monthly core reports (screen) = analysis | 1011 / 1011
+PASS 약과: newest product detail with C002 ingredients | {'report_no': '2024027951429', 'status': 200, 'ingredients': 8, 'datasets': ['I1250', 'C002'], 'name_equal': False}
+PASS 탕후루: screen record from Oracle (AVAILABLE) | 2026-12-07T09:21:25Z
+PASS 탕후루: products on screen = Oracle links | 141 / 141 / 141
+PASS 탕후루: core = Oracle core | 114 / 114
+PASS 탕후루: derived = Oracle derived | 27 / 27
+PASS 탕후루: monthly core reports (screen) = analysis | 114 / 114
+PASS 탕후루: newest product detail with C002 ingredients | {'report_no': '202609354009', 'status': 200, 'ingredients': 4, 'datasets': ['I1250', 'C002'], 'name_equal': False}
+PASS 피자설기: screen record from Oracle (AVAILABLE) | 2026-12-07T09:21:25Z
+PASS 피자설기: products on screen = Oracle links | 81 / 81 / 81
+PASS 피자설기: core = Oracle core | 81 / 81
+PASS 피자설기: derived = Oracle derived | 0 / 0
+PASS 피자설기: monthly core reports (screen) = analysis | 81 / 81
+PASS 피자설기: newest product detail with C002 ingredients | {'report_no': '20130622115160', 'status': 200, 'ingredients': 12, 'datasets': ['I1250', 'C002'], 'name_equal': False}
+PASS GET /api/v1/public-data/ingredients?limit=5
+PASS GET /api/v1/public-data/makers?limit=5
+PASS GET /api/v1/public-data/food-types
+PASS GET /api/v1/public-data/products?q=%EC%95%BD%EA%B3%BC&limit=5
+PASS GET /api/v1/public-data/products?limit=50
+PASS unknown report number -> 404 PRODUCT_NOT_FOUND
+timing {"requests": 43, "median_ms": 199.5, "p95_ms": 281, "max_ms": 404, "slowest": [{"path": "/api/v1/foods", "ms": 404, "bytes": 1310, "status": 200}, {"path": "/api/v1/public-data/products", "ms": 316, "bytes": 1103, "status": 200}, {"path": "/api/v1/public-data/products", "ms": 313, "bytes": 1526, "status": 200}, {"path": "/api/v1/public-data/products", "ms": 281, "bytes": 1105, "status": 200}, {"path": "/api/v1/public-data/products", "ms": 278, "bytes": 1519, "status": 200}]}
+TOTAL 37/37

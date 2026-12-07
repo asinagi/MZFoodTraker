@@ -1,0 +1,15 @@
+ 
+status before: 16364 bytes
+checkout before: 7aea31d fix(fs-oracle): an operator --sync stays inside the shared daily limit; mock-mode servers built without a source serve the mock public-data rows dirty=0
+update: 7aea31d5bf57f98db931c366dcbb7d08327ea552 -> 99041fdb6582610f37292cce67a246405125a84c
+update: healthy at 99041fd. Roll back with: deploy/vm/update.sh 7aea31d5bf57f98db931c366dcbb7d08327ea552
+checkout after: 99041fd fix(app-api): public-data errors kept their status only when app_api was imported, not when the server runs it as __main__ dirty=0 root-owned=0
+{"configured": true, "running": true, "paused": false, "last_tick_at": "2026-12-07T09:29:17+00:00"}
+app Up About a minute (healthy)
+caddy Up 5 days
+oracle Up 5 days (healthy)
+trend Up 42 seconds
+/api/v1/public-data/products/1234 404 b'{"error": {"code": "PRODUCT_NOT_FOUND", "message": "\xec\xa0\x9c\xed\x92\x88(\xed'
+/api/v1/public-data/products?match=core 400 b'{"error": {"code": "INVALID_PARAMETER", "message": "\xec\x9a\x94\xec\xb2\xad \xed'
+/api/v1/public-data/status 200
+done: /srv/mzfoodtraker/audit/fs-oracle-20261207T091529Z

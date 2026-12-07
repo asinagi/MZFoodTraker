@@ -1,0 +1,14 @@
+--- disk
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root        96G   21G   75G  22% /
+--- memory
+               total        used        free      shared  buff/cache   available
+Mem:            7934        3762        2678        1515        3279        4171
+Swap:              0           0           0
+--- containers
+mzfoodtraker-trend-1 cpu=0.00% mem=567MiB / 1GiB
+mzfoodtraker-app-1 cpu=131.20% mem=282.4MiB / 7.748GiB
+mzfoodtraker-oracle-1 cpu=71.63% mem=2.258GiB / 7.748GiB
+mzfoodtraker-caddy-1 cpu=3.03% mem=31.03MiB / 7.748GiB
+--- uptime
+ 09:34:14 up 5 days, 20:31,  1 user,  load average: 0.98, 1.16, 0.79

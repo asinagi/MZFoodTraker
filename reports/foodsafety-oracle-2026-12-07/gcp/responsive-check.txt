@@ -1,0 +1,27 @@
+FAIL | 320px home: no horizontal scroll, no UTC/internal names | forbidden text: 검색 관심
+PASS | 320px detail first screen: name, one mode line, per-source summary | {"rows":5,"mockBadge":false}
+PASS | 320px observations 7d: every point drawn, chart fits, no page scroll | [7,7]
+PASS | 320px observations 30d: every point drawn, chart fits, no page scroll | [30,30]
+PASS | 320px observations 90d: every point drawn, chart fits, no page scroll | [14,14]
+FAIL | 360px home: no horizontal scroll, no UTC/internal names | forbidden text: 검색 관심
+PASS | 360px detail first screen: name, one mode line, per-source summary | {"rows":5,"mockBadge":false}
+PASS | 360px observations 7d: every point drawn, chart fits, no page scroll | [7,7]
+PASS | 360px observations 30d: every point drawn, chart fits, no page scroll | [30,30]
+PASS | 360px observations 90d: every point drawn, chart fits, no page scroll | [14,14]
+FAIL | 390px home: no horizontal scroll, no UTC/internal names | forbidden text: 검색 관심
+PASS | 390px detail first screen: name, one mode line, per-source summary | {"rows":5,"mockBadge":false}
+PASS | 390px observations 7d: every point drawn, chart fits, no page scroll | [7,7]
+PASS | 390px observations 30d: every point drawn, chart fits, no page scroll | [30,30]
+PASS | 390px observations 90d: every point drawn, chart fits, no page scroll | [14,14]
+PASS | 390px search: 120 characters cannot be sent; a readable limit | {"inputLength":100,"message":"검색어가 너무 길어요 검색어는 100자까지 입력할 수 있어요. 지금 120자예요. 검색어는 그대로 남아 있어요. 잠시 후 같은 조건으로 다시 시"}
+FAIL | 430px home: no horizontal scroll, no UTC/internal names | forbidden text: 검색 관심
+PASS | 430px detail first screen: name, one mode line, per-source summary | {"rows":5,"mockBadge":false}
+PASS | 430px observations 7d: every point drawn, chart fits, no page scroll | [7,7]
+PASS | 430px observations 30d: every point drawn, chart fits, no page scroll | [30,30]
+PASS | 430px observations 90d: every point drawn, chart fits, no page scroll | [14,14]
+FAIL | 1280px home: no horizontal scroll, no UTC/internal names | forbidden text: 검색 관심
+PASS | 1280px detail first screen: name, one mode line, per-source summary | {"rows":5,"mockBadge":false}
+PASS | 1280px observations 7d: every point drawn, chart fits, no page scroll | [7,7]
+PASS | 1280px observations 30d: every point drawn, chart fits, no page scroll | [30,30]
+PASS | 1280px observations 90d: every point drawn, chart fits, no page scroll | [14,14]
+total 26, passed 21, failed 5, console errors 0, page errors 0, >=400 0

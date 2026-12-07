@@ -1,0 +1,436 @@
+{
+ "rows": {
+  "FS_COLLECTION_RUNS": 3,
+  "FS_SOURCE_ROWS": 4704,
+  "FS_SOURCE_ROW_HISTORY": 0,
+  "FS_MAKERS": 414,
+  "FS_FOOD_TYPES": 23,
+  "FS_PRODUCTS": 1637,
+  "FS_INGREDIENTS": 772,
+  "FS_PRODUCT_INGREDIENTS": 14931,
+  "FS_FOOD_LINKS": 1637,
+  "FS_FOOD_SYNC": 5,
+  "FS_SCHEMA_MIGRATIONS": 1
+ },
+ "table_mb": {
+  "FS_COLLECTION_RUNS": 0.063,
+  "FS_FOOD_LINKS": 0.25,
+  "FS_FOOD_SYNC": 0.063,
+  "FS_FOOD_TYPES": 0.063,
+  "FS_INGREDIENTS": 0.188,
+  "FS_MAKERS": 0.125,
+  "FS_PRODUCTS": 2.0,
+  "FS_PRODUCT_INGREDIENTS": 2.0,
+  "FS_SCHEMA_MIGRATIONS": 0.063,
+  "FS_SOURCE_ROWS": 6.0
+ },
+ "lob_mb": {
+  "FS_COLLECTION_RUNS.DETAILS_JSON": 0.25,
+  "FS_SOURCE_ROWS.PAYLOAD_JSON": 0.25,
+  "FS_PRODUCTS.USAGE_TEXT": 0.25,
+  "FS_PRODUCTS.RAW_MATERIALS_TEXT": 0.25,
+  "FS_FOOD_SYNC.SEARCHED_NAMES_JSON": 0.25,
+  "FS_FOOD_SYNC.SOURCE_TOTALS_JSON": 0.25,
+  "FS_FOOD_SYNC.RECORD_JSON": 1.25
+ },
+ "index_count": 28,
+ "index_mb": 6.882,
+ "indexes": [
+  {
+   "table_name": "FS_COLLECTION_RUNS",
+   "index_name": "IX_D6419B8F983F531331AB",
+   "uniqueness": "NONUNIQUE",
+   "mb": 0.063
+  },
+  {
+   "table_name": "FS_COLLECTION_RUNS",
+   "index_name": "PK_AAACDF9A349AC9D2DDB2",
+   "uniqueness": "UNIQUE",
+   "mb": 0.063
+  },
+  {
+   "table_name": "FS_FOOD_LINKS",
+   "index_name": "IX_20E1E3D5D95E5969E894",
+   "uniqueness": "NONUNIQUE",
+   "mb": 0.188
+  },
+  {
+   "table_name": "FS_FOOD_LINKS",
+   "index_name": "PK_9E0C05E3D695F51C4FAE",
+   "uniqueness": "UNIQUE",
+   "mb": 0.313
+  },
+  {
+   "table_name": "FS_FOOD_SYNC",
+   "index_name": "IX_D1E02E7700BF0AA57970",
+   "uniqueness": "NONUNIQUE",
+   "mb": 0.063
+  },
+  {
+   "table_name": "FS_FOOD_SYNC",
+   "index_name": "PK_7091482DFB30A0C703C9",
+   "uniqueness": "UNIQUE",
+   "mb": 0.063
+  },
+  {
+   "table_name": "FS_FOOD_TYPES",
+   "index_name": "PK_98686F2E71376E6EA2D6",
+   "uniqueness": "UNIQUE",
+   "mb": 0.063
+  },
+  {
+   "table_name": "FS_FOOD_TYPES",
+   "index_name": "UQ_4A17BE2D548537C54FE7",
+   "uniqueness": "UNIQUE",
+   "mb": 0.063
+  },
+  {
+   "table_name": "FS_INGREDIENTS",
+   "index_name": "IX_87B71B5BBBDA89427CF9",
+   "uniqueness": "NONUNIQUE",
+   "mb": 0.125
+  },
+  {
+   "table_name": "FS_INGREDIENTS",
+   "index_name": "PK_8550A855A214E4D5758F",
+   "uniqueness": "UNIQUE",
+   "mb": 0.125
+  },
+  {
+   "table_name": "FS_INGREDIENTS",
+   "index_name": "UQ_CE0178616EF72E811792",
+   "uniqueness": "UNIQUE",
+   "mb": 0.125
+  },
+  {
+   "table_name": "FS_MAKERS",
+   "index_name": "PK_95902BB1D7FF10FE6578",
+   "uniqueness": "UNIQUE",
+   "mb": 0.063
+  },
+  {
+   "table_name": "FS_MAKERS",
+   "index_name": "UQ_38219E0E72C2CD1D3C5F",
+   "uniqueness": "UNIQUE",
+   "mb": 0.063
+  },
+  {
+   "table_name": "FS_PRODUCTS",
+   "index_name": "IX_167B8D80B3D6F3B59B1E",
+   "uniqueness": "NONUNIQUE",
+   "mb": 0.125
+  },
+  {
+   "table_name": "FS_PRODUCTS",
+   "index_name": "IX_340A5BD0AD1725BBBA65",
+   "uniqueness": "NONUNIQUE",
+   "mb": 0.125
+  },
+  {
+   "table_name": "FS_PRODUCTS",
+   "index_name": "IX_932733334DB03DB7E181",
+   "uniqueness": "NONUNIQUE",
+   "mb": 0.313
+  },
+  {
+   "table_name": "FS_PRODUCTS",
+   "index_name": "IX_DCB732E0CFC8ADE9ECA3",
+   "uniqueness": "NONUNIQUE",
+   "mb": 0.25
+  },
+  {
+   "table_name": "FS_PRODUCTS",
+   "index_name": "IX_F934A56E5EC984E135D6",
+   "uniqueness": "NONUNIQUE",
+   "mb": 0.125
+  },
+  {
+   "table_name": "FS_PRODUCTS",
+   "index_name": "PK_A60968DE4BB618DE8840",
+   "uniqueness": "UNIQUE",
+   "mb": 0.188
+  },
+  {
+   "table_name": "FS_PRODUCT_INGREDIENTS",
+   "index_name": "IX_6E83D3406E5B154B8481",
+   "uniqueness": "NONUNIQUE",
+   "mb": 2
+  },
+  {
+   "table_name": "FS_PRODUCT_INGREDIENTS",
+   "index_name": "PK_ECABAF7AC18A6ABAA7AF",
+   "uniqueness": "UNIQUE",
+   "mb": 0.75
+  },
+  {
+   "table_name": "FS_SCHEMA_MIGRATIONS",
+   "index_name": "SYS_C0010342",
+   "uniqueness": "UNIQUE",
+   "mb": 0.063
+  },
+  {
+   "table_name": "FS_SOURCE_ROWS",
+   "index_name": "IX_0E9ABAE8557E01F71A03",
+   "uniqueness": "NONUNIQUE",
+   "mb": 0.25
+  },
+  {
+   "table_name": "FS_SOURCE_ROWS",
+   "index_name": "IX_501B0162E85895769FD3",
+   "uniqueness": "NONUNIQUE",
+   "mb": 0.5
+  },
+  {
+   "table_name": "FS_SOURCE_ROWS",
+   "index_name": "IX_875C2EAA46A974AE08F6",
+   "uniqueness": "NONUNIQUE",
+   "mb": 0.5
+  },
+  {
+   "table_name": "FS_SOURCE_ROWS",
+   "index_name": "PK_722D8C05BCE8133C78FB",
+   "uniqueness": "UNIQUE",
+   "mb": 0.313
+  },
+  {
+   "table_name": "FS_SOURCE_ROW_HISTORY",
+   "index_name": "IX_8C0ADAAB96740AD0F425",
+   "uniqueness": "NONUNIQUE",
+   "mb": 0
+  },
+  {
+   "table_name": "FS_SOURCE_ROW_HISTORY",
+   "index_name": "PK_B3EF6537C938394F41D3",
+   "uniqueness": "UNIQUE",
+   "mb": 0
+  }
+ ],
+ "constraints": [
+  {
+   "table_name": "FS_COLLECTION_RUNS",
+   "constraint_type": "C",
+   "n": 17
+  },
+  {
+   "table_name": "FS_COLLECTION_RUNS",
+   "constraint_type": "P",
+   "n": 1
+  },
+  {
+   "table_name": "FS_FOOD_LINKS",
+   "constraint_type": "C",
+   "n": 10
+  },
+  {
+   "table_name": "FS_FOOD_LINKS",
+   "constraint_type": "P",
+   "n": 1
+  },
+  {
+   "table_name": "FS_FOOD_LINKS",
+   "constraint_type": "R",
+   "n": 2
+  },
+  {
+   "table_name": "FS_FOOD_SYNC",
+   "constraint_type": "C",
+   "n": 7
+  },
+  {
+   "table_name": "FS_FOOD_SYNC",
+   "constraint_type": "P",
+   "n": 1
+  },
+  {
+   "table_name": "FS_FOOD_SYNC",
+   "constraint_type": "R",
+   "n": 2
+  },
+  {
+   "table_name": "FS_FOOD_TYPES",
+   "constraint_type": "C",
+   "n": 3
+  },
+  {
+   "table_name": "FS_FOOD_TYPES",
+   "constraint_type": "P",
+   "n": 1
+  },
+  {
+   "table_name": "FS_FOOD_TYPES",
+   "constraint_type": "U",
+   "n": 1
+  },
+  {
+   "table_name": "FS_INGREDIENTS",
+   "constraint_type": "C",
+   "n": 8
+  },
+  {
+   "table_name": "FS_INGREDIENTS",
+   "constraint_type": "P",
+   "n": 1
+  },
+  {
+   "table_name": "FS_INGREDIENTS",
+   "constraint_type": "U",
+   "n": 1
+  },
+  {
+   "table_name": "FS_MAKERS",
+   "constraint_type": "C",
+   "n": 5
+  },
+  {
+   "table_name": "FS_MAKERS",
+   "constraint_type": "P",
+   "n": 1
+  },
+  {
+   "table_name": "FS_MAKERS",
+   "constraint_type": "U",
+   "n": 1
+  },
+  {
+   "table_name": "FS_PRODUCTS",
+   "constraint_type": "C",
+   "n": 15
+  },
+  {
+   "table_name": "FS_PRODUCTS",
+   "constraint_type": "P",
+   "n": 1
+  },
+  {
+   "table_name": "FS_PRODUCTS",
+   "constraint_type": "R",
+   "n": 3
+  },
+  {
+   "table_name": "FS_PRODUCT_INGREDIENTS",
+   "constraint_type": "C",
+   "n": 6
+  },
+  {
+   "table_name": "FS_PRODUCT_INGREDIENTS",
+   "constraint_type": "P",
+   "n": 1
+  },
+  {
+   "table_name": "FS_PRODUCT_INGREDIENTS",
+   "constraint_type": "R",
+   "n": 2
+  },
+  {
+   "table_name": "FS_SCHEMA_MIGRATIONS",
+   "constraint_type": "C",
+   "n": 2
+  },
+  {
+   "table_name": "FS_SCHEMA_MIGRATIONS",
+   "constraint_type": "P",
+   "n": 1
+  },
+  {
+   "table_name": "FS_SOURCE_ROWS",
+   "constraint_type": "C",
+   "n": 15
+  },
+  {
+   "table_name": "FS_SOURCE_ROWS",
+   "constraint_type": "P",
+   "n": 1
+  },
+  {
+   "table_name": "FS_SOURCE_ROWS",
+   "constraint_type": "R",
+   "n": 2
+  },
+  {
+   "table_name": "FS_SOURCE_ROW_HISTORY",
+   "constraint_type": "C",
+   "n": 12
+  },
+  {
+   "table_name": "FS_SOURCE_ROW_HISTORY",
+   "constraint_type": "P",
+   "n": 1
+  },
+  {
+   "table_name": "FS_SOURCE_ROW_HISTORY",
+   "constraint_type": "R",
+   "n": 1
+  }
+ ],
+ "foreign_keys": [
+  {
+   "table_name": "FS_FOOD_LINKS",
+   "constraint_name": "FK_DFCF58430529C23F12E7",
+   "references_table": "FOOD_ENTITIES"
+  },
+  {
+   "table_name": "FS_FOOD_LINKS",
+   "constraint_name": "FK_20E1E3D5D95E5969E894",
+   "references_table": "FS_PRODUCTS"
+  },
+  {
+   "table_name": "FS_FOOD_SYNC",
+   "constraint_name": "FK_4D56A4D8BA96AF1AADB7",
+   "references_table": "FOOD_ENTITIES"
+  },
+  {
+   "table_name": "FS_FOOD_SYNC",
+   "constraint_name": "FK_D1E02E7700BF0AA57970",
+   "references_table": "FS_COLLECTION_RUNS"
+  },
+  {
+   "table_name": "FS_PRODUCTS",
+   "constraint_name": "FK_932733334DB03DB7E181",
+   "references_table": "FS_COLLECTION_RUNS"
+  },
+  {
+   "table_name": "FS_PRODUCTS",
+   "constraint_name": "FK_DCB732E0CFC8ADE9ECA3",
+   "references_table": "FS_FOOD_TYPES"
+  },
+  {
+   "table_name": "FS_PRODUCTS",
+   "constraint_name": "FK_F934A56E5EC984E135D6",
+   "references_table": "FS_MAKERS"
+  },
+  {
+   "table_name": "FS_PRODUCT_INGREDIENTS",
+   "constraint_name": "FK_6E83D3406E5B154B8481",
+   "references_table": "FS_INGREDIENTS"
+  },
+  {
+   "table_name": "FS_PRODUCT_INGREDIENTS",
+   "constraint_name": "FK_B4847381340B508963BA",
+   "references_table": "FS_PRODUCTS"
+  },
+  {
+   "table_name": "FS_SOURCE_ROWS",
+   "constraint_name": "FK_875C2EAA46A974AE08F6",
+   "references_table": "FS_COLLECTION_RUNS"
+  },
+  {
+   "table_name": "FS_SOURCE_ROWS",
+   "constraint_name": "FK_501B0162E85895769FD3",
+   "references_table": "FS_COLLECTION_RUNS"
+  },
+  {
+   "table_name": "FS_SOURCE_ROW_HISTORY",
+   "constraint_name": "FK_8C0ADAAB96740AD0F425",
+   "references_table": "FS_COLLECTION_RUNS"
+  }
+ ],
+ "fs_total_mb": 20.447,
+ "schema_total_mb": 549.69,
+ "quota": [
+  {
+   "tablespace_name": "USERS",
+   "used_mb": 549.69,
+   "max_mb": 4096
+  }
+ ]
+}

@@ -1,0 +1,72 @@
+ 
+audit dir: /srv/mzfoodtraker/audit/fs-oracle-20261207T091529Z
+before: 16520 bytes
+{"configured": true, "running": true, "paused": false, "last_tick_at": "2026-12-07T09:14:52+00:00"}
+{"refreshed": [], "skipped_for_budget": [], "failed": [], "requests": 0, "day": "2026-12-07"}
+{"day": "2026-12-07", "requests": 16}
+/data/foodsafety:
+total 644
+drwxrwxrwx 4 app app   4096 Dec  7 08:47 .
+drwxr-xr-x 5 app app   4096 Dec  1 12:51 ..
+drwxrwxrwx 2 app app   4096 Dec  6 15:43 by_food
+drwxr-xr-x 2 app app   4096 Dec  7 08:47 trend_reports
+-rw-rw-rw- 1 app app  20977 Dec  6 15:42 두쫀쿠-8c567ff8f1.json
+-rw-rw-rw- 1 app app  71879 Dec  6 15:42 버터떡-05a5af181c.json
+-rw-rw-rw- 1 app app 450139 Dec  6 15:42 약과-d796a71e99.json
+-rw-rw-rw- 1 app app  56700 Dec  6 15:43 탕후루-76db7fdff0.json
+-rw-rw-rw- 1 app app  35105 Dec  6 15:43 피자설기-13e33de23d.json
+
+/data/foodsafety/by_food:
+total 48
+drwxrwxrwx 2 app app  4096 Dec  6 15:43 .
+drwxrwxrwx 4 app app  4096 Dec  7 08:47 ..
+-rw-r--r-- 1 app app  3434 Dec  6 15:42 FOOD_3007c29a43654e0fb9571c2a2c8c1c86.json
+-rw-r--r-- 1 app app 20079 Dec  6 15:42 FOOD_49438d4a6bb0463b9f85a82080f599e2.json
+-rw-r--r-- 1 app app  3975 Dec  6 15:42 FOOD_713c8ca555e84a759e240c6866869064.json
+-rw-r--r-- 1 app app  3541 Dec  6 15:43 FOOD_8a50b4db087f4f6bb4240bbec77852c9.json
+-rw-r--r-- 1 app app  6082 Dec  6 15:43 FOOD_fb8431149850473d9a3f81c1508c25a6.json
+/data/foodsafety/by_food/FOOD_3007c29a43654e0fb9571c2a2c8c1c86.json:record_version": 1
+/data/foodsafety/by_food/FOOD_49438d4a6bb0463b9f85a82080f599e2.json:record_version": 1
+/data/foodsafety/by_food/FOOD_713c8ca555e84a759e240c6866869064.json:record_version": 1
+/data/foodsafety/by_food/FOOD_8a50b4db087f4f6bb4240bbec77852c9.json:record_version": 1
+/data/foodsafety/by_food/FOOD_fb8431149850473d9a3f81c1508c25a6.json:record_version": 1
+--- backup
+backup exit=0
+Job "SYS"."SYS_EXPORT_SCHEMA_01" successfully completed at Mon Dec 7 09:17:18 2026 elapsed 0 00:01:29
+
+{"schema": "MZ_APP", "tables": 70, "rows": 380045, "objects": 246, "privileges": ["CREATE SESSION", "CREATE TABLE"]}
+backup: /srv/mzfoodtraker/backup (stamp 20261207T091542Z, scn 4477637)
+-rw-r----- 1 54321 gjgjs  59232256 Dec  2 18:31 mz_app_20261202T183001Z.dmp
+-rw-r--r-- 1 54321 gjgjs      5789 Dec  2 18:31 mz_app_20261202T183001Z.exp.log
+-rw-r----- 1 54321 gjgjs  82853888 Dec  3 18:31 mz_app_20261203T183001Z.dmp
+-rw-r--r-- 1 54321 gjgjs      5789 Dec  3 18:31 mz_app_20261203T183001Z.exp.log
+-rw-r----- 1 54321 gjgjs 107446272 Dec  4 18:31 mz_app_20261204T183001Z.dmp
+-rw-r--r-- 1 54321 gjgjs      5789 Dec  4 18:31 mz_app_20261204T183001Z.exp.log
+-rw-r----- 1 54321 gjgjs 137871360 Dec  5 18:31 mz_app_20261205T183001Z.dmp
+-rw-r--r-- 1 54321 gjgjs      5789 Dec  5 18:31 mz_app_20261205T183001Z.exp.log
+-rw-r----- 1 54321 gjgjs 159985664 Dec  6 18:31 mz_app_20261206T183001Z.dmp
+-rw-r--r-- 1 54321 gjgjs      5789 Dec  6 18:31 mz_app_20261206T183001Z.exp.log
+-rw-r----- 1 54321 gjgjs 193806336 Dec  7 09:17 mz_app_20261207T091542Z.dmp
+-rw-r--r-- 1 54321 gjgjs      7211 Dec  7 09:17 mz_app_20261207T091542Z.exp.log
+--- update
+checkout before: c944972 fix(trend): Oracle refuses a time-zone timestamp in a key; trend tests on real Oracle dirty=0
+update: c94497258d869cb36065633e4afc16233d7f4d0c -> 7aea31d5bf57f98db931c366dcbb7d08327ea552
+update: healthy at 7aea31d. Roll back with: deploy/vm/update.sh c94497258d869cb36065633e4afc16233d7f4d0c
+checkout after: 7aea31d fix(fs-oracle): an operator --sync stays inside the shared daily limit; mock-mode servers built without a source serve the mock public-data rows dirty=0
+{"configured": true, "running": true, "paused": false, "last_tick_at": "2026-12-07T09:18:03+00:00"}
+{"instagram_graph": ["2026-12-07T09:01:06.380941+00:00", null], "naver_datalab": ["2026-12-01T06:45:25.471707+00:00", null], "youtube": ["2026-12-07T07:35:34.292007+00:00", null], "google_trends_rss": ["2026-12-07T09:16:44.156570+00:00", null]}
+app Up About a minute (healthy)
+caddy Up 5 days
+oracle Up 5 days (healthy)
+trend Up 42 seconds
+app-1  | {"supervisor": "collection_mode", "mode": "live-automatic", "sources": "google_trends_rss,instagram_graph,youtube,naver_datalab"}
+--- public-data before the migration (expect 503 public_data_not_ready)
+/api/v1/public-data/status 503 b'{"error": {"code": "DATA_UNAVAILABLE", "message": "\xeb\x8d\xb0\xec\x9d\xb4\xed\x84\xb0 \xec\xa0\x80\xec\x9e\xa5\xec\x86\x8c\xeb\xa5\xbc \xec\x82\xac\xec\x9a\xa9\xed\x95\xa0 \xec\x88\x98 \xec\x97\x86\xec\x8a\xb5\xeb\x8b\x88\xeb\x8b\xa4. \xec\x9e\xa0\xec\x8b\x9c \xed\x9b\x84 \xeb\x8b\xa4\xec\x8b\x9c \xec\x8b\x9c\xeb\x8f\x84\xed\x95\x98\xec\x84\xb8\xec\x9a\x94.", "details": [{"parameter": null, "reason": "public_data_not_re'
+/api/v1/foods?limit=1 200
+pd status exit=0
+{
+ "schema_version": 0,
+ "required_version": 1
+}
+
+done: /srv/mzfoodtraker/audit/fs-oracle-20261207T091529Z

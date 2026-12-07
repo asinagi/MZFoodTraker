@@ -1,0 +1,44 @@
+PASS healthz over HTTPS | {"status": "ok"}
+PASS HSTS header
+PASS home page | 120109 bytes
+PASS app health | data_mode=database
+PASS food list (database) | 5 foods
+PASS no mock food shown
+PASS search | 두쫀
+PASS GET /api/v1/foods/{id}
+PASS GET /api/v1/foods/{id}/timeline
+PASS GET /api/v1/foods/{id}/metrics
+PASS GET /api/v1/sources/status
+PASS GET /api/v1/trends/rankings
+PASS GET /api/v1/foods/{id}/public-supply
+PASS GET /api/v1/foods/{id}/videos
+PASS GET /api/v1/foods/{id}/instagram-insights
+PASS GET /api/v1/foods/{id}/trends-explore
+PASS GET /api/v1/public-data/status | products=1637 links=1637
+PASS public-data products match status
+PASS GET /api/v1/public-data/foods/{id}/analysis
+PASS GET /api/v1/public-data/food-types
+PASS GET /api/v1/public-data/makers
+PASS GET /api/v1/public-data/ingredients
+PASS GET /api/v1/public-data/products/{report_no}
+PASS category filter DISH | 0 foods
+PASS category filter PRODUCT | 5 foods
+PASS category filter INGREDIENT | 0 foods
+PASS category filter FOOD_CONCEPT | 0 foods
+PASS developer page hidden
+PASS public POST refused
+PASS cross-site API read refused
+PASS admin needs login
+PASS admin login (HTTPS) | frame=DENY
+PASS admin execution status | collection ON (paused=False, last tick 2026-12-07T09:30:18+00:00)
+PASS on-demand NAVER answers while collection is on | status 200, 30 points
+PASS admin POST without write token -> 401
+PASS admin POST cross-origin -> 403
+PASS admin POST without login -> 401
+PASS HTTP admin redirects to HTTPS before any login | 308
+PASS port 1521 closed from the internet
+PASS port 8000 closed from the internet
+PASS port 8020 closed from the internet
+PASS port 8080 closed from the internet
+PASS port 3389 closed from the internet
+TOTAL 43/43
