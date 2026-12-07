@@ -12,12 +12,13 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 from food_trends.target_db import OracleSettings, OracleTarget
+from food_trends.public_data_schema import owned_tables as owned_public_data_tables
 from food_trends.target_schema import TABLES
 
 ORACLE_READY = bool(os.environ.get('ORACLE_TEST_DSN')) and os.environ.get('ORACLE_TEST_ALLOW_RESET') == 'true'
 SKIP_REASON = 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
 PROTECTED = {'SYS', 'SYSTEM', 'SYSBACKUP', 'SYSDG', 'SYSKM', 'SYSRAC', 'AUDSYS', 'OUTLN', 'DBSNMP', 'XDB', 'PDBADMIN'}
-OWNED = {t.name.upper() for t in TABLES} | {'TARGET_SCHEMA_MIGRATIONS'}
+OWNED = {t.name.upper() for t in TABLES} | {'TARGET_SCHEMA_MIGRATIONS'} | owned_public_data_tables()
 
 
 class UnsafeSchema(RuntimeError):
