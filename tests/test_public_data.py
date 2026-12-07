@@ -199,7 +199,7 @@ class OperatorScript(unittest.TestCase):
     def test_the_server_wrapper_is_strict_lf_and_never_resets_or_wipes(self):
         data = (Path(__file__).resolve().parents[1] / 'deploy' / 'vm' / 'public_data.sh').read_bytes()
         text = data.decode('utf-8')
-        self.assertNotIn(b'', data)
+        self.assertNotIn(b'\r', data)
         self.assertIn('set -euo pipefail', text)
         self.assertIn('--store oracle-production', text)
         self.assertIn('--ledger /data/run/foodsafety-daily.json', text)    # a manual sync shares the collector's daily budget
