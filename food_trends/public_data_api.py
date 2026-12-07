@@ -144,7 +144,7 @@ class PublicDataRoutes:
         limit, (offset, _) = self._limit(params), self._cursor('pd_products', params)
         with source.read() as reader:
             items, total = reader.products(filters, offset, limit, sort)
-        query = dict({k: v for k, v in filters.items() if v is not None}, sort=sort)
+        query = dict(filters, sort=sort)
         return {'data': {'items': items, 'query': query, 'provider': self._pd_provider()},
                 'page': self._pd_page('pd_products', params, offset, limit, total)}
 
@@ -165,7 +165,7 @@ class PublicDataRoutes:
         limit, (offset, _) = self._limit(params), self._cursor('pd_ingredients', params)
         with source.read() as reader:
             items, total = reader.ingredients(q, kind, food_id, offset, limit)
-        query = {k: v for k, v in (('q', q), ('kind', kind), ('food_id', food_id)) if v is not None}
+        query = {'q': q, 'kind': kind, 'food_id': food_id}
         return {'data': {'items': items, 'query': query, 'provider': self._pd_provider()},
                 'page': self._pd_page('pd_ingredients', params, offset, limit, total)}
 
@@ -175,7 +175,7 @@ class PublicDataRoutes:
         limit, (offset, _) = self._limit(params), self._cursor('pd_makers', params)
         with source.read() as reader:
             items, total = reader.makers(q, food_id, offset, limit)
-        query = {k: v for k, v in (('q', q), ('food_id', food_id)) if v is not None}
+        query = {'q': q, 'food_id': food_id}
         return {'data': {'items': items, 'query': query, 'provider': self._pd_provider()},
                 'page': self._pd_page('pd_makers', params, offset, limit, total)}
 
@@ -184,7 +184,7 @@ class PublicDataRoutes:
         food_id = self._pd_food(params)
         with source.read() as reader:
             items = reader.food_types(food_id)
-        return {'data': {'items': items, 'query': {'food_id': food_id} if food_id else {}, 'provider': self._pd_provider()}}
+        return {'data': {'items': items, 'query': {'food_id': food_id}, 'provider': self._pd_provider()}}
 
     def _pd_status(self, params):
         with self._pd().read() as reader:
