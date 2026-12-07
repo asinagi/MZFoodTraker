@@ -12,6 +12,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 from food_trends.target_db import OracleSettings, OracleTarget
+from food_trends.public_data_schema import owned_tables as owned_public_data_tables
 from food_trends.target_schema import TABLES
 
 ORACLE_READY = bool(os.environ.get('ORACLE_TEST_DSN')) and os.environ.get('ORACLE_TEST_ALLOW_RESET') == 'true'
@@ -22,6 +23,8 @@ OWNED = {t.name.upper() for t in TABLES} | {'TARGET_SCHEMA_MIGRATIONS'}
 from food_trends.trend_schema import MIGRATIONS_TABLE as _TREND_MIGRATIONS, TABLES as _TREND_TABLES  # noqa: E402
 TREND_OWNED = {t.name.upper() for t in _TREND_TABLES} | {_TREND_MIGRATIONS.upper()}
 OWNED |= TREND_OWNED
+# The 식품안전나라 tables (FS-ORACLE-1, public_data_schema) likewise.
+OWNED |= owned_public_data_tables()
 
 
 class UnsafeSchema(RuntimeError):
