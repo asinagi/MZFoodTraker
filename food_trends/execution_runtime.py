@@ -119,6 +119,10 @@ class ExecutionController:
         """New-food discovery from collected co-hashtags. The Oracle runtime implements it; elsewhere there is none."""
         raise FoodError('발견은 Oracle 런타임에서만 실행합니다.',409)
 
+    def trend_bridge(self):
+        """TREND-UPGRADE-2 decisions of the trend worker carried out with the core services. The Oracle runtime implements it."""
+        return None
+
     def pause(self, paused):
         """Operator switch of the automatic loop. A job already running finishes; nothing new is scheduled while paused."""
         if not (self.thread and self.thread.is_alive()):
@@ -148,6 +152,8 @@ class ExecutionController:
                             try:self.discover()  # new co-hashtags arrived: refresh the review queue (no external request)
                             except Exception:pass
                     except Exception:pass  # Individual job failures are recorded without remote text.
+                    try:self.trend_bridge()  # trend decisions (approve/revoke) through the core services; never blocks collection
+                    except Exception:pass
                 self.stop_event.wait(self.tick_seconds)
         self.thread=threading.Thread(target=loop,name='b3-scheduler-worker',daemon=True)
         self.thread.start()

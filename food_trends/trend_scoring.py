@@ -1,0 +1,552 @@
+"""TREND-UPGRADE-1 Scoring Engine: separate scores, never one number for everything (request §9).
+
+Scores (0-100 unless noted), each stored with its parts, basis and the settings used (tr_scores.components_json):
+  food_confidence     food_judge rule score (terms) / 100 for an approved food
+  discovery_score     new-candidate score: 0.30 food + 0.25 mention growth + 0.20 independent evidence + 0.15 recency + 0.10 novelty
+  popularity          current level on ONE comparable basis for the whole population (instagram_7d or a shared search batch)
+  growth (momentum)   50 + 50*tanh(g/0.7), g = ln((recent+a)/(baseline+a)), recent = mean per observed day of the last 7
+                      complete KST days, baseline = the 23 before; needs >= 5 and >= 16 observed days
+  acceleration        change of the log-slope between the last two weeks
+  diffusion           independent sources and outlets with a mention in the last 7 days
+  recency             100*exp(-hours since the latest mention / 72)
+  persistence         share of observed days of the last 30 with activity
+  trend_score         0.20P + 0.25G + 0.15A + 0.15D + 0.15R + 0.10Pe, ONLY when all six exist (no zero-fill, no re-weighting)
+  market_expansion    식품안전나라 reports (new reports growth, makers, food types); never added to the trend score
+  evidence_confidence HIGH / MEDIUM / LOW / INSUFFICIENT
+
+Rules kept: a day that was not observed is not a zero; today (still being collected) is left out of every window;
+LIMITED Instagram days are lower bounds, so a growth rate is exact only when both windows are exact, a lower bound when
+only the recent one is limited, and unknown when the baseline is limited; independent 0-100 search requests are never
+compared as volumes (popularity across foods needs one shared request); unit-different signals are never summed.
+"""
+import json
+import math
+from collections import defaultdict
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+from .trend_settings import ALGORITHM_VERSION
+from .trend_store import new_id
+
+KST = timezone(timedelta(hours=9))
+
+
+def kst_day(moment):
+    return moment.astimezone(KST).date()
+
+
+def growth_value(recent, baseline, alpha):
+    return math.log((recent + alpha) / (baseline + alpha))
+
+
+def tanh_score(x, scale):
+    return round(50 + 50 * math.tanh(x / scale), 1)
+
+
+def clamp(v):
+    return None if v is None else round(max(0.0, min(100.0, v)), 1)
+
+
+# ---------------------------------------------------------------- discovery score (terms)
+
+def _per_day(events, source_filter, days, promo_excluded=True):
+    out = defaultdict(set)
+    for source, at, key, promo in events:
+        if source_filter(source) and not (promo_excluded and promo):
+            d = kst_day(at)
+            if d in days:
+                out[d].add(key)
+    return {d: len(v) for d, v in out.items()}
+
+
+def window_days(end, recent_days, baseline_days):
+    recent = [end - timedelta(days=i) for i in range(recent_days)]
+    baseline = [end - timedelta(days=recent_days + i) for i in range(baseline_days)]
+    return recent, baseline
+
+
+def observed_growth(counts, observed, end, s, min_baseline, alpha):
+    """counts {day: n}, observed set of days. None when either window lacks observed days (unknown, not zero)."""
+    recent, baseline = window_days(end, s['windows']['recent_days'], s['windows']['baseline_days'])
+    r_obs = [d for d in recent if d in observed]
+    b_obs = [d for d in baseline if d in observed]
+    if len(r_obs) < s['coverage']['recent_min_days'] or len(b_obs) < min_baseline:
+        return None, {'recent_observed_days': len(r_obs), 'baseline_observed_days': len(b_obs), 'reason': 'NOT_ENOUGH_OBSERVED_DAYS'}
+    r = sum(counts.get(d, 0) for d in r_obs) / len(r_obs)
+    b = sum(counts.get(d, 0) for d in b_obs) / len(b_obs)
+    g = growth_value(r, b, alpha)
+    return g, {'recent_per_day': round(r, 3), 'baseline_per_day': round(b, 3), 'g': round(g, 4), 'alpha': alpha,
+               'recent_observed_days': len(r_obs), 'baseline_observed_days': len(b_obs)}
+
+
+def discovery_score(info, verdict, agg, observed, term, now, s):
+    """(score or None, parts). Growth comes from the source with the strongest growth among sources whose baseline was
+    observed; without any such source the score is None (the term can still be watched by its evidence count)."""
+    end = kst_day(now) - timedelta(days=1)
+    w = s['discovery_weights']
+    parts = {'food': verdict['food_confidence']}
+    growths = {}
+    for source in ('press_kfoodtimes', 'press_thinkfood', 'google_trends_rss'):
+        days = set(observed.get(source, {}))
+        counts = _per_day(agg['events'], lambda x, src=source: x == src, days)
+        g, detail = observed_growth(counts, days, end, s, s['coverage']['discovery_baseline_min_days'], s['alpha']['documents'])
+        growths[source] = (g, detail)
+    found_by = agg.get('found_by') or set()
+    if found_by:
+        by_food = observed.get('instagram_by_food', {})
+        days = set.intersection(*[set(by_food.get(f, ())) for f in found_by]) if all(f in by_food for f in found_by) else set()
+        counts = _per_day(agg['events'], lambda x: x == 'instagram_cotag', days, promo_excluded=False)
+        g, detail = observed_growth(counts, days, end, s, s['coverage']['discovery_baseline_min_days'], s['alpha']['instagram'])
+        growths['instagram_cotag'] = (g, detail)
+    valid = {k: v for k, v in growths.items() if v[0] is not None}
+    if valid:
+        best = max(valid, key=lambda k: valid[k][0])
+        parts['growth'] = tanh_score(valid[best][0], s['growth_scale'])
+        parts['growth_source'] = best
+    else:
+        parts['growth'] = None
+        parts['growth_source'] = None
+    parts['growth_detail'] = {k: v[1] for k, v in growths.items()}
+    sources = set(info['sources'])
+    nonpromo = len({key for src, at, key, promo in agg['events'] if not promo and src != 'foodsafety_reports'})
+    e = nonpromo + 2 * max(0, len(sources - {'foodsafety_reports'}) - 1) + (0.5 if 'foodsafety_reports' in sources else 0)
+    parts['evidence'] = clamp(100 * (1 - math.exp(-e / 4)))
+    hours = (now - agg['last']).total_seconds() / 3600 if agg.get('last') else None
+    parts['recency'] = clamp(100 * math.exp(-max(0.0, hours) / s['recency_half_hours'])) if hours is not None else None
+    age = (now - term['first_seen_at']).days if term.get('first_seen_at') else 0
+    base = 30.0 if verdict.get('generic') else 50.0 if verdict['reasons'] and any('사전 일치' in r for r in verdict['reasons']) else 100.0
+    parts['novelty'] = clamp(base * math.exp(-max(0, age - 14) / 30))
+    parts['weights'] = w
+    if parts['growth'] is None or parts['recency'] is None:
+        parts['incomplete'] = [k for k in ('growth', 'recency') if parts[k] is None]
+        return None, parts
+    score = sum(w[k] * parts[k] for k in ('food', 'growth', 'evidence', 'recency', 'novelty'))
+    return round(score, 1), parts
+
+
+# ---------------------------------------------------------------- food series
+
+class Series:
+    """Daily values of one source for one food: {day: (value, bound)} with bound EXACT or LOWER; absent = not observed."""
+
+    def __init__(self, source, unit):
+        self.source, self.unit, self.days, self.last_at, self.note = source, unit, {}, None, None
+
+    def put(self, day, value, bound='EXACT'):
+        self.days[day] = (value, bound)
+
+
+def series_from_timeline(points, source):
+    s = Series(source, 'items_per_day')
+    for p in points:
+        if p.get('value_state') == 'OBSERVED' and p.get('value') is not None and p.get('complete', True):
+            s.put(date.fromisoformat(p['start_date']), float(p['value']), 'LOWER' if p.get('coverage') == 'LIMITED' else 'EXACT')
+    return s
+
+
+def window_growth(series, end, s, alpha):
+    recent, baseline = window_days(end, s['windows']['recent_days'], s['windows']['baseline_days'])
+    r = [series.days[d] for d in recent if d in series.days]
+    b = [series.days[d] for d in baseline if d in series.days]
+    info = {'source': series.source, 'recent_observed_days': len(r), 'baseline_observed_days': len(b)}
+    if len(r) < s['coverage']['recent_min_days'] or len(b) < s['coverage']['baseline_min_days']:
+        info['reason'] = 'NOT_ENOUGH_OBSERVED_DAYS'
+        return None, info
+    rv, bv = sum(v for v, _ in r) / len(r), sum(v for v, _ in b) / len(b)
+    r_lower, b_lower = any(x == 'LOWER' for _, x in r), any(x == 'LOWER' for _, x in b)
+    g = growth_value(rv, bv, alpha)
+    info.update(recent_mean=round(rv, 3), baseline_mean=round(bv, 3), g=round(g, 4), alpha=alpha)
+    if b_lower and not r_lower:
+        info.update(bound='UPPER', reason='BASELINE_LIMITED')  # the true growth is at most g
+        return None, info
+    if b_lower and r_lower:
+        info.update(bound='UNKNOWN', reason='BOTH_WINDOWS_LIMITED')
+        return None, info
+    info['bound'] = 'LOWER' if r_lower else 'EXACT'  # a limited recent window makes g a lower bound
+    return g, info
+
+
+def log_slope(values, alpha):
+    n = len(values)
+    if n < 3:
+        return None
+    ys = [math.log(v + alpha) for v in values]
+    mx, my = (n - 1) / 2, sum(ys) / n
+    den = sum((i - mx) ** 2 for i in range(n))
+    return sum((i - mx) * (y - my) for i, y in enumerate(ys)) / den
+
+
+def acceleration(series, end, alpha):
+    last = [end - timedelta(days=i) for i in range(6, -1, -1)]
+    prev = [end - timedelta(days=i) for i in range(13, 6, -1)]
+    if not all(d in series.days and series.days[d][1] == 'EXACT' for d in last + prev):
+        return None, {'reason': 'NEEDS_14_EXACT_DAYS'}
+    a, b = log_slope([series.days[d][0] for d in last], alpha), log_slope([series.days[d][0] for d in prev], alpha)
+    return (a - b) * 7, {'slope_last_week': round(a, 4), 'slope_previous_week': round(b, 4)}
+
+
+def persistence(series, end, s, active=lambda v: v > 0):
+    days = [end - timedelta(days=i) for i in range(30)]
+    seen = [series.days[d][0] for d in days if d in series.days]
+    if len(seen) < s['coverage']['baseline_min_days']:
+        return None, {'observed_days': len(seen), 'reason': 'NOT_ENOUGH_OBSERVED_DAYS'}
+    share = sum(1 for v in seen if active(v)) / len(seen)
+    return 100 * share, {'observed_days': len(seen), 'active_share': round(share, 3)}
+
+
+# ---------------------------------------------------------------- search-interest batches (automated + manual CSV)
+
+def search_series(batches, names):
+    """The newest daily batch (>= 30 points) for any of the food's names -> Series (0-100 within that batch only)."""
+    wanted = {''.join(n.split()).casefold() for n in names}
+    best = None
+    for b in batches:
+        if b['resolution'] != 'day':
+            continue
+        for keyword, points in b['series'].items():
+            if ''.join(keyword.split()).casefold() in wanted and len(points) >= 30:
+                if best is None or b['fetched_at'] > best[0]['fetched_at']:
+                    best = (b, keyword, points)
+    if best is None:
+        return None
+    b, keyword, points = best
+    s = Series('search_interest', 'relative_0_100_within_request')
+    s.note = {'batch_id': b['batch_id'], 'provider': b['provider'], 'keyword': keyword, 'normalization': b['normalization'],
+              'timeframe': b['timeframe'], 'fetched_at': b['fetched_at'].isoformat() if hasattr(b['fetched_at'], 'isoformat') else b['fetched_at']}
+    for p in points:
+        if p['value'] is not None and not p.get('partial'):
+            s.put(p['day'], float(p['value']), 'EXACT')
+    return s
+
+
+def manual_batches(directory, food_id):
+    """mz-cf's manual CSV imports (record_version 1, kind TIME_SERIES) for one food, each its own batch."""
+    out = []
+    folder = Path(directory) if directory else None
+    if folder is None or not folder.is_dir():
+        return out
+    for path in folder.glob('GTX_*.json'):
+        try:
+            rec = json.loads(path.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+        if rec.get('record_version') != 1 or rec.get('kind') != 'TIME_SERIES' or food_id not in (rec.get('food_ids') or []):
+            continue
+        data = rec.get('data') or {}
+        series = {}
+        for s in data.get('series') or []:
+            pts = []
+            for p in s.get('points') or []:
+                at = str(p.get('at') or '')
+                if len(at) != 10:
+                    continue
+                pts.append({'day': date.fromisoformat(at), 'value': p['value'] if isinstance(p.get('value'), int) else None})
+            series[s.get('term') or ''] = pts
+        fetched = rec.get('imported_at') or ''
+        out.append({'batch_id': rec.get('import_id'), 'provider': 'manual_csv', 'resolution': data.get('resolution'),
+                    'normalization': rec.get('normalization'), 'timeframe': (rec.get('query') or {}).get('period_label'),
+                    'fetched_at': datetime.fromisoformat(fetched.replace('Z', '+00:00')) if fetched else datetime.min.replace(tzinfo=timezone.utc),
+                    'series': series, 'geo': (rec.get('query') or {}).get('geo')})
+    return out
+
+
+def stored_batches(store, names):
+    """Automated batches in tr_query_batches whose keywords include one of the names."""
+    wanted = {''.join(n.split()).casefold() for n in names}
+    out = []
+    with store.tx() as t:
+        rows = t.rows("SELECT * FROM tr_query_batches WHERE status='STORED' ORDER BY fetched_at DESC", table='tr_query_batches')
+        for b in rows:
+            kws = [k for k in b['keywords_json'] if ''.join(k.split()).casefold() in wanted]
+            if not kws:
+                continue
+            pts = t.rows('SELECT keyword, point_start, value, value_state, is_partial FROM tr_series_points WHERE batch_id=:b_b ORDER BY point_start',
+                         {'b_b': b['batch_id']}, 'tr_series_points')
+            series = defaultdict(list)
+            for p in pts:
+                series[p['keyword']].append({'day': kst_day(p['point_start']) if b['resolution'] == 'day' else p['point_start'].date(),
+                                             'value': p['value'], 'partial': bool(p['is_partial'])})
+            out.append({'batch_id': b['batch_id'], 'provider': b['provider'], 'resolution': b['resolution'], 'normalization': b['normalization'],
+                        'timeframe': b['timeframe'], 'fetched_at': b['fetched_at'], 'series': dict(series), 'geo': b['geo']})
+    return out
+
+
+# ---------------------------------------------------------------- market expansion (식품안전나라 JSON)
+
+def market_expansion(record, now):
+    """None without a record. New-report growth (last 90 days vs the 275 before), makers and food types; capped lookups flagged."""
+    if not record:
+        return None, {'reason': 'NO_PUBLIC_SUPPLY_RECORD'}
+    products = record.get('products') or []
+    today = now.astimezone(KST).date()
+
+    def day(p):
+        s = str(p.get('permitted_on') or '')
+        try:
+            return date(int(s[:4]), int(s[4:6]), int(s[6:8]))
+        except ValueError:
+            return None
+    dated = [(day(p), p) for p in products]
+    recent = [p for d, p in dated if d and (today - d).days <= 90]
+    before = [p for d, p in dated if d and 90 < (today - d).days <= 365]
+    r, b = len(recent) / 3.0, len(before) / (275 / 30.0)  # reports per 30 days
+    g = growth_value(r, b, 1.0)
+    makers = {p.get('maker') for d, p in dated if d and (today - d).days <= 365 and p.get('maker')}
+    types = {p.get('food_type') for d, p in dated if d and (today - d).days <= 365 and p.get('food_type')}
+    parts = {'growth': tanh_score(g, 0.7), 'makers': clamp(100 * (1 - math.exp(-len(makers) / 10))),
+             'types': clamp(100 * (1 - math.exp(-len(types) / 3)))}
+    total = record.get('product_count') or record.get('total') or len(products)
+    capped = bool(record.get('capped') or record.get('limit_reached') or len(products) >= 1000)
+    score = round(0.5 * parts['growth'] + 0.3 * parts['makers'] + 0.2 * parts['types'], 1)
+    return score, dict(parts, recent_90d=len(recent), previous_275d=len(before), makers_365d=len(makers), types_365d=len(types),
+                       products=total, capped=capped, basis='식품안전나라 품목제조보고(신고 ≠ 판매·유행)')
+
+
+# ---------------------------------------------------------------- lifecycle
+
+def lifecycle(c, history, s, first_seen_days):
+    """Observed-state label, not a forecast. c: component scores (None = not computed)."""
+    L = s['lifecycle']
+    P, G, A, Pe = c.get('popularity'), c.get('growth'), c.get('acceleration'), c.get('persistence')
+    if G is None and P is None:
+        return 'NEW' if first_seen_days is not None and first_seen_days <= L['new_days'] else 'INSUFFICIENT_DATA'
+    was_low = any(h in ('DORMANT', 'DECLINING') for h in history)
+    if G is not None and G >= L['rising_growth'] and (was_low or c.get('prior_peak')):
+        return 'RESURGENT'
+    if P is not None and Pe is not None and Pe < L['dormant_persistence'] and (G is None or G < L['flat_high']):
+        return 'DORMANT'
+    if G is None:
+        return 'INSUFFICIENT_DATA'
+    if P is not None and P >= L['high_popularity'] and G >= 55 and A is not None and A < L['peaking_acceleration']:
+        return 'PEAKING'
+    if P is not None and P >= L['hot_popularity'] and G >= L['hot_growth']:
+        return 'HOT'
+    if G >= L['rising_growth']:
+        return 'EMERGING' if P is not None and P < L['flat_low'] else 'RISING'
+    if G < L['declining_growth']:
+        return 'DECLINING'
+    if G < L['cooling_growth']:
+        return 'COOLING'
+    if P is not None and P >= L['high_popularity'] and (Pe is None or Pe >= L['sustained_persistence']):
+        return 'SUSTAINED'
+    if first_seen_days is not None and first_seen_days <= L['new_days']:
+        return 'NEW'
+    return 'SUSTAINED' if Pe is not None and Pe >= L['sustained_persistence'] else 'COOLING' if G < 45 else 'SUSTAINED'
+
+
+def food_confidence_level(c, info):
+    days = info.get('basis_observed_days', 0)
+    if c.get('trend_score') is not None and days >= 27 and info.get('sources', 0) >= 2 and info.get('growth_bound') == 'EXACT':
+        return 'HIGH'
+    if c.get('growth') is not None and days >= 21:
+        return 'MEDIUM'
+    if any(c.get(k) is not None for k in ('popularity', 'growth', 'recency', 'persistence')):
+        return 'LOW'
+    return 'INSUFFICIENT'
+
+
+# ---------------------------------------------------------------- food scoring
+
+class FoodScorer:
+    """Scores every approved (ACTIVE) food on the data the policy allows: Instagram and Google Trends RSS observations (B8
+    read models), press mentions of its names (tr_evidence), search-interest batches, 식품안전나라 records."""
+
+    def __init__(self, store, analytics, settings, manual_dir=None, supply=None, observed=None):
+        self.store, self.analytics, self.s = store, analytics, settings
+        self.manual_dir, self.supply = manual_dir, supply
+        self.observed = observed or {}
+
+    def _press_series(self, food_id, end):
+        from .press_rss import observed_days
+        start = end - timedelta(days=40)
+        observed = {}
+        for src in ('press_kfoodtimes', 'press_thinkfood'):
+            for d, cov in observed_days(self.store, src, start, end).items():
+                observed.setdefault(d, set()).add(src)
+        with self.store.tx() as t:
+            rows = t.rows("SELECT e.observed_at, e.cluster_id, e.outlet, d.promo FROM tr_evidence e JOIN tr_terms m ON m.term_id=e.term_id "
+                          "LEFT JOIN tr_documents d ON d.doc_id=e.doc_id WHERE (m.food_id=:b_f OR m.alias_of_food_id=:b_f) "
+                          "AND e.evidence_kind='TITLE_MENTION' AND e.source_code LIKE 'press%' AND e.status='ACTIVE' AND e.observed_at>=:b_s",
+                          {'b_f': food_id, 'b_s': datetime.combine(start, datetime.min.time(), KST)}, 'tr_evidence')
+        per_day, outlets, last = defaultdict(set), defaultdict(set), None
+        for r in rows:
+            if r['promo']:
+                continue
+            d = kst_day(r['observed_at'])
+            per_day[d].add(r['cluster_id'])
+            outlets[d].add(r['outlet'])
+            last = max(last or r['observed_at'], r['observed_at'])
+        s = Series('press', 'documents_per_day')
+        for d in observed:
+            if d <= end and len(observed[d]) == 2:  # both papers read that day
+                s.put(d, float(len(per_day.get(d, ()))), 'EXACT')
+        s.last_at = last
+        s.outlets = outlets
+        return s
+
+    def score_all(self, now):
+        s = self.s
+        end = kst_day(now) - timedelta(days=1)
+        foods = self.analytics.foods()
+        rows = []
+        population = {}
+        for f in foods:
+            fid = f['food_id']
+            names = [f['canonical_name']] + list(f.get('aliases') or [])
+            tl = self.analytics.timeline(fid, 45, end)
+            series = {}
+            for entry in tl['series']:
+                if entry.get('points'):
+                    series[entry['source_code']] = series_from_timeline(entry['points'], entry['source_code'])
+            series['press'] = self._press_series(fid, end)
+            batches = stored_batches(self.store, names) + manual_batches(self.manual_dir, fid)
+            search = search_series(batches, names)
+            if search is not None:
+                series['search_interest'] = search
+            last = None
+            for src in ('instagram_graph', 'google_trends_rss'):
+                if f.get('last_observed_at'):
+                    last = max(last or datetime.fromisoformat(f['last_observed_at'].replace('Z', '+00:00')),
+                               datetime.fromisoformat(f['last_observed_at'].replace('Z', '+00:00')))
+            if series['press'].last_at:
+                last = max(last or series['press'].last_at, series['press'].last_at)
+            population[fid] = {'food': f, 'series': series, 'last': last, 'batches': batches}
+        # Popularity basis: one shared search request covering every food, else Instagram 7-day level (same unit for all).
+        pop = {}
+        for fid, p in population.items():
+            ig = p['series'].get('instagram_graph')
+            recent = [ig.days[end - timedelta(days=i)] for i in range(7) if ig and (end - timedelta(days=i)) in ig.days]
+            if len(recent) >= s['coverage']['recent_min_days']:
+                pop[fid] = (sum(v for v, _ in recent) / len(recent), any(b == 'LOWER' for _, b in recent))
+        top = max((v for v, _ in pop.values()), default=None)
+        for fid, p in population.items():
+            f, series = p['food'], p['series']
+            c, info = {}, {'sources': 0}
+            if fid in pop and top:
+                c['popularity'] = clamp(100 * math.log1p(pop[fid][0]) / math.log1p(top)) if top > 0 else 0.0
+                info['popularity'] = {'basis': 'instagram_7d', 'mean_per_day': round(pop[fid][0], 2), 'lower_bound': pop[fid][1],
+                                      'population': len(pop), 'formula': '100*ln(1+x)/ln(1+max)'}
+            else:
+                c['popularity'] = None
+                info['popularity'] = {'basis': 'instagram_7d', 'reason': 'NOT_ENOUGH_OBSERVED_DAYS'}
+            # Growth: the search series when present (a within-request ratio), else Instagram, else press.
+            growth, ginfo, basis = None, {}, None
+            for src, alpha in (('search_interest', s['alpha']['search']), ('instagram_graph', s['alpha']['instagram']),
+                               ('press', s['alpha']['documents'])):
+                if src in series:
+                    g, gi = window_growth(series[src], end, s, alpha)
+                    ginfo[src] = gi
+                    if g is not None and growth is None:
+                        growth, basis = g, src
+            c['growth'] = tanh_score(growth, s['growth_scale']) if growth is not None else None
+            info['growth'] = {'basis': basis, 'detail': ginfo, 'bound': ginfo.get(basis, {}).get('bound') if basis else None}
+            info['growth_bound'] = info['growth']['bound']
+            c['momentum'] = c['growth']
+            if basis:
+                acc, ainfo = acceleration(series[basis], end, s['alpha']['search' if basis == 'search_interest' else 'instagram'])
+                c['acceleration'] = tanh_score(acc, s['acceleration_scale']) if acc is not None else None
+                info['acceleration'] = ainfo
+                if basis == 'search_interest':
+                    peak = max((v for v, _ in series[basis].days.values()), default=0)
+                    per, pinfo = persistence(series[basis], end, s, active=lambda v, pk=peak: pk > 0 and v >= 0.2 * pk)
+                else:
+                    per, pinfo = persistence(series[basis], end, s)
+                c['persistence'] = clamp(per)
+                info['persistence'] = pinfo
+                info['basis_observed_days'] = sum(1 for i in range(30) if (end - timedelta(days=i)) in series[basis].days)
+            else:
+                c['acceleration'] = c['persistence'] = None
+            # Diffusion: independent sources with a mention in the last 7 days; outlets of the press beside.
+            seven = [end - timedelta(days=i) for i in range(7)]
+            active_sources = [src for src in ('instagram_graph', 'google_trends_rss', 'press')
+                              if src in series and any(series[src].days.get(d, (0, ''))[0] > 0 for d in seven)]
+            press_outlets = set().union(*[getattr(series['press'], 'outlets', {}).get(d, set()) for d in seven])
+            e = len(active_sources) + 0.5 * max(0, min(len(press_outlets), 5) - 1)
+            c['diffusion'] = clamp(100 * (1 - math.exp(-e / 2.5))) if active_sources else (0.0 if series else None)
+            info['diffusion'] = {'sources': active_sources, 'press_outlets': len(press_outlets), 'author_diversity': 'NOT_AVAILABLE'}
+            info['sources'] = len(active_sources)
+            if p['last'] is not None:
+                hours = max(0.0, (now - p['last']).total_seconds() / 3600)
+                c['recency'] = clamp(100 * math.exp(-hours / s['recency_half_hours']))
+                info['recency'] = {'last_mention_at': p['last'].isoformat(), 'hours': round(hours, 1)}
+            else:
+                c['recency'] = None
+                info['recency'] = {'reason': 'NO_MENTION_SEEN'}
+            weights = s['trend_weights']
+            parts = ('popularity', 'growth', 'acceleration', 'diffusion', 'recency', 'persistence')
+            if all(c.get(k) is not None for k in parts):
+                c['trend_score'] = round(sum(weights[k] * c[k] for k in parts), 1)
+            else:
+                c['trend_score'] = None
+                info['trend_score'] = {'missing': [k for k in parts if c.get(k) is None], 'rule': '핵심 항목 누락 시 산출하지 않음(0 채움·가중치 재분배 없음)'}
+            record = self.supply(fid) if self.supply else None
+            c['market_expansion'], info['market'] = market_expansion(record, now)
+            history = self._history(fid)
+            created = f.get('created_at')
+            first_days = None
+            if created:
+                try:
+                    first_days = (now - datetime.fromisoformat(str(created).replace('Z', '+00:00'))).days
+                except ValueError:
+                    first_days = None
+            c['prior_peak'] = False
+            state = lifecycle(c, history, s, first_days)
+            confidence = food_confidence_level(c, info)
+            rows.append({'subject_kind': 'FOOD', 'subject_id': fid, 'subject_name': f['canonical_name'], 'components': c, 'info': info,
+                         'lifecycle': state, 'confidence': confidence, 'entity_kind': f.get('entity_kind'),
+                         'series_notes': {k: getattr(v, 'note', None) for k, v in series.items() if getattr(v, 'note', None)}})
+        return rows
+
+    def _history(self, food_id):
+        with self.store.tx() as t:
+            return [r['lifecycle_state'] for r in t.rows("SELECT lifecycle_state FROM tr_scores WHERE subject_kind='FOOD' AND subject_id=:b_f "
+                                                          "ORDER BY calculated_at DESC" + t.limit(60), {'b_f': food_id})]
+
+
+def save_scores(store, rows, term_rows, now, settings):
+    """One tr_scores row per subject and a lifecycle transition when the state changes."""
+    saved = 0
+    with store.tx() as t:
+        for r in rows + term_rows:
+            c = r['components']
+            t.insert('tr_scores', dict(score_id=new_id('TRSC'), calculated_at=now, subject_kind=r['subject_kind'], subject_id=r['subject_id'],
+                                       subject_name=r['subject_name'][:1000], algorithm_version=ALGORITHM_VERSION,
+                                       popularity=c.get('popularity'), growth=c.get('growth'), acceleration=c.get('acceleration'),
+                                       diffusion=c.get('diffusion'), recency=c.get('recency'), persistence=c.get('persistence'),
+                                       trend_score=c.get('trend_score'), momentum=c.get('momentum'), discovery_score=c.get('discovery_score'),
+                                       food_confidence=c.get('food_confidence'), market_expansion=c.get('market_expansion'),
+                                       evidence_confidence=r['confidence'], lifecycle_state=r['lifecycle'],
+                                       components_json={'info': r.get('info', {}), 'series': r.get('series_notes', {}),
+                                                        'settings': {k: settings[k] for k in ('trend_weights', 'discovery_weights', 'alpha',
+                                                                                              'windows', 'coverage', 'growth_scale')}}))
+            saved += 1
+            cur = t.one('SELECT * FROM tr_lifecycle WHERE subject_kind=:b_k AND subject_id=:b_i', {'b_k': r['subject_kind'], 'b_i': r['subject_id']},
+                        'tr_lifecycle')
+            if cur is None:
+                t.insert('tr_lifecycle', dict(subject_kind=r['subject_kind'], subject_id=r['subject_id'], subject_name=r['subject_name'][:1000],
+                                              state=r['lifecycle'], since=now, previous_state=None, peak_at=None, updated_at=now))
+                store.event(t, r['subject_kind'], r['subject_id'], 'LIFECYCLE', 'scoring', '첫 판정', to_state=r['lifecycle'])
+            elif cur['state'] != r['lifecycle']:
+                t.update('tr_lifecycle', {'subject_kind': r['subject_kind'], 'subject_id': r['subject_id']},
+                         {'state': r['lifecycle'], 'since': now, 'previous_state': cur['state'], 'updated_at': now, 'subject_name': r['subject_name'][:1000]})
+                store.event(t, r['subject_kind'], r['subject_id'], 'LIFECYCLE', 'scoring', '상태 변화', from_state=cur['state'], to_state=r['lifecycle'])
+            else:
+                t.update('tr_lifecycle', {'subject_kind': r['subject_kind'], 'subject_id': r['subject_id']}, {'updated_at': now})
+    return saved
+
+
+def term_rows(store, now):
+    """Candidate terms (WATCHLIST / PENDING_APPROVAL / REACTIVATED / VALIDATING) as score rows (discovery side only)."""
+    with store.tx() as t:
+        terms = t.rows("SELECT * FROM tr_terms WHERE state IN ('VALIDATING','WATCHLIST','PENDING_APPROVAL','REACTIVATED') "
+                       "AND term_class IN ('FOOD','FOOD_PRODUCT','INGREDIENT')", table='tr_terms')
+    out = []
+    for term in terms:
+        parts = term['discovery_parts_json'] or {}
+        c = {'discovery_score': term['discovery_score'], 'food_confidence': term['food_confidence'], 'recency': parts.get('recency'),
+             'growth': parts.get('growth'), 'momentum': parts.get('growth')}
+        out.append({'subject_kind': 'TERM', 'subject_id': term['term_id'], 'subject_name': term['surface_form'], 'components': c,
+                    'info': {'discovery_parts': parts, 'state': term['state'], 'term_class': term['term_class']},
+                    'lifecycle': 'NEW' if (now - term['first_seen_at']).days <= 14 else 'EMERGING' if (c['growth'] or 0) >= 65 else 'INSUFFICIENT_DATA',
+                    'confidence': term['evidence_confidence'] or 'INSUFFICIENT'})
+    return out

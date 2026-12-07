@@ -387,11 +387,11 @@ def _fk_indexed(table, cols):
     return any(tuple(x[:len(cols)]) == tuple(cols) for x in leading)
 
 
-def ddl(dialect):
-    """Ordered DDL statements for one dialect ('oracle' or 'sqlite')."""
+def ddl(dialect, tables=None):
+    """Ordered DDL statements for one dialect ('oracle' or 'sqlite'); the core TABLES unless another spec list is given."""
     oracle = dialect == 'oracle'
     out = []
-    for t in TABLES:
+    for t in (TABLES if tables is None else tables):
         lines = []
         for c in t.columns:
             kind = KINDS[c.kind][0 if oracle else 1]

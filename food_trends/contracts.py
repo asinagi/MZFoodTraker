@@ -65,6 +65,27 @@ SOURCES = {
     },
 }
 
+# Derived sources: produced inside the service from already collected data, never an external collector. Kept apart from
+# SOURCES so the collectors, tracking accounts and readiness checks that iterate SOURCES do not see them.
+DERIVED_SOURCES = {
+    # TREND-UPGRADE-2: a candidate proposed by the trend pipeline (food_trends.trend_pipeline) after rule, LLM and
+    # quantitative checks. Only names and the pipeline's own scores reach the core contract.
+    'trend_discovery': {
+        'adapter_version': 'trend-pipeline-v1', 'data_type': 'food_candidate_proposal',
+        'fields': ('name', 'entity_kind', 'aliases'), 'metrics': {}, 'request_fields': (),
+        'policy': {'version': 'trend-discovery-v1', 'response_storage': False, 'response_cache': False,
+                   'retention_days': None, 'long_term_retention_verified': False,
+                   'expand_retention_allowed': False, 'derived_operations': ('trend_candidate',)},
+    },
+}
+
+
+def _source(source_code):
+    entry = SOURCES.get(source_code) or DERIVED_SOURCES.get(source_code)
+    if entry is None:
+        raise KeyError(source_code)
+    return entry
+
 
 def _key(value):
     return re.sub(r'[^a-z0-9]', '', value.lower())
@@ -100,7 +121,7 @@ def _time(value, nullable=False):
 
 
 def policy_for(source_code, retention_days=None):
-    policy = copy.deepcopy(SOURCES[source_code]['policy'])
+    policy = copy.deepcopy(_source(source_code)['policy'])
     if source_code == 'instagram_graph' and retention_days is not None:
         # Contract creation cannot silently extend the existing configured lifetime.
         if type(retention_days) is not int or not 1 <= retention_days <= 365:
@@ -110,17 +131,17 @@ def policy_for(source_code, retention_days=None):
 
 
 def require_operation(source_code, operation):
-    if operation not in SOURCES[source_code]['policy']['derived_operations']:
+    if operation not in _source(source_code)['policy']['derived_operations']:
         raise ValueError('Processing operation is not enabled by the source policy')
 
 
 def envelope(source_code, origin, collected_at, *, published_at=None, fields=None,
              request=None, observation=None, retention_days=None):
-    if source_code not in SOURCES or origin not in ORIGINS:
+    if (source_code not in SOURCES and source_code not in DERIVED_SOURCES) or origin not in ORIGINS:
         raise ValueError('Unknown source or origin')
     _time(collected_at)
     _time(published_at, nullable=True)
-    source = SOURCES[source_code]
+    source = _source(source_code)
     request = {} if request is None else request
     if not isinstance(request, dict) or set(request) - set(source['request_fields']):
         raise ValueError('Unknown request metadata field')

@@ -335,6 +335,55 @@ class FoodService:
             self._command_result(db, key, result)
             return result
 
+    TREND_FIELDS = {'trend-submit': {'request_key', 'name', 'entity_kind', 'aliases', 'evidence'},
+                    'trend-review': {'request_key', 'candidate_id', 'expected_revision', 'canonical_name', 'entity_kind', 'aliases',
+                                     'method', 'actor_ref', 'reason'}}
+
+    def trend_command(self, operation, body):
+        """TREND-UPGRADE-2 bridge entry, called in-process by trend_bridge (food_http only reaches command(), which does not
+        know these operations). Same request-key replay and events as command(); an automatic approval is recorded with
+        resolution_method AUTO_APPROVAL and the pipeline's actor, a panel approval with HUMAN_APPROVAL."""
+        if operation not in self.TREND_FIELDS or not isinstance(body, dict) or set(body) - self.TREND_FIELDS[operation]:
+            raise FoodError('지원하지 않는 작업 또는 입력 필드입니다.')
+        ctx = dict(body)
+        ctx['request_key'] = text(ctx.get('request_key'), 128)
+        if operation == 'trend-submit':
+            ctx.update(actor_ref='trend-discovery', reason='유행 탐지 파이프라인 후보(규칙·LLM·정량 검증)')
+        else:
+            if ctx.get('method') not in ('AUTO_APPROVAL', 'HUMAN_APPROVAL'):
+                raise FoodError('승인 방식을 확인하세요.')
+            ctx['actor_ref'], ctx['reason'] = text(ctx.get('actor_ref'), 100), text(ctx.get('reason'), 1000)
+        fingerprint = hashlib.sha256(dump(body).encode()).hexdigest()
+        with self._writer() as db:
+            prior = self._command(db, ctx['request_key'])
+            if prior:
+                if prior['operation'] != operation or prior['payload_hash'] != fingerprint:
+                    raise FoodError('같은 request_key에 다른 요청을 사용할 수 없습니다.', 409)
+                return json.loads(prior['result_json'])
+            self._put_command(db, ctx['request_key'], operation, fingerprint)
+            if operation == 'trend-submit':
+                result = self._do_trend_submit(db, ctx)
+            else:
+                result = self._do_review(db, dict(ctx, action='create', approved=True, _method=ctx['method']))
+            self._command_result(db, ctx['request_key'], result)
+            return result
+
+    def _do_trend_submit(self, db, ctx):
+        require_operation('trend_discovery', 'trend_candidate')
+        name = text(ctx.get('name'), 60)
+        kind = ctx.get('entity_kind', 'PRODUCT')
+        if kind not in FOOD_KINDS:
+            raise FoodError('음식 유형을 확인하세요.')
+        aliases = self._names(ctx.get('aliases', []))
+        evidence = ctx.get('evidence') or {}
+        if not isinstance(evidence, dict):
+            raise FoodError('발견 근거를 확인하세요.')
+        contract = envelope('trend_discovery', 'live_api', utcnow(), fields={'name': name, 'entity_kind': kind, 'aliases': aliases},
+                            observation={'pipeline': 'trend-pipeline-v1', 'evidence': evidence})
+        description = text(evidence.get('summary') or '유행 탐지 파이프라인 후보', 2000)
+        return self._submit(db, ctx, source='trend_discovery', item_id=None, origin='live_api', name=name, kind=kind, aliases=aliases,
+                            description=description, relations=[], scope=DEFAULT_SCOPE, contract=contract)
+
     def _names(self, value):
         if not isinstance(value, list) or len(value) > 30:
             raise FoodError('별칭은 30개 이하의 목록이어야 합니다.')
@@ -517,7 +566,8 @@ class FoodService:
                     self._approve_alias(db, food_id, alias, candidate['scope'], ctx)
         else:
             raise FoodError('검토 작업을 확인하세요.')
-        self._transition(db, candidate['candidate_id'], 'RESOLVED', ctx, food_id, method='HUMAN_APPROVAL')
+        # '_method' is set only by trend_command (never by an HTTP body, whose fields are checked above)
+        self._transition(db, candidate['candidate_id'], 'RESOLVED', ctx, food_id, method=ctx.get('_method', 'HUMAN_APPROVAL'))
         return self._candidate(db, candidate['candidate_id'])
 
     def _do_rename(self, db, ctx):

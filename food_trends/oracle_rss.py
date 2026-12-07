@@ -534,7 +534,26 @@ class OracleExecutionController(ExecutionController):
                                           daily_limit=int(os.environ.get('FOODSAFETY_DAILY_LIMIT', '50')))
         if report is not None:
             self.last_report_discovery = report
+            try:  # TREND-UPGRADE: kept as a daily file for the trend worker (it was memory only)
+                from .discovery_engine import write_report_file
+                from .paths import PROJECT_ROOT
+                write_report_file(report, os.environ.get('TREND_REPORT_DIR') or PROJECT_ROOT / 'data' / 'foodsafety' / 'trend_reports',
+                                  self.execution.now())
+            except Exception:
+                pass
         return report
+
+    def trend_bridge(self):
+        """TREND-UPGRADE-2: carry out the trend worker's approve/revoke decisions (food_trends.trend_bridge). A missing trend
+        schema (worker not deployed) is a no-op."""
+        from .oracle_tracking import OracleTrackingService
+        from .trend_bridge import TrendBridge
+        from .trend_store import TrendStore
+        if getattr(self, '_trend_bridge', None) is None:
+            self._trend_bridge = TrendBridge(TrendStore(self.execution.db, self.execution.now), self._rss_foods(),
+                                             OracleTrackingService(self.execution), clock=self.execution.now)
+        self.last_trend_bridge = self._trend_bridge.run()
+        return self.last_trend_bridge
 
     def discover(self, submit=True):
         from .discovery import run
