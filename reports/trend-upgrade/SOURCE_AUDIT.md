@@ -22,9 +22,9 @@
 | NAVER 검색·데이터랩(기존) | 추적 | BLOCKED_POLICY(발견·점수용) | 응답 저장·가공 금지. 즉석 조회만 유지, 데이터랩 자동 추적은 소유자 결정으로 계속 중지 | 없음 |
 | GDELT DOC 2.0 | 백필 | UNSUITABLE | 한국어 키워드가 빈 응답, 영문은 다른 음식이 섞임, 123회 중 96회 HTTP 429 | 없음 |
 | Google Trends Explore(trendspyg) | 백필 | BLOCKED_POLICY | 라이브러리 두 엔진 모두 신원 위장(HTTP 엔진: Python 요청에 데스크톱 Chrome User-Agent, 브라우저 엔진: 자동화 흔적 숨김). 자세한 내용은 TRENDSPYG_INTEGRATION.md | 없음 |
-| Google Trends Explore 수동 CSV | 백필 | **ACTIVE** | Google Trends 공식 화면의 내보내기 파일을 관리자가 올림. 출처 표기 "Data source: Google Trends" | 시계열 저장 |
+| Google Trends Explore 수동 CSV | 백필 | **ACTIVE**(경로만. 12-07 운영 업로드 0건) | Google Trends 공식 화면의 내보내기 파일을 관리자가 올림. 출처 표기 "Data source: Google Trends" | 시계열 저장 |
 | Google Trends API(공식, 알파) | 백필 | NOT_CONFIGURED | 알파 테스터 신청서로만 접근. 소유자 신청 필요 | 없음 |
-| 식약처 식품영양성분DB OpenAPI | 사전 | NOT_CONFIGURED | data.go.kr 서비스키 필요. 키가 없어 식품안전나라 식품유형과 정리된 어휘로 대체 | 없음 |
+| 식약처 식품영양성분DB OpenAPI | 사전 | NOT_CONFIGURED | data.go.kr 서비스키 필요. 키가 없어 공공 식품명 사전은 비어 있음(운영 `tr_lexicon` 0행, 12-07 감사). 판별은 코드에 든 정리된 어휘(`food_lexicon.py`)와 LLM으로 하고, 식품안전나라 신규 품목 근거에는 식품유형이 특징으로 붙음(사전 아님) | 없음 |
 | 먹핑 공개 순위 | 참고 | REFERENCE_ONLY | 비교 검증용 공개 화면만 사람이 확인, 상시 수집 안 함 | 없음 |
 
 ## 3. 요청 예산(워커 자체 상한)

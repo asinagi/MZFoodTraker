@@ -17,6 +17,10 @@ LLM trend context POSITIVE (>= 60) and advertisement risk not HIGH, Discovery Sc
 request 1 §9.4: growth needs an observed baseline, so it is never computed on unobserved days), diffusion >= 60, a new
 non-promotional mention in the last 72 hours, >= 3 independent documents, >= 2 independent sources, not an approved name,
 provisional for >= 24 hours. A strong signal from one source only keeps the term provisional and re-scored.
+Added by the 2026-12-07 follow-up validation (both only ever block): observed growth >= 65 (the lifecycle "rising" level;
+steady everyday foods reached Discovery Score >= 75 on volume alone), and the judgement came from the primary model
+(on 103 real production inputs the fallback model called 8 of 10 non-trending foods POSITIVE and 4 of 89 non-foods food).
+An admin override stands in for the LLM judgement, so it passes the model gate.
 """
 import math
 import os
@@ -50,16 +54,19 @@ def mode(settings, environ=None):
 
 def term_metrics(a, now):
     """Mention counts and diffusion of one term from DiscoveryEngine.aggregate (promotional documents left out)."""
-    out = {'mentions_24h': 0, 'mentions_72h': 0, 'mentions_7d': 0, 'sources_7d': [], 'outlets_7d': 0, 'independent_docs': 0}
+    from .trend_scoring import kst_day
+    out = {'mentions_24h': 0, 'mentions_72h': 0, 'mentions_7d': 0, 'sources_7d': [], 'outlets_7d': 0, 'independent_docs': 0,
+           'evidence_days': 0}
     if not a:
         out['diffusion'] = None
         return out
-    sources, clusters, last_new = set(), set(), None
+    sources, clusters, last_new, days = set(), set(), None, set()
     for source, at, key, promo in a['events']:
         if promo or source == 'foodsafety_reports':
             continue
         age = (now - at).total_seconds() / 3600
         clusters.add(key)
+        days.add(kst_day(at))   # recorded only (follow-up §5: a "two evidence days" rule is compared in shadow, not applied)
         if age <= 24 * 7:
             out['mentions_7d'] += 1
             sources.add(source)
@@ -69,6 +76,7 @@ def term_metrics(a, now):
                     out['mentions_24h'] += 1
         last_new = max(last_new or at, at)
     out['independent_docs'] = len(clusters)
+    out['evidence_days'] = len(days)
     out['sources_7d'] = sorted(sources)
     outlets = {o for at, o in a.get('outlet_events', []) if (now - at).total_seconds() <= 7 * 86400}
     out['outlets_7d'] = len(outlets)
@@ -271,11 +279,14 @@ class TrendPipeline:
         m = term_metrics(a, now)
         ov = term['override_json'] or {}
         conf = ov.get('food_confidence', term['llm_food_confidence'])
+        growth = (term['discovery_parts_json'] or {}).get('growth')
         checks = {
             'llm_food_confidence': (conf is not None and conf >= g['min_llm_food_confidence'], conf),
+            'llm_primary_model': (bool(ov), None),   # set below from the judgement row
             'trend_context': ((ov.get('trend_context') or term['trend_context']) == 'POSITIVE', term['trend_context']),
             'advertisement_risk': (term['ad_risk'] in ('LOW', 'MEDIUM'), term['ad_risk']),
             'discovery_score': (term['discovery_score'] is not None and term['discovery_score'] >= g['min_score'], term['discovery_score']),
+            'growth': (growth is not None and growth >= g['min_growth'], growth),
             'diffusion': (m['diffusion'] is not None and m['diffusion'] >= g['min_diffusion'], m['diffusion']),
             'recent_evidence': (m['mentions_72h'] > 0, m['mentions_72h']),
             'independent_docs': (m['independent_docs'] >= g['min_independent_docs'], m['independent_docs']),
@@ -285,10 +296,16 @@ class TrendPipeline:
                                   g['min_provisional_hours'] * 3600,
                                   round((now - term['provisional_since']).total_seconds() / 3600, 1) if term['provisional_since'] else None),
         }
-        if term['trend_context'] is not None:
+        j = None
+        if term['llm_judgement_id']:
             with self.store.tx() as t:
-                j = t.one('SELECT trend_context_confidence FROM tr_llm_judgements WHERE judgement_id=:b_j', {'b_j': term['llm_judgement_id']},
-                          'tr_llm_judgements') if term['llm_judgement_id'] else None
+                j = t.one('SELECT trend_context_confidence, model FROM tr_llm_judgements WHERE judgement_id=:b_j', {'b_j': term['llm_judgement_id']},
+                          'tr_llm_judgements')
+        if j is not None:
+            config = getattr(self.client, 'config', None)
+            primary = config.primary if isinstance(config, LlmConfig) else LlmConfig(self.environ).primary
+            checks['llm_primary_model'] = (bool(ov) or j['model'] == primary, j['model'])
+        if term['trend_context'] is not None:
             c = j['trend_context_confidence'] if j else None
             checks['trend_context'] = (checks['trend_context'][0] and (c or 0) >= g['min_trend_context_confidence'], '%s/%s' % (term['trend_context'], c))
         return {k: {'passed': bool(v[0]), 'value': v[1]} for k, v in checks.items()}, m

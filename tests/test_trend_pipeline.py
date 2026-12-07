@@ -67,10 +67,45 @@ class Pipeline(unittest.TestCase):
         term = w.term('두쫀쿠')
         self.assertEqual(term['state'], 'PENDING_APPROVAL', term['gates_json'])
         self.assertEqual(term['gates_json']['failed'], [])
+        self.assertGreaterEqual(term['gates_json']['metrics']['evidence_days'], 2)   # recorded for the shadow comparison only
         (d,) = w.decisions(term['term_id'])
         self.assertEqual((d['outcome'], d['status'], d['stage']), ('WOULD_APPROVE', 'RECORDED', 'SHADOW'))
         self.assertEqual([f['canonical_name'] for f in w.backend.foods.foods()], ['두바이 초콜릿'])   # nothing approved
         self.assertEqual(bridge(w).run(), {'executed': 0, 'failed': 0})
+
+    def test_growth_below_the_gate_keeps_the_term_provisional(self):
+        # follow-up 2026-12-07: steady everyday foods reached Discovery Score >= 75 on volume alone; growth decides
+        from food_trends.trend_settings import TrendSettings
+        w = self.w
+        TrendSettings(w.store).update('auto_approval_gates', {'min_growth': 99}, 'test', '성장 관문 시험')
+        w.pipeline.run(NOW)
+        second_day(w)
+        term = w.term('두쫀쿠')
+        self.assertEqual(term['state'], 'PROVISIONAL_TRACKING')
+        self.assertEqual(term['gates_json']['failed'], ['growth'])          # everything else passed, as in the shadow test
+        growth = term['gates_json']['checks']['growth']['value']
+        self.assertGreaterEqual(growth, 65)                                  # so the default gate (65) lets it through
+        self.assertEqual(w.decisions(term['term_id']), [])
+
+    def test_a_fallback_judgement_never_passes_the_gates(self):
+        class PrimaryDown(FakeNim):
+            def __call__(self, url, body, headers, timeout):
+                if body['model'] == 'z-ai/glm-5.3-flash':
+                    self.requests.append({'url': url, 'model': body['model'], 'candidates': [], 'body': body})
+                    return 503, '{"error":"x"}', {}
+                return super().__call__(url, body, headers, timeout)
+        w = World(transport=PrimaryDown({'두쫀쿠': DJ}))
+        self.addCleanup(w.close)
+        approve(w.backend.foods, '두바이 초콜릿')
+        press_runs(w.store, NOW)
+        headlines(w)
+        w.pipeline.run(NOW)
+        second_day(w)
+        term = w.term('두쫀쿠')
+        self.assertEqual(term['state'], 'PROVISIONAL_TRACKING')
+        self.assertEqual(term['gates_json']['failed'], ['llm_primary_model'])
+        self.assertEqual(term['gates_json']['checks']['llm_primary_model']['value'], 'nvidia/nemotron-3.5-lightning-30b-a3b')
+        self.assertEqual(w.decisions(term['term_id']), [])
 
     def test_automatic_approval_reuses_review_and_tracking_and_is_idempotent(self):
         from food_trends.trend_settings import TrendSettings

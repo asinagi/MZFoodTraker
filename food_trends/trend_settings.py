@@ -32,7 +32,9 @@ DEFAULTS = {
     'auto_track_on_approval': {'instagram_graph': True, 'min_free_hashtags': 6},
     'auto_approval': {'mode': 'SHADOW'},  # OFF | SHADOW | LIMITED | ON (real approval also needs AUTO_APPROVAL_ENABLED=true)
     # Gates of an automatic approval (request 2 §7 initial values). The LLM score is an entry condition, never summed into a score.
-    'auto_approval_gates': {'min_llm_food_confidence': 80, 'min_score': 75, 'min_diffusion': 60, 'recent_hours': 72,
+    # min_growth (2026-12-07 follow-up): the observed growth must reach the lifecycle "rising" level (lifecycle.rising_growth).
+    # A steadily covered everyday food (케이크, 김밥) scores >= 75 on volume alone; growth is what tells it from a new trend.
+    'auto_approval_gates': {'min_llm_food_confidence': 80, 'min_score': 75, 'min_growth': 65, 'min_diffusion': 60, 'recent_hours': 72,
                             'min_independent_docs': 3, 'min_sources': 2, 'min_provisional_hours': 24, 'min_trend_context_confidence': 60,
                             'limited_margin': 5, 'limited_daily_cap': 2, 'max_daily_approvals': 10},
     # When a term goes to the LLM, and when it goes again (request 2 §9-10): only new semantic evidence triggers a new call.

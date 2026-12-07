@@ -2,7 +2,9 @@
 
 These lists are category and form words, not a catalogue of trend names: a new dish name is found because it ENDS in a
 food head (…쿠키, …떡, …빵) or is an unknown proper noun that the context calls food, never because it is listed here.
-Public data (식품안전나라 food types, the public food-name DB when a key exists) is added at run time as tr_lexicon rows.
+tr_lexicon adds names at run time; only an admin OVERRIDE that marks a term as food writes it (trend_admin). No loader
+for the public food-name DB exists yet (no data.go.kr key), and the table was empty in production on 2026-12-07.
+식품안전나라 food types travel as evidence features on PRODUCT_REPORT evidence, not as lexicon rows.
 """
 LEXICON_VERSION = 'food-lexicon-v1'
 
