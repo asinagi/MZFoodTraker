@@ -11,7 +11,7 @@
 | 새 파이프라인 단위 시험 (`tests/test_gt_pipeline.py`) | `python -B -m unittest test_gt_pipeline` | 40개 통과 |
 | 같은 내용을 실제 Oracle에서 (`tests/test_gt_oracle.py`, MZ_TEST, 잠금 사용) | oracle-test.env + `-m unittest test_gt_oracle` | 1개 통과(7.2초): gt_* DDL 두 번, 적재·중복, SQLite와 같은 분석 결과, 작업·429 정지, 이음 저장, 제안, 철회 |
 | 기본 환경 전체 회귀 | `python -B tests/run_offline.py` | 789개 실행: 통과 538, skip 250(실제 Oracle 필요), 실패 1. 실패는 새 경로를 `docs/app-api/README.md`에 적기 전에 실행된 문서 검사였고, 적은 뒤 그 모듈(`test_app_contract`)을 다시 돌려 통과 |
-| 실제 Oracle 포함 전체 회귀 | oracle-test.env + `tests/run_offline.py` | __ORACLE__ |
+| 실제 Oracle 포함 전체 회귀 (커밋 3b8f691, README 수정 포함) | oracle-test.env + `tests/run_offline.py` | **1016개 통과, 실패·오류 0**, skip 23(kiwipiepy 미설치 22, POSIX 심볼릭 링크 1: 이 PC 환경 문제이며 이번 변경과 무관). gt 시험 41개 포함, 38.6분 |
 | API 계약 | `python -B -m food_trends.app_contract --check` | 최신(경로 22개, `getFoodSearchTrends` 추가) |
 | 프런트 단위 (`data-core.test.cjs`) | `node --test` | 42개 통과 |
 | 프런트 DOM (`live-dom.cjs`, jsdom) | `node frontend/tests/live-dom.cjs` | 통과(새 탭 4개, 기간 선택, 네트워크·트리맵·사분면, 키보드 탭 이동 포함) |

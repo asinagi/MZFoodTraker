@@ -32,9 +32,9 @@
 | 항목 | 값 |
 |---|---|
 | 개발 브랜치 | `feat/data-expansion` |
-| 최종 커밋 | __SHA__ |
-| main 병합 | __MAIN__ |
-| 운영 배포 | __DEPLOY__ |
+| 기능 커밋 | `3b8f691` (보고서 수치 반영 커밋은 그 뒤) |
+| main 병합 | 이 보고서 커밋까지 fast-forward (2026-12-07 14:2x UTC) |
+| 운영 배포 | 16:30 UTC 이후(식품안전나라 자동 수집 창이 끝난 뒤) 예정. 배포 뒤 이 줄을 고칩니다 |
 | gt 스키마 | v1 (`gt_schema_migrations`) |
 | 앱 API | 경로 22개, `GET /api/v1/foods/{food_id}/search-trends` |
 
