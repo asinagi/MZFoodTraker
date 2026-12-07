@@ -301,6 +301,31 @@ class MarketExpansion(unittest.TestCase):
         self.assertEqual(market_expansion(None, now), (None, {'reason': 'NO_PUBLIC_SUPPLY_RECORD'}))
 
 
+class ManualExplore(unittest.TestCase):
+    """The scorer reads the records trends_explore.build_record really writes (mz-cf's admin CSV import)."""
+
+    def test_daily_import_becomes_one_search_batch(self):
+        import json
+        import tempfile
+        from datetime import date, datetime, timedelta, timezone
+        from pathlib import Path
+        from food_trends import trends_explore as tx
+        from food_trends.trend_scoring import manual_batches, search_series
+        start = date(2026, 9, 1)
+        rows = '\n'.join('%s,%s' % ((start + timedelta(days=i)).isoformat(), '<1' if i == 3 else (i % 50) + 1) for i in range(60))
+        rec = tx.build_record('카테고리: 모든 카테고리\n\n일,버터떡: (대한민국)\n' + rows + '\n', file_name='multiTimeline.csv', retrieved_on='2026-12-07',
+                              geo='KR', period_label='지난 90일', food_ids=['FOOD_B'], now=datetime(2026, 12, 7, 3, tzinfo=timezone.utc))
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, rec['import_id'] + '.json').write_text(json.dumps(rec, ensure_ascii=False), encoding='utf-8')
+            self.assertEqual(manual_batches(d, 'FOOD_OTHER'), [])
+            batches = manual_batches(d, 'FOOD_B')
+        self.assertEqual([(b['provider'], b['resolution'], b['batch_id']) for b in batches], [('manual_csv', 'day', rec['import_id'])])
+        series = search_series(batches, ['버터 떡'])
+        self.assertIsNotNone(series)
+        self.assertEqual(len(series.days), 59)          # "<1" is kept out, never read as 0 or 1
+        self.assertEqual(series.note['provider'], 'manual_csv')
+
+
 class PublicApi(unittest.TestCase):
     """/api/v1/trends/lists and /api/v1/foods/{id}/trend: stored values only, schema-valid, no headline, 503 without data."""
 

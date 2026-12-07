@@ -50,6 +50,9 @@ class TrendWorker:
         self.engine = DiscoveryEngine(self.store, Extractor([], use_kiwi=use_kiwi), environ=self.env, report_dir=report_dir)
         self.pipeline = TrendPipeline(self.store, self.engine, environ=self.env)
         self.analytics, self.supply = analytics, supply
+        # the admin's Google Trends Explore CSV imports (trends_explore.FileTrendsExploreStore, same data volume)
+        from .trends_explore import RECORD_DIR as EXPLORE_DIR
+        self.explore_dir = self.env.get('TRENDS_EXPLORE_IMPORT_DIR') or str(EXPLORE_DIR)
         self.pipeline_every = timedelta(minutes=int(self.env.get('TREND_PIPELINE_MINUTES') or 30))
         self.score_every = timedelta(hours=int(self.env.get('TREND_SCORE_HOURS') or 6))
         self.state = {s: {'last_at': None, 'last_ok_at': None, 'errors': 0, 'last_error': None, 'last_result': None} for s in STEPS}
@@ -100,7 +103,7 @@ class TrendWorker:
         s = self.pipeline.settings.load()
         foods = []
         if self.analytics is not None:
-            foods = FoodScorer(self.store, self.analytics, s, manual_dir=self.env.get('TRENDS_EXPLORE_IMPORT_DIR'), supply=self.supply).score_all(now)
+            foods = FoodScorer(self.store, self.analytics, s, manual_dir=self.explore_dir, supply=self.supply).score_all(now)
         terms = term_rows(self.store, now, self.env)
         saved = save_scores(self.store, foods, terms, now, s)
         ranks = snapshot(self.store, foods, terms, now, s, self.env)
