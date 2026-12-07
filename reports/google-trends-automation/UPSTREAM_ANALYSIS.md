@@ -9,7 +9,7 @@
 | 저장소 | 기준 커밋 | 버전 | 라이선스 | 저작권 표시 |
 |---|---|---|---|---|
 | trendspyg (github.com/flack0x/trendspyg) | `9f07b2573e7287df85df9202da206569024723e9` | 1.9.0 | MIT | (c) 2025 AM |
-| google-trends-browser-fetch (github.com/huiyanwan/google-trends-browser-fetch) | `e9f4adbf96ceae1529da5fcce832b621df04b099` | 태그 없음 | MIT | (c) 2026 Huiyan Wan |
+| google-trends-browser-fetch (github.com/wan-huiyan/google-trends-browser-fetch) | `e9f4adbf96ceae1529da5fcce832b621df04b099` | 태그 없음 | MIT | (c) 2026 Huiyan Wan |
 
 가져온 코드가 있는 두 파일에는 원문 MIT 고지 전문과 커밋을 넣었습니다(`food_trends/gt_parsers.py`, `food_trends/gt_stitch.py`, 각 파일의 `UPSTREAM` 상수).
 
