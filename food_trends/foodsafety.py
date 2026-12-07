@@ -264,7 +264,7 @@ def to_month(prms_dt):
 
 
 def production_ended(value):
-    """I1250 PRODUCTION(생산종료여부) → True(생산 종료)/False(생산 중)/None(미기재·알 수 없는 값)."""
+    """I1250 PRODUCTION(생산종료여부) → True('예')/False('아니오': 종료 표시 없음, 현재 생산 확인은 아님)/None(미기재·알 수 없는 값)."""
     text = str(value or '').strip().upper()
     if text in ('예', 'Y', 'YES'):
         return True

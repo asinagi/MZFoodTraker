@@ -57,9 +57,9 @@ def _ranked(counter):
 def market_summary(report):
     """관련 신고 제품(core·derived, 품목보고번호 기준 중복 제거)으로 본 시장 제품화 요약. 판매량·생산량이 아니다.
 
-    - makers: 업소명별 신고 제품 수, 상위 3곳 비율, HHI(0~1, 1에 가까울수록 소수 업체에 집중)
+    - makers: 업소명별 신고 제품 수, 상위 3곳 비율, HHI(신고 제품 수 기준 제조업체 집중도, 0~1, 1에 가까울수록 소수 업체에 집중)
     - food_types / industries: 식품유형·업종 분포(업종은 이 필드를 보관하기 시작한 갱신분부터 채워진다)
-    - production: 생산종료여부(I1250 PRODUCTION) 집계. 보관 전 기록·미기재는 unknown
+    - production: 생산종료여부(I1250 PRODUCTION) 표시값 집계. active='아니오'(종료 표시 없음, 현재 생산 확인 아님). 보관 전 기록·미기재는 unknown
     - ingredient_pairs: 원재료 기재 제품에서 상위 재료 두 개가 함께 기재된 제품 수(재료 관계망의 선)
     - main_ingredients: 표시 순서상 첫 재료(물·첨가물 등 제외 후). 원재료명은 많이 쓴 순서로 적는다는 표시기준에 따른 해석
     - truncated: 검색어별 제공자 total_count가 받은 행보다 많아 일부만 받은 경우 True, 확인할 수 없으면 None

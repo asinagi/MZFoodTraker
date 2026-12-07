@@ -451,6 +451,30 @@ class PublicDataOnTarget(TargetCase):
         files.put(record)
         self.assertEqual(files.get(DUJ['food_id']), record)
 
+    def test_a_product_both_search_names_return_is_stored_linked_and_counted_once(self):
+        # 두쫀쿠 and its alias 두바이쫀득쿠키 are searched separately; a product named with both words comes back from both
+        # searches (I1250 and C002). It is one product, one link (to the first name), one count; each name's provider total keeps it.
+        both = ('20110275040699', '두쫀쿠(두바이쫀득쿠키) 오리지널', '20260220', '파파브레드', '20110275040', '과자', '밀가루, 카다이프, 피스타치오, 버터')
+        self.provider.rows['I1250'].append(i_row(*both[:6]))
+        self.provider.rows['C002'].append(c_row(*both))
+        report = self.sync()
+        self.assertEqual((report['status'], report['requests']), ('SUCCEEDED', 6))
+        self.assertEqual(sum(1 for service, name, *_ in self.provider.calls if name == '두바이쫀득쿠키'), 2)   # the alias was searched
+        no = {'b_n': both[0]}
+        self.assertEqual(self.count('fs_products', 'report_no=:b_n', no), 1)
+        self.assertEqual(self.count('fs_source_rows', 'report_no=:b_n', no), 2)        # one I1250 row and one C002 row, not four
+        self.assertEqual(self.count('fs_product_ingredients', 'report_no=:b_n', no), 4)
+        self.assertEqual(self.count('fs_food_links', 'report_no=:b_n', no), 1)
+        self.assertEqual(self.one('SELECT matched_name FROM fs_food_links WHERE report_no=:b_n', no)['matched_name'], '두쫀쿠')
+        self.assertEqual(self.count('fs_food_links', 'food_id=:b_f', {'b_f': DUJ['food_id']}), 7)
+        with self.db.transaction() as tx:
+            record = self.store.record(tx, DUJ['food_id'])
+            state = self.store.sync_state(tx)[DUJ['food_id']]
+        self.assertEqual((record['counts']['products'], record['market']['products']), (7, 7))
+        self.assertEqual(state['source_totals_json'], {'두쫀쿠': {'I1250': 5, 'C002': 5}, '두바이쫀득쿠키': {'I1250': 2, 'C002': 2}})
+        analysis = self.reader(lambda r: r.food_analysis(DUJ['food_id'], match=('core', 'derived', 'other')))
+        self.assertEqual(sum(m['products'] for m in analysis['monthly']), 7)                # the monthly series counts it once too
+
     def test_a_rerun_writes_nothing_new(self):
         self.sync()
         before = self.counts()

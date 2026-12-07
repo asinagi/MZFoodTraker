@@ -203,6 +203,11 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   //     연관 관계 (ingredient network, frequency with "함량 아님", food hashtags), 최근 동향 KPIs and the posting-time heatmap
   const market = ex("food-public-supply").response.data.market;
   assert.equal(d.querySelectorAll("#products .viz-tile").length, 3);
+  // production bars (the Mock has one '예'): labelled by the provider's value, never as 생산 중; HHI named by its basis
+  const prodBars = [...d.querySelectorAll("#live-supply .viz-bars")].find((b) => /생산종료여부/.test(b.getAttribute("aria-label")));
+  assert.ok(prodBars && /종료 표시 없음\('아니오'\)/.test(prodBars.textContent) && /생산 종료\('예'\)/.test(prodBars.textContent));
+  assert.ok(!/생산 중(?!이라는)/.test(d.getElementById("products").textContent), "'아니오' is never shown as 생산 중");
+  assert.match(d.getElementById("live-supply").textContent, /신고 제품 수 기준 제조업체 집중도/);
   assert.equal(d.querySelectorAll("#live-supply .viz-cumulative .viz-col").length, months.length, "one cumulative point per month from the first to the last");
   assert.match(d.querySelector("#live-supply .viz-cumulative .chart-readout").textContent, new RegExp("누적 " + market.products + "건"));
   const tm = [...d.querySelectorAll("#live-supply .viz-tm")];
@@ -447,7 +452,10 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.equal(allActive.querySelector(".supply-count strong").textContent, "1,205건");
   assert.ok(!/조회 상한/.test(allActive.textContent), "not called capped");
   assert.match(allActive.textContent, /1,205건 모두 생산종료여부가 '아니오'/);
-  assert.equal([...allActive.querySelectorAll(".viz-bars")].filter((b) => /생산 상태/.test(b.getAttribute("aria-label") || b.textContent)).length, 0, "no single-value production bars");
+  assert.equal([...allActive.querySelectorAll(".viz-bars")].filter((b) => /생산종료여부/.test(b.getAttribute("aria-label") || b.textContent)).length, 0, "no single-value production bars");
+  assert.match(allActive.textContent, /지금 생산·판매 중임을 확인한 값이 아니에요/);
+  assert.ok(!/생산 중(?!이라는)/.test(d.getElementById("products").textContent), "'아니오' is never shown as 생산 중");
+  assert.match(allActive.textContent, /신고 제품 수 기준 제조업체 집중도\(HHI\) 0\.\d{3}/);
   const tileLabels = [...d.querySelectorAll("#products .viz-tile .viz-tile-label")].map((x) => x.textContent);
   assert.deepEqual(tileLabels, ["관련 신고 제품", "제조업체", "최근 12개월 신고"]);
   const recent = core12(ex("food-public-supply").response.data.monthly_permits, ex("health").response.meta.generated_at);

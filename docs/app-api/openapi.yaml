@@ -5361,8 +5361,8 @@ components:
               type: "number"
               minimum: 0
               maximum: 1
-              description: "허핀달 지수(0~1). 1에 가까울수록 소수 업소에 집중"
-          description: "업소 집중도."
+              description: "신고 제품 수 기준 제조업체 집중도(허핀달 지수, 0~1). 1에 가까울수록 소수 업소에 신고가 집중. 매출·생산량 기준 아님"
+          description: "신고 제품 수 기준 업소 집중도."
         food_types:
           type: "array"
           items:
@@ -5383,11 +5383,11 @@ components:
             active:
               type: "integer"
               minimum: 0
-              description: "생산 중(생산종료여부=아니오)"
+              description: "생산종료여부 '아니오'(종료 표시 없음). 현재 생산·판매 중이라는 확인은 아님"
             ended:
               type: "integer"
               minimum: 0
-              description: "생산 종료"
+              description: "생산종료여부 '예'"
             unknown:
               type: "integer"
               minimum: 0
@@ -7225,7 +7225,7 @@ components:
             - "active"
             - "ended"
             - "unknown"
-          description: "생산 종료 여부(I1250 PRODUCTION). I1250 행이 없으면 unknown"
+          description: "생산종료여부 표시값(I1250 PRODUCTION): active='아니오'(종료 표시 없음, 현재 생산·판매 확인 아님), ended='예'. I1250 행이 없으면 unknown"
         datasets:
           type: "array"
           items:
@@ -7537,7 +7537,7 @@ components:
             - "active"
             - "ended"
             - "unknown"
-          description: "생산 종료 여부(I1250 PRODUCTION). I1250 행이 없으면 unknown"
+          description: "생산종료여부 표시값(I1250 PRODUCTION): active='아니오'(종료 표시 없음, 현재 생산·판매 확인 아님), ended='예'. I1250 행이 없으면 unknown"
         datasets:
           type: "array"
           items:
@@ -8945,7 +8945,7 @@ components:
       name: "production"
       in: "query"
       required: false
-      description: "생산 종료 여부"
+      description: "생산종료여부 표시값(active='아니오', ended='예')"
       schema:
         type: "string"
         enum:
