@@ -905,6 +905,34 @@ class PublicDataOnTarget(TargetCase):
         self.assertEqual(public_supply.FilePublicSupply(files).get('FOOD_DUJ'), stored)                            # the files are a copy
         self.assertEqual(self.one('SELECT trigger_kind FROM fs_collection_runs')['trigger_kind'], 'AUTOMATIC')
 
+    def test_the_next_days_automatic_run_loads_new_and_changed_rows(self):
+        # FS-ORACLE-2 section 2 in a test schema: the server loop itself (refresh_supply), not an operator command, stores
+        # a newly reported product and a changed raw-material label on the next KST day, in INCREMENTAL mode.
+        ledger, files = self.dir / 'ledger.json', self.dir / 'by_food'
+        stack, _ = self.loop_env(ledger, files)
+        with stack:
+            controller = self.controller()
+            controller.refresh_supply()                                          # day 1: FULL for both foods
+            products = self.count('fs_products')
+            duj_day1 = public_supply.FilePublicSupply(files).get('FOOD_DUJ')['counts']['products']
+            self.clock.advance(days=1)                                           # day 2: one new report, one changed label
+            new = ('20110275040700', '두쫀쿠 피스타치오', '20261202', '파파브레드', '20110275040', '과자', '카다이프, 피스타치오, 버터')
+            self.provider.rows['I1250'].append(i_row(*new[:6], changed='20261202'))
+            self.provider.rows['C002'].append(c_row(*new, changed='20261202'))
+            self.row('C002', '2021036314847').update(RAWMTRL_NM='탈지분유, 피스타치오, 가공버터', RAWMTRL_ORDNO='1,2,3', CHNG_DT='20261202')
+            calls = len(self.provider.calls)
+            report = controller.refresh_supply()
+        self.assertEqual((report['status'], {f['food_id']: f['mode'] for f in report['foods']}),
+                         ('SUCCEEDED', {'FOOD_DUJ': 'INCREMENTAL', 'FOOD_YAK': 'INCREMENTAL'}))
+        self.assertTrue(all(c[4] == '20261130' for c in self.provider.calls[calls:]))   # CHNG_DT from the day before the last success
+        run = self.one('SELECT trigger_kind,status,products_new,products_changed FROM fs_collection_runs WHERE run_id=:b_r', {'b_r': report['run_id']})
+        self.assertEqual(run, {'trigger_kind': 'AUTOMATIC', 'status': 'SUCCEEDED', 'products_new': 1, 'products_changed': 1})
+        self.assertEqual(self.count('fs_products'), products + 1)
+        self.assertEqual(self.count('fs_source_row_history', "service='C002' AND report_no='2021036314847'"), 1)   # the earlier label is kept
+        self.assertEqual(self.count('fs_product_ingredients', "report_no='2021036314847'"), 3)
+        self.assertEqual(sorted(report['mirrored']), ['FOOD_DUJ', 'FOOD_YAK'])
+        self.assertEqual(public_supply.FilePublicSupply(files).get('FOOD_DUJ')['counts']['products'], duj_day1 + 1)   # the copy follows
+
     def test_a_food_approved_after_the_days_run_is_collected_at_the_next_hourly_pass(self):
         ledger, files = self.dir / 'ledger.json', self.dir / 'by_food'
         stack, discover = self.loop_env(ledger, files)
