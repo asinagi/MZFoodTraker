@@ -6,9 +6,13 @@
   sustained      lifecycle SUSTAINED by persistence
   resurgent      lifecycle RESURGENT by growth
   market         식품안전나라 market expansion (product reports; not consumer interest)
-  new_candidates candidate names by discovery score. Built from this service's own rule judgement and scores only: the
-                 LLM verdict stays admin-side while the NVIDIA trial terms allow evaluation use only (switch
-                 TREND_LLM_OUTPUT_PUBLIC=true once a provider permits it); never mixed into the food lists.
+  new_candidates candidate names by the long-term discovery score (7 d vs 23 d growth needed). Built from this service's own
+                 rule judgement and scores only: the LLM verdict stays admin-side while the NVIDIA trial terms allow
+                 evaluation use only (switch TREND_LLM_OUTPUT_PUBLIC=true once a provider permits it); never mixed into the
+                 food lists.
+  early_candidates (v2) the same candidates by the Early Discovery Score, which needs no baseline: names that appeared in
+                 the last days with independent documents. Not a trend ranking and not an approval; the same rule-only
+                 eligibility as new_candidates plus the high-recall noise filter.
 Foods whose automatic or manual approval was revoked are left out of every list.
 """
 import os
@@ -17,7 +21,7 @@ from datetime import timedelta
 from .trend_settings import ALGORITHM_VERSION
 from .trend_store import new_id
 
-TYPES = ('popular', 'rising', 'trend', 'sustained', 'resurgent', 'market', 'new_candidates')
+TYPES = ('popular', 'rising', 'trend', 'sustained', 'resurgent', 'market', 'new_candidates', 'early_candidates')
 LIMIT = 30
 
 
@@ -38,15 +42,24 @@ def _entries(food_rows, term_rows, s, environ, revoked):
     }
     public_llm = _truthy((environ or os.environ).get('TREND_LLM_OUTPUT_PUBLIC'))
     entry = s['rank_entry']
-    cands = []
+    cands, early = [], []
     for r in term_rows:
         info = r['info']
         parts = info.get('discovery_parts') or {}
-        rule_ok = info.get('term_class') in ('FOOD', 'FOOD_PRODUCT') and (r['components'].get('rule_confidence') or 0) >= s['watchlist']['min_food_confidence']
+        # Rule-only path: a known name (an everyday dish by itself, or a name the public food lexicon lists as a food) is common,
+        # not new (request §8); the LLM and admin paths still decide on it.
+        known = parts.get('generic') or parts.get('lexicon') not in (None, 'BRAND')
+        rule_ok = (info.get('term_class') in ('FOOD', 'FOOD_PRODUCT') and not known
+                   and (r['components'].get('rule_confidence') or 0) >= s['watchlist']['min_food_confidence'])
         llm_ok = public_llm and info.get('state') in ('PROVISIONAL_TRACKING', 'PENDING_APPROVAL')
-        if (rule_ok or llm_ok) and r['components'].get('discovery_score') is not None and (parts.get('clusters') or 0) >= entry['min_documents'] - 1:
+        enough = (parts.get('clusters') or 0) >= entry['min_documents'] - 1
+        if (rule_ok or llm_ok) and r['components'].get('discovery_score') is not None and enough:
             cands.append((r, r['components']['discovery_score']))
+        if (rule_ok or llm_ok) and r['components'].get('early_discovery_score') is not None and enough and \
+                (parts.get('filter') or {}).get('high_recall', True):
+            early.append((r, r['components']['early_discovery_score']))
     lists['new_candidates'] = cands
+    lists['early_candidates'] = early
     return lists
 
 

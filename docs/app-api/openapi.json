@@ -14037,11 +14037,13 @@
           "acceleration",
           "diffusion",
           "discovery_score",
+          "early_discovery_score",
           "growth",
           "market_expansion",
           "persistence",
           "popularity",
           "recency",
+          "short_term_momentum",
           "trend_score"
         ],
         "properties": {
@@ -14105,11 +14107,76 @@
             "type": "number",
             "minimum": 0,
             "maximum": 100,
-            "description": "새 후보의 발견 점수(후보만)",
+            "description": "새 후보의 발견 점수(후보만, 장기: 최근 7일 대 그 앞 23일 증가 필요)",
+            "nullable": true
+          },
+          "early_discovery_score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "새 후보의 조기 발견 점수(후보만, v2): 최근 72시간 독립 기사·7일 확산·새로움·유행 문맥·음식다움. 장기 이력 없이 계산되며 유행 점수·승인과 다름",
+            "nullable": true
+          },
+          "short_term_momentum": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "새 후보의 단기 모멘텀(후보만, v2): 72시간 대 직전 72시간(없으면 3일 대 3일, 24시간 대 24시간), 두 창이 모두 빠짐없이 관측된 출처만. 50=변화 없음",
             "nullable": true
           }
         },
-        "description": "점수 구성값(0~100). null=계산하지 않음."
+        "description": "점수 구성값(0~100). null=계산하지 않음(0이 아님, 이유는 missing_reasons)."
+      },
+      "TrendMissingReasons": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "trend_score": {
+            "type": "string",
+            "description": "미계산 이유 코드"
+          },
+          "popularity": {
+            "type": "string",
+            "description": "미계산 이유 코드"
+          },
+          "growth": {
+            "type": "string",
+            "description": "미계산 이유 코드"
+          },
+          "acceleration": {
+            "type": "string",
+            "description": "미계산 이유 코드"
+          },
+          "diffusion": {
+            "type": "string",
+            "description": "미계산 이유 코드"
+          },
+          "recency": {
+            "type": "string",
+            "description": "미계산 이유 코드"
+          },
+          "persistence": {
+            "type": "string",
+            "description": "미계산 이유 코드"
+          },
+          "market_expansion": {
+            "type": "string",
+            "description": "미계산 이유 코드"
+          },
+          "discovery_score": {
+            "type": "string",
+            "description": "미계산 이유 코드"
+          },
+          "early_discovery_score": {
+            "type": "string",
+            "description": "미계산 이유 코드"
+          },
+          "short_term_momentum": {
+            "type": "string",
+            "description": "미계산 이유 코드"
+          }
+        },
+        "description": "null인 구성값만 이유 코드와 함께 나옵니다(v2, 0과 다름). 예: NOT_ENOUGH_OBSERVED_DAYS(장기 7일 대 23일 관측 부족), WINDOW_NOT_OBSERVED(단기 창 미관측), TOO_FEW_EVENTS(단기 창 근거 3건 미만), NO_RECENT_EVIDENCE, NO_SHARED_BASIS, MISSING_COMPONENTS:..., CANDIDATE_ONLY(음식에는 없는 후보 전용 항목), NOT_COMPUTED. 점수 전이면 빈 객체."
       },
       "TrendPressLink": {
         "type": "object",
@@ -14144,6 +14211,7 @@
           "food_id",
           "lifecycle_state",
           "links",
+          "missing_reasons",
           "movement",
           "name",
           "previous_rank",
@@ -14207,6 +14275,9 @@
           "components": {
             "$ref": "#/components/schemas/TrendComponents"
           },
+          "missing_reasons": {
+            "$ref": "#/components/schemas/TrendMissingReasons"
+          },
           "evidence_confidence": {
             "type": "string",
             "enum": [
@@ -14268,7 +14339,8 @@
               "sustained",
               "resurgent",
               "market",
-              "new_candidates"
+              "new_candidates",
+              "early_candidates"
             ],
             "description": "목록 종류"
           },
@@ -14328,6 +14400,7 @@
           "food",
           "history",
           "lifecycle",
+          "missing_reasons",
           "notes",
           "press_links",
           "search_backfill",
@@ -14358,6 +14431,9 @@
           },
           "components": {
             "$ref": "#/components/schemas/TrendComponents"
+          },
+          "missing_reasons": {
+            "$ref": "#/components/schemas/TrendMissingReasons"
           },
           "evidence_confidence": {
             "type": "string",
@@ -15010,7 +15086,8 @@
             "sustained",
             "resurgent",
             "market",
-            "new_candidates"
+            "new_candidates",
+            "early_candidates"
           ]
         }
       },

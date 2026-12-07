@@ -2,10 +2,25 @@
 
 These lists are category and form words, not a catalogue of trend names: a new dish name is found because it ENDS in a
 food head (…쿠키, …떡, …빵) or is an unknown proper noun that the context calls food, never because it is listed here.
-tr_lexicon adds names at run time; only an admin OVERRIDE that marks a term as food writes it (trend_admin). No loader
-for the public food-name DB exists yet (no data.go.kr key), and the table was empty in production on 2026-12-07.
-식품안전나라 food types travel as evidence features on PRODUCT_REPORT evidence, not as lexicon rows.
+tr_lexicon adds names at run time: an admin OVERRIDE that marks a term as food (trend_admin), and since the 2026-12-07
+discovery-engine round the public lexicon loader (lexicon_loader: data.go.kr file data, no service key). 식품안전나라 food
+types also travel as evidence features on PRODUCT_REPORT evidence.
 """
+
+# How a tr_lexicon category speaks to the rule judge (an auxiliary signal, request §8): (class, food-confidence points,
+# generic). BRAND never rejects (a store or brand name can be the trend, e.g. 요아정); FOOD_TYPE words are categories.
+LEXICON_CLASS = {
+    'FOOD': ('FOOD', 55, False), 'FOOD_PRODUCT': ('FOOD', 55, False), 'GENERAL_FOOD': ('FOOD', 55, False),
+    'PROCESSED_FOOD': ('FOOD', 50, False), 'INGREDIENT': ('INGREDIENT', 55, False), 'ALIAS_INGREDIENT': ('INGREDIENT', 45, False),
+    'ALIAS_FOOD': ('FOOD', 45, False), 'BRAND_PRODUCT': ('FOOD', 40, False), 'FOOD_TYPE': ('FOOD', 30, True), 'BRAND': (None, 0, False),
+}
+# Which category speaks for a form that several sources list (admin first, then the most specific food meaning).
+LEXICON_ORDER = ('FOOD', 'FOOD_PRODUCT', 'INGREDIENT', 'GENERAL_FOOD', 'PROCESSED_FOOD', 'ALIAS_INGREDIENT', 'ALIAS_FOOD',
+                 'BRAND_PRODUCT', 'FOOD_TYPE', 'BRAND')
+
+
+def lexicon_rank(source, category):
+    return (0 if source == 'admin_override' else 1, LEXICON_ORDER.index(category) if category in LEXICON_ORDER else len(LEXICON_ORDER))
 LEXICON_VERSION = 'food-lexicon-v1'
 
 # Words that end a dish / product name (the "head"). Longest first when matching suffixes.

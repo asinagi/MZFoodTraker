@@ -19,6 +19,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from . import food_judge, source_policy
+from .candidate_filter import prefilter, queue_priority
 from . import food_lexicon as lex
 from .term_extract import EXTRACTOR_VERSION, Extractor, flat, hashtag_terms
 from .trend_settings import TrendSettings
@@ -27,7 +28,7 @@ from .trend_store import digest, new_id
 KST = timezone(timedelta(hours=9))
 FOODISH = ('FOOD', 'FOOD_PRODUCT', 'INGREDIENT', 'UNCERTAIN')
 ACTIVE_STATES = ('DISCOVERED', 'VALIDATING', 'WATCHLIST', 'REACTIVATED')
-DOC_SOURCES = ('press_kfoodtimes', 'press_thinkfood', 'google_trends_rss')
+DOC_SOURCES = source_policy.PRESS_SOURCES + ('google_trends_rss',)
 
 
 def kst_day(moment):
@@ -48,6 +49,18 @@ def _aware(v):
     return v if v.tzinfo else v.replace(tzinfo=timezone.utc)
 
 
+def term_info(term, a, extractor=None):
+    """What the judge, the filter and the scores read about one term (its aggregate `a` may be None)."""
+    info = {'normalized': term['normalized_form'], 'surface': term['surface_form'], 'head': lex.dish_head(term['normalized_form']),
+            'docs': len(a['docs']) if a else 0, 'clusters': len(a['clusters']) if a else 0, 'sources': sorted(a['sources']) if a else [],
+            'outlets': len(a['outlets']) if a else 0, 'quoted_docs': a['quoted_docs'] if a else 0,
+            'contexts': dict(a['contexts']) if a else {}, 'brands': sorted(a['brands']) if a else [], 'promo_docs': a['promo_docs'] if a else 0,
+            'parts_only': bool(a) and a['mentions'] > 0 and a['parts'] == a['mentions'], 'proper_noun': bool(a and a['proper_noun'])}
+    if extractor is not None and a and len(term['normalized_form']) <= 4:
+        info['rare_word'] = bool(extractor.rare_word(term['surface_form']))
+    return info
+
+
 class CoreView:
     """Read-only view of the reviewed registry the judge needs (approved names, rejections, candidates, lexicon)."""
 
@@ -63,7 +76,12 @@ class CoreView:
             for r in t.rows('SELECT candidate_id, normalized_form, status, source_code, resolved_food_id FROM food_candidates'):
                 self.candidates.setdefault(flat(r['normalized_form']), []).append(r)
             self.rejected = {k for k, rows in self.candidates.items() if any(r['status'] == 'REJECTED' for r in rows)}
-            self.lexicon = {r['normalized_form']: r['category'] for r in t.rows('SELECT normalized_form, category FROM tr_lexicon')}
+            best = {}
+            for r in t.rows('SELECT normalized_form, category, lexicon_source FROM tr_lexicon'):
+                rank = lex.lexicon_rank(r['lexicon_source'], r['category'])
+                if r['normalized_form'] not in best or rank < best[r['normalized_form']][0]:
+                    best[r['normalized_form']] = (rank, r['category'])
+            self.lexicon = {k: v[1] for k, v in best.items()}
 
 
 class DiscoveryEngine:
@@ -187,6 +205,47 @@ class DiscoveryEngine:
                     counts['documents'] += 1
         return dict(counts)
 
+    def ingest_explore_related(self, view, now, days=30):
+        """Related and rising search queries of Google Trends Explore batches (request §7 / the Explore handover). The gt_*
+        pipeline is the only Explore collector and store; this reads gt_store.related() (policy-ACTIVE methods only) and
+        makes each query string one tr_documents row (feed 'keyword', like a trending query) so the same Kiwi extraction
+        and LLM transfer rules apply. No request is made here; without gt_store or its schema nothing happens."""
+        if not source_policy.allowed('trends_explore_related', 'extract_terms', self.environ):
+            return {'skipped': 'policy'}
+        try:
+            from .gt_store import GtStore
+        except ImportError:
+            return {'skipped': 'gt_store_unavailable'}
+        try:
+            rows = GtStore(self.store.db, environ=self.environ).related(now - timedelta(days=days), sections=('TOP', 'RISING'),
+                                                                     kinds=('QUERY',))
+        except Exception as e:  # gt schema not migrated yet, storage down: discovery goes on without it
+            return {'skipped': 'gt_unavailable:' + type(e).__name__}
+        from .press_rss import normalize_title
+        counts = defaultdict(int)
+        for r in rows or []:
+            text = str(r.get('text') or r.get('query_text') or '').strip()
+            if not text:
+                continue
+            section = str(r.get('section') or '').upper()
+            collected = _aware(r.get('collected_at')) or now
+            doc_id = digest('trends_explore_related', r.get('batch_id'), section, flat(text))
+            with self.store.tx() as t:
+                if t.scalar('SELECT count(*) n FROM tr_documents WHERE doc_id=:b_d', {'b_d': doc_id}):
+                    continue
+                title_hash = digest(normalize_title(text))
+                same = t.one('SELECT cluster_id FROM tr_documents WHERE title_hash=:b_h', {'b_h': title_hash})
+                t.insert_ignore('tr_documents', dict(
+                    doc_id=doc_id, source_code='trends_explore_related', feed_code='keyword',
+                    url='https://trends.google.com/trends/explore?geo=KR', title=text[:1000], title_hash=title_hash,
+                    cluster_id=same['cluster_id'] if same else doc_id, outlet='Google 트렌드 탐색(%s)' % (section or 'RELATED'),
+                    published_at=collected, collected_at=collected, last_seen_at=now, query_group=(section or None),
+                    policy_version=source_policy.POLICY_VERSION, title_expires_at=now + timedelta(days=30), title_purged_at=None,
+                    status='DUPLICATE' if same else 'ACTIVE', promo=0, extraction_version=None, extracted_at=None))
+                counts['documents'] += 1
+                counts[section.lower() or 'related'] += 1
+        return dict(counts)
+
     def ingest_instagram(self, view, now):
         """Co-hashtags of posts that a tracked food's search found, while their captions are kept (30 days)."""
         if not source_policy.allowed('instagram_cotag', 'extract_terms', self.environ):
@@ -254,7 +313,7 @@ class DiscoveryEngine:
         from .press_rss import observed_days
         end = kst_day(now) - timedelta(days=1)
         start = end - timedelta(days=40)
-        out = {s: observed_days(self.store, s, start, end) for s in ('press_kfoodtimes', 'press_thinkfood')}
+        out = {s: observed_days(self.store, s, start, end) for s in source_policy.PRESS_SOURCES}
         with self.store.tx() as t:
             days = defaultdict(int)
             for r in t.rows('SELECT started_at FROM rss_runs WHERE success=1 AND started_at>=:b_s', {'b_s': now - timedelta(days=41)}):
@@ -265,6 +324,28 @@ class DiscoveryEngine:
                             "AND observed_at>=:b_s", {'b_s': now - timedelta(days=41)}):
                 foods_days[r['food_id']].add(kst_day(_aware(r['observed_at'])))
         out['instagram_by_food'] = foods_days
+        return out
+
+    def _coverage(self, now, days=7):
+        """{source: sorted [(read time, gap_possible)]} of successful reads in the last `days` (short-term momentum windows):
+        press feeds from tr_runs (the 'all' feed), the trending RSS from rss_runs, Instagram per tracked food from its
+        observations (a recent-media search reaches back 24 h)."""
+        since = now - timedelta(days=days)
+        out = {}
+        with self.store.tx() as t:
+            for src in source_policy.PRESS_SOURCES:
+                rows = t.rows("SELECT started_at, gap_possible FROM tr_runs WHERE source_code=:b_s AND feed_code='all' AND started_at>=:b_a "
+                              "AND status IN ('SUCCEEDED','NOT_MODIFIED') ORDER BY started_at", {'b_s': src, 'b_a': since}, 'tr_runs')
+                if rows:
+                    out[src] = [(_aware(r['started_at']), bool(r['gap_possible'])) for r in rows]
+            rows = t.rows('SELECT started_at FROM rss_runs WHERE success=1 AND started_at>=:b_s ORDER BY started_at', {'b_s': since})
+            if rows:
+                out['google_trends_rss'] = [(_aware(r['started_at']), False) for r in rows]
+            by_food = defaultdict(list)
+            for r in t.rows("SELECT food_id, observed_at FROM metric_observations WHERE metric_code='instagram.observed_posts' AND status='ACTIVE' "
+                            "AND observed_at>=:b_s ORDER BY observed_at", {'b_s': since}):
+                by_food[r['food_id']].append((_aware(r['observed_at']), False))
+        out['instagram_by_food'] = dict(by_food)
         return out
 
     def aggregate(self, now):
@@ -309,37 +390,47 @@ class DiscoveryEngine:
         return terms
 
     def run(self, now=None, ingest=True):
-        from .trend_scoring import discovery_score
+        from .trend_scoring import discovery_score, early_discovery, short_momentum
         now = now or self.store.now()
         settings = self.settings.load()
         view = CoreView(self.store)
         report = {'at': now.isoformat(), 'extractor': None}
         if ingest:
             report['google_trends_rss'] = self.ingest_google_trends_rss(view, now)
+            report['explore_related'] = self.ingest_explore_related(view, now)   # before the title extraction below
             report['documents'] = self.ingest_documents(view, now)
             report['instagram'] = self.ingest_instagram(view, now)
             report['reports'] = self.ingest_reports(view, now)
         report['extractor'] = self.extractor.engine if self.extractor else None
         observed = self._observed(now)
+        coverage = self._coverage(now)
         aggregates = self.aggregate(now)
         with self.store.tx() as t:
             terms = {r['term_id']: r for r in t.rows('SELECT * FROM tr_terms', table='tr_terms')}
         transitions = defaultdict(int)
         for term_id, term in terms.items():
             a = aggregates.get(term_id)
-            info = {'normalized': term['normalized_form'], 'surface': term['surface_form'], 'head': lex.dish_head(term['normalized_form']),
-                    'docs': len(a['docs']) if a else 0, 'clusters': len(a['clusters']) if a else 0, 'sources': sorted(a['sources']) if a else [],
-                    'outlets': len(a['outlets']) if a else 0, 'quoted_docs': a['quoted_docs'] if a else 0,
-                    'contexts': dict(a['contexts']) if a else {}, 'brands': sorted(a['brands']) if a else [], 'promo_docs': a['promo_docs'] if a else 0,
-                    'parts_only': bool(a) and a['mentions'] > 0 and a['parts'] == a['mentions'], 'proper_noun': bool(a and a['proper_noun'])}
+            info = term_info(term, a, self.extractor)
             verdict = food_judge.judge(info, view.known, view.rejected, view.lexicon)
             info['evidence_confidence'] = food_judge.evidence_confidence(info)
             score, parts = (None, None)
+            early = momentum = None
             if a and verdict['term_class'] in FOODISH:
                 score, parts = discovery_score(info, verdict, a, observed, term, now, settings)
+                # request §4: three separate scores. discovery_score/growth stay the long-term (7 d vs 23 d) ones.
+                early, early_parts = early_discovery(info, verdict, a, term, now, settings)
+                momentum, momentum_parts = short_momentum(a, coverage, observed, now, settings)
+                parts.update(early_discovery_score=early, early=early_parts, short_term_momentum=momentum, momentum=momentum_parts,
+                             long_term={'discovery_score': score, 'growth': parts.get('growth'),
+                                        'missing': None if score is not None else 'NOT_ENOUGH_OBSERVED_DAYS'})
             new_state, reason, extra = self._next_state(term, verdict, info, score, a, view, now, settings)
             if parts is not None or a:
                 parts = dict(parts or {}, clusters=info['clusters'], sources=info['sources'], outlets=info['outlets'])
+                parts['filter'] = prefilter(term, info, verdict, view, settings)
+                parts['queue_priority'] = queue_priority(info, verdict, early, parts['filter'])
+                # an everyday dish name or a lexicon food name is a known name: never a rule-only public "new" candidate (§8)
+                parts['generic'] = bool(verdict.get('generic'))
+                parts['lexicon'] = view.lexicon.get(term['normalized_form'])
             changes = {'term_class': verdict['term_class'], 'food_confidence': verdict['food_confidence'],
                        'class_reasons_json': verdict['reasons'][:30], 'discovery_score': score, 'discovery_parts_json': parts,
                        'evidence_confidence': info['evidence_confidence'], 'classifier_version': food_judge.JUDGE_VERSION, 'updated_at': now}

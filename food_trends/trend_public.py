@@ -19,11 +19,14 @@ from .analytics_service import stamp
 from .trend_schema import CONFIDENCE, LIFECYCLE, MIGRATIONS_TABLE, TREND_SCHEMA_VERSION
 from .trend_store import Tx
 
-TYPES = ('popular', 'rising', 'trend', 'sustained', 'resurgent', 'market', 'new_candidates')
+TYPES = ('popular', 'rising', 'trend', 'sustained', 'resurgent', 'market', 'new_candidates', 'early_candidates')
 COMPONENTS = ('trend_score', 'popularity', 'growth', 'acceleration', 'diffusion', 'recency', 'persistence', 'market_expansion',
-              'discovery_score')
+              'discovery_score', 'early_discovery_score', 'short_term_momentum')
+# Contract v2 (2026-12-07, decision 7): additive only. v1 fields keep their names, types and meaning; growth and
+# discovery_score stay the long-term (7 d vs 23 d) values; early_discovery_score and short_term_momentum are new and
+# candidate-only; missing_reasons says why a component is null (never a zero).
 MOVEMENTS = ('NEW', 'UP', 'DOWN', 'SAME', 'RETURNING')
-PRESS_SOURCES = ('press_kfoodtimes', 'press_thinkfood')
+from .source_policy import PRESS_SOURCES  # noqa: E402  (links: outlet, date and link of every press feed)
 BASIS = {
     'popular': '승인 음식의 인기도(Instagram 최근 7일 일평균 게시물, 모든 음식 같은 기준, 로그 정규화 0~100)',
     'rising': '승인 음식의 성장률(최근 7일 대 그 앞 23일; 검색어 트렌드 → Instagram → 언론 언급 순으로 관측된 기준 하나)',
@@ -32,6 +35,8 @@ BASIS = {
     'resurgent': '생애주기 RESURGENT(침체 후 재상승) 음식의 성장률',
     'market': '식품안전나라 품목제조보고로 본 시장 확장(신고 증가·제조사·식품유형; 소비자 관심 아님)',
     'new_candidates': '아직 승인되지 않은 새 음식명 후보의 발견 점수(독립 기사 수·출처 다양성·최근성·증가). 확정된 음식이 아닙니다.',
+    'early_candidates': '최근 처음 나타난 새 음식명 후보의 조기 발견 점수(최근 72시간 독립 기사·출처 확산·새로움·유행 문맥; 장기 이력 불필요). '
+                        '유행 순위나 승인이 아니며 확정된 음식이 아닙니다.',
 }
 NOTES = ('점수는 서버가 저장한 계산 결과이며 algorithm_version이 바뀌면 같은 값도 다르게 계산될 수 있습니다.',
          '값이 null인 항목은 관측이 부족해 계산하지 않은 것으로 0과 다릅니다.',
@@ -69,10 +74,16 @@ class TrendPublic:
         c = row.get('components_json') or {}
         return {k: _num(c.get(k)) for k in COMPONENTS}
 
+    @staticmethod
+    def _missing(row):
+        c = row.get('components_json') or {}
+        given = c.get('missing') if isinstance(c.get('missing'), dict) else {}
+        return {k: str(given.get(k) or 'NOT_COMPUTED') for k in COMPONENTS if c.get(k) is None}
+
     def _links(self, t, where, binds, limit=5):
         rows = t.rows("SELECT DISTINCT d.outlet, d.published_at, d.url, d.source_code FROM tr_evidence e JOIN tr_documents d ON d.doc_id=e.doc_id "
                       "JOIN tr_terms m ON m.term_id=e.term_id WHERE " + where + " AND e.status='ACTIVE' AND d.status='ACTIVE' AND d.promo=0 "
-                      "AND e.source_code IN ('press_kfoodtimes','press_thinkfood') ORDER BY d.published_at DESC" + t.limit(limit),
+                      "AND e.source_code LIKE 'press%' ORDER BY d.published_at DESC" + t.limit(limit),
                       binds, 'tr_documents')
         return [{'outlet': r['outlet'], 'published_at': stamp(r['published_at']), 'url': r['url']} for r in rows
                 if str(r['url'] or '').startswith('https://')]
@@ -91,7 +102,8 @@ class TrendPublic:
                 items.append({'rank': r['rank_no'], 'previous_rank': r['previous_rank'], 'rank_change': r['rank_change'],
                               'movement': r['movement'], 'subject': 'FOOD' if food else 'CANDIDATE',
                               'food_id': r['subject_id'] if food else None, 'name': r['subject_name'], 'score': _num(r['score']),
-                              'components': self._components(r), 'evidence_confidence': r['evidence_confidence'],
+                              'components': self._components(r), 'missing_reasons': self._missing(r),
+                              'evidence_confidence': r['evidence_confidence'],
                               'lifecycle_state': r['lifecycle_state'], 'verified': bool(r['verified']),
                               'links': [] if food else self._links(t, 'm.term_id=:b_t', {'b_t': r['subject_id']}, 3)})
         return {'type': rank_type, 'calculated_at': stamp(last['calculated_at']) if last else None,
@@ -116,9 +128,12 @@ class TrendPublic:
         growth, diffusion, recency = info.get('growth') or {}, info.get('diffusion') or {}, info.get('recency') or {}
         components = {k: _num(score.get(k)) for k in COMPONENTS} if score else {k: None for k in COMPONENTS}
         components['discovery_score'] = None
+        given = ((score or {}).get('components_json') or {}).get('missing') or {}
+        missing = {k: str(given.get(k) or ('CANDIDATE_ONLY' if k in ('discovery_score', 'early_discovery_score', 'short_term_momentum')
+                                           else 'NOT_COMPUTED')) for k, v in components.items() if v is None} if score else {}
         return {'food': food_ref, 'state': 'SCORED' if score else 'NOT_SCORED',
                 'calculated_at': stamp(score['calculated_at']) if score else None,
-                'algorithm_version': score['algorithm_version'] if score else None, 'components': components,
+                'algorithm_version': score['algorithm_version'] if score else None, 'components': components, 'missing_reasons': missing,
                 'evidence_confidence': score['evidence_confidence'] if score else None,
                 'lifecycle': {'state': life['state'] if life else None, 'since': stamp(life['since']) if life else None,
                               'previous_state': life['previous_state'] if life else None},
@@ -148,7 +163,16 @@ def contract_parts():
         'popularity': score('인기도'), 'growth': score('성장률(50=변화 없음)'), 'acceleration': score('가속도(50=변화 없음)'),
         'diffusion': score('확산도(독립 출처·매체 수)'), 'recency': score('최근성'), 'persistence': score('지속성'),
         'market_expansion': score('시장 확장(식품안전나라 신고, 소비자 관심 아님)'),
-        'discovery_score': score('새 후보의 발견 점수(후보만)')}, '점수 구성값(0~100). null=계산하지 않음.')
+        'discovery_score': score('새 후보의 발견 점수(후보만, 장기: 최근 7일 대 그 앞 23일 증가 필요)'),
+        'early_discovery_score': score('새 후보의 조기 발견 점수(후보만, v2): 최근 72시간 독립 기사·7일 확산·새로움·유행 문맥·음식다움. '
+                                       '장기 이력 없이 계산되며 유행 점수·승인과 다름'),
+        'short_term_momentum': score('새 후보의 단기 모멘텀(후보만, v2): 72시간 대 직전 72시간(없으면 3일 대 3일, 24시간 대 24시간), '
+                                     '두 창이 모두 빠짐없이 관측된 출처만. 50=변화 없음')},
+        '점수 구성값(0~100). null=계산하지 않음(0이 아님, 이유는 missing_reasons).')
+    missing = {'type': 'object', 'required': [], 'properties': {k: c.text('미계산 이유 코드') for k in COMPONENTS},
+               'description': 'null인 구성값만 이유 코드와 함께 나옵니다(v2, 0과 다름). 예: NOT_ENOUGH_OBSERVED_DAYS(장기 7일 대 23일 관측 부족), '
+                              'WINDOW_NOT_OBSERVED(단기 창 미관측), TOO_FEW_EVENTS(단기 창 근거 3건 미만), NO_RECENT_EVIDENCE, NO_SHARED_BASIS, MISSING_COMPONENTS:..., '
+                              'CANDIDATE_ONLY(음식에는 없는 후보 전용 항목), NOT_COMPUTED. 점수 전이면 빈 객체.'}
     link = c.obj({'outlet': c.text('매체명'), 'published_at': c.moment('기사 게시 시각.', nullable=True),
                   'url': c.text('원문 링크(https)')}, '언론 근거. 제목·본문은 제공하지 않습니다.')
     entry = c.obj({
@@ -158,6 +182,7 @@ def contract_parts():
         'subject': c.enum(('FOOD', 'CANDIDATE'), 'FOOD=승인 음식, CANDIDATE=승인 전 새 음식명 후보'),
         'food_id': c.text('승인 음식 ID. 후보면 null', True), 'name': c.text('음식명(후보는 발견된 표기 그대로)'),
         'score': c.scalar('number', '이 목록의 정렬 기준 값', minimum=0, maximum=100), 'components': c.ref('TrendComponents'),
+        'missing_reasons': c.ref('TrendMissingReasons'),
         'evidence_confidence': c.enum(CONFIDENCE, '근거 충분성'), 'lifecycle_state': c.enum(LIFECYCLE, '관측 기반 생애주기(예측 아님)'),
         'verified': c.scalar('boolean', '근거 충분성이 HIGH·MEDIUM이면 true'),
         'links': c.array(c.ref('TrendPressLink'), '후보의 언론 근거(최대 3). 음식은 빈 목록')}, '유행 목록 항목.')
@@ -167,7 +192,9 @@ def contract_parts():
     food_trend = c.obj({
         'food': c.ref('FoodRef'), 'state': c.enum(('SCORED', 'NOT_SCORED'), 'NOT_SCORED=아직 점수 계산 전'),
         'calculated_at': c.moment('최근 점수 계산 시각.', nullable=True), 'algorithm_version': c.text('점수 알고리즘 버전', True),
-        'components': c.ref('TrendComponents'), 'evidence_confidence': c.enum(CONFIDENCE, '근거 충분성', nullable=True),
+        'components': c.ref('TrendComponents'),
+        'missing_reasons': c.ref('TrendMissingReasons'),
+        'evidence_confidence': c.enum(CONFIDENCE, '근거 충분성', nullable=True),
         'lifecycle': c.obj({'state': c.enum(LIFECYCLE, '현재 생애주기', nullable=True), 'since': c.moment('이 상태가 된 시각.', nullable=True),
                             'previous_state': c.enum(LIFECYCLE, '이전 생애주기', nullable=True)}, '생애주기(관측 기반, 예측 아님).'),
         'basis': c.obj({'growth_basis': c.text('성장률 기준(search_interest·instagram_graph·press)', True),
@@ -183,7 +210,7 @@ def contract_parts():
                                           'finished_at': c.moment('완료 시각.', nullable=True)}), '과거 검색 추세 확보 상태'),
         'press_links': c.array(c.ref('TrendPressLink'), '최근 언론 근거(최대 5)'),
         'notes': c.array(c.text(), '해석 주의 문구')})
-    schemas = {'TrendComponents': components, 'TrendPressLink': link, 'TrendListEntry': entry, 'TrendList': trend_list,
+    schemas = {'TrendComponents': components, 'TrendMissingReasons': missing, 'TrendPressLink': link, 'TrendListEntry': entry, 'TrendList': trend_list,
                'TrendListResponse': c.obj({'data': c.ref('TrendList'), 'meta': c.ref('Meta')}),
                'FoodTrend': food_trend, 'FoodTrendResponse': c.obj({'data': c.ref('FoodTrend'), 'meta': c.ref('Meta')})}
     parameters = {'TrendListType': c._param('type', 'query', {'type': 'string', 'enum': list(TYPES)}, '목록 종류', True),

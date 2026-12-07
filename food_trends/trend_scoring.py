@@ -25,10 +25,12 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+from .source_policy import PRESS_PANEL, PRESS_SOURCES
 from .trend_settings import ALGORITHM_VERSION
 from .trend_store import new_id
 
 KST = timezone(timedelta(hours=9))
+DOC_SOURCES = PRESS_SOURCES + ('google_trends_rss',)   # sources whose read log gives observed days
 
 
 def kst_day(moment):
@@ -86,7 +88,7 @@ def discovery_score(info, verdict, agg, observed, term, now, s):
     w = s['discovery_weights']
     parts = {'food': verdict['food_confidence']}
     growths = {}
-    for source in ('press_kfoodtimes', 'press_thinkfood', 'google_trends_rss'):
+    for source in DOC_SOURCES:
         days = set(observed.get(source, {}))
         counts = _per_day(agg['events'], lambda x, src=source: x == src, days)
         g, detail = observed_growth(counts, days, end, s, s['coverage']['discovery_baseline_min_days'], s['alpha']['documents'])
@@ -122,6 +124,148 @@ def discovery_score(info, verdict, agg, observed, term, now, s):
         return None, parts
     score = sum(w[k] * parts[k] for k in ('food', 'growth', 'evidence', 'recency', 'novelty'))
     return round(score, 1), parts
+
+
+# ---------------------------------------------------------------- early discovery and short-term momentum (terms, v2)
+
+def _independent(events, now, hours):
+    """Independent non-promotional mentions (document clusters / signals) of the last `hours`, by source."""
+    out = defaultdict(set)
+    for source, at, key, promo in events:
+        if promo or source == 'foodsafety_reports':
+            continue
+        if 0 <= (now - at).total_seconds() < hours * 3600:
+            out[source].add(key)
+    return out
+
+
+def early_discovery(info, verdict, agg, term, now, s):
+    """(score or None, parts): request §4 A. Needs no baseline, so it exists from a name's first day; promotional
+    documents and repeated headlines (one cluster) count once or not at all. None only when nothing non-promotional was
+    seen in 7 days. A ranking and queue signal; the approval gates never use it (the experimental early gates record it)."""
+    e, w = s['early'], s['early_weights']
+    parts = {'version': 'early-v1'}
+    week = _independent(agg['events'], now, 24 * 7)
+    if not any(week.values()):
+        parts['missing'] = {'early_discovery_score': 'PROMO_ONLY' if agg['events'] else 'NO_RECENT_EVIDENCE'}
+        return None, parts
+    burst = _independent(agg['events'], now, e['burst_hours'])
+    day = _independent(agg['events'], now, 24)
+    n_burst = len(set().union(*burst.values())) if burst else 0
+    parts['docs_24h'] = len(set().union(*day.values())) if day else 0
+    parts['docs_72h'] = n_burst
+    parts['docs_7d'] = len(set().union(*week.values()))
+    parts['sources_7d'] = sorted(k for k, v in week.items() if v)
+    outlets = {o for at, o in agg.get('outlet_events', []) if (now - at).total_seconds() <= 7 * 86400}
+    spread_n = len(parts['sources_7d']) + 0.5 * max(0, min(len(outlets), 5) - 1)
+    parts['food'] = verdict['food_confidence']
+    parts['burst'] = clamp(100 * (1 - math.exp(-n_burst / e['burst_scale'])))
+    parts['spread'] = clamp(100 * (1 - math.exp(-spread_n / 2.5)))
+    first = term.get('first_seen_at')
+    age_h = (now - first).total_seconds() / 3600 if first else 0.0
+    base = 30.0 if verdict.get('generic') else 50.0 if any('사전 일치' in r for r in verdict.get('reasons') or ()) else 100.0
+    parts['newness'] = clamp(base * (1.0 if age_h <= e['new_hours'] else math.exp(-(age_h - e['new_hours']) / e['newness_decay_hours'])))
+    ctx = agg.get('contexts') or {}
+    cues = (ctx.get('trend', 0) + 0.5 * ctx.get('product', 0) + 0.5 * agg.get('quoted_docs', 0))
+    parts['context'] = clamp(100 * (1 - math.exp(-cues / e['context_scale'])))
+    parts['weights'] = w
+    score = sum(w[k] * parts[k] for k in ('food', 'burst', 'spread', 'newness', 'context'))
+    return round(score, 1), parts
+
+
+def window_covered(runs, start, end, max_gap_hours):
+    """True when successful reads cover [start, end): one at or before start (the feed reached back), one at or after end,
+    and no two consecutive reads in between further apart than max_gap. runs: sorted (at, gap_possible) of one source."""
+    gap = timedelta(hours=max_gap_hours)
+    inside = [(at, g) for at, g in runs if start - gap <= at <= end + gap]
+    if not inside or inside[0][0] > start or inside[-1][0] < end:
+        return False
+    if any(g for at, g in inside if start < at <= end + gap):
+        return False  # the reader itself said items may have been missed
+    return all(b[0] - a[0] <= gap for a, b in zip(inside, inside[1:]))
+
+
+def short_momentum(agg, coverage, observed, now, s):
+    """(score or None, parts): request §4 B. Windows 24h/24h and 72h/72h end at each source's latest successful read (so
+    both are complete); 3d/3d uses complete KST days. Sources are summed only where both of their windows were read
+    without a gap; an unread window is unknown (never zero). A window pair with fewer than momentum.min_events events in
+    total is unknown too (TOO_FEW_EVENTS): one post against none is not a 88-point momentum. Headline = 72h, else 3d, else 24h."""
+    m = s['momentum']
+    min_events = int(m.get('min_events', 3))
+    alpha = s['alpha']['documents']
+    parts = {'version': 'momentum-v1', 'windows': {}}
+    events = [(src, at, key) for src, at, key, promo in agg['events'] if not promo and src != 'foodsafety_reports']
+    found_by = sorted(agg.get('found_by') or ())
+
+    def runs_of(src):
+        if src == 'instagram_cotag':
+            if not found_by:
+                return None
+            lists = [coverage.get('instagram_by_food', {}).get(f) for f in found_by]
+            if any(not x for x in lists):
+                return None
+            latest = min(x[-1][0] for x in lists)   # every food that found the post must have been read
+            return lists, latest
+        r = coverage.get(src)
+        return ([r], r[-1][0]) if r else None
+
+    for label, hours in (('24h', 24), ('72h', 72)):
+        recent = previous = 0
+        used, unread = [], []
+        for src in sorted({e[0] for e in events} | {k for k in DOC_SOURCES if k in coverage}):
+            got = runs_of(src)
+            if got is None:
+                unread.append(src)
+                continue
+            lists, end = got
+            gap_h = m['instagram_max_gap_hours'] if src == 'instagram_cotag' else m['max_gap_hours']
+            mid, start = end - timedelta(hours=hours), end - timedelta(hours=2 * hours)
+            if not all(window_covered(runs, start, end, gap_h) for runs in lists):
+                unread.append(src)
+                continue
+            keys_r = {k for x, at, k in events if x == src and mid <= at < end}
+            keys_p = {k for x, at, k in events if x == src and start <= at < mid}
+            recent += len(keys_r)
+            previous += len(keys_p)
+            used.append(src)
+        evidence_sources = {e[0] for e in events}
+        if not used or not (evidence_sources & set(used)):
+            parts['windows'][label] = {'value': None, 'reason': 'WINDOW_NOT_OBSERVED', 'unread_sources': unread}
+            continue
+        if recent + previous < min_events:
+            parts['windows'][label] = {'value': None, 'reason': 'TOO_FEW_EVENTS', 'recent': recent, 'previous': previous, 'sources': used,
+                                       'unread_sources': unread}
+            continue
+        g = growth_value(recent, previous, alpha)
+        parts['windows'][label] = {'value': tanh_score(g, m['scale']), 'recent': recent, 'previous': previous, 'sources': used,
+                                   'unread_sources': unread}
+    # 3 complete KST days vs the 3 before (the long-term machinery's observed days, COMPLETE only)
+    end_day = kst_day(now) - timedelta(days=1)
+    n = s['windows']['short_days']
+    recent_days = [end_day - timedelta(days=i) for i in range(n)]
+    prev_days = [end_day - timedelta(days=n + i) for i in range(n)]
+    recent = previous = 0
+    used = []
+    for src in DOC_SOURCES:
+        days = observed.get(src) or {}
+        if all(days.get(d) == 'COMPLETE' for d in recent_days + prev_days):
+            recent += len({k for x, at, k in events if x == src and kst_day(at) in recent_days})
+            previous += len({k for x, at, k in events if x == src and kst_day(at) in prev_days})
+            used.append(src)
+    if used and {e[0] for e in events} & set(used) and recent + previous < min_events:
+        parts['windows']['3d'] = {'value': None, 'reason': 'TOO_FEW_EVENTS', 'recent': recent, 'previous': previous, 'sources': used}
+    elif used and {e[0] for e in events} & set(used):
+        parts['windows']['3d'] = {'value': tanh_score(growth_value(recent, previous, alpha), m['scale']), 'recent': recent,
+                                  'previous': previous, 'sources': used}
+    else:
+        parts['windows']['3d'] = {'value': None, 'reason': 'DAYS_NOT_COMPLETE'}
+    for label in ('72h', '3d', '24h'):
+        if parts['windows'][label]['value'] is not None:
+            parts['basis'] = label
+            return parts['windows'][label]['value'], parts
+    few = any(w.get('reason') == 'TOO_FEW_EVENTS' for w in parts['windows'].values())
+    parts['missing'] = {'short_term_momentum': 'TOO_FEW_EVENTS' if few else 'WINDOW_NOT_OBSERVED'}
+    return None, parts
 
 
 # ---------------------------------------------------------------- food series
@@ -362,13 +506,13 @@ class FoodScorer:
         from .press_rss import observed_days
         start = end - timedelta(days=40)
         observed = {}
-        for src in ('press_kfoodtimes', 'press_thinkfood'):
+        for src in PRESS_PANEL:
             for d, cov in observed_days(self.store, src, start, end).items():
                 observed.setdefault(d, set()).add(src)
         with self.store.tx() as t:
             rows = t.rows("SELECT e.observed_at, e.cluster_id, e.outlet, d.promo FROM tr_evidence e JOIN tr_terms m ON m.term_id=e.term_id "
                           "LEFT JOIN tr_documents d ON d.doc_id=e.doc_id WHERE (m.food_id=:b_f OR m.alias_of_food_id=:b_f) "
-                          "AND e.evidence_kind='TITLE_MENTION' AND e.source_code LIKE 'press%' AND e.status='ACTIVE' AND e.observed_at>=:b_s",
+                          "AND e.evidence_kind='TITLE_MENTION' AND e.source_code IN (%s) AND e.status='ACTIVE' AND e.observed_at>=:b_s" % ",".join("'%s'" % x for x in PRESS_PANEL),
                           {'b_f': food_id, 'b_s': datetime.combine(start, datetime.min.time(), KST)}, 'tr_evidence')
         per_day, outlets, last = defaultdict(set), defaultdict(set), None
         for r in rows:
@@ -380,7 +524,7 @@ class FoodScorer:
             last = max(last or r['observed_at'], r['observed_at'])
         s = Series('press', 'documents_per_day')
         for d in observed:
-            if d <= end and len(observed[d]) == 2:  # both papers read that day
+            if d <= end and len(observed[d]) == len(PRESS_PANEL):  # every panel paper read that day (the unit stays the same)
                 s.put(d, float(len(per_day.get(d, ()))), 'EXACT')
         s.last_at = last
         s.outlets = outlets
@@ -490,6 +634,7 @@ class FoodScorer:
                     first_days = None
             c['prior_peak'] = False
             state = lifecycle(c, history, s, first_days)
+            c['missing'] = food_missing(c, info)
             confidence = food_confidence_level(c, info)
             rows.append({'subject_kind': 'FOOD', 'subject_id': fid, 'subject_name': f['canonical_name'], 'components': c, 'info': info,
                          'lifecycle': state, 'confidence': confidence, 'entity_kind': f.get('entity_kind'),
@@ -500,6 +645,24 @@ class FoodScorer:
         with self.store.tx() as t:
             return [r['lifecycle_state'] for r in t.rows("SELECT lifecycle_state FROM tr_scores WHERE subject_kind='FOOD' AND subject_id=:b_f "
                                                           "ORDER BY calculated_at DESC" + t.limit(60), {'b_f': food_id})]
+
+
+FOOD_MISSING = {'popularity': 'NO_SHARED_BASIS', 'growth': 'NOT_ENOUGH_OBSERVED_DAYS', 'acceleration': 'NOT_ENOUGH_OBSERVED_DAYS',
+                'persistence': 'NOT_ENOUGH_OBSERVED_DAYS', 'diffusion': 'NO_SOURCE_OBSERVED', 'recency': 'NO_MENTION_SEEN',
+                'trend_score': 'MISSING_COMPONENTS', 'market_expansion': 'NO_PRODUCT_RECORD'}
+
+
+def food_missing(c, info):
+    """{component: reason} for every food component left uncomputed (published with the scores, request decision 7)."""
+    out = {}
+    for k, reason in FOOD_MISSING.items():
+        if c.get(k) is None:
+            if k == 'trend_score':
+                reason = 'MISSING_COMPONENTS:' + ','.join((info.get('trend_score') or {}).get('missing') or [])
+            elif k == 'market_expansion':
+                reason = (info.get('market') or {}).get('reason') or reason
+            out[k] = reason
+    return out
 
 
 def save_scores(store, rows, term_rows, now, settings):
@@ -515,7 +678,7 @@ def save_scores(store, rows, term_rows, now, settings):
                                        trend_score=c.get('trend_score'), momentum=c.get('momentum'), discovery_score=c.get('discovery_score'),
                                        food_confidence=c.get('food_confidence'), market_expansion=c.get('market_expansion'),
                                        evidence_confidence=r['confidence'], lifecycle_state=r['lifecycle'],
-                                       components_json={'info': r.get('info', {}), 'series': r.get('series_notes', {}),
+                                       components_json={'info': r.get('info', {}), 'series': r.get('series_notes', {}), 'missing': c.get('missing') or {},
                                                         'settings': {k: settings[k] for k in ('trend_weights', 'discovery_weights', 'alpha',
                                                                                               'windows', 'coverage', 'growth_scale')}}))
             saved += 1
@@ -562,8 +725,21 @@ def term_rows(store, now, environ=None):
             if not hidden:
                 continue
         parts = term['discovery_parts_json'] or {}
+        # v2: three separate scores (request §4). discovery_score/growth = long-term (7 d vs 23 d), early_discovery_score needs
+        # no baseline, momentum = short-term momentum (it was a copy of the long-term growth in v1).
         c = {'discovery_score': term['discovery_score'], 'food_confidence': term['food_confidence'], 'rule_confidence': term['food_confidence'],
-             'recency': parts.get('recency'), 'growth': parts.get('growth'), 'momentum': parts.get('growth')}
+             'recency': parts.get('recency'), 'growth': parts.get('growth'), 'momentum': parts.get('short_term_momentum'),
+             'early_discovery_score': parts.get('early_discovery_score'), 'short_term_momentum': parts.get('short_term_momentum')}
+        missing = {}
+        if c['discovery_score'] is None:
+            missing['discovery_score'] = 'NOT_ENOUGH_OBSERVED_DAYS' if parts.get('incomplete') else 'NOT_COMPUTED'
+        if c['growth'] is None:
+            missing['growth'] = 'NOT_ENOUGH_OBSERVED_DAYS'
+        if c['early_discovery_score'] is None:
+            missing['early_discovery_score'] = ((parts.get('early') or {}).get('missing') or {}).get('early_discovery_score', 'NOT_COMPUTED')
+        if c['short_term_momentum'] is None:
+            missing['short_term_momentum'] = ((parts.get('momentum') or {}).get('missing') or {}).get('short_term_momentum', 'NOT_COMPUTED')
+        c['missing'] = missing
         age = (now - term['first_seen_at']).days
         out.append({'subject_kind': 'TERM', 'subject_id': term['term_id'], 'subject_name': term['surface_form'], 'components': c,
                     'info': {'discovery_parts': parts, 'state': term['state'], 'term_class': term['term_class'], 'llm_hidden': hidden,

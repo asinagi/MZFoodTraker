@@ -46,10 +46,49 @@ SOURCES = {
         'evidence': 'RSS 안내 "RSS파일을 이용해 사이트의 각종 정보를 수집할 수 있습니다". robots.txt는 /admin/만 금지. 이용약관 제7조 상업적 '
                     '다수 배포 금지 → 제목은 내부 추출·관리자 근거로만 30일 보관, 사용자 화면은 링크만.',
         'checked': '2026-12-07'},
+    # Added in the 2026-12-07 discovery-engine round (request §7): food trade papers with the same title-only terms as the two
+    # above. Robots, terms and a one-time feed read were checked from the development PC; the server re-checks reachability.
+    'press_foodnews': {
+        'name': '식품저널 RSS', 'kind': 'discovery', 'status': 'ACTIVE',
+        'feeds': {'all': 'https://www.foodnews.co.kr/rss/allArticle.xml'},
+        'interval_seconds': 7200, 'daily_requests': 14, 'min_gap_seconds': 10,
+        'stored_fields': ['title', 'link', 'pubDate', 'author'], 'not_stored': ['description (기사 앞부분)', '본문'],
+        'title_retention_days': 30, 'public_display': 'link_only',
+        'operations': ['fetch', 'store_metadata', 'extract_terms', 'count_mentions'],
+        'evidence': 'robots.txt "User-agent: * / Disallow: /admin/"(RSS 허용). RSS 안내 페이지가 다른 사이트에서의 RSS 구독·게시를 설명. '
+                    '저작권 조항 "회사의 승낙 없이 복제, 출판, 전송, 배포, 판매 … 금지"(기존 두 매체와 같은 틀) → 제목은 내부 추출·관리자 근거로만 '
+                    '30일 보관, 사용자 화면은 매체명·날짜·링크만, LLM에는 제목 미전송. 2026-12-07 제목 검색: 감바스짜파게티(10-13)·과일 찹쌀떡'
+                    '(10-30)·볶음너구리(11-17)·삼계탕라면(12-03) 기사 확인(놓친 음식을 실제로 다룸).', 'checked': '2026-12-07'},
+    'press_foodtoday': {
+        'name': '푸드투데이 RSS', 'kind': 'discovery', 'status': 'ACTIVE',
+        'feeds': {'all': 'https://www.foodtoday.or.kr/data/rss/news.xml'},
+        'interval_seconds': 7200, 'daily_requests': 14, 'min_gap_seconds': 10,
+        'stored_fields': ['title', 'link', 'pubDate', 'author'], 'not_stored': ['description (기사 앞부분)', '본문'],
+        'title_retention_days': 30, 'public_display': 'link_only',
+        'operations': ['fetch', 'store_metadata', 'extract_terms', 'count_mentions'],
+        'evidence': 'robots.txt에 "*" 그룹 없음(지정 봇만, Googlebot 그룹도 /data/rss/ Allow) → 일반 RSS 리더 제한 없음. 하단 "무단복제 사용할 경우 '
+                    '… 제재" → 제목 내부 처리만, 재배포·LLM 전송 없음. 2026-12-07 표본 하루 약 16건 중 음식 56%, 제품명 약 4건.',
+        'checked': '2026-12-07'},
+    'press_foodicon': {
+        'name': '푸드아이콘 RSS', 'kind': 'discovery', 'status': 'ACTIVE',
+        'feeds': {'all': 'https://www.foodicon.co.kr/rss/allArticle.xml'},
+        'interval_seconds': 7200, 'daily_requests': 14, 'min_gap_seconds': 10,
+        'stored_fields': ['title', 'link', 'pubDate', 'author'], 'not_stored': ['description (기사 앞부분)', '본문'],
+        'title_retention_days': 30, 'public_display': 'link_only',
+        'operations': ['fetch', 'store_metadata', 'extract_terms', 'count_mentions'],
+        'evidence': 'robots.txt "/admin/"만 금지. 하단 "무단 전재와 복사, 배포 등을 금합니다" → 제목 내부 처리만, 재배포·LLM 전송 없음. '
+                    '2026-12-07 표본에 삼계탕라면(12-03).', 'checked': '2026-12-07'},
     'press_foodbank': {
-        'name': '식품외식경제 RSS', 'kind': 'discovery', 'status': 'UNREACHABLE', 'feeds': {},
-        'operations': [], 'evidence': 'm.foodbank.co.kr 인증서 이름 불일치, www.foodbank.co.kr/rssIndex.html은 외부 오류 페이지로 302. '
-                                      '공식 경로를 확인할 수 없어 사용하지 않음.', 'checked': '2026-12-07'},
+        'name': '식품외식경제 RSS', 'kind': 'discovery', 'status': 'ACTIVE',
+        'feeds': {'all': 'https://www.foodbank.co.kr/rss/allArticle.xml'},
+        'interval_seconds': 7200, 'daily_requests': 14, 'min_gap_seconds': 10,
+        'stored_fields': ['title', 'link', 'pubDate', 'author'], 'not_stored': ['description (기사 앞부분)', '본문'],
+        'title_retention_days': 30, 'public_display': 'link_only',
+        'operations': ['fetch', 'store_metadata', 'extract_terms', 'count_mentions'],
+        'evidence': '재확인(2026-12-07 오후): www.foodbank.co.kr/rss/allArticle.xml HTTP 200, 50건(오전에는 m. 인증서 불일치·rssIndex 302로 '
+                    'UNREACHABLE 처리했음). robots.txt "/admin/"만 금지. 하단 "무단 전재와 복사, 배포 등을 금합니다" → 제목 내부 처리만. '
+                    '외식·프랜차이즈 메뉴 위주. 서버에서 닿지 않으면 수집기가 FAILED로 기록하고 관측일에서 빠짐(0으로 채우지 않음).',
+        'checked': '2026-12-07'},
     'google_news_rss': {
         'name': 'Google 뉴스 검색 RSS', 'kind': 'discovery', 'status': 'BLOCKED_POLICY', 'feeds': {},
         'operations': [],
@@ -61,6 +100,13 @@ SOURCES = {
         'operations': ['extract_terms', 'count_mentions'],
         'evidence': '기존 수집기(rss-existing-v1)가 저장한 검색어·뉴스 제목을 추가 요청 없이 읽기만 함. trends.google.com/robots.txt는 '
                     '/trending/rss를 금지하지 않음.', 'checked': '2026-12-07'},
+    'trends_explore_related': {
+        'name': 'Google 트렌드 탐색 연관·급상승 검색어 (gt_store 읽기)', 'kind': 'discovery', 'status': 'ACTIVE', 'feeds': {},
+        'operations': ['extract_terms', 'count_mentions'],
+        'evidence': 'Explore 수집·저장은 gt_* 파이프라인(병행 세션) 한 곳에서만 함. 발견 엔진은 gt_store.related()가 돌려주는 연관·급상승 검색어 '
+                    '문자열을 추가 요청 없이 읽기만 하며, 정책상 ACTIVE인 수집 방식(현재 관리자 수동 CSV, 승인 후 공식 API)의 배치만 읽음. '
+                    '검색 관심도 값은 발견 근거 건수에 넣지 않고 별도 검색 성장 지표로만 씀. 출처 표기 "Data source: Google Trends".',
+        'checked': '2026-12-07'},
     'instagram_cotag': {
         'name': 'Instagram 공동 해시태그 (기존 수집)', 'kind': 'discovery', 'status': 'ACTIVE', 'feeds': {},
         'operations': ['extract_terms', 'count_mentions'],
@@ -116,9 +162,13 @@ SOURCES = {
                     'google-trends-browser-fetch의 Playwright 경로(자동화 표식 숨김, 로그인 세션 재사용 포함)는 가져오지 않음.',
         'checked': '2026-12-07'},
     'public_food_lexicon': {
-        'name': '식약처 식품영양성분DB OpenAPI (data.go.kr 15127578)', 'kind': 'lexicon', 'status': 'NOT_CONFIGURED', 'feeds': {},
-        'operations': [], 'evidence': 'data.go.kr 서비스키 필요(이용허락범위 제한 없음). 현재 키 없음 → 식품안전나라 I1250 식품유형과 '
-                                      '정리된 어휘로 대체.', 'checked': '2026-12-07'},
+        'name': '공공 식품 사전(공공데이터포털 파일데이터, 서비스키 불필요)', 'kind': 'lexicon', 'status': 'ACTIVE', 'feeds': {},
+        'operations': ['load_files'],
+        'evidence': '2026-12-07 확인: 식약처 전국통합식품영양성분정보 표준데이터(음식 15100070·가공식품 15100066·원재료성 15100065), 한식진흥원 '
+                    '한식메뉴 외국어표기 800선(15129784), 한국국제교류재단 한국음식정보(15044203) 모두 로그인·키 없이 포털 다운로드 버튼으로 받는 '
+                    '파일이며 이용허락범위 "제한 없음". 운영자가 받은 파일을 서버에서 lexicon_loader로 적재(추가만, 외부 요청 없음). 포털의 내부 '
+                    '다운로드 호출을 자동화하지 않음. OpenAPI(15127578)는 키가 필요해 쓰지 않음. 사전은 보조 신호: 일치해도 유행이 아니고 '
+                    '없어도 후보에서 빠지지 않음.', 'checked': '2026-12-07'},
     'mukping': {
         'name': '먹핑(trendplace.co.kr) 공개 순위', 'kind': 'reference', 'status': 'REFERENCE_ONLY', 'feeds': {}, 'operations': [],
         'evidence': '비교 검증용으로 공개 화면만 사람이 확인. 상시 수집원으로 쓰지 않음. 인용 시 출처 표기.', 'checked': '2026-12-07'},
@@ -134,9 +184,15 @@ LLM_TRANSFER = {
     'press_kfoodtimes': ('TERM_AND_FEATURES', '저작권보호정책 제2조 "승낙 없이 ... 전송, 배포" 금지, 이용약관 제10조 제3자 이용 금지 → 기사 제목은 '
                                               '외부로 보내지 않고 로컬에서 추출한 음식명과 자체 집계만 보냄. 제목 전송은 언론사 승낙 후 운영자 스위치.'),
     'press_thinkfood': ('TERM_AND_FEATURES', '저작권보호정책 §2.2 "승낙 없이 복제, 출판, 전송" 금지 → 제목 미전송, 추출 음식명·자체 집계만.'),
+    'press_foodnews': ('TERM_AND_FEATURES', '기존 두 매체와 같은 저작권 조항(승낙 없는 전송 금지) → 제목 미전송, 추출 음식명·자체 집계만.'),
+    'press_foodtoday': ('TERM_AND_FEATURES', '"무단복제 … 제재" → 제목 미전송, 추출 음식명·자체 집계만.'),
+    'press_foodicon': ('TERM_AND_FEATURES', '"무단 전재와 복사, 배포 금지" → 제목 미전송, 추출 음식명·자체 집계만.'),
+    'press_foodbank': ('TERM_AND_FEATURES', '"무단 전재와 복사, 배포 금지" → 제목 미전송, 추출 음식명·자체 집계만.'),
     'google_trends_rss': ('QUERY_STRINGS', 'Trends 도움말 "Google Trends 정보는 Google 서비스 약관에 따라 사용 가능, 출처 표기" → 급상승 검색어 '
                                            '문자열만. 피드 안의 언론사 뉴스 제목은 제3자 콘텐츠라 보내지 않음.'),
     'foodsafety_reports': ('TERM_AND_COUNTS', '식품안전나라 공공데이터(품목제조보고)의 제품명·건수·식품유형만.'),
+    'trends_explore_related': ('QUERY_STRINGS', 'Trends 도움말 "Google Trends 정보는 Google 서비스 약관에 따라 사용 가능, 출처 표기" → 연관·급상승 '
+                                                '검색어 문자열만(급상승 RSS와 같은 근거, 병행 세션과 합의 2026-12-07).'),
     'instagram_cotag': ('NONE', 'Meta Platform Terms §3.c·§5.a: 파생 데이터도 Platform Data, 서면 처리위탁 계약 없는 제3자 제공 불가 → '
                                 'Instagram에서만 나온 이름·건수·캡션은 보내지 않음(다른 출처에서 독립적으로 나온 같은 이름만 그 출처 자격으로 전송).'),
     'youtube': ('NONE', 'YouTube API 개발자 정책 III.E.4 파생 데이터 금지.'),
@@ -152,6 +208,13 @@ def llm_transfer(source, environ=None):
     if level == 'TERM_AND_FEATURES' and source.startswith('press_') and source in {s.strip() for s in env.get('TREND_LLM_PRESS_TITLES_PERMITTED', '').split(',') if s.strip()}:
         return 'TITLE'
     return level
+
+
+# Every press feed in the registry (whatever its current status, so stored history keeps being read after a switch-off).
+PRESS_SOURCES = tuple(k for k, e in SOURCES.items() if k.startswith('press_') and e.get('feeds'))
+# The fixed two-paper panel of the approved-food press series (trend_scoring.FoodScorer): its day counts stay comparable
+# over time; feeds added later count as discovery evidence and diffusion, never as a change of that series' unit.
+PRESS_PANEL = ('press_kfoodtimes', 'press_thinkfood')
 
 
 def status(source, environ=None):

@@ -33,12 +33,31 @@ def _kiwi():
 
 
 class Extractor:
+    # Kiwi's own log-probability for a name it reads as ONE noun: dictionary words score about -7..-15 (주인 -8.7, 이슈 -12.1,
+    # 모찌 -15.2), new coinages -20 and below (요아정 -26.7, 두쫀쿠 -32.3, 카다이프 -28.1). Measured 2026-12-07, kiwipiepy 0.2x.
+    RARE_SCORE = -18.0
+
     def __init__(self, known_names=(), use_kiwi=True):
         self.kiwi = _kiwi() if use_kiwi else None
         self.engine = 'kiwi' if self.kiwi is not None else 'rules'
         self.known = set()
+        self._rare = {}
         for name in known_names:
             self.add_word(name)
+
+    def rare_word(self, text):
+        """True when Kiwi reads the whole name as one noun it scores as rare (a coinage such as 요아정, not 주인 or 이슈);
+        None without Kiwi. Request §5: an abbreviation is how a new food name usually looks, so it is not a common noun."""
+        if self.kiwi is None:
+            return None
+        key = flat(text)
+        if key not in self._rare:
+            try:
+                tokens = self.kiwi.tokenize(unicodedata.normalize('NFC', str(text or '')).strip())
+            except Exception:
+                tokens = []
+            self._rare[key] = len(tokens) == 1 and tokens[0].tag.startswith('NN') and tokens[0].score < self.RARE_SCORE
+        return self._rare[key]
 
     def add_word(self, name):
         """A reviewed name (approved food, alias, accepted candidate) is kept whole by the analyser."""

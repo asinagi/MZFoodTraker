@@ -10,7 +10,9 @@ the environment also says AUTO_APPROVAL_ENABLED=true and LLM_ENABLED=true; OFF s
 import json
 from copy import deepcopy
 
-ALGORITHM_VERSION = 'trend-score-v1'
+# v2 (2026-12-07 discovery-engine round): adds early_discovery_score and short_term_momentum beside the unchanged v1
+# long-term scores (discovery_score, growth 7 d vs 23 d, trend_score); every v1 formula is kept as it was.
+ALGORITHM_VERSION = 'trend-score-v2'
 
 DEFAULTS = {
     'trend_weights': {'popularity': 0.20, 'growth': 0.25, 'acceleration': 0.15, 'diffusion': 0.15, 'recency': 0.15, 'persistence': 0.10},
@@ -41,12 +43,31 @@ DEFAULTS = {
     'llm': {'min_clusters': 2, 'min_rule_confidence': 30, 'batch_size': 5, 'max_evidence': 6, 'max_attempts': 3,
             'recheck_new_evidence': 2, 'min_hours_between_calls': 24, 'rejected_recheck_days': 14},
     'review_hours': {'provisional': 6, 'watchlist': 24, 'low_frequency': 168},
+    # Early Discovery Score (2026-12-07 discovery-engine round, request §4 A): needs no long-term data. It decides who is
+    # looked at first (LLM queue, admin lists, the early_candidates list), never an approval by itself.
+    #   burst = independent non-promotional documents in the last 72 h, spread = the 7-day diffusion (sources, outlets),
+    #   newness = first seen in the last 24 h (decaying over a week; an everyday dish name or a lexicon word counts less),
+    #   context = trend / product / quoted cues in the same titles, food = the rule judge's food confidence (never the LLM's).
+    'early_weights': {'food': 0.25, 'burst': 0.25, 'spread': 0.20, 'newness': 0.15, 'context': 0.15},
+    'early': {'burst_hours': 72, 'burst_scale': 3.0, 'new_hours': 24, 'newness_decay_hours': 96, 'context_scale': 1.5},
+    # Short-term momentum (request §4 B): 24 h vs the 24 h before, 72 h vs 72 h, 3 complete KST days vs the 3 before. A source
+    # counts only when both of its windows were read without a gap (max_gap_hours between successful runs; Instagram's
+    # recent-media search reaches back 24 h). Never a long-term growth substitute.
+    'momentum': {'max_gap_hours': 6, 'instagram_max_gap_hours': 24, 'scale': 0.7, 'min_events': 3},
+    # EXPERIMENTAL early-candidate gates (request §4, §10): evaluated and recorded beside the real gates in SHADOW only.
+    # They never change a state and never write tr_decisions; the real approval keeps the long-term gates above (growth >= 65).
+    # The semantic gates (LLM food confidence, primary model, trend context, ad risk, not approved) are the real ones, reused.
+    'early_gates': {'min_early_score': 70, 'min_momentum': 65, 'min_docs_72h': 3, 'min_sources': 2, 'min_evidence_days': 2,
+                    'min_provisional_hours': 24},
+    # LLM queue (request §5): the high-recall filter keeps ambiguous names, so who is sent first is a priority order inside a
+    # daily budget of first judgements (rechecks of judged terms are separate); the rest wait, nothing is dropped for budget.
+    'llm_queue': {'high_recall': True, 'daily_new_terms': 300, 'per_cycle': 30, 'min_priority': 25, 'single_doc_priority': 45},
     'backfill': {'enabled_kinds': ['TS_90D', 'TS_12M', 'TS_5Y', 'RELATED', 'REGION'], 'refresh_days': {'TS_90D': 1, 'TS_12M': 7, 'TS_5Y': 30,
                  'RELATED': 7, 'REGION': 7}, 'max_concurrency': 1, 'stop_hours_after_block': 24},
 }
 EDITABLE = ('trend_weights', 'discovery_weights', 'alpha', 'growth_scale', 'acceleration_scale', 'recency_half_hours', 'watchlist',
             'pending_approval', 'dormant_days', 'rank_entry', 'lifecycle', 'auto_track_on_approval', 'auto_approval', 'auto_approval_gates',
-            'llm', 'review_hours')
+            'llm', 'review_hours', 'early_weights', 'early', 'momentum', 'early_gates', 'llm_queue')
 MODES = ('OFF', 'SHADOW', 'LIMITED', 'ON')
 
 

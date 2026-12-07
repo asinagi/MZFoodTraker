@@ -87,7 +87,8 @@ class Press(unittest.TestCase):
     def test_only_active_feeds_are_due_and_titles_expire(self):
         c = self.collector(FakeFeed())
         due = c.due(NOW)
-        self.assertEqual(sorted(due), [('press_kfoodtimes', 'all'), ('press_thinkfood', 'all'), ('press_thinkfood', 'new_products')])
+        self.assertEqual(sorted(due), [('press_foodbank', 'all'), ('press_foodicon', 'all'), ('press_foodnews', 'all'), ('press_foodtoday', 'all'),
+                                       ('press_kfoodtimes', 'all'), ('press_thinkfood', 'all'), ('press_thinkfood', 'new_products')])
         c.collect('press_kfoodtimes', 'all', NOW)
         self.assertNotIn(('press_kfoodtimes', 'all'), c.due(NOW + timedelta(minutes=30)))   # interval honoured
         self.assertEqual(c.purge_titles(NOW + timedelta(days=29)), 0)
@@ -133,13 +134,15 @@ class Worker(unittest.TestCase):
         worker, feed = self.worker(TREND_COLLECT_ENABLED='true')
         worker.pipeline.run = lambda now: (_ for _ in ()).throw(RuntimeError('boom'))
         worker.cycle(force=True)
-        self.assertEqual([c[0] for c in feed.calls], ['https://www.thinkfood.co.kr/rss/S1N8.xml'])   # the one feed not run in the last 2 h
+        self.assertEqual(sorted(c[0] for c in feed.calls), sorted([      # the feeds not run in the last 2 h (press_runs seeds the two 'all' feeds)
+            'https://www.thinkfood.co.kr/rss/S1N8.xml', 'https://www.foodnews.co.kr/rss/allArticle.xml', 'https://www.foodtoday.or.kr/data/rss/news.xml',
+            'https://www.foodicon.co.kr/rss/allArticle.xml', 'https://www.foodbank.co.kr/rss/allArticle.xml']))
         st = worker.status()['steps']
         self.assertEqual((st['pipeline']['errors'], st['pipeline']['last_error']), (1, 'RuntimeError: boom'))
         self.assertIsNone(st['scores']['last_error'])
         self.assertEqual({r['status'] for r in st['press']['last_result']['runs']}, {'SUCCEEDED'})
         worker.cycle()                          # nothing due again within the interval
-        self.assertEqual(len(feed.calls), 1)
+        self.assertEqual(len(feed.calls), 5)
 
 
 def row(food_id, name, **components):

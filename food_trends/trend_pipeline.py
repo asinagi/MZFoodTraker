@@ -139,8 +139,12 @@ class TrendPipeline:
     # -------------------------------------------------------------------------------------------------- routing
 
     def route(self, now, s):
-        """Pre-LLM terms the rule judge finds food-like with enough documents go to the LLM queue (or wait when it is off)."""
+        """Pre-LLM terms go to the LLM queue (or wait when it is off). With llm_queue.high_recall (default) the post-Kiwi
+        high-recall filter decides who may go and a priority order inside a daily budget decides who goes first; without
+        it the pre-round strict rule applies (food-like, rule confidence >= 30, >= 2 documents)."""
         llm_on = self.client.config.enabled and not self.client.config.problems()
+        if llm_on and s['llm_queue']['high_recall']:
+            return self._route_high_recall(now, s)
         moved = defaultdict(int)
         for term in self._terms("state IN ('NLP_FILTERED','DISCOVERED','VALIDATING','REACTIVATED')"):
             if term['term_class'] not in FOODISH or term['food_confidence'] < s['llm']['min_rule_confidence']:
@@ -160,6 +164,43 @@ class TrendPipeline:
                 with self.store.tx() as t:
                     self._update(t, term, dict(extra, state=target), now, 'pipeline', reason)
                 moved[target] += 1
+        return dict(moved)
+
+    def _route_high_recall(self, now, s):
+        """Request §5: every name the high-recall filter keeps and whose evidence may reach the LLM is queued by priority.
+        Also takes rule-only WATCHLIST terms (never judged; e.g. first seen on Instagram only) once an independent,
+        sendable source names them too (request §6: corroboration, never a transfer of the Instagram data)."""
+        q, minimum = s['llm_queue'], s['llm']['min_clusters']
+        with self.store.tx() as t:
+            used = t.scalar("SELECT count(*) n FROM tr_events WHERE subject_kind='TERM' AND action='STATE' AND to_state='LLM_PENDING' "
+                            "AND occurred_at>=:b_d", {'b_d': now - timedelta(hours=24)}) or 0
+        room = max(0, min(int(q['per_cycle']), int(q['daily_new_terms']) - int(used)))
+        eligible, held = [], defaultdict(int)
+        rows = self._terms("state IN ('NLP_FILTERED','DISCOVERED','VALIDATING','REACTIVATED') OR (state='WATCHLIST' AND llm_judgement_id IS NULL "
+                           "AND override_json IS NULL)")
+        for term in rows:
+            parts = term['discovery_parts_json'] or {}
+            filt = parts.get('filter') or {}
+            prio = parts.get('queue_priority')
+            if term['term_class'] not in FOODISH or not filt.get('high_recall'):
+                held['noise'] += 1
+                continue
+            if not filt.get('sendable'):
+                held['not_sendable'] += 1
+                continue
+            clusters = parts.get('clusters') or 0
+            if prio is None or prio < q['min_priority'] or (clusters < minimum and prio < q['single_doc_priority']):
+                held['low_priority'] += 1
+                continue
+            eligible.append((prio, term['last_seen_at'], term))
+        eligible.sort(key=lambda x: (-x[0], -(x[1].timestamp() if x[1] else 0)))
+        moved = defaultdict(int)
+        for prio, _, term in eligible[:room]:
+            with self.store.tx() as t:
+                if self._update(t, term, {'state': 'LLM_PENDING'}, now, 'pipeline',
+                                'LLM 검토 대기(고재현율 필터, 우선순위 %.1f)' % prio, {'priority': prio, 'from': term['state']}):
+                    moved['LLM_PENDING'] += 1
+        moved.update({'eligible': len(eligible), 'room': room, 'used_24h': int(used), **{'held_' + k: v for k, v in held.items()}})
         return dict(moved)
 
     def _clusters(self, term_id, now):
@@ -233,6 +274,31 @@ class TrendPipeline:
         return dict(report)
 
     def apply_judgement(self, term, inp, got, errors, jid, now, s):
+        if self._apply_judgement(term, inp, got, errors, jid, now, s):
+            self.explore_check(term, now)   # after the commit: gt_jobs opens its own transactions
+
+    def explore_check(self, term, now):
+        """Ask the Explore pipeline (gt_jobs, mz-cf) for a candidate check of a term that just became provisional: 90-day
+        search interest and related queries. Only for a name a sendable source gave us (never an Instagram-only name: that
+        would pass Instagram-derived data to Google). gt_jobs does nothing while GT_JOBS_ENABLED is off or its schema is
+        missing and caps TERM jobs per day; without the module (before the gt_* merge) this is a no-op."""
+        parts = term.get('discovery_parts_json') or {}
+        if not (parts.get('filter') or {}).get('sendable', bool(set(parts.get('sources') or ()) - {'instagram_cotag'})):
+            return 0
+        try:
+            from .gt_jobs import enqueue
+            from .gt_store import GtStore
+        except ImportError:
+            return 0
+        try:
+            return enqueue(GtStore(self.store.db, environ=self.environ), 'TERM', term['term_id'], [term['surface_form']],
+                                   ['TS_90D', 'RELATED'], priority=8, reason='trend provisional candidate check', now=now,
+                                   environ=self.environ) or 0
+        except Exception:   # the Explore side must never stop the trend pipeline
+            return 0
+
+    def _apply_judgement(self, term, inp, got, errors, jid, now, s):
+        """Returns True when the term has just become provisional."""
         with self.store.tx() as t:
             term = t.one('SELECT * FROM tr_terms WHERE term_id=:b_t', {'b_t': term['term_id']}, 'tr_terms')
             if got is None:
@@ -242,7 +308,7 @@ class TrendPipeline:
                     changes.update(state='WATCHLIST', next_review_at=now + timedelta(hours=s['review_hours']['watchlist']),
                                    gates_json={'llm': 'INVALID_RESPONSES', 'errors': errors[:5]})
                 self._update(t, term, changes, now, 'llm', 'LLM 응답 검증 실패: ' + ','.join(errors[:3]))
-                return
+                return False
             t.execute('UPDATE tr_llm_judgements SET superseded_at=:b_n WHERE term_id=:b_t AND judgement_id<>:b_j AND superseded_at IS NULL',
                       {'b_n': now, 'b_t': term['term_id'], 'b_j': jid})
             changes = {'llm_judgement_id': jid, 'llm_input_hash': inp.input_hash(), 'llm_attempts': 0, 'llm_entity_type': got['entity_type'],
@@ -271,6 +337,8 @@ class TrendPipeline:
             self._update(t, term, changes, now, 'llm', reason, {'judgement_id': jid, 'decision': d})
             if state == 'PROVISIONAL_TRACKING' and term['state'] != 'PROVISIONAL_TRACKING':
                 queue_backfill(t, self.store, term, now, s, provisional=True)
+                return True
+        return False
 
     # -------------------------------------------------------------------------------------------------- quantitative
 
@@ -310,6 +378,30 @@ class TrendPipeline:
             checks['trend_context'] = (checks['trend_context'][0] and (c or 0) >= g['min_trend_context_confidence'], '%s/%s' % (term['trend_context'], c))
         return {k: {'passed': bool(v[0]), 'value': v[1]} for k, v in checks.items()}, m
 
+    @staticmethod
+    def early_gates(term, checks, metrics, s):
+        """EXPERIMENTAL early-candidate gate set (request §4, §10), recorded beside the real gates and never applied: the same
+        semantic gates (LLM food confidence, primary model, trend context, ad risk, not an approved name, 24 h provisional)
+        with the Early Discovery Score, short-term momentum, 72-hour documents, sources and two evidence days in place of the
+        long-term Discovery Score and 7-vs-23-day growth. Its pass rate on labelled real cases decides whether it may ever be
+        proposed; until then it changes nothing."""
+        e = s['early_gates']
+        parts = term['discovery_parts_json'] or {}
+        early, momentum = parts.get('early_discovery_score'), parts.get('short_term_momentum')
+        docs_72h = (parts.get('early') or {}).get('docs_72h', metrics.get('mentions_72h', 0))
+        out = {k: checks[k] for k in ('llm_food_confidence', 'llm_primary_model', 'advertisement_risk', 'not_existing_food') if k in checks}
+        tc = checks.get('trend_context') or {'passed': False, 'value': None}
+        out['trend_context'] = tc
+        out['early_discovery_score'] = {'passed': early is not None and early >= e['min_early_score'], 'value': early}
+        out['short_term_momentum'] = {'passed': momentum is not None and momentum >= e['min_momentum'], 'value': momentum}
+        out['docs_72h'] = {'passed': docs_72h >= e['min_docs_72h'], 'value': docs_72h}
+        out['independent_sources'] = {'passed': len(metrics.get('sources_7d') or ()) >= e['min_sources'], 'value': metrics.get('sources_7d')}
+        out['evidence_days'] = {'passed': metrics.get('evidence_days', 0) >= e['min_evidence_days'], 'value': metrics.get('evidence_days', 0)}
+        prov = checks.get('provisional_hours') or {}
+        out['provisional_hours'] = {'passed': (prov.get('value') or 0) >= e['min_provisional_hours'], 'value': prov.get('value')}
+        failed = [k for k, v in out.items() if not v['passed']]
+        return {'set': 'early-gates-v0', 'applied': False, 'passed': not failed, 'failed': failed, 'checks': out}
+
     def step_quant(self, now, s):
         from .discovery_engine import CoreView
         view = CoreView(self.store)
@@ -334,6 +426,14 @@ class TrendPipeline:
             failed = [k for k, v in checks.items() if not v['passed']]
             g = s['auto_approval_gates']
             gates = {'checked_at': now.isoformat(), 'mode': effective, 'mode_note': why, 'checks': checks, 'metrics': metrics, 'failed': failed}
+            gates['experimental_early'] = early = self.early_gates(term, checks, metrics, s)
+            if early['passed']:
+                report['early_would_pass'] += 1
+                with self.store.tx() as t:
+                    if not t.scalar("SELECT count(*) n FROM tr_events WHERE subject_kind='TERM' AND subject_id=:b_t AND action='EXPERIMENT_EARLY' "
+                                    "AND occurred_at>=:b_d", {'b_t': term['term_id'], 'b_d': now - timedelta(hours=24)}):
+                        self.store.event(t, 'TERM', term['term_id'], 'EXPERIMENT_EARLY', 'experiment',
+                                         '실험용 조기 후보 기준 충족(기록만, 승인·상태 변경 없음)', details=early)
             if effective == 'LIMITED' and not failed:
                 strict = (term['discovery_score'] >= g['min_score'] + g['limited_margin'] and
                           (term['llm_food_confidence'] or 0) >= g['min_llm_food_confidence'] + g['limited_margin'])

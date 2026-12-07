@@ -85,12 +85,14 @@ def judge(term, known=None, rejected=(), lexicon=None):
     elif flat in lex.INGREDIENT_SET:
         cls, score = 'INGREDIENT', score + 60
         reasons.append('재료·맛 이름')
-    elif flat in lexicon:
+    elif flat in lexicon and lex.LEXICON_CLASS.get(lexicon[flat], ('FOOD', 55, False))[0]:
         cat = lexicon[flat]
-        cls = 'INGREDIENT' if cat == 'INGREDIENT' else 'FOOD'
-        score += 55
+        cls, points, generic = lex.LEXICON_CLASS.get(cat, ('FOOD', 55, False))
+        score += points
         reasons.append('공공·정리 식품 사전 일치(%s)' % cat)
     else:
+        if flat in lexicon:   # BRAND: noted, never a rejection (the LLM decides; request §8)
+            reasons.append('공공 사전: 업체·브랜드명(음식 여부는 판정하지 않음)')
         if term.get('quoted_docs', 0):
             score += 15
             reasons.append('따옴표로 강조된 이름')
