@@ -1,0 +1,1954 @@
+{
+ "foods": [
+  {
+   "food_id": "FOOD_3007c29a43654e0fb9571c2a2c8c1c86",
+   "name": "두쫀쿠",
+   "status": "ACTIVE",
+   "kind": "PRODUCT",
+   "merged_into": null,
+   "revision": 3,
+   "aliases": [
+    [
+     "두쫀쿠",
+     "food:ko"
+    ],
+    [
+     "두바이쫀득쿠키",
+     "match:ko"
+    ]
+   ],
+   "revoked": [],
+   "relations": []
+  },
+  {
+   "food_id": "FOOD_8a50b4db087f4f6bb4240bbec77852c9",
+   "name": "피자설기",
+   "status": "ACTIVE",
+   "kind": "PRODUCT",
+   "merged_into": null,
+   "revision": 2,
+   "aliases": [
+    [
+     "피자설기",
+     "food:ko"
+    ]
+   ],
+   "revoked": [],
+   "relations": []
+  },
+  {
+   "food_id": "FOOD_713c8ca555e84a759e240c6866869064",
+   "name": "버터떡",
+   "status": "ACTIVE",
+   "kind": "PRODUCT",
+   "merged_into": null,
+   "revision": 2,
+   "aliases": [
+    [
+     "버터떡",
+     "food:ko"
+    ]
+   ],
+   "revoked": [],
+   "relations": []
+  },
+  {
+   "food_id": "FOOD_49438d4a6bb0463b9f85a82080f599e2",
+   "name": "약과",
+   "status": "ACTIVE",
+   "kind": "PRODUCT",
+   "merged_into": null,
+   "revision": 2,
+   "aliases": [
+    [
+     "약과",
+     "food:ko"
+    ]
+   ],
+   "revoked": [],
+   "relations": []
+  },
+  {
+   "food_id": "FOOD_fb8431149850473d9a3f81c1508c25a6",
+   "name": "탕후루",
+   "status": "ACTIVE",
+   "kind": "PRODUCT",
+   "merged_into": null,
+   "revision": 2,
+   "aliases": [
+    [
+     "탕후루",
+     "food:ko"
+    ]
+   ],
+   "revoked": [],
+   "relations": []
+  }
+ ],
+ "candidates": [
+  {
+   "candidate_id": "CAND_98d5662fb9e64beaa1a328a333051ff5",
+   "name": "두쫀쿠",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "user_input",
+   "origin": "user",
+   "contains_food": [
+    "두쫀쿠"
+   ],
+   "proposed_aliases": [],
+   "status": "RESOLVED",
+   "resolved_food_id": "FOOD_3007c29a43654e0fb9571c2a2c8c1c86",
+   "matches_food": [
+    "FOOD_3007c29a43654e0fb9571c2a2c8c1c86"
+   ]
+  },
+  {
+   "candidate_id": "CAND_8b9fdb59e5c7419baa3806b4c51ef6ac",
+   "name": "ORACLE-PRODUCTION-CUTOVER-1 verification",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "user_input",
+   "origin": "user",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "REJECTED",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_639b5414060b4261b706ad781c39b080",
+   "name": "피자설기",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "user_input",
+   "origin": "user",
+   "contains_food": [
+    "피자설기"
+   ],
+   "proposed_aliases": [],
+   "status": "RESOLVED",
+   "resolved_food_id": "FOOD_8a50b4db087f4f6bb4240bbec77852c9",
+   "matches_food": [
+    "FOOD_8a50b4db087f4f6bb4240bbec77852c9"
+   ]
+  },
+  {
+   "candidate_id": "CAND_8e10c42c41f54986b115848397540a96",
+   "name": "버터떡",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "user_input",
+   "origin": "user",
+   "contains_food": [
+    "버터떡"
+   ],
+   "proposed_aliases": [],
+   "status": "RESOLVED",
+   "resolved_food_id": "FOOD_713c8ca555e84a759e240c6866869064",
+   "matches_food": [
+    "FOOD_713c8ca555e84a759e240c6866869064"
+   ]
+  },
+  {
+   "candidate_id": "CAND_80d7a7cc6f8547f2abbc4afc99b4a744",
+   "name": "약과",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "user_input",
+   "origin": "user",
+   "contains_food": [
+    "약과"
+   ],
+   "proposed_aliases": [],
+   "status": "RESOLVED",
+   "resolved_food_id": "FOOD_49438d4a6bb0463b9f85a82080f599e2",
+   "matches_food": [
+    "FOOD_49438d4a6bb0463b9f85a82080f599e2"
+   ]
+  },
+  {
+   "candidate_id": "CAND_187f2f92aa9346dfb630813ef8cf9838",
+   "name": "탕후루",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "user_input",
+   "origin": "user",
+   "contains_food": [
+    "탕후루"
+   ],
+   "proposed_aliases": [],
+   "status": "RESOLVED",
+   "resolved_food_id": "FOOD_fb8431149850473d9a3f81c1508c25a6",
+   "matches_food": [
+    "FOOD_fb8431149850473d9a3f81c1508c25a6"
+   ]
+  },
+  {
+   "candidate_id": "CAND_50e22b7cb1944e8fbc217aecdc1957d7",
+   "name": "머랭롤",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_6240502c8c5a4031b6e3554d691f7a40",
+   "name": "두바이쫀득쿠키",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "RESOLVED",
+   "resolved_food_id": "FOOD_3007c29a43654e0fb9571c2a2c8c1c86",
+   "matches_food": [
+    "FOOD_3007c29a43654e0fb9571c2a2c8c1c86"
+   ]
+  },
+  {
+   "candidate_id": "CAND_d2c98f0956194b5aae8da5e280a50e12",
+   "name": "머랭케이크",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_8c965cacd579407db87e434e7f4d07d7",
+   "name": "모찌",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_81e8ac833ac54858bd246ec0e06bd402",
+   "name": "파블로바",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_cfde521a96654dafaf0b2d5e236cdfd0",
+   "name": "요거트모찌",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_cb2480f11a8049658848d7883bf5c078",
+   "name": "찹쌀떡",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_91d89d431fbc4189a07ceca764d3cad6",
+   "name": "헬로 키티 리 유저 블컵",
+   "scope": "food:ko",
+   "kind": "UNKNOWN",
+   "source": "google_trends_rss",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_a44d0b92b9414de2a6e93d9a6f4e73d0",
+   "name": "인스타툰",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_81a0a8d30d8e408e929d3d45f5f3a79b",
+   "name": "소금빵",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_b6090de00f4e4df9b06ac8c67247b7c4",
+   "name": "편의점디저트",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_3446a07c46904d4a9b14698239572c31",
+   "name": "편의점신상",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_814fecd0a09b4c80b44006b4c0468324",
+   "name": "shorts",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_8c219194bdec412fbabd7925ee7bc722",
+   "name": "콘치즈설기",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_4a6352d20cff4742af7da53013ee1588",
+   "name": "피스타치오",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_5d86fc398819474b841995a3c3692cf4",
+   "name": "카다이프",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_d3b43438ee2a4d008dec5de06cf2b0d7",
+   "name": "요거트찹쌀떡",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_ba5a56b55e6249fc9511fb72437f31b8",
+   "name": "초코설기",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_0af487f82e004a048eae7e1df75e3474",
+   "name": "마카롱",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_c553e87fa40e424b838bf92d750c7980",
+   "name": "조개마카롱",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_b84c77fd1a3f4f5b9488de926d9ec2a3",
+   "name": "티라미수",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_6c6778a65feb47adbf3737f7cbfa8ff1",
+   "name": "수제쿠키",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_ce090e2219344818aad522567ed8bbbb",
+   "name": "쫀득쿠키",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_e9c0c560c51e40b7a6cd65acc8f7daae",
+   "name": "생딸기파블로바",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_8e15365fe2044adcb7d29248c98469f8",
+   "name": "상해",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_02a2cf166ae64d16aebf330bd3bc8533",
+   "name": "상해여행",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_7de3d62e4d43462fb499ff1b3eeb8bc9",
+   "name": "이디야커피",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_b21ccf67286f48b89511a1808c1eb0db",
+   "name": "과일찹쌀떡",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_c4c1e0190c1e47d99ec3d206f2b29d0c",
+   "name": "제품제공",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_153d69babf0c49439577354d5bf54fa6",
+   "name": "디저트트렌드",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_5827fd6c7c17403b82d900baf06b92d8",
+   "name": "한정선",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_fc460cdbc40a4bb5a9ae8bf647f7718a",
+   "name": "초코바람떡",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_8c5c93840c3d4f0d97d094b80f654bd4",
+   "name": "두바이",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_d6246885b7fb46debfc26190ec8ebc73",
+   "name": "베이글",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_315250370fe94ff8a873253985ba0d71",
+   "name": "과일모찌",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_c45ec47e4715484c90e139dc4ec1f3da",
+   "name": "상하이버터떡",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [
+    "버터떡"
+   ],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_a893ab76e6484daa9eed73e9d9208e9a",
+   "name": "초코꿀떡",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_224511ac89c2455790c056e4c1d95962",
+   "name": "백설기",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_23baacea517b4bed8e9fa90b0105697e",
+   "name": "피자",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [
+    "피자설기"
+   ],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_271ed927eae9486a9b9d6d9946cfad66",
+   "name": "딸기",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_9d4c004012824c85a5b52adfe28bcc34",
+   "name": "양지쿠키",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_0a38e7e9ed9c4d85a1d820f13fc33c56",
+   "name": "그릭요거트",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_6e545304d9d24b3884f74fbdfbd1efcf",
+   "name": "마시는요거트",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_d39179658a11467dbb3bdf7b68a83030",
+   "name": "바나나그릭푸딩",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_2ce2e5de35ea4b35a03fc25552dcee4f",
+   "name": "오나오오나오치아푸딩",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_54fb4d8d1b9c418898e63ff157d8f36f",
+   "name": "요거트아이스크림",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_9e08ea26ef6b4dcfbd1ea40f58adb822",
+   "name": "설기",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [
+    "피자설기"
+   ],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_7456b14412e34f8ea502a499cbbf03a7",
+   "name": "이색떡",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_e69566ad1f2d483fabde12b7be41d8e4",
+   "name": "호빵",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_bad9689bb41e4bfeb3a0fcd82857dc17",
+   "name": "머랭롤케이크",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_de50f16ef6e143e39ac8dc4d9fefb962",
+   "name": "스미다",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_fa017f9c949946638f891fd6da457210",
+   "name": "요즘디저트",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_985448ae1f0b4c02853c82aef9558ac0",
+   "name": "디저트지도",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_790efd99e0a746aaa6c4d3b9d85f9133",
+   "name": "휘낭시에",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_0ac305c7dcd0433c9545c2de7de7d688",
+   "name": "아이간식",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_d52888efb17d400d94b7d56b7c4374a7",
+   "name": "피스타치오스프레드",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_859c8f083099467aa581952c1ceca70d",
+   "name": "블루베리설기",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_41f6547ebc0b43a0af697446adf72a6e",
+   "name": "구포꿀떡",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_28e1205f117a47ff8ed069cfc35da11f",
+   "name": "구포시장꿀떡",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_6032abd1d58b43a190cc010c99ea480d",
+   "name": "꿀떡",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_e19f4270d12f47abb91ada822ecd7320",
+   "name": "딸기설기",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_59d7bb0cd0724a4da99a06a43d21b7e9",
+   "name": "딸기모찌",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_bf39873db41d463f95c87098059bf653",
+   "name": "양갱",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_4dd1a81e418443aba23e831b37766727",
+   "name": "이마트24",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_a9ab1852d96846c989e2cb7a7b3f50ec",
+   "name": "두바이초콜릿",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_5cb0b2123fc24e8c8b568d088ed1713d",
+   "name": "디저트유행",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_81792fbcabc24e28adbaf92d1d4b777f",
+   "name": "과일",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_87094f416ceb45b0bb6db667a3130982",
+   "name": "저당피자설기",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [
+    "피자설기"
+   ],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_b3436c2055e046f0ae69117583a33b68",
+   "name": "자영업",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_b120faf9d71047eb9d5050b2f6c28b56",
+   "name": "오픈런",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_8af1712435d849bb968f6ae193e60c99",
+   "name": "딸기찹쌀떡",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_bacfe050534c4eaca5589dea89b609f6",
+   "name": "초코찹쌀떡",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_309f56cd15444cd59f93834e06b7bda5",
+   "name": "2026디저트",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_ca9d6e68888a49039f36712eef596e3d",
+   "name": "행사떡",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_b9be17454ef3489883799f6ba5af7a13",
+   "name": "연말결산",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_3051372b1e4449038cc77927c88e6f80",
+   "name": "에그타르트",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_a5443d662b894aada86e6de948db9811",
+   "name": "봄햇쌀빵",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_cfafa5bdf23e4047a4fed6928bfe47fc",
+   "name": "왁뿌볼",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_ef1ce4759caf4585966cb4ccd269cce7",
+   "name": "바나나찹쌀떡",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_cb1b7fd466304403b40f3c9f7cc9b9c6",
+   "name": "블루샥커피",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_f495712686bc43aaaa8c670cf1e4475b",
+   "name": "수박",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_f80d9f60c6e34062b8a32c2a724ee303",
+   "name": "야르",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_d84de0d1976747ed92503a5b8391e633",
+   "name": "왜요쌤",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_633a8cbc2b584023ba0e43e4b7d24cd5",
+   "name": "윤정아",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_cb06cc65a8574222a16d81cfb3534443",
+   "name": "줴줴이야",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_ea05968411734e048a5cb72185c0ff19",
+   "name": "playyy",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_a29e45d99bd44e3cb43dd0bc96dceb44",
+   "name": "치즈",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_483e8b9a9e2f456683bcb8416e809cdd",
+   "name": "미니마카롱",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_70312f7c5ffd4de9984b941f58fb1708",
+   "name": "착한떡",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_79b4b039189944e099a4e6e09fa48da8",
+   "name": "겨울간식",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_b39ea347f4884cfd8fbf4f42e182b873",
+   "name": "붕어빵",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_7f151ae57dd34bd8ae95ed06fed87aab",
+   "name": "호박인절미",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_f31b8f0cb0a5408b8d9e1838430c8ee1",
+   "name": "2026트렌드",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_4fb75f2fac594e82acfc9a5d9ef90935",
+   "name": "유행디저트",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_c70b5691020c4dbbb8e002a9b44f8204",
+   "name": "생초코모찌",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_3edc0fb9e619443f9784101a3733df5a",
+   "name": "두바이디저트",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_c768b2a66ba645b3897cca5da82aa5cb",
+   "name": "마라탕",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_6048eec903774a7eaf36406825901907",
+   "name": "아토쿠키",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_4b3976ffac0249fe9430c12f6aa6d912",
+   "name": "연말데이트",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_3ed3f8cf78cb49ea81b73dae7e0593ee",
+   "name": "저당떡",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_8e7e8f7f02b94b64971268d16e370fa8",
+   "name": "eating",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_835c2f3b54054e23a2ecea8049c0d987",
+   "name": "떡지순례",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_3bf11a9794f5479eb65e02b9975d707e",
+   "name": "떡애날",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_818cf41c19874a12a634f3351e441b50",
+   "name": "송혜교",
+   "scope": "food:ko",
+   "kind": "UNKNOWN",
+   "source": "google_trends_rss",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_efa88e3f58434f24ba20aeb763b8e7b0",
+   "name": "쌀술빵",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_e8ae653882524493a07712c38d6c00e0",
+   "name": "찰꿀빵",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_5c82874c0fa44c3baf4d79e7c0b3aefb",
+   "name": "삼겹살",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_a8e9589e6625407da4e1ea631f45d852",
+   "name": "2026연말결산",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  },
+  {
+   "candidate_id": "CAND_95270843d5414c548216ee87ed285f0d",
+   "name": "k디저트",
+   "scope": "food:ko",
+   "kind": "PRODUCT",
+   "source": "instagram_cotag",
+   "origin": "live_api",
+   "contains_food": [],
+   "proposed_aliases": [],
+   "status": "NEEDS_REVIEW",
+   "resolved_food_id": null,
+   "matches_food": null
+  }
+ ],
+ "findings": [],
+ "insights": {
+  "두쫀쿠": {
+   "posts": 405,
+   "co_tags": [
+    [
+     "머랭롤",
+     75,
+     null
+    ],
+    [
+     "모찌",
+     51,
+     null
+    ],
+    [
+     "파블로바",
+     31,
+     null
+    ],
+    [
+     "버터떡",
+     25,
+     "FOOD_713c8ca555e84a759e240c6866869064"
+    ],
+    [
+     "딸기찹쌀떡",
+     15,
+     null
+    ],
+    [
+     "초코찹쌀떡",
+     14,
+     null
+    ],
+    [
+     "마카롱",
+     13,
+     null
+    ],
+    [
+     "요거트찹쌀떡",
+     13,
+     null
+    ],
+    [
+     "머랭케이크",
+     12,
+     null
+    ],
+    [
+     "두바이",
+     11,
+     null
+    ],
+    [
+     "티라미수",
+     10,
+     null
+    ],
+    [
+     "생딸기파블로바",
+     9,
+     null
+    ],
+    [
+     "조개마카롱",
+     9,
+     null
+    ],
+    [
+     "쫀득쿠키",
+     9,
+     null
+    ],
+    [
+     "찹쌀떡",
+     9,
+     null
+    ]
+   ],
+   "co_foods": [
+    [
+     "버터떡",
+     25
+    ],
+    [
+     "피자설기",
+     4
+    ],
+    [
+     "탕후루",
+     2
+    ]
+   ]
+  },
+  "버터떡": {
+   "posts": 87,
+   "co_tags": [
+    [
+     "두쫀쿠",
+     25,
+     "FOOD_3007c29a43654e0fb9571c2a2c8c1c86"
+    ],
+    [
+     "머랭롤",
+     11,
+     null
+    ],
+    [
+     "소금빵",
+     9,
+     null
+    ],
+    [
+     "수제쿠키",
+     6,
+     null
+    ],
+    [
+     "휘낭시에",
+     6,
+     null
+    ],
+    [
+     "베이글",
+     5,
+     null
+    ],
+    [
+     "피자설기",
+     4,
+     "FOOD_8a50b4db087f4f6bb4240bbec77852c9"
+    ],
+    [
+     "양지쿠키",
+     4,
+     null
+    ],
+    [
+     "에그타르트",
+     4,
+     null
+    ],
+    [
+     "상하이버터떡",
+     3,
+     null
+    ],
+    [
+     "찹쌀떡",
+     3,
+     null
+    ],
+    [
+     "냠냠쿠키",
+     2,
+     null
+    ],
+    [
+     "마들렌",
+     2,
+     null
+    ],
+    [
+     "마카롱",
+     2,
+     null
+    ],
+    [
+     "생딸기케이크",
+     2,
+     null
+    ]
+   ],
+   "co_foods": [
+    [
+     "두쫀쿠",
+     25
+    ],
+    [
+     "피자설기",
+     4
+    ]
+   ]
+  },
+  "약과": {
+   "posts": 44,
+   "co_tags": [
+    [
+     "양갱",
+     5,
+     null
+    ],
+    [
+     "찹쌀떡",
+     5,
+     null
+    ],
+    [
+     "개성약과",
+     2,
+     null
+    ],
+    [
+     "찹쌀약과",
+     2,
+     null
+    ]
+   ],
+   "co_foods": []
+  },
+  "탕후루": {
+   "posts": 57,
+   "co_tags": [
+    [
+     "두쫀쿠",
+     2,
+     "FOOD_3007c29a43654e0fb9571c2a2c8c1c86"
+    ],
+    [
+     "마라탕후루",
+     2,
+     null
+    ],
+    [
+     "붕어빵",
+     2,
+     null
+    ],
+    [
+     "치즈",
+     2,
+     null
+    ],
+    [
+     "호떡",
+     2,
+     null
+    ]
+   ],
+   "co_foods": [
+    [
+     "두쫀쿠",
+     2
+    ]
+   ]
+  },
+  "피자설기": {
+   "posts": 193,
+   "co_tags": [
+    [
+     "초코설기",
+     11,
+     null
+    ],
+    [
+     "블루베리설기",
+     10,
+     null
+    ],
+    [
+     "피자",
+     9,
+     null
+    ],
+    [
+     "초코바람떡",
+     8,
+     null
+    ],
+    [
+     "콘치즈설기",
+     8,
+     null
+    ],
+    [
+     "과일모찌",
+     7,
+     null
+    ],
+    [
+     "초코꿀떡",
+     7,
+     null
+    ],
+    [
+     "과일찹쌀떡",
+     6,
+     null
+    ],
+    [
+     "두쫀쿠",
+     4,
+     "FOOD_3007c29a43654e0fb9571c2a2c8c1c86"
+    ],
+    [
+     "버터떡",
+     4,
+     "FOOD_713c8ca555e84a759e240c6866869064"
+    ],
+    [
+     "꿀떡",
+     4,
+     null
+    ],
+    [
+     "딸기모찌",
+     4,
+     null
+    ],
+    [
+     "백설기",
+     4,
+     null
+    ],
+    [
+     "이색떡",
+     4,
+     null
+    ],
+    [
+     "저당피자설기",
+     4,
+     null
+    ]
+   ],
+   "co_foods": [
+    [
+     "두쫀쿠",
+     4
+    ],
+    [
+     "버터떡",
+     4
+    ]
+   ]
+  }
+ }
+}
