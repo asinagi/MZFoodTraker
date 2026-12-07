@@ -28,7 +28,7 @@ from .discovery_engine import _aware
 from .trend_store import digest, new_id
 
 KST = timezone(timedelta(hours=9))
-PROMPT_VERSION = 'food-llm-v1'
+PROMPT_VERSION = 'food-llm-v2'
 ENTITY_TYPES = ('FOOD', 'FOOD_PRODUCT', 'INGREDIENT', 'BRAND', 'RESTAURANT', 'GENERAL_KEYWORD', 'PERSON', 'NON_FOOD', 'UNCERTAIN')
 FOOD_TYPES = ('FOOD', 'FOOD_PRODUCT', 'INGREDIENT')
 CATEGORIES = ('DESSERT', 'BAKERY', 'SNACK', 'BEVERAGE', 'ALCOHOL', 'MEAL', 'NOODLE', 'RICE', 'MEAT', 'SEAFOOD', 'SIDE_DISH',
@@ -63,7 +63,7 @@ SYSTEM_PROMPT = """너는 한국 음식 트렌드 서비스의 '후보 이름 �
 2. 현재 유행 여부를 네 학습 지식으로 단정하지 않는다. trend_context는 입력의 근거(단서 단어, 문서 수, 매체 수, 날짜, 검색어)로만 판단하고, 근거가 부족하면 UNKNOWN으로 둔다.
 3. entity_type: FOOD(요리·디저트·음료 등 구체적인 음식), FOOD_PRODUCT(특정 회사 제품명), INGREDIENT(원재료), BRAND(회사·브랜드), RESTAURANT(음식점·매장), GENERAL_KEYWORD(맛집, 신메뉴, 오픈런 같은 일반 단어), PERSON, NON_FOOD, UNCERTAIN.
    is_food는 FOOD, FOOD_PRODUCT, INGREDIENT일 때만 true.
-4. food_confidence: 0~100 정수. 구체적인 음식 이름이라는 확신 정도(예: 분명한 음식 90 이상, 애매하면 50 안팎, 음식이 아니면 10 이하).
+4. food_confidence: 0~100 정수. 이 이름이 먹거나 마시는 것(요리·디저트·음료·제품·원재료)을 가리킨다는 확신 정도다. 구체성이나 유행 여부는 여기에 반영하지 않는다(예: 분명히 먹는 것 90 이상, 먹는 것인지 애매하면 50 안팎, 먹는 것이 아니면 10 이하).
 5. canonical_name: 대표 음식명. 줄임말이면 입력에 근거가 있는 정식 이름(함께 나온 이름 등)을 쓰고, 근거가 없으면 후보명을 그대로 쓴다. 새 이름을 지어내지 않는다.
 6. aliases: 같은 음식을 가리키는 다른 표기. 입력에 나온 이름만 쓴다.
 7. existing_food_id: 후보가 기존 음식(existing_foods)과 같은 음식일 때만 그 id를 쓴다. 재료나 모양이 비슷할 뿐 다른 음식(예: 두바이 초콜릿과 두바이 쫀득 쿠키)은 연결하지 않고 null로 둔다.
@@ -83,8 +83,10 @@ def _clean(value, limit=60):
 class CandidateInput:
     """One candidate's payload (what is sent) and its private side (what the ids mean, what counts as grounded)."""
 
-    def __init__(self, term, items, existing, lexicon_match, label):
+    def __init__(self, term, items, existing, lexicon_match, label, apposition_titles=()):
         self.term, self.items, self.existing, self.lexicon_match, self.label = term, items, existing, lexicon_match, label
+        # local only (never in the payload): flattened titles that name the candidate next to another name as the same thing
+        self.apposition_titles = list(apposition_titles)
         self.evidence_map = {i['evidence_id']: i['_signal'] for i in items}
         self.food_map = {f['food_id']: f['_food_id'] for f in existing}
         grounded = {flat(term['surface_form'])}
@@ -107,6 +109,15 @@ class CandidateInput:
         material = {'v': PROMPT_VERSION, 'name': flat(self.term['surface_form']), 'signals': sorted(self.evidence_map.values()),
                     'foods': sorted(self.food_map.values()), 'lex': self.lexicon_match}
         return digest(json.dumps(material, ensure_ascii=False, sort_keys=True))
+
+
+APPOSITION = re.compile(r'[(（]|줄여서|줄임말|약칭|일명|이른바|(?:라고|으로|로)\s*불리')
+
+
+def _apposition_titles(name, titles):
+    """Titles where the candidate stands beside another name as the same thing: X(Y), Y, 줄여서 X, X로 불리는 Y, 일명 X."""
+    key = flat(name)
+    return [flat(t) for t in titles if t and key and key in flat(t) and APPOSITION.search(t)]
 
 
 def _subsequence(short, long):
@@ -169,6 +180,8 @@ def build_inputs(store, view, terms, settings, environ=None):
     for n, term in enumerate(terms):
         items = []
         rows = sorted(by_term.get(term['term_id'], []), key=lambda r: r['observed_at'], reverse=True)
+        titles = [r['title'] for r in rows if r['title'] and r['doc_status'] != 'DUPLICATE'
+                  and source_policy.llm_transfer(r['source_code'], environ) != 'NONE']
         for r in rows:
             level = source_policy.llm_transfer(r['source_code'], environ)
             if level == 'NONE' or r['doc_status'] == 'DUPLICATE':
@@ -204,7 +217,8 @@ def build_inputs(store, view, terms, settings, environ=None):
             aliases = sorted({a for a, f in view.known.items() if f == fid} - {flat(view.names.get(fid, ''))})[:6]
             existing.append({'food_id': 'F%d' % (k + 1), '_food_id': fid, 'name': view.names.get(fid, ''), 'aliases': aliases})
         lexicon_match = flat(term['surface_form']) in view.lexicon
-        out.append((CandidateInput(term, items, existing, lexicon_match, 'C%d' % (n + 1)), None))
+        out.append((CandidateInput(term, items, existing, lexicon_match, 'C%d' % (n + 1),
+                                   _apposition_titles(term['surface_form'], titles)), None))
     return out
 
 
@@ -284,8 +298,14 @@ def interpret(item, c):
     if food_id:
         f = next(x for x in c.existing if x['_food_id'] == food_id)
         names = {flat(n) for n in [f['name']] + f['aliases']}
-        # a merge is believed only when the candidate is a spacing variant of the food, or the two names appear together
-        merge_grounded = flat(c.term['surface_form']) in names or bool(names & c.co_names)
+        key = flat(c.term['surface_form'])
+        # a merge is believed only when the candidate is a spacing variant of the food, a title puts the two names side by
+        # side as one thing (X(Y), 줄여서 X, X로 불리는 Y), or the candidate is an abbreviation of a name it appeared with.
+        # Merely appearing together is not enough: 마라샹궈 and 마라탕, 민트 라떼 and 민트 초코 share headlines too.
+        apposed = any(nm and nm != key and nm in t for nm in names for t in c.apposition_titles)
+        abbreviation = any(nm in c.co_names and len(nm) > len(key) >= 2 and nm[0] == key[0] and _subsequence(key, nm)
+                           for nm in names)
+        merge_grounded = key in names or apposed or abbreviation
     return {'decision': item['decision'], 'entity_type': item['entity_type'], 'is_food': item['is_food'],
             'food_confidence': float(item['food_confidence']), 'canonical_name': canonical, 'canonical_grounded': canonical_grounded,
             'category': item['category'], 'aliases': aliases, 'existing_food_id': food_id, 'merge_grounded': merge_grounded,

@@ -12,7 +12,7 @@ import unicodedata
 
 from . import food_lexicon as lex
 
-EXTRACTOR_VERSION = 'kiwi-rules-v1'
+EXTRACTOR_VERSION = 'kiwi-rules-v2'
 QUOTED = re.compile(r"[‘'“\"「『]([^‘'’“”\"」』\n]{2,24})[’'”\"」』]")
 NOUN_TAGS = ('NNG', 'NNP', 'SL', 'XR', 'NR')
 PARTICLES = re.compile(r'(?:은|는|이|가|을|를|의|에|에서|으로|로|도|만|과|와|이나|나|까지|부터|처럼|보다|에게|한테|이라|라|이란|란)$')
@@ -56,7 +56,7 @@ class Extractor:
 
     def _tokens(self, text):
         if self.kiwi is not None:
-            return [(t.form, t.tag, t.start, t.start + t.len) for t in self.kiwi.tokenize(text)]
+            return self._join_affixes([(t.form, t.tag, t.start, t.start + t.len) for t in self.kiwi.tokenize(text)])
         out = []
         for m in re.finditer(r'[^\s,.!?…·/|()\[\]{}<>:;~\-–—+&#@*=^%$‘’“”"\'「」『』]+', text):
             word = PARTICLES.sub('', m.group()) if len(m.group()) > 2 else m.group()
@@ -66,6 +66,22 @@ class Extractor:
             if re.search(r'(?:하다|했다|한다|된다|됐다|있다|없다|이다|였다|하는|되는|하고|해서|하며)$', word):
                 tag = 'VV'
             out.append((word, tag, m.start(), m.start() + len(word)))
+        return out
+
+    @staticmethod
+    def _join_affixes(tokens):
+        """Kiwi splits some food words at an affix: 생+크림 (prefix), 흑+당 (one-syllable noun + suffix). Written together,
+        they are one noun. 신/새/첫 stay prefixes (the trim drops them) and plural/honorific suffixes are not joined."""
+        out = []
+        for tok in tokens:
+            prev = out[-1] if out else None
+            touching = prev is not None and prev[3] == tok[2]
+            if touching and prev[1] == 'XPN' and prev[0] not in ('신', '새', '첫', '제', '총') and tok[1] in NOUN_TAGS:
+                out[-1] = (prev[0] + tok[0], 'NNG', prev[2], tok[3])
+            elif touching and tok[1] == 'XSN' and prev[1] in ('NNG', 'NNP') and len(prev[0]) == 1 and tok[0] not in ('들', '님', '씨', '적'):
+                out[-1] = (prev[0] + tok[0], 'NNG', prev[2], tok[3])
+            else:
+                out.append(tok)
         return out
 
     def _runs(self, text, tokens):

@@ -212,6 +212,30 @@ class Judgements(unittest.TestCase):
         term = w.term('두쫀쿠')
         self.assertEqual((term['state'], term['alias_of_food_id']), ('MERGED', food_id))
 
+    def test_appearing_together_is_not_a_merge(self):
+        # 마라샹궈 and 마라탕 share headlines; neither is an abbreviation of the other and no title equates them
+        w = self.world({'마라샹궈': verdict('마라샹궈', category='MEAL', decision='MERGE_EXISTING', existing_food_id='@first')})
+        approve(w.backend.foods, '마라탕')
+        doc(w.store, 'press_kfoodtimes', '마라탕에 이어 마라샹궈도 인기', NOW - timedelta(days=2))
+        doc(w.store, 'press_thinkfood', '마라샹궈 출시… 마라탕과 다른 맛으로 승부', NOW - timedelta(days=1))
+        doc(w.store, 'press_kfoodtimes', '마라샹궈 열풍, 마라탕 뒤이어 판매 증가', NOW - timedelta(hours=10))
+        w.pipeline.run(NOW)
+        term = w.term('마라샹궈')
+        self.assertNotEqual(term['state'], 'MERGED')
+        self.assertIsNone(term['alias_of_food_id'])
+
+    def test_a_title_that_equates_the_names_grounds_the_merge(self):
+        # 크로플 is not a letter subsequence of 크루아상 와플, but the headline writes it as X(Y)
+        w = self.world({'크로플': verdict('크로플', decision='MERGE_EXISTING', existing_food_id='@first')})
+        food_id = approve(w.backend.foods, '크루아상 와플')
+        doc(w.store, 'press_kfoodtimes', "'크로플'(크루아상 와플) 인기에 관련 메뉴 잇따라 출시", NOW - timedelta(days=2))
+        doc(w.store, 'press_thinkfood', '크로플 열풍 지속, 카페 매출 증가', NOW - timedelta(days=1))
+        doc(w.store, 'press_kfoodtimes', '편의점 업계, 크로플 디저트 잇따라 선보여', NOW - timedelta(hours=10))
+        w.pipeline.run(NOW)
+        term = w.term('크로플')
+        self.assertEqual((term['state'], term['alias_of_food_id']), ('MERGED', food_id))
+        self.assertNotIn('크루아상 와플)', json.dumps(w.nim.requests, ensure_ascii=False))   # the title itself is never sent
+
     def test_invalid_json_and_invented_evidence_ids_approve_nothing(self):
         w = self.world(transport=FakeNim(broken='not_json'))
         headlines(w)
@@ -265,6 +289,19 @@ class Judgements(unittest.TestCase):
         self.assertEqual(r.get('not_sendable'), 1)
         self.assertEqual(len(w.nim.requests), 0)
         self.assertEqual(w.term('흑당밀크티')['state'], 'WATCHLIST')
+
+
+@unittest.skipUnless(KIWI, 'kiwipiepy is not installed')
+class Extraction(unittest.TestCase):
+    def test_headline_words_and_split_affixes(self):
+        from food_trends.term_extract import Extractor
+        e = Extractor([], use_kiwi=True)
+        top = lambda title: [x['surface'] for x in e.extract(title) if x['part_of'] is None]
+        self.assertEqual(top('주말 나들이 메뉴로 호떡 추천'), ['주말 나들이', '호떡'])          # 추천 ends the name
+        self.assertEqual(top('딸기 생크림 케이크 인기 계속'), ['딸기 생크림 케이크'])          # 생+크림 is one word
+        self.assertEqual(top('[광고] 흑당 밀크티 신메뉴 출시'), ['흑당 밀크티'])               # 흑+당, and 광고 is not a name
+        self.assertEqual(top('신메뉴 출시'), [])
+        self.assertEqual(top('과일들 판매 증가'), ['과일'])                                  # plural suffix stays off
 
 
 class Offline(unittest.TestCase):

@@ -243,7 +243,7 @@ class TrendPipeline:
             gate = s['auto_approval_gates']['min_llm_food_confidence']
             d = got['decision']
             if d == 'MERGE_EXISTING' and got['existing_food_id'] and got['merge_grounded']:
-                state, reason = 'MERGED', 'LLM: 기존 음식과 같음(함께 나온 이름으로 확인)'
+                state, reason = 'MERGED', 'LLM: 기존 음식과 같음(띄어쓰기·동격 제목·줄임말로 확인)'
                 changes.update(alias_of_food_id=got['existing_food_id'], merged_into=got['existing_food_id'])
             elif not got['is_food'] or d == 'REJECT':
                 state, reason = 'REJECTED', 'LLM: 음식 아님(%s)' % got['entity_type']
@@ -377,8 +377,9 @@ BACKFILL_KINDS = ('TS_90D', 'TS_12M', 'TS_5Y', 'RELATED', 'REGION')
 
 
 def queue_backfill(t, store, term_or_food, now, s, provisional=False, food_id=None):
-    """Search-interest backfill jobs (request 1 §5): one per kind and subject, idempotent by job_key. Without an active
-    provider they wait (WAITING_PROVIDER) and run when one is approved; nothing is requested here."""
+    """Search-interest backfill jobs (request 1 §5): one per kind and subject, idempotent by job_key. No automated provider
+    is approved yet (trendspyg disguises its identity, the official Trends API needs the owner's application), so jobs wait
+    as WAITING_PROVIDER and the scorer uses the admin's manual Explore CSV imports meanwhile; nothing is requested here."""
     from . import source_policy
     provider = 'trends_explore_trendspyg' if source_policy.status('trends_explore_trendspyg') == 'ACTIVE' else None
     kinds = [k for k in s['backfill']['enabled_kinds'] if k in BACKFILL_KINDS]

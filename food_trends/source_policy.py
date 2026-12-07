@@ -85,11 +85,13 @@ SOURCES = {
                     '다른 음식(일본 버터모찌 등)이 섞임. 123회 중 96회 HTTP 429 후 IP 제한 지속. 운영 수집원으로 쓰지 않음.',
         'checked': '2026-12-07'},
     'trends_explore_trendspyg': {
-        'name': 'Google Trends Explore (trendspyg, HTTP 엔진만)', 'kind': 'backfill', 'status': 'PENDING_VERIFICATION', 'feeds': {},
-        'operations': ['fetch_interest', 'store_series'], 'daily_requests': 12, 'min_gap_seconds': 120,
-        'evidence': 'trendspyg 1.9.0(MIT). 브라우저 엔진은 navigator.webdriver 숨김 등 탐지 회피를 하고 robots.txt가 금지한 '
-                    '/trends/explore?를 열기 때문에 사용 금지. HTTP 엔진만 후보: 운영 서버에서 소량 검증 후 소유자 스위치'
-                    '(TRENDS_EXPLORE_ENABLED=true)로만 활성. 429·CAPTCHA 시 즉시 중단, 회피 없음.',
+        'name': 'Google Trends Explore (trendspyg)', 'kind': 'backfill', 'status': 'BLOCKED_POLICY', 'feeds': {},
+        'operations': [],
+        'evidence': 'trendspyg 1.9.0(MIT) 코드 확인(2026-12-07): HTTP 엔진은 Python 요청에 데스크톱 Chrome User-Agent를 붙이고, '
+                    '브라우저 엔진은 AutomationControlled 비활성·enable-automation 스위치 제거로 자동화 흔적을 숨김. 둘 다 금지된 '
+                    '"브라우저 식별 위장"이라 사용하지 않음(selenium 필수 의존성도 서버 이미지에 넣지 않음). 같은 비공개 엔드포인트'
+                    '(/trends/api/explore, robots.txt상 금지 아님)를 정직한 User-Agent로 부르는 자체 클라이언트는 비공식 출처라 소유자 '
+                    '승인 전에는 만들거나 호출하지 않음. 공식 경로: Trends API 알파 신청, 관리자 수동 CSV.',
         'checked': '2026-12-07'},
     'trends_explore_manual': {
         'name': 'Google Trends Explore 수동 CSV (관리자 업로드)', 'kind': 'backfill', 'status': 'ACTIVE', 'feeds': {},
@@ -139,11 +141,9 @@ def llm_transfer(source, environ=None):
 
 
 def status(source, environ=None):
-    """Effective status: an operator switch can turn a PENDING_VERIFICATION source on, nothing can turn a blocked one on."""
+    """Effective status: an operator switch can turn an ACTIVE source off; nothing here turns a blocked or pending one on."""
     env = os.environ if environ is None else environ
     entry = SOURCES[source]
-    if entry['status'] == 'PENDING_VERIFICATION' and source == 'trends_explore_trendspyg':
-        return 'ACTIVE' if env.get('TRENDS_EXPLORE_ENABLED', 'false').strip().lower() == 'true' else 'PENDING_VERIFICATION'
     disabled = {s.strip() for s in env.get('TREND_DISABLED_SOURCES', '').split(',') if s.strip()}
     if source in disabled and entry['status'] == 'ACTIVE':
         return 'DISABLED_BY_OPERATOR'
