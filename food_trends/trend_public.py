@@ -26,7 +26,7 @@ MOVEMENTS = ('NEW', 'UP', 'DOWN', 'SAME', 'RETURNING')
 PRESS_SOURCES = ('press_kfoodtimes', 'press_thinkfood')
 BASIS = {
     'popular': '승인 음식의 인기도(Instagram 최근 7일 일평균 게시물, 모든 음식 같은 기준, 로그 정규화 0~100)',
-    'rising': '승인 음식의 성장률(최근 7일 대 그 앞 23일; 검색 관심도 → Instagram → 언론 언급 순으로 관측된 기준 하나)',
+    'rising': '승인 음식의 성장률(최근 7일 대 그 앞 23일; 검색어 트렌드 → Instagram → 언론 언급 순으로 관측된 기준 하나)',
     'trend': '유행 점수: 인기도·성장률·가속도·확산도·최근성·지속성 6개 항목 가중합(한 항목이라도 없으면 산출하지 않음)',
     'sustained': '생애주기 SUSTAINED 음식의 지속성(최근 30일 중 언급이 있던 날의 비율)',
     'resurgent': '생애주기 RESURGENT(침체 후 재상승) 음식의 성장률',

@@ -856,7 +856,7 @@
             spark: (d.history || []).map((h) => h.trend_score), sparkLabel: "유행 점수 추이"})]
             .concat(PARTS.map(([k, label]) => viz.tile({label, value: scoreText(c[k]), unit: typeof c[k] === "number" ? "/100" : ""}))))
           + '<p class="hint">성장률·가속도는 50이 변화 없음이에요. —는 관측이 부족해 계산하지 않은 값으로 0이 아니에요. '
-          + "성장률 기준: " + esc({search_interest: "검색 관심도", instagram_graph: "Instagram", press: "언론 언급"}[d.basis.growth_basis] || "없음")
+          + "성장률 기준: " + esc({search_interest: "검색어 트렌드", instagram_graph: "Instagram", press: "언론 언급"}[d.basis.growth_basis] || "없음")
           + " · 최근 7일 언급 출처 " + esc((d.basis.diffusion_sources || []).length) + "곳, 언론 매체 " + esc(d.basis.press_outlets) + "곳"
           + (d.calculated_at ? " · 계산 " + esc(when(d.calculated_at)) : "") + "</p>"
           + (d.press_links?.length ? '<h3 class="live-sub">언론 근거 <small>매체·날짜·원문 링크</small></h3>' + pressLinks(d.press_links) : "");
