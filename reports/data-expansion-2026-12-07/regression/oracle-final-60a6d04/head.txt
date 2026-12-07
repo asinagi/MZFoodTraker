@@ -1,0 +1,1 @@
+60a6d04 docs: follow-up report — final SHAs, deploy order (a02a2c6 -> 5299ce0 -> 8e2955d) and production checks after 8e2955d
