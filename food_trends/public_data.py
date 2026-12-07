@@ -40,6 +40,7 @@ RULE_VERSION = 'fs-ingredient-rules-v1'   # foodsafety.canonical_ingredient + IN
 MATCH_VERSION = 'fs-match-v2'             # foodsafety.match_kind of this commit (name, aliases, food type)
 FULL_EVERY = timedelta(days=7)            # a full re-search per food at least weekly (renames, removals, totals)
 MAX_INCREMENTAL_DAYS = 6                  # the provider refuses a CHNG_DT window over 7 days (ERROR-303)
+INTERRUPTED_AFTER = timedelta(hours=6)    # a RUNNING run this old was cut off (the longest budget run is far shorter)
 PROVIDER_LIMIT_CODES = ('INFO-300', 'ERROR-503', 'INFO-320')
 TRANSIENT_CODES = ('ERROR-500',)
 CHUNK = 500
@@ -267,13 +268,15 @@ class ProviderClient:
 class Budget:
     """The day's request budget shared with the other 식품안전나라 calls through the existing ledger file (day + count)."""
 
-    def __init__(self, limit, used=0):
-        self.limit, self.used = limit, used
+    def __init__(self, limit, used=0, on_take=None):
+        self.limit, self.used, self.on_take = limit, used, on_take
 
     def take(self):
         if self.used >= self.limit:
             raise BudgetExhausted()
         self.used += 1
+        if self.on_take is not None:  # counted before the request goes out: a process stopped mid-run cannot lose it
+            self.on_take(self.used)
 
     @property
     def left(self):
@@ -303,6 +306,17 @@ def write_ledger(path, day, used):
     except OSError:
         pass
     tmp.replace(p)
+
+
+def ledger_writer(path, day):
+    """Budget.on_take for a ledger file: every request is written as it is taken (a failed write is retried at the next
+    request and by the final write of the run)."""
+    def write(used):
+        try:
+            write_ledger(path, day, used)
+        except OSError:
+            pass
+    return write
 
 
 # ---------------------------------------------------------------- store
@@ -440,6 +454,21 @@ class PublicDataStore:
         with self.db.transaction() as tx:
             self._update(tx, 'fs_collection_runs', row, ['finished_at', 'status', 'error_kind', 'details_json', 'requests', 'rows_fetched',
                                                          'products_new', 'products_changed', 'products_unchanged'])
+
+    def close_interrupted_runs(self, now=None):
+        """A run still RUNNING INTERRUPTED_AFTER after it started was cut off (process stopped, server restarted): it is
+        marked FAILED ('interrupted') so the history does not show it running forever. The foods it committed stay (one
+        transaction per food); the others had no success that day and the next pass searches them again."""
+        now = now or self.now()
+        with self.db.transaction() as tx:
+            cursor = tx.execute("SELECT run_id FROM fs_collection_runs WHERE status='RUNNING' AND started_at < :b_started_at",
+                                self._binds('fs_collection_runs', {'started_at': now - INTERRUPTED_AFTER}, ['started_at']),
+                                ts_binds=self._ts('fs_collection_runs', ['started_at']))
+            ids = [r[0] for r in cursor.fetchall()]
+            for run_id in ids:
+                self._update(tx, 'fs_collection_runs', {'run_id': run_id, 'finished_at': now, 'status': 'FAILED', 'error_kind': 'interrupted'},
+                             ['finished_at', 'status', 'error_kind'])
+        return ids
 
     # apply ----------------------------------------------------------
 
@@ -866,20 +895,22 @@ def sync_due(store, foods, ledger_path, *, now=None, daily_limit=50, client=None
         if not all(keys.values()):
             return None
     day = now.astimezone(KST).date().isoformat()
+    interrupted = store.close_interrupted_runs(now)
     state = store.sync_state()
     due = [f for f in foods if not ((state.get(f['food_id']) or {}).get('last_success_at')
                                     and state[f['food_id']]['last_success_at'].astimezone(KST).date().isoformat() == day)]
     used = read_ledger(ledger_path, day)
-    budget = Budget(daily_limit, used)
+    budget = Budget(daily_limit, used, on_take=ledger_writer(ledger_path, day))
     client = client or ProviderClient(keys)
     client.budget = budget
     if not due:
-        return {'day': day, 'status': 'NOTHING_DUE', 'requests': 0, 'foods': [], 'skipped_for_budget': [], 'failed': []}
+        return {'day': day, 'status': 'NOTHING_DUE', 'requests': 0, 'foods': [], 'skipped_for_budget': [], 'failed': [],
+                'interrupted_runs_closed': interrupted}
     try:
         report = sync(store, due, client, now=now, trigger=trigger)
     finally:
         write_ledger(ledger_path, day, budget.used)
-    report['day'] = day
+    report.update(day=day, interrupted_runs_closed=interrupted)
     return report
 
 
@@ -1302,7 +1333,7 @@ def main(argv=None):
                 limit = used + max(0, args.max_requests)
                 if args.ledger:   # an operator's sync counts against the same daily limit as the automatic loop
                     limit = min(limit, int(os.environ.get('FOODSAFETY_DAILY_LIMIT', '50')))
-                budget = Budget(limit, used)
+                budget = Budget(limit, used, on_take=ledger_writer(args.ledger, day) if args.ledger else None)
                 client = ProviderClient(foodsafety.load_keys(), budget=budget)
                 try:
                     result = sync(store, foods, client, now=now, trigger='MANUAL', force_full=args.full, food_ids=args.food)
