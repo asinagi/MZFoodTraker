@@ -159,13 +159,22 @@ def _analytics(repo):
     return FoodAnalytics(TargetAnalyticsStore(repo))
 
 
-def _supply():
+def _supply(db=None):
+    """The food's 식품안전나라 record: Oracle (feat/foodsafety-oracle's OraclePublicSupply, files as its fallback) when that
+    module is present, otherwise the by_food files. Read only; a failure means no market score, never a failed step."""
     from .public_supply import RECORD_DIR, FilePublicSupply
-    files = FilePublicSupply(RECORD_DIR)
+    source = FilePublicSupply(RECORD_DIR)
+    if db is not None:
+        try:
+            from .public_data import OraclePublicSupply
+        except ImportError:
+            pass
+        else:
+            source = OraclePublicSupply(db, fallback=source)
 
     def get(food_id):
         try:
-            return files.get(food_id)
+            return source.get(food_id)
         except Exception:
             return None
     return get
@@ -185,7 +194,7 @@ def main(argv=None):
         env['TREND_COLLECT_ENABLED'] = 'false'
     repo = select(args.store, env)
     status = args.status_file or str(Path(env.get('MZ_DATA_DIR') or PROJECT_ROOT / 'data') / 'run' / 'trend-worker.json')
-    worker = TrendWorker(repo.db, env, status_path=status, analytics=_analytics(repo), supply=_supply())
+    worker = TrendWorker(repo.db, env, status_path=status, analytics=_analytics(repo), supply=_supply(repo.db))
     version = worker.setup()
     logging.info('trend schema version %s; collect=%s llm=%s', version, worker.collect_enabled, worker.pipeline.client.config.enabled)
     if args.once:

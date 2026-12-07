@@ -279,6 +279,28 @@ class AdminRoutes(unittest.TestCase):
 
 
 
+class MarketExpansion(unittest.TestCase):
+    """The score reads the per-food record public_supply really stores (monthly_permits, v2 market), not a product list."""
+
+    def test_record_shape_partial_month_and_missing_summary(self):
+        from datetime import datetime, timezone
+        from food_trends.trend_scoring import market_expansion
+        now = datetime(2026, 12, 7, 3, tzinfo=timezone.utc)
+        record = {'record_version': 1, 'counts': {'products': 40},
+                  'monthly_permits': [{'month': '2026-12', 'products': 50}, {'month': '2026-11', 'products': 6},
+                                      {'month': '2026-10', 'products': 4}, {'month': '2026-09', 'products': 5},
+                                      {'month': '2026-03', 'products': 2}, {'month': '2025-11', 'products': 30}]}
+        score, info = market_expansion(record, now)
+        self.assertIsNone(score)                                   # v1 record: no maker summary, no re-weighting
+        self.assertEqual((info['reason'], info['recent_3m'], info['previous_9m']), ('NO_MARKET_SUMMARY', 15, 2))  # 12월(진행 중)·13개월 전 제외
+        record.update(record_version=2, market={'makers': {'distinct': 12}, 'truncated': None,
+                                                'food_types': [{'name': '과자', 'products': 5}, {'name': '(유형 미기재)', 'products': 1}]})
+        score, info = market_expansion(record, now)
+        self.assertEqual((info['makers_distinct'], info['food_types']), (12, 1))
+        self.assertTrue(0 < score <= 100)
+        self.assertEqual(market_expansion(None, now), (None, {'reason': 'NO_PUBLIC_SUPPLY_RECORD'}))
+
+
 class PublicApi(unittest.TestCase):
     """/api/v1/trends/lists and /api/v1/foods/{id}/trend: stored values only, schema-valid, no headline, 503 without data."""
 

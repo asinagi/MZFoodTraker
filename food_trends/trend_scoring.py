@@ -11,7 +11,7 @@ Scores (0-100 unless noted), each stored with its parts, basis and the settings 
   recency             100*exp(-hours since the latest mention / 72)
   persistence         share of observed days of the last 30 with activity
   trend_score         0.20P + 0.25G + 0.15A + 0.15D + 0.15R + 0.10Pe, ONLY when all six exist (no zero-fill, no re-weighting)
-  market_expansion    식품안전나라 reports (new reports growth, makers, food types); never added to the trend score
+  market_expansion    식품안전나라 record: monthly new reports (3 vs 9 months), distinct makers and food types; never in the trend score
   evidence_confidence HIGH / MEDIUM / LOW / INSUFFICIENT
 
 Rules kept: a day that was not observed is not a zero; today (still being collected) is left out of every window;
@@ -274,32 +274,34 @@ def stored_batches(store, names):
 # ---------------------------------------------------------------- market expansion (식품안전나라 JSON)
 
 def market_expansion(record, now):
-    """None without a record. New-report growth (last 90 days vs the 275 before), makers and food types; capped lookups flagged."""
+    """From the food's 식품안전나라 record (public_supply): new-report growth by month and, from the v2 'market' summary,
+    distinct makers and food types. None without a record, and None (no re-weighting) while the record has no market summary.
+
+    growth: products reported per month in the last 3 complete KST months vs the 9 complete months before (the record lists
+    every month with a report; a month it does not list had none). makers/types: all related products the record covers.
+    Reports are a productisation signal, not sales or consumer interest; never added to the trend score."""
     if not record:
         return None, {'reason': 'NO_PUBLIC_SUPPLY_RECORD'}
-    products = record.get('products') or []
     today = now.astimezone(KST).date()
-
-    def day(p):
-        s = str(p.get('permitted_on') or '')
-        try:
-            return date(int(s[:4]), int(s[4:6]), int(s[6:8]))
-        except ValueError:
-            return None
-    dated = [(day(p), p) for p in products]
-    recent = [p for d, p in dated if d and (today - d).days <= 90]
-    before = [p for d, p in dated if d and 90 < (today - d).days <= 365]
-    r, b = len(recent) / 3.0, len(before) / (275 / 30.0)  # reports per 30 days
-    g = growth_value(r, b, 1.0)
-    makers = {p.get('maker') for d, p in dated if d and (today - d).days <= 365 and p.get('maker')}
-    types = {p.get('food_type') for d, p in dated if d and (today - d).days <= 365 and p.get('food_type')}
-    parts = {'growth': tanh_score(g, 0.7), 'makers': clamp(100 * (1 - math.exp(-len(makers) / 10))),
-             'types': clamp(100 * (1 - math.exp(-len(types) / 3)))}
-    total = record.get('product_count') or record.get('total') or len(products)
-    capped = bool(record.get('capped') or record.get('limit_reached') or len(products) >= 1000)
+    y, m = today.year, today.month
+    months = []
+    for _ in range(12):  # the 12 complete months before the current one, newest first
+        y, m = (y - 1, 12) if m == 1 else (y, m - 1)
+        months.append('%04d-%02d' % (y, m))
+    per_month = {str(r.get('month')): int(r.get('products') or 0) for r in record.get('monthly_permits') or []}
+    recent, before = sum(per_month.get(k, 0) for k in months[:3]), sum(per_month.get(k, 0) for k in months[3:])
+    g = growth_value(recent / 3.0, before / 9.0, 1.0)
+    info = {'recent_3m': recent, 'previous_9m': before, 'months': [months[-1], months[0]],
+            'products': (record.get('counts') or {}).get('products'), 'basis': '식품안전나라 품목제조보고(신고 ≠ 판매·유행)'}
+    parts = {'growth': tanh_score(g, 0.7)}
+    market = record.get('market')
+    if not market:
+        return None, dict(parts, **info, reason='NO_MARKET_SUMMARY')
+    makers = int(((market.get('makers') or {}).get('distinct')) or 0)
+    types = len([t for t in market.get('food_types') or [] if t.get('name') and not str(t['name']).startswith('(')])
+    parts.update(makers=clamp(100 * (1 - math.exp(-makers / 10))), types=clamp(100 * (1 - math.exp(-types / 3))))
     score = round(0.5 * parts['growth'] + 0.3 * parts['makers'] + 0.2 * parts['types'], 1)
-    return score, dict(parts, recent_90d=len(recent), previous_275d=len(before), makers_365d=len(makers), types_365d=len(types),
-                       products=total, capped=capped, basis='식품안전나라 품목제조보고(신고 ≠ 판매·유행)')
+    return score, dict(parts, **info, makers_distinct=makers, food_types=types, truncated=market.get('truncated'))
 
 
 # ---------------------------------------------------------------- lifecycle
