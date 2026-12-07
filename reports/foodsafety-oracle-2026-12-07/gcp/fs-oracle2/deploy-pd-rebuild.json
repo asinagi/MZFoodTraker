@@ -1,0 +1,90 @@
+{
+ "run_id": "FSRUN_20261207T104450Z_5d15e441",
+ "status": "SUCCEEDED",
+ "match_version": "fs-match-v2",
+ "rule_version": "fs-ingredient-rules-v2",
+ "foods": [
+  {
+   "food_id": "FOOD_3007c29a43654e0fb9571c2a2c8c1c86",
+   "links": 42,
+   "match_changes": {},
+   "products": 42,
+   "core_products": 29
+  },
+  {
+   "food_id": "FOOD_713c8ca555e84a759e240c6866869064",
+   "links": 168,
+   "match_changes": {},
+   "products": 168,
+   "core_products": 152
+  },
+  {
+   "food_id": "FOOD_49438d4a6bb0463b9f85a82080f599e2",
+   "links": 1205,
+   "match_changes": {},
+   "products": 1205,
+   "core_products": 1011
+  },
+  {
+   "food_id": "FOOD_fb8431149850473d9a3f81c1508c25a6",
+   "links": 141,
+   "match_changes": {},
+   "products": 141,
+   "core_products": 114
+  },
+  {
+   "food_id": "FOOD_8a50b4db087f4f6bb4240bbec77852c9",
+   "links": 81,
+   "match_changes": {},
+   "products": 81,
+   "core_products": 81
+  }
+ ],
+ "not_synced": [],
+ "ingredients_relabelled": [
+  {
+   "name": "합성향료(4-Hydroxy-2,5-dimethyl-3(2H)-furanone)",
+   "from": [
+    "INGREDIENT",
+    "합성향료-furanone)"
+   ],
+   "to": [
+    "ADDITIVE",
+    null
+   ]
+  },
+  {
+   "name": "면류첨가알칼리제",
+   "from": [
+    "INGREDIENT",
+    "면류(카다이프 추정)"
+   ],
+   "to": [
+    "ADDITIVE",
+    null
+   ]
+  },
+  {
+   "name": "메밀볶음",
+   "from": [
+    "INGREDIENT",
+    "메밀볶음"
+   ],
+   "to": [
+    "INGREDIENT",
+    "메밀"
+   ]
+  },
+  {
+   "name": "메밀가루",
+   "from": [
+    "INGREDIENT",
+    "밀가루"
+   ],
+   "to": [
+    "INGREDIENT",
+    "메밀"
+   ]
+  }
+ ]
+}

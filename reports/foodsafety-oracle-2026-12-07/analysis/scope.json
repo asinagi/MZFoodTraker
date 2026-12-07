@@ -1,0 +1,290 @@
+{
+ "as_of": "2026-12-07T10:44:59Z",
+ "source_scale_measured_2026_12_07": {
+  "I1250": 1091148,
+  "C002": 1091032,
+  "note": "provider total_count with no filter (FS-ORACLE-1 profile)"
+ },
+ "approved_foods_active": [
+  "두쫀쿠",
+  "버터떡",
+  "약과",
+  "탕후루",
+  "피자설기"
+ ],
+ "foods_synced": 5,
+ "per_food": {
+  "두쫀쿠": {
+   "food_id": "FOOD_3007c29a43654e0fb9571c2a2c8c1c86",
+   "status": "ACTIVE",
+   "searched_names": [
+    "두쫀쿠"
+   ],
+   "provider_totals": {
+    "두쫀쿠": {
+     "C002": 42,
+     "I1250": 42
+    }
+   },
+   "stored_rows_containing_name": {
+    "두쫀쿠": {
+     "I1250": 42,
+     "C002": 42
+    }
+   },
+   "pages_complete": {
+    "두쫀쿠": true
+   },
+   "last_mode": "INCREMENTAL",
+   "last_success_at": "2026-12-07 09:21:25.054015",
+   "last_full_success_at": "2026-12-07 09:20:33.019753",
+   "last_error_kind": null,
+   "links": {
+    "core/ACTIVE": 29,
+    "derived/ACTIVE": 13
+   },
+   "linked_products": 42,
+   "with_i1250_and_c002": 42,
+   "with_raw_materials": 42,
+   "with_parsed_ingredients": 42,
+   "source_status": {
+    "ACTIVE": 42
+   }
+  },
+  "버터떡": {
+   "food_id": "FOOD_713c8ca555e84a759e240c6866869064",
+   "status": "ACTIVE",
+   "searched_names": [
+    "버터떡"
+   ],
+   "provider_totals": {
+    "버터떡": {
+     "C002": 168,
+     "I1250": 168
+    }
+   },
+   "stored_rows_containing_name": {
+    "버터떡": {
+     "I1250": 168,
+     "C002": 168
+    }
+   },
+   "pages_complete": {
+    "버터떡": true
+   },
+   "last_mode": "INCREMENTAL",
+   "last_success_at": "2026-12-07 09:21:25.054015",
+   "last_full_success_at": "2026-12-07 09:20:33.019753",
+   "last_error_kind": null,
+   "links": {
+    "derived/ACTIVE": 16,
+    "core/ACTIVE": 152
+   },
+   "linked_products": 168,
+   "with_i1250_and_c002": 168,
+   "with_raw_materials": 168,
+   "with_parsed_ingredients": 168,
+   "source_status": {
+    "ACTIVE": 168
+   }
+  },
+  "약과": {
+   "food_id": "FOOD_49438d4a6bb0463b9f85a82080f599e2",
+   "status": "ACTIVE",
+   "searched_names": [
+    "약과"
+   ],
+   "provider_totals": {
+    "약과": {
+     "C002": 1205,
+     "I1250": 1205
+    }
+   },
+   "stored_rows_containing_name": {
+    "약과": {
+     "I1250": 1205,
+     "C002": 1205
+    }
+   },
+   "pages_complete": {
+    "약과": true
+   },
+   "last_mode": "INCREMENTAL",
+   "last_success_at": "2026-12-07 09:21:25.054015",
+   "last_full_success_at": "2026-12-07 09:20:33.019753",
+   "last_error_kind": null,
+   "links": {
+    "core/ACTIVE": 1011,
+    "derived/ACTIVE": 194
+   },
+   "linked_products": 1205,
+   "with_i1250_and_c002": 1205,
+   "with_raw_materials": 1205,
+   "with_parsed_ingredients": 1205,
+   "source_status": {
+    "ACTIVE": 1205
+   }
+  },
+  "탕후루": {
+   "food_id": "FOOD_fb8431149850473d9a3f81c1508c25a6",
+   "status": "ACTIVE",
+   "searched_names": [
+    "탕후루"
+   ],
+   "provider_totals": {
+    "탕후루": {
+     "C002": 141,
+     "I1250": 141
+    }
+   },
+   "stored_rows_containing_name": {
+    "탕후루": {
+     "I1250": 141,
+     "C002": 141
+    }
+   },
+   "pages_complete": {
+    "탕후루": true
+   },
+   "last_mode": "INCREMENTAL",
+   "last_success_at": "2026-12-07 09:21:25.054015",
+   "last_full_success_at": "2026-12-07 09:20:33.019753",
+   "last_error_kind": null,
+   "links": {
+    "core/ACTIVE": 114,
+    "derived/ACTIVE": 27
+   },
+   "linked_products": 141,
+   "with_i1250_and_c002": 141,
+   "with_raw_materials": 141,
+   "with_parsed_ingredients": 141,
+   "source_status": {
+    "ACTIVE": 141
+   }
+  },
+  "피자설기": {
+   "food_id": "FOOD_8a50b4db087f4f6bb4240bbec77852c9",
+   "status": "ACTIVE",
+   "searched_names": [
+    "피자설기"
+   ],
+   "provider_totals": {
+    "피자설기": {
+     "C002": 81,
+     "I1250": 81
+    }
+   },
+   "stored_rows_containing_name": {
+    "피자설기": {
+     "I1250": 81,
+     "C002": 81
+    }
+   },
+   "pages_complete": {
+    "피자설기": true
+   },
+   "last_mode": "INCREMENTAL",
+   "last_success_at": "2026-12-07 09:21:25.054015",
+   "last_full_success_at": "2026-12-07 09:20:33.019753",
+   "last_error_kind": null,
+   "links": {
+    "core/ACTIVE": 81
+   },
+   "linked_products": 81,
+   "with_i1250_and_c002": 81,
+   "with_raw_materials": 81,
+   "with_parsed_ingredients": 81,
+   "source_status": {
+    "ACTIVE": 81
+   }
+  }
+ },
+ "distinct_products": 1637,
+ "distinct_linked_products": 1637,
+ "link_rows_active": 1637,
+ "products_linked_to_several_foods": {},
+ "source_rows": {
+  "LEGACY": 1430,
+  "I1250": 1637,
+  "C002": 1637
+ },
+ "source_row_history": {},
+ "products_with_both": 1637,
+ "products_i1250_only": 0,
+ "products_c002_only": 0,
+ "product_ingredient_rows": 14931,
+ "ingredients": 772,
+ "completeness": {
+  "c002_without_raw_text": 0,
+  "products_without_parsed_segments": 0,
+  "raw_order_missing": 0,
+  "raw_order_count_differs_from_segments": 0,
+  "unbalanced_brackets": 0,
+  "unbalanced_examples": [],
+  "products_with_a_composite_label_segment": 681,
+  "segments_with_bracket_detail": 928,
+  "segments_per_product": {
+   "min": 1,
+   "max": 27,
+   "median": 9
+  }
+ },
+ "runs": [
+  {
+   "run_id": "FSRUN_20261207T092019Z_d32a0397",
+   "run_kind": "LEGACY_IMPORT",
+   "trigger_kind": "MANUAL",
+   "started_at": "2026-12-07 09:20:19.843162",
+   "finished_at": "2026-12-07 09:20:27.372572",
+   "status": "SUCCEEDED",
+   "requests": 0,
+   "rows_fetched": 1430,
+   "products_new": 1430,
+   "products_changed": 0,
+   "products_unchanged": 0,
+   "error_kind": null
+  },
+  {
+   "run_id": "FSRUN_20261207T092033Z_c87279cb",
+   "run_kind": "SYNC",
+   "trigger_kind": "MANUAL",
+   "started_at": "2026-12-07 09:20:33.035988",
+   "finished_at": "2026-12-07 09:21:20.987349",
+   "status": "SUCCEEDED",
+   "requests": 12,
+   "rows_fetched": 3274,
+   "products_new": 207,
+   "products_changed": 1430,
+   "products_unchanged": 0,
+   "error_kind": null
+  },
+  {
+   "run_id": "FSRUN_20261207T092125Z_20429e6c",
+   "run_kind": "SYNC",
+   "trigger_kind": "MANUAL",
+   "started_at": "2026-12-07 09:21:25.064946",
+   "finished_at": "2026-12-07 09:21:29.116900",
+   "status": "SUCCEEDED",
+   "requests": 10,
+   "rows_fetched": 8,
+   "products_new": 0,
+   "products_changed": 0,
+   "products_unchanged": 4,
+   "error_kind": null
+  },
+  {
+   "run_id": "FSRUN_20261207T104450Z_5d15e441",
+   "run_kind": "REBUILD",
+   "trigger_kind": "MANUAL",
+   "started_at": "2026-12-07 10:44:50.393087",
+   "finished_at": "2026-12-07 10:44:53.857452",
+   "status": "SUCCEEDED",
+   "requests": 0,
+   "rows_fetched": 0,
+   "products_new": 0,
+   "products_changed": 0,
+   "products_unchanged": 0,
+   "error_kind": null
+  }
+ ]
+}

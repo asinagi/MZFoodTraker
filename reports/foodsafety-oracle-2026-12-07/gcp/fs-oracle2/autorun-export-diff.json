@@ -1,0 +1,510 @@
+{
+ "before_as_of": "2026-12-07T10:44:59Z",
+ "after_as_of": "2026-12-07T15:38:47Z",
+ "row_counts": {
+  "fs_collection_runs": [
+   4,
+   5
+  ],
+  "fs_source_rows": [
+   4704,
+   4836
+  ],
+  "fs_source_row_history": [
+   0,
+   0
+  ],
+  "fs_makers": [
+   414,
+   434
+  ],
+  "fs_food_types": [
+   23,
+   24
+  ],
+  "fs_products": [
+   1637,
+   1703
+  ],
+  "fs_ingredients": [
+   772,
+   786
+  ],
+  "fs_product_ingredients": [
+   14931,
+   15499
+  ],
+  "fs_food_links": [
+   1637,
+   1703
+  ],
+  "fs_food_sync": [
+   5,
+   5
+  ],
+  "fs_schema_migrations": [
+   1,
+   1
+  ],
+  "food_entities": [
+   5,
+   5
+  ],
+  "food_aliases": [
+   6,
+   6
+  ]
+ },
+ "source_rows_by_service": {
+  "C002": {
+   "seen_again": 46,
+   "untouched": 1591,
+   "new": 66
+  },
+  "I1250": {
+   "untouched": 1591,
+   "seen_again": 46,
+   "new": 66
+  },
+  "LEGACY": {
+   "untouched": 1430
+  }
+ },
+ "source_rows_gone": 0,
+ "history_rows_added": 0,
+ "products_new": [
+  "19980372355313",
+  "20010247810319",
+  "20010247810325",
+  "200402750571640",
+  "200802752131467",
+  "2009016335289",
+  "20090181982322",
+  "20120372403473",
+  "20120372403474",
+  "2013018137145",
+  "2013018137170",
+  "2014007603166",
+  "2014007603168",
+  "2014013006022",
+  "2016033335796",
+  "2017035541641",
+  "2017035541643",
+  "20170383088403",
+  "20170383088487",
+  "20170383088488",
+  "20170383088489",
+  "20170383088491",
+  "20170383088499",
+  "2019019962793",
+  "2019054533544",
+  "20200137067264",
+  "20200137067267",
+  "20200362335265",
+  "20200362335266",
+  "20200362335268",
+  "20210293501123",
+  "2021034988399",
+  "20220199858218",
+  "20220505149151",
+  "2023036200115",
+  "20230683091118",
+  "20230683091119",
+  "20230683091120",
+  "20230683091121",
+  "20230683091124",
+  "20230683091125",
+  "2023068309117",
+  "2023068309118",
+  "2023068309119",
+  "2023068309120",
+  "20230683091202",
+  "2023068309121",
+  "2023068309122",
+  "2024045700937",
+  "2024048263918",
+  "2024050509130",
+  "20240543432148",
+  "20240543432149",
+  "20240543432152",
+  "202502928923",
+  "202502928924",
+  "2025054848343",
+  "2025054848345",
+  "2025055155751",
+  "2025055513960",
+  "2025055513962",
+  "20250854261200",
+  "2025092973411",
+  "2026025645712",
+  "202606510281",
+  "202607381165"
+ ],
+ "products_changed": 0,
+ "link_changes": {
+  "두쫀쿠 new core": 66
+ },
+ "ingredients_new": 14,
+ "ingredient_labels_changed": [],
+ "ingredient_rule_versions": {
+  "fs-ingredient-rules-v2": 786
+ },
+ "food_sync": {
+  "두쫀쿠": {
+   "searched_names": [
+    "두쫀쿠",
+    "두바이쫀득쿠키"
+   ],
+   "last_mode": [
+    "INCREMENTAL",
+    "FULL"
+   ],
+   "last_success_at": [
+    "2026-12-07 09:21:25.054015",
+    "2026-12-07 15:36:23.046821"
+   ],
+   "last_full_success_at": [
+    "2026-12-07 09:20:33.019753",
+    "2026-12-07 15:36:23.046821"
+   ],
+   "last_error_kind": null,
+   "source_totals": {
+    "두바이쫀득쿠키": {
+     "C002": 66,
+     "I1250": 66
+    },
+    "두쫀쿠": {
+     "C002": 42,
+     "I1250": 42
+    }
+   },
+   "record_computed_at": [
+    "2026-12-07 10:44:50.803810",
+    "2026-12-07 15:36:23.046821"
+   ],
+   "record_market_equal": false,
+   "record_counts": [
+    {
+     "core_products": 29,
+     "derived_products": 13,
+     "products": 42,
+     "with_raw_materials": 42
+    },
+    {
+     "core_products": 95,
+     "derived_products": 13,
+     "products": 108,
+     "with_raw_materials": 108
+    }
+   ]
+  },
+  "약과": {
+   "searched_names": [
+    "약과"
+   ],
+   "last_mode": [
+    "INCREMENTAL",
+    "INCREMENTAL"
+   ],
+   "last_success_at": [
+    "2026-12-07 09:21:25.054015",
+    "2026-12-07 15:36:23.046821"
+   ],
+   "last_full_success_at": [
+    "2026-12-07 09:20:33.019753",
+    "2026-12-07 09:20:33.019753"
+   ],
+   "last_error_kind": null,
+   "source_totals": {
+    "약과": {
+     "C002": 1205,
+     "I1250": 1205
+    }
+   },
+   "record_computed_at": [
+    "2026-12-07 10:44:53.368942",
+    "2026-12-07 15:36:23.046821"
+   ],
+   "record_market_equal": true,
+   "record_counts": [
+    {
+     "core_products": 1011,
+     "derived_products": 194,
+     "products": 1205,
+     "with_raw_materials": 1205
+    },
+    {
+     "core_products": 1011,
+     "derived_products": 194,
+     "products": 1205,
+     "with_raw_materials": 1205
+    }
+   ]
+  },
+  "버터떡": {
+   "searched_names": [
+    "버터떡"
+   ],
+   "last_mode": [
+    "INCREMENTAL",
+    "INCREMENTAL"
+   ],
+   "last_success_at": [
+    "2026-12-07 09:21:25.054015",
+    "2026-12-07 15:36:23.046821"
+   ],
+   "last_full_success_at": [
+    "2026-12-07 09:20:33.019753",
+    "2026-12-07 09:20:33.019753"
+   ],
+   "last_error_kind": null,
+   "source_totals": {
+    "버터떡": {
+     "C002": 168,
+     "I1250": 168
+    }
+   },
+   "record_computed_at": [
+    "2026-12-07 10:44:51.132864",
+    "2026-12-07 15:36:23.046821"
+   ],
+   "record_market_equal": true,
+   "record_counts": [
+    {
+     "core_products": 152,
+     "derived_products": 16,
+     "products": 168,
+     "with_raw_materials": 168
+    },
+    {
+     "core_products": 152,
+     "derived_products": 16,
+     "products": 168,
+     "with_raw_materials": 168
+    }
+   ]
+  },
+  "피자설기": {
+   "searched_names": [
+    "피자설기"
+   ],
+   "last_mode": [
+    "INCREMENTAL",
+    "INCREMENTAL"
+   ],
+   "last_success_at": [
+    "2026-12-07 09:21:25.054015",
+    "2026-12-07 15:36:23.046821"
+   ],
+   "last_full_success_at": [
+    "2026-12-07 09:20:33.019753",
+    "2026-12-07 09:20:33.019753"
+   ],
+   "last_error_kind": null,
+   "source_totals": {
+    "피자설기": {
+     "C002": 81,
+     "I1250": 81
+    }
+   },
+   "record_computed_at": [
+    "2026-12-07 10:44:53.850586",
+    "2026-12-07 15:36:23.046821"
+   ],
+   "record_market_equal": true,
+   "record_counts": [
+    {
+     "core_products": 81,
+     "derived_products": 0,
+     "products": 81,
+     "with_raw_materials": 81
+    },
+    {
+     "core_products": 81,
+     "derived_products": 0,
+     "products": 81,
+     "with_raw_materials": 81
+    }
+   ]
+  },
+  "탕후루": {
+   "searched_names": [
+    "탕후루"
+   ],
+   "last_mode": [
+    "INCREMENTAL",
+    "INCREMENTAL"
+   ],
+   "last_success_at": [
+    "2026-12-07 09:21:25.054015",
+    "2026-12-07 15:36:23.046821"
+   ],
+   "last_full_success_at": [
+    "2026-12-07 09:20:33.019753",
+    "2026-12-07 09:20:33.019753"
+   ],
+   "last_error_kind": null,
+   "source_totals": {
+    "탕후루": {
+     "C002": 141,
+     "I1250": 141
+    }
+   },
+   "record_computed_at": [
+    "2026-12-07 10:44:53.647100",
+    "2026-12-07 15:36:23.046821"
+   ],
+   "record_market_equal": true,
+   "record_counts": [
+    {
+     "core_products": 114,
+     "derived_products": 27,
+     "products": 141,
+     "with_raw_materials": 141
+    },
+    {
+     "core_products": 114,
+     "derived_products": 27,
+     "products": 141,
+     "with_raw_materials": 141
+    }
+   ]
+  }
+ },
+ "runs_after_first_export": [
+  {
+   "run_id": "FSRUN_20261207T153623Z_f92b9a0f",
+   "run_kind": "SYNC",
+   "trigger_kind": "AUTOMATIC",
+   "started_at": "2026-12-07 15:36:23.056967",
+   "finished_at": "2026-12-07 15:36:44.873387",
+   "status": "SUCCEEDED",
+   "requests": 12,
+   "rows_fetched": 224,
+   "products_new": 66,
+   "products_changed": 0,
+   "products_unchanged": 46,
+   "error_kind": null,
+   "details_json": {
+    "failed": [],
+    "foods": [
+     {
+      "food_id": "FOOD_3007c29a43654e0fb9571c2a2c8c1c86",
+      "ingredient_rows": 568,
+      "links_new": 66,
+      "links_revoked": 0,
+      "mode": "FULL",
+      "products_changed": 0,
+      "products_new": 66,
+      "products_unchanged": 42,
+      "provider_totals": {
+       "두바이쫀득쿠키": {
+        "C002": 66,
+        "I1250": 66
+       },
+       "두쫀쿠": {
+        "C002": 42,
+        "I1250": 42
+       }
+      },
+      "requests": 4,
+      "rows": 216,
+      "since": null,
+      "source_changed": 0,
+      "source_new": 132,
+      "source_same": 84
+     },
+     {
+      "food_id": "FOOD_713c8ca555e84a759e240c6866869064",
+      "ingredient_rows": 0,
+      "links_new": 0,
+      "links_revoked": 0,
+      "mode": "INCREMENTAL",
+      "products_changed": 0,
+      "products_new": 0,
+      "products_unchanged": 0,
+      "provider_totals": {
+       "버터떡": {
+        "C002": 0,
+        "I1250": 0
+       }
+      },
+      "requests": 2,
+      "rows": 0,
+      "since": "20261206",
+      "source_changed": 0,
+      "source_new": 0,
+      "source_same": 0
+     },
+     {
+      "food_id": "FOOD_49438d4a6bb0463b9f85a82080f599e2",
+      "ingredient_rows": 0,
+      "links_new": 0,
+      "links_revoked": 0,
+      "mode": "INCREMENTAL",
+      "products_changed": 0,
+      "products_new": 0,
+      "products_unchanged": 2,
+      "provider_totals": {
+       "약과": {
+        "C002": 2,
+        "I1250": 2
+       }
+      },
+      "requests": 2,
+      "rows": 4,
+      "since": "20261206",
+      "source_changed": 0,
+      "source_new": 0,
+      "source_same": 4
+     },
+     {
+      "food_id": "FOOD_fb8431149850473d9a3f81c1508c25a6",
+      "ingredient_rows": 0,
+      "links_new": 0,
+      "links_revoked": 0,
+      "mode": "INCREMENTAL",
+      "products_changed": 0,
+      "products_new": 0,
+      "products_unchanged": 0,
+      "provider_totals": {
+       "탕후루": {
+        "C002": 0,
+        "I1250": 0
+       }
+      },
+      "requests": 2,
+      "rows": 0,
+      "since": "20261206",
+      "source_changed": 0,
+      "source_new": 0,
+      "source_same": 0
+     },
+     {
+      "food_id": "FOOD_8a50b4db087f4f6bb4240bbec77852c9",
+      "ingredient_rows": 0,
+      "links_new": 0,
+      "links_revoked": 0,
+      "mode": "INCREMENTAL",
+      "products_changed": 0,
+      "products_new": 0,
+      "products_unchanged": 2,
+      "provider_totals": {
+       "피자설기": {
+        "C002": 2,
+        "I1250": 2
+       }
+      },
+      "requests": 2,
+      "rows": 4,
+      "since": "20261206",
+      "source_changed": 0,
+      "source_new": 0,
+      "source_same": 4
+     }
+    ],
+    "skipped_for_budget": []
+   }
+  }
+ ]
+}

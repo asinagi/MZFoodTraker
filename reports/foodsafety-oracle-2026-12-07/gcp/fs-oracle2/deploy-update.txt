@@ -1,0 +1,2 @@
+update: a02a2c6b3830592c4b66da8fc7a60d60ebde3f5b -> 5299ce04e51bbbdece5b8691305b925498b5ee13
+update: healthy at 5299ce0. Roll back with: deploy/vm/update.sh a02a2c6b3830592c4b66da8fc7a60d60ebde3f5b

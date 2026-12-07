@@ -1,0 +1,26 @@
+{
+  "request": "GET /api/v1/public-data/foods/FOOD_doesnotexist/analysis",
+  "http_status": 404,
+  "fetched_at": "2026-12-07T11:37:12Z",
+  "response": {
+    "error": {
+      "code": "FOOD_NOT_FOUND",
+      "message": "음식을 찾을 수 없습니다.",
+      "details": [
+        {
+          "parameter": "food_id",
+          "reason": "not_found",
+          "allowed": null
+        }
+      ]
+    },
+    "meta": {
+      "api_version": "1.0.0",
+      "data_mode": "database",
+      "observation_origin": "live_api",
+      "generated_at": "2026-12-07T11:37:12Z",
+      "timezone": "Asia/Seoul",
+      "notice": null
+    }
+  }
+}

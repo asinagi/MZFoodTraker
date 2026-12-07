@@ -1,0 +1,272 @@
+{
+  "request": "GET /api/v1/foods/FOOD_49438d4a6bb0463b9f85a82080f599e2/public-supply",
+  "http_status": 200,
+  "fetched_at": "2026-12-07T11:37:12Z",
+  "response": {
+    "data": {
+      "fetched_at": "2026-12-07T09:21:25Z",
+      "searched_names": [
+        "약과"
+      ],
+      "counts": {
+        "core_products": 1011,
+        "derived_products": 194,
+        "products": 1205,
+        "with_raw_materials": 1205
+      },
+      "first_permitted_on": "1976-02-25",
+      "latest_permitted_on": "2026-12-04",
+      "monthly_permits": [
+        {
+          "core_products": 1,
+          "month": "1976-02",
+          "products": 1
+        },
+        {
+          "core_products": 1,
+          "month": "1981-09",
+          "products": 1
+        },
+        {
+          "core_products": 1,
+          "month": "1992-02",
+          "products": 1
+        },
+        {
+          "core_products": 1,
+          "month": "1993-08",
+          "products": 1
+        }
+      ],
+      "monthly_permits__trimmed": "4 of 220 items shown",
+      "ingredient_basis": "core",
+      "top_ingredients": [
+        {
+          "estimated": false,
+          "ingredient": "밀가루",
+          "products": 903,
+          "share": 0.893
+        },
+        {
+          "estimated": false,
+          "ingredient": "물엿",
+          "products": 865,
+          "share": 0.856
+        },
+        {
+          "estimated": false,
+          "ingredient": "설탕",
+          "products": 662,
+          "share": 0.655
+        },
+        {
+          "estimated": false,
+          "ingredient": "식물성 기름",
+          "products": 489,
+          "share": 0.484
+        }
+      ],
+      "top_ingredients__trimmed": "4 of 10 items shown",
+      "recent_products": [
+        {
+          "food_type": "과자",
+          "maker": "주식회사 큐플",
+          "match": "core",
+          "name": "여우당 호박찹쌀약과",
+          "permitted_on": "2026-12-04",
+          "report_no": "2024027951429"
+        },
+        {
+          "food_type": "과자",
+          "maker": "주식회사 큐플",
+          "match": "core",
+          "name": "여우당 찹쌀꿀약과",
+          "permitted_on": "2026-12-04",
+          "report_no": "2024027951428"
+        },
+        {
+          "food_type": "과자",
+          "maker": "신광제과",
+          "match": "core",
+          "name": "야카 약과 커피향",
+          "permitted_on": "2026-12-03",
+          "report_no": "1989037201879"
+        },
+        {
+          "food_type": "과자",
+          "maker": "신광제과",
+          "match": "core",
+          "name": "야카 약과 얼그레이",
+          "permitted_on": "2026-12-03",
+          "report_no": "1989037201878"
+        }
+      ],
+      "recent_products__trimmed": "4 of 5 items shown",
+      "market": {
+        "basis": "related_products",
+        "food_types": [
+          {
+            "name": "과자",
+            "products": 1054,
+            "share": 0.875
+          },
+          {
+            "name": "빵류",
+            "products": 94,
+            "share": 0.078
+          },
+          {
+            "name": "향료",
+            "products": 22,
+            "share": 0.018
+          },
+          {
+            "name": "기타가공품",
+            "products": 9,
+            "share": 0.007
+          }
+        ],
+        "food_types__trimmed": "4 of 16 items shown",
+        "industries": [
+          {
+            "name": "식품제조가공업",
+            "products": 1179,
+            "share": 0.978
+          },
+          {
+            "name": "식품첨가물제조업",
+            "products": 25,
+            "share": 0.021
+          },
+          {
+            "name": "식품제조가공업(주류)",
+            "products": 1,
+            "share": 0.001
+          }
+        ],
+        "ingredient_basis": "core",
+        "ingredient_pairs": [
+          {
+            "a": "물엿",
+            "b": "밀가루",
+            "products": 825,
+            "share": 0.816
+          },
+          {
+            "a": "밀가루",
+            "b": "설탕",
+            "products": 629,
+            "share": 0.622
+          },
+          {
+            "a": "물엿",
+            "b": "설탕",
+            "products": 601,
+            "share": 0.594
+          },
+          {
+            "a": "밀가루",
+            "b": "식물성 기름",
+            "products": 469,
+            "share": 0.464
+          }
+        ],
+        "ingredient_pairs__trimmed": "4 of 15 items shown",
+        "ingredient_products": 1011,
+        "main_ingredients": [
+          {
+            "name": "밀가루",
+            "products": 344,
+            "share": 0.34
+          },
+          {
+            "name": "물엿",
+            "products": 96,
+            "share": 0.095
+          },
+          {
+            "name": "소금",
+            "products": 49,
+            "share": 0.048
+          },
+          {
+            "name": "계피",
+            "products": 45,
+            "share": 0.045
+          }
+        ],
+        "main_ingredients__trimmed": "4 of 10 items shown",
+        "makers": {
+          "distinct": 258,
+          "hhi": 0.0175,
+          "top": [
+            {
+              "name": "농업회사법인호정식품(주)",
+              "products": 72,
+              "share": 0.06
+            },
+            {
+              "name": "신광제과",
+              "products": 56,
+              "share": 0.046
+            },
+            {
+              "name": "이당푸드",
+              "products": 50,
+              "share": 0.041
+            },
+            {
+              "name": "(주)동화씨앤에프",
+              "products": 37,
+              "share": 0.031
+            }
+          ],
+          "top__trimmed": "4 of 10 items shown",
+          "top3_share": 0.148
+        },
+        "production": {
+          "active": 1205,
+          "ended": 0,
+          "unknown": 0
+        },
+        "products": 1205,
+        "source_totals": [
+          {
+            "materials_in_source": 1205,
+            "name": "약과",
+            "products_in_source": 1205
+          }
+        ],
+        "truncated": false
+      },
+      "food": {
+        "food_id": "FOOD_49438d4a6bb0463b9f85a82080f599e2",
+        "canonical_name": "약과",
+        "entity_kind": "PRODUCT"
+      },
+      "state": "AVAILABLE",
+      "provider": {
+        "name": "식품안전나라 (식품의약품안전처)",
+        "datasets": [
+          "I1250",
+          "C002"
+        ],
+        "origin": "live_api"
+      },
+      "notes": [
+        "품목제조보고 대상 제품만 포함합니다. 매장에서 직접 만들어 파는 메뉴(즉석판매)는 대부분 없습니다.",
+        "이름 포함 검색이라 다른 음식이 섞일 수 있어 derived(파생)로 구분합니다(이름 규칙 기반 추정).",
+        "share는 그 재료를 쓴 제품의 비율이며 함량이 아닙니다. estimated=true는 식품유형 표기로 미루어 본 해석입니다.",
+        "permitted_on은 품목제조보고 허가(신고)일이며 실제 출시일과 다를 수 있습니다."
+      ]
+    },
+    "meta": {
+      "api_version": "1.0.0",
+      "data_mode": "database",
+      "observation_origin": "live_api",
+      "generated_at": "2026-12-07T11:37:12Z",
+      "timezone": "Asia/Seoul",
+      "notice": null
+    }
+  }
+}

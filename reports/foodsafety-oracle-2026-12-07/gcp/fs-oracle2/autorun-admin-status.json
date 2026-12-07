@@ -1,0 +1,663 @@
+{
+ "live_enabled": false,
+ "automatic_enabled": false,
+ "counts": {
+  "SUCCEEDED": 194,
+  "LIMITED": 709
+ },
+ "last_success_at": "2026-12-07T15:00:44.011110+00:00",
+ "read_only": true,
+ "storage": "oracle_production",
+ "sources": [
+  {
+   "source_id": "instagram_graph",
+   "account_scope": "ig:REDACTED",
+   "job_counts": {
+    "SUCCEEDED": 152,
+    "LIMITED": 610
+   },
+   "last_success_at": "2026-12-07T15:00:44.011110+00:00",
+   "last_failure": null,
+   "block": null,
+   "budget": {
+    "status": "READY_LOCAL",
+    "lines": [
+     {
+      "resource": "instagram.unique_tags",
+      "cost": 0,
+      "local_limit": 28,
+      "provider_limit": 30,
+      "distinct_key": "두쫀쿠",
+      "window_start": "2026-12-01T06:44:48.018920+00:00",
+      "window_end": "2026-12-08T06:44:48.018920+00:00",
+      "reset_timezone": "rolling-7d",
+      "estimated_cost": 0,
+      "reserved_cost": 0,
+      "observed_usage": 5,
+      "remaining_budget": 23,
+      "budget_status": "READY_LOCAL",
+      "provider_observed_usage": null,
+      "provider_remaining_budget": null,
+      "provider_usage_verified": false,
+      "cost_version": "source-cost-v2-b3",
+      "quota_type": "instagram.unique_tags",
+      "provider_reset_timezone": "rolling-7d",
+      "effective_window": {
+       "start": "2026-12-01T06:44:48.018920+00:00",
+       "end": "2026-12-08T06:44:48.018920+00:00"
+      },
+      "observed_usage_basis": "legacy_local_calls_plus_recorded_workflow_upper_bounds",
+      "actual_new_http_attempts": null,
+      "reservation_status": "PREVIEW_ONLY",
+      "source_id": "instagram_graph",
+      "account_scope": "ig:REDACTED",
+      "legacy_usage": 0,
+      "workflow_usage": 5,
+      "provider_window": {
+       "start": "2026-12-01T06:44:48.018920+00:00",
+       "end": "2026-12-08T06:44:48.018920+00:00",
+       "timezone": "rolling-7d"
+      },
+      "local_window": {
+       "start": "2026-12-01T06:44:48.018920+00:00",
+       "end": "2026-12-08T06:44:48.018920+00:00",
+       "timezone": "rolling-7d"
+      },
+      "provider_timezone": "rolling-7d",
+      "legacy_evidence": [],
+      "usage_confidence": "RUNTIME_EXCLUSIVE",
+      "source_of_truth": "target:quota_usage_ledger+quota_reservations"
+     },
+     {
+      "resource": "instagram.lookup_calls",
+      "cost": 1,
+      "local_limit": null,
+      "provider_limit": null,
+      "distinct_key": null,
+      "window_start": "2026-12-07T00:00:00.000000+00:00",
+      "window_end": "2026-12-08T00:00:00.000000+00:00",
+      "reset_timezone": "UTC",
+      "estimated_cost": 1,
+      "reserved_cost": 0,
+      "observed_usage": 81,
+      "remaining_budget": null,
+      "budget_status": "READY_LOCAL",
+      "provider_observed_usage": null,
+      "provider_remaining_budget": null,
+      "provider_usage_verified": false,
+      "cost_version": "source-cost-v2-b3",
+      "quota_type": "instagram.lookup_calls",
+      "provider_reset_timezone": "UTC",
+      "effective_window": {
+       "start": "2026-12-07T00:00:00.000000+00:00",
+       "end": "2026-12-08T00:00:00.000000+00:00"
+      },
+      "observed_usage_basis": "legacy_local_calls_plus_recorded_workflow_upper_bounds",
+      "actual_new_http_attempts": null,
+      "reservation_status": "PREVIEW_ONLY",
+      "source_id": "instagram_graph",
+      "account_scope": "ig:REDACTED",
+      "legacy_usage": 0,
+      "workflow_usage": 81,
+      "provider_window": {
+       "start": "2026-12-07T00:00:00.000000+00:00",
+       "end": "2026-12-08T00:00:00.000000+00:00",
+       "timezone": "UTC"
+      },
+      "local_window": {
+       "start": "2026-12-07T00:00:00.000000+00:00",
+       "end": "2026-12-08T00:00:00.000000+00:00",
+       "timezone": "UTC"
+      },
+      "provider_timezone": "UTC",
+      "legacy_evidence": [],
+      "usage_confidence": "RUNTIME_EXCLUSIVE",
+      "source_of_truth": "target:quota_usage_ledger+quota_reservations"
+     },
+     {
+      "resource": "instagram.media_calls",
+      "cost": 3,
+      "local_limit": null,
+      "provider_limit": null,
+      "distinct_key": null,
+      "window_start": "2026-12-07T00:00:00.000000+00:00",
+      "window_end": "2026-12-08T00:00:00.000000+00:00",
+      "reset_timezone": "UTC",
+      "estimated_cost": 3,
+      "reserved_cost": 0,
+      "observed_usage": 243,
+      "remaining_budget": null,
+      "budget_status": "READY_LOCAL",
+      "provider_observed_usage": null,
+      "provider_remaining_budget": null,
+      "provider_usage_verified": false,
+      "cost_version": "source-cost-v2-b3",
+      "quota_type": "instagram.media_calls",
+      "provider_reset_timezone": "UTC",
+      "effective_window": {
+       "start": "2026-12-07T00:00:00.000000+00:00",
+       "end": "2026-12-08T00:00:00.000000+00:00"
+      },
+      "observed_usage_basis": "legacy_local_calls_plus_recorded_workflow_upper_bounds",
+      "actual_new_http_attempts": null,
+      "reservation_status": "PREVIEW_ONLY",
+      "source_id": "instagram_graph",
+      "account_scope": "ig:REDACTED",
+      "legacy_usage": 0,
+      "workflow_usage": 243,
+      "provider_window": {
+       "start": "2026-12-07T00:00:00.000000+00:00",
+       "end": "2026-12-08T00:00:00.000000+00:00",
+       "timezone": "UTC"
+      },
+      "local_window": {
+       "start": "2026-12-07T00:00:00.000000+00:00",
+       "end": "2026-12-08T00:00:00.000000+00:00",
+       "timezone": "UTC"
+      },
+      "provider_timezone": "UTC",
+      "legacy_evidence": [],
+      "usage_confidence": "RUNTIME_EXCLUSIVE",
+      "source_of_truth": "target:quota_usage_ledger+quota_reservations"
+     },
+     {
+      "resource": "instagram.remote_usage_calls",
+      "cost": 3,
+      "local_limit": null,
+      "provider_limit": null,
+      "distinct_key": null,
+      "window_start": "2026-12-07T00:00:00.000000+00:00",
+      "window_end": "2026-12-08T00:00:00.000000+00:00",
+      "reset_timezone": "UTC",
+      "estimated_cost": 3,
+      "reserved_cost": 0,
+      "observed_usage": 243,
+      "remaining_budget": null,
+      "budget_status": "READY_LOCAL",
+      "provider_observed_usage": null,
+      "provider_remaining_budget": null,
+      "provider_usage_verified": false,
+      "cost_version": "source-cost-v2-b3",
+      "quota_type": "instagram.remote_usage_calls",
+      "provider_reset_timezone": "UTC",
+      "effective_window": {
+       "start": "2026-12-07T00:00:00.000000+00:00",
+       "end": "2026-12-08T00:00:00.000000+00:00"
+      },
+      "observed_usage_basis": "legacy_local_calls_plus_recorded_workflow_upper_bounds",
+      "actual_new_http_attempts": null,
+      "reservation_status": "PREVIEW_ONLY",
+      "source_id": "instagram_graph",
+      "account_scope": "ig:REDACTED",
+      "legacy_usage": 0,
+      "workflow_usage": 243,
+      "provider_window": {
+       "start": "2026-12-07T00:00:00.000000+00:00",
+       "end": "2026-12-08T00:00:00.000000+00:00",
+       "timezone": "UTC"
+      },
+      "local_window": {
+       "start": "2026-12-07T00:00:00.000000+00:00",
+       "end": "2026-12-08T00:00:00.000000+00:00",
+       "timezone": "UTC"
+      },
+      "provider_timezone": "UTC",
+      "legacy_evidence": [],
+      "usage_confidence": "RUNTIME_EXCLUSIVE",
+      "source_of_truth": "target:quota_usage_ledger+quota_reservations"
+     }
+    ],
+    "remote_debit_confirmed": false,
+    "usage_coverage": "RUNTIME_EXCLUSIVE",
+    "usage_verified": true
+   }
+  },
+  {
+   "source_id": "naver_datalab",
+   "account_scope": "local-default",
+   "job_counts": {
+    "SUCCEEDED": 2
+   },
+   "last_success_at": "2026-12-01T06:45:25.471707+00:00",
+   "last_failure": null,
+   "block": null,
+   "budget": {
+    "status": "READY_LOCAL",
+    "lines": [
+     {
+      "resource": "naver.calls",
+      "cost": 1,
+      "local_limit": 100,
+      "provider_limit": null,
+      "distinct_key": null,
+      "window_start": "2026-12-07T15:00:00.000000+00:00",
+      "window_end": "2026-12-08T15:00:00.000000+00:00",
+      "reset_timezone": "Asia/Seoul",
+      "estimated_cost": 1,
+      "reserved_cost": 0,
+      "observed_usage": 0,
+      "remaining_budget": 100,
+      "budget_status": "READY_LOCAL",
+      "provider_observed_usage": null,
+      "provider_remaining_budget": null,
+      "provider_usage_verified": false,
+      "cost_version": "source-cost-v2-b3",
+      "quota_type": "naver.calls",
+      "provider_reset_timezone": "Asia/Seoul",
+      "effective_window": {
+       "start": "2026-12-07T15:00:00.000000+00:00",
+       "end": "2026-12-08T15:00:00.000000+00:00"
+      },
+      "observed_usage_basis": "legacy_local_calls_plus_recorded_workflow_upper_bounds",
+      "actual_new_http_attempts": null,
+      "reservation_status": "PREVIEW_ONLY",
+      "source_id": "naver_datalab",
+      "account_scope": "local-default",
+      "legacy_usage": 0,
+      "workflow_usage": 0,
+      "provider_window": {
+       "start": "2026-12-07T15:00:00.000000+00:00",
+       "end": "2026-12-08T15:00:00.000000+00:00",
+       "timezone": "Asia/Seoul"
+      },
+      "local_window": {
+       "start": "2026-12-07T15:00:00.000000+00:00",
+       "end": "2026-12-08T15:00:00.000000+00:00",
+       "timezone": "Asia/Seoul"
+      },
+      "provider_timezone": "Asia/Seoul",
+      "legacy_evidence": [],
+      "usage_confidence": "RUNTIME_EXCLUSIVE",
+      "source_of_truth": "target:quota_usage_ledger+quota_reservations"
+     }
+    ],
+    "remote_debit_confirmed": false,
+    "usage_coverage": "RUNTIME_EXCLUSIVE",
+    "usage_verified": true
+   }
+  },
+  {
+   "source_id": "youtube",
+   "account_scope": "local-default",
+   "job_counts": {
+    "LIMITED": 99,
+    "SUCCEEDED": 40
+   },
+   "last_success_at": "2026-12-07T13:35:48.151526+00:00",
+   "last_failure": null,
+   "block": null,
+   "budget": {
+    "status": "READY_LOCAL",
+    "lines": [
+     {
+      "resource": "youtube.search_calls",
+      "cost": 1,
+      "local_limit": 40,
+      "provider_limit": 100,
+      "distinct_key": null,
+      "window_start": "2026-12-07T08:00:00.000000+00:00",
+      "window_end": "2026-12-08T08:00:00.000000+00:00",
+      "reset_timezone": "America/Los_Angeles",
+      "estimated_cost": 1,
+      "reserved_cost": 0,
+      "observed_usage": 6,
+      "remaining_budget": 34,
+      "budget_status": "READY_LOCAL",
+      "provider_observed_usage": null,
+      "provider_remaining_budget": null,
+      "provider_usage_verified": false,
+      "cost_version": "source-cost-v2-b3",
+      "quota_type": "youtube.search_calls",
+      "provider_reset_timezone": "America/Los_Angeles",
+      "effective_window": {
+       "start": "2026-12-07T08:00:00.000000+00:00",
+       "end": "2026-12-08T08:00:00.000000+00:00"
+      },
+      "observed_usage_basis": "legacy_local_calls_plus_recorded_workflow_upper_bounds",
+      "actual_new_http_attempts": null,
+      "reservation_status": "PREVIEW_ONLY",
+      "source_id": "youtube",
+      "account_scope": "local-default",
+      "legacy_usage": 0,
+      "workflow_usage": 6,
+      "provider_window": {
+       "start": "2026-12-07T08:00:00.000000+00:00",
+       "end": "2026-12-08T08:00:00.000000+00:00",
+       "timezone": "America/Los_Angeles"
+      },
+      "local_window": {
+       "start": "2026-12-07T08:00:00.000000+00:00",
+       "end": "2026-12-08T08:00:00.000000+00:00",
+       "timezone": "America/Los_Angeles"
+      },
+      "provider_timezone": "America/Los_Angeles",
+      "legacy_evidence": [],
+      "usage_confidence": "RUNTIME_EXCLUSIVE",
+      "source_of_truth": "target:quota_usage_ledger+quota_reservations"
+     },
+     {
+      "resource": "youtube.video_calls",
+      "cost": 1,
+      "local_limit": 1000,
+      "provider_limit": 10000,
+      "distinct_key": null,
+      "window_start": "2026-12-07T08:00:00.000000+00:00",
+      "window_end": "2026-12-08T08:00:00.000000+00:00",
+      "reset_timezone": "America/Los_Angeles",
+      "estimated_cost": 1,
+      "reserved_cost": 0,
+      "observed_usage": 6,
+      "remaining_budget": 994,
+      "budget_status": "READY_LOCAL",
+      "provider_observed_usage": null,
+      "provider_remaining_budget": null,
+      "provider_usage_verified": false,
+      "cost_version": "source-cost-v2-b3",
+      "quota_type": "youtube.video_calls",
+      "provider_reset_timezone": "America/Los_Angeles",
+      "effective_window": {
+       "start": "2026-12-07T08:00:00.000000+00:00",
+       "end": "2026-12-08T08:00:00.000000+00:00"
+      },
+      "observed_usage_basis": "legacy_local_calls_plus_recorded_workflow_upper_bounds",
+      "actual_new_http_attempts": null,
+      "reservation_status": "PREVIEW_ONLY",
+      "source_id": "youtube",
+      "account_scope": "local-default",
+      "legacy_usage": 0,
+      "workflow_usage": 6,
+      "provider_window": {
+       "start": "2026-12-07T08:00:00.000000+00:00",
+       "end": "2026-12-08T08:00:00.000000+00:00",
+       "timezone": "America/Los_Angeles"
+      },
+      "local_window": {
+       "start": "2026-12-07T08:00:00.000000+00:00",
+       "end": "2026-12-08T08:00:00.000000+00:00",
+       "timezone": "America/Los_Angeles"
+      },
+      "provider_timezone": "America/Los_Angeles",
+      "legacy_evidence": [],
+      "usage_confidence": "RUNTIME_EXCLUSIVE",
+      "source_of_truth": "target:quota_usage_ledger+quota_reservations"
+     }
+    ],
+    "remote_debit_confirmed": false,
+    "usage_coverage": "RUNTIME_EXCLUSIVE",
+    "usage_verified": true
+   }
+  },
+  {
+   "source_id": "google_trends_rss",
+   "account_scope": "public-feed",
+   "collector": "oracle_rss",
+   "job_counts": {
+    "SUCCEEDED": 304,
+    "FAILED": 0
+   },
+   "last_success_at": "2026-12-07T15:16:52.056669+00:00",
+   "last_failure": null,
+   "block": null,
+   "budget": null
+  }
+ ],
+ "available_modes": [
+  "preview",
+  "live"
+ ],
+ "worker_started": true,
+ "automatic": {
+  "configured": true,
+  "running": true,
+  "paused": false,
+  "last_tick_at": "2026-12-07T15:38:22+00:00",
+  "last_discovery": {
+   "at": "2026-12-07T15:37:21+00:00",
+   "posts": 757,
+   "tags": 2019,
+   "dropped": {
+    "existing_food": 6,
+    "generic": 52,
+    "already_candidate": 105,
+    "too_few_posts": 1185,
+    "place_prefixed": 119,
+    "no_food_word": 59,
+    "noise_substring": 186,
+    "place": 36,
+    "noise_suffix": 90,
+    "symbol_or_number": 59,
+    "length": 12
+   },
+   "over_limit": 0,
+   "proposals": [],
+   "submitted": []
+  },
+  "last_maintenance": {
+   "at": "2026-12-07T15:36:22+00:00",
+   "basis_time": "2026-12-07T15:36:22.747308+00:00",
+   "reason": "source retention and expiry",
+   "retention_days": {
+    "instagram_graph": 30,
+    "youtube": 29,
+    "naver_datalab": 0
+   },
+   "staging": {
+    "expired_items": 0,
+    "deleted_items": 0,
+    "purged_snapshots": 0,
+    "purged_contents": 0,
+    "purged_captions": 0,
+    "http_requests": 0
+   },
+   "links": {
+    "expired_matches": 0,
+    "expired_mentions": 0,
+    "expired_metrics": 0,
+    "http_requests": 0
+   },
+   "execution": {
+    "expired_item_receipts": 0,
+    "expired_checkpoints": 0,
+    "purged_schedule_commands": 59,
+    "http_requests": 0
+   },
+   "entity_changes_reprocessed": 0,
+   "api_requests": 0
+  },
+  "last_supply": {
+   "run_id": "FSRUN_20261207T153623Z_f92b9a0f",
+   "foods": [
+    {
+     "food_id": "FOOD_3007c29a43654e0fb9571c2a2c8c1c86",
+     "mode": "FULL",
+     "since": null,
+     "requests": 4,
+     "rows": 216,
+     "provider_totals": {
+      "두쫀쿠": {
+       "I1250": 42,
+       "C002": 42
+      },
+      "두바이쫀득쿠키": {
+       "I1250": 66,
+       "C002": 66
+      }
+     },
+     "source_new": 132,
+     "source_changed": 0,
+     "source_same": 84,
+     "products_new": 66,
+     "products_changed": 0,
+     "products_unchanged": 42,
+     "links_new": 66,
+     "links_revoked": 0,
+     "ingredient_rows": 568
+    },
+    {
+     "food_id": "FOOD_713c8ca555e84a759e240c6866869064",
+     "mode": "INCREMENTAL",
+     "since": "20261206",
+     "requests": 2,
+     "rows": 0,
+     "provider_totals": {
+      "버터떡": {
+       "I1250": 0,
+       "C002": 0
+      }
+     },
+     "source_new": 0,
+     "source_changed": 0,
+     "source_same": 0,
+     "products_new": 0,
+     "products_changed": 0,
+     "products_unchanged": 0,
+     "links_new": 0,
+     "links_revoked": 0,
+     "ingredient_rows": 0
+    },
+    {
+     "food_id": "FOOD_49438d4a6bb0463b9f85a82080f599e2",
+     "mode": "INCREMENTAL",
+     "since": "20261206",
+     "requests": 2,
+     "rows": 4,
+     "provider_totals": {
+      "약과": {
+       "I1250": 2,
+       "C002": 2
+      }
+     },
+     "source_new": 0,
+     "source_changed": 0,
+     "source_same": 4,
+     "products_new": 0,
+     "products_changed": 0,
+     "products_unchanged": 2,
+     "links_new": 0,
+     "links_revoked": 0,
+     "ingredient_rows": 0
+    },
+    {
+     "food_id": "FOOD_fb8431149850473d9a3f81c1508c25a6",
+     "mode": "INCREMENTAL",
+     "since": "20261206",
+     "requests": 2,
+     "rows": 0,
+     "provider_totals": {
+      "탕후루": {
+       "I1250": 0,
+       "C002": 0
+      }
+     },
+     "source_new": 0,
+     "source_changed": 0,
+     "source_same": 0,
+     "products_new": 0,
+     "products_changed": 0,
+     "products_unchanged": 0,
+     "links_new": 0,
+     "links_revoked": 0,
+     "ingredient_rows": 0
+    },
+    {
+     "food_id": "FOOD_8a50b4db087f4f6bb4240bbec77852c9",
+     "mode": "INCREMENTAL",
+     "since": "20261206",
+     "requests": 2,
+     "rows": 4,
+     "provider_totals": {
+      "피자설기": {
+       "I1250": 2,
+       "C002": 2
+      }
+     },
+     "source_new": 0,
+     "source_changed": 0,
+     "source_same": 4,
+     "products_new": 0,
+     "products_changed": 0,
+     "products_unchanged": 2,
+     "links_new": 0,
+     "links_revoked": 0,
+     "ingredient_rows": 0
+    }
+   ],
+   "skipped_for_budget": [],
+   "failed": [],
+   "status": "SUCCEEDED",
+   "requests": 12,
+   "rows_fetched": 224,
+   "products_new": 66,
+   "products_changed": 0,
+   "products_unchanged": 46,
+   "day": "2026-12-08",
+   "interrupted_runs_closed": [],
+   "mirrored": [
+    "FOOD_3007c29a43654e0fb9571c2a2c8c1c86",
+    "FOOD_713c8ca555e84a759e240c6866869064",
+    "FOOD_49438d4a6bb0463b9f85a82080f599e2",
+    "FOOD_fb8431149850473d9a3f81c1508c25a6",
+    "FOOD_8a50b4db087f4f6bb4240bbec77852c9"
+   ]
+  },
+  "last_report_discovery": {
+   "at": "2026-12-07T15:36:45+00:00",
+   "since_days": 7,
+   "changed_rows": 1233,
+   "new_reports": 549,
+   "names": [
+    {
+     "name": "케이크",
+     "reports": 6,
+     "makers": 6,
+     "already_candidate": false,
+     "food_types": [
+      "빵류"
+     ],
+     "examples": [
+      "호두 설기 스폰지 케이크",
+      "아웃프글렛 시그니처 케이크(화이트)",
+      "크리스마스 케이크"
+     ]
+    },
+    {
+     "name": "샌드위치",
+     "reports": 4,
+     "makers": 3,
+     "already_candidate": false,
+     "food_types": [
+      "즉석섭취식품",
+      "빵류"
+     ],
+     "examples": [
+      "크랜베리치킨 샌드위치",
+      "치킨&토마토 올리브 슬랩 샌드위치 Chicken & Tomato Olive Sandwich",
+      "잠봉&피스타치오 샌드위치"
+     ]
+    }
+   ],
+   "candidate_reports": {
+    "티라미수": 1,
+    "마카롱": 2,
+    "피자설기": 2,
+    "약과": 2,
+    "머랭롤": 2,
+    "모찌": 2,
+    "찹쌀떡": 1,
+    "피스타치오": 1,
+    "두바이": 1,
+    "베이글": 1,
+    "피자": 9,
+    "딸기": 9,
+    "설기": 7,
+    "휘낭시에": 1,
+    "꿀떡": 1,
+    "수박": 1,
+    "치즈": 18,
+    "호박인절미": 1
+   },
+   "note": "신규 품목제조보고 건수이며 판매량·유행 지표가 아닙니다. 게시물 수와 합산하지 않습니다.",
+   "requests": 2
+  }
+ }
+}

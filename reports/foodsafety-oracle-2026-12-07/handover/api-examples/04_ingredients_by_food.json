@@ -1,0 +1,71 @@
+{
+  "request": "GET /api/v1/public-data/ingredients?food_id=FOOD_49438d4a6bb0463b9f85a82080f599e2&kind=INGREDIENT&limit=3",
+  "http_status": 200,
+  "fetched_at": "2026-12-07T11:37:10Z",
+  "response": {
+    "data": {
+      "items": [
+        {
+          "ingredient_id": "ING_cf59072750b4bdb1a75800df",
+          "name": "물엿",
+          "base_name": "물엿",
+          "detail": null,
+          "kind": "INGREDIENT",
+          "rule_group": "물엿",
+          "products": 966
+        },
+        {
+          "ingredient_id": "ING_db2374a87cd050f03efb6418",
+          "name": "밀가루",
+          "base_name": "밀가루",
+          "detail": null,
+          "kind": "INGREDIENT",
+          "rule_group": "밀가루",
+          "products": 898
+        },
+        {
+          "ingredient_id": "ING_7921a3bb40fa91bb6cafb2f4",
+          "name": "설탕",
+          "base_name": "설탕",
+          "detail": null,
+          "kind": "INGREDIENT",
+          "rule_group": "설탕",
+          "products": 667
+        }
+      ],
+      "query": {
+        "q": null,
+        "kind": "INGREDIENT",
+        "food_id": "FOOD_49438d4a6bb0463b9f85a82080f599e2"
+      },
+      "provider": {
+        "name": "식품의약품안전처 식품안전나라",
+        "datasets": [
+          "I1250",
+          "C002"
+        ],
+        "scope": "APPROVED_FOOD_NAMES",
+        "notes": [
+          "승인된 음식의 이름·별칭으로 제품명을 검색한 결과만 저장합니다(식품안전나라 전체 데이터가 아님).",
+          "품목제조보고 건수는 판매량·소비량이 아닙니다. 보고일은 실제 출시일과 다를 수 있습니다.",
+          "음식과 제품의 연결은 제품명 규칙으로 추정한 것입니다(core: 음식 자체·변형, derived: 그 맛·스타일의 다른 제품)."
+        ],
+        "storage": "oracle"
+      }
+    },
+    "page": {
+      "limit": 3,
+      "total_items": 536,
+      "has_more": true,
+      "next_cursor": "eyJ2IjoxLCJvIjozLCJmIjoiOTZjZGIyZDM3MTY5Y2YxZiIsImUiOm51bGx9"
+    },
+    "meta": {
+      "api_version": "1.0.0",
+      "data_mode": "database",
+      "observation_origin": "live_api",
+      "generated_at": "2026-12-07T11:37:10Z",
+      "timezone": "Asia/Seoul",
+      "notice": null
+    }
+  }
+}

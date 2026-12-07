@@ -1,0 +1,78 @@
+{
+  "site": "https://34-64-236-178.sslip.io",
+  "foods": {
+    "두쫀쿠": "FOOD_3007c29a43654e0fb9571c2a2c8c1c86",
+    "버터떡": "FOOD_713c8ca555e84a759e240c6866869064",
+    "약과": "FOOD_49438d4a6bb0463b9f85a82080f599e2",
+    "탕후루": "FOOD_fb8431149850473d9a3f81c1508c25a6",
+    "피자설기": "FOOD_8a50b4db087f4f6bb4240bbec77852c9"
+  },
+  "examples": [
+    {
+      "file": "01_public-data_status.json",
+      "request": "GET /api/v1/public-data/status",
+      "status": 200,
+      "note": ""
+    },
+    {
+      "file": "02_products_by_food.json",
+      "request": "GET /api/v1/public-data/products?food_id=FOOD_49438d4a6bb0463b9f85a82080f599e2&match=core&limit=2",
+      "status": 200,
+      "note": ""
+    },
+    {
+      "file": "03_product_detail.json",
+      "request": "GET /api/v1/public-data/products/2024027951428",
+      "status": 200,
+      "note": ""
+    },
+    {
+      "file": "04_ingredients_by_food.json",
+      "request": "GET /api/v1/public-data/ingredients?food_id=FOOD_49438d4a6bb0463b9f85a82080f599e2&kind=INGREDIENT&limit=3",
+      "status": 200,
+      "note": ""
+    },
+    {
+      "file": "05_makers_by_food.json",
+      "request": "GET /api/v1/public-data/makers?food_id=FOOD_49438d4a6bb0463b9f85a82080f599e2&limit=3",
+      "status": 200,
+      "note": ""
+    },
+    {
+      "file": "06_food_types_by_food.json",
+      "request": "GET /api/v1/public-data/food-types?food_id=FOOD_49438d4a6bb0463b9f85a82080f599e2",
+      "status": 200,
+      "note": ""
+    },
+    {
+      "file": "07_food_analysis_core.json",
+      "request": "GET /api/v1/public-data/foods/FOOD_49438d4a6bb0463b9f85a82080f599e2/analysis",
+      "status": 200,
+      "note": ""
+    },
+    {
+      "file": "08_food_public_supply.json",
+      "request": "GET /api/v1/foods/FOOD_49438d4a6bb0463b9f85a82080f599e2/public-supply",
+      "status": 200,
+      "note": ""
+    },
+    {
+      "file": "09_products_date_filter.json",
+      "request": "GET /api/v1/public-data/products?food_id=FOOD_49438d4a6bb0463b9f85a82080f599e2&reported_from=2025-01-01&reported_to=2025-12-31&limit=1",
+      "status": 200,
+      "note": ""
+    },
+    {
+      "file": "10_error_match_without_food.json",
+      "request": "GET /api/v1/public-data/products?match=core",
+      "status": 400,
+      "note": ""
+    },
+    {
+      "file": "11_error_unknown_food.json",
+      "request": "GET /api/v1/public-data/foods/FOOD_doesnotexist/analysis",
+      "status": 404,
+      "note": ""
+    }
+  ]
+}

@@ -1,0 +1,193 @@
+{
+  "request": "GET /api/v1/public-data/products/2024027951428",
+  "http_status": 200,
+  "fetched_at": "2026-12-07T11:37:10Z",
+  "response": {
+    "data": {
+      "report_no": "2024027951428",
+      "name": "여우당 찹쌀꿀약과",
+      "maker": {
+        "maker_id": "LCNS_20240279514",
+        "name": "주식회사 큐플"
+      },
+      "food_type": {
+        "food_type_id": "FT_8cbae77b051c729ee93f89ab",
+        "name": "과자"
+      },
+      "reported_on": "2026-12-04",
+      "last_updated_on": "2026-12-07",
+      "production": "active",
+      "datasets": [
+        "I1250",
+        "C002"
+      ],
+      "origin": "live_api",
+      "license_no": "20240279514",
+      "industry": "식품제조가공업",
+      "shelf_life": "제조일로부터 12개월",
+      "quality_keep_days": null,
+      "usage": "간식",
+      "purpose": null,
+      "product_form": "고유의 성상을 가지고 이미, 이취가 없음",
+      "packaging": "내포장(폴리프로필렌) ,  외포장지(BOX)",
+      "high_calorie_low_nutrition": "해당없음",
+      "child_certified": null,
+      "domestic_export": "domestic_and_export",
+      "raw_materials_text": "밀가루, 물엿, 쌀조청, 채종유(유채유 또는 카놀라유), 찹쌀분말, 설탕, 사양벌꿀, 계피가루, 탄산수소나트륨",
+      "ingredients": [
+        {
+          "position": 1,
+          "label": "밀가루",
+          "order_no": 10,
+          "ingredient_id": "ING_db2374a87cd050f03efb6418",
+          "normalized_name": "밀가루",
+          "base_name": "밀가루",
+          "detail": null,
+          "kind": "INGREDIENT",
+          "rule_group": "밀가루"
+        },
+        {
+          "position": 2,
+          "label": "물엿",
+          "order_no": 11,
+          "ingredient_id": "ING_cf59072750b4bdb1a75800df",
+          "normalized_name": "물엿",
+          "base_name": "물엿",
+          "detail": null,
+          "kind": "INGREDIENT",
+          "rule_group": "물엿"
+        },
+        {
+          "position": 3,
+          "label": "쌀조청",
+          "order_no": 12,
+          "ingredient_id": "ING_a0ea2ada96285c563cbb2908",
+          "normalized_name": "쌀조청",
+          "base_name": "쌀조청",
+          "detail": null,
+          "kind": "INGREDIENT",
+          "rule_group": "쌀조청"
+        },
+        {
+          "position": 4,
+          "label": "채종유(유채유 또는 카놀라유)",
+          "order_no": 13,
+          "ingredient_id": "ING_3d7f3c9271b6d6b61a7f664a",
+          "normalized_name": "채종유(유채유또는카놀라유)",
+          "base_name": "채종유",
+          "detail": "유채유또는카놀라유",
+          "kind": "INGREDIENT",
+          "rule_group": "식물성 기름"
+        },
+        {
+          "position": 5,
+          "label": "찹쌀분말",
+          "order_no": 14,
+          "ingredient_id": "ING_2d7700e4d9fa7fe3b1e9723f",
+          "normalized_name": "찹쌀분말",
+          "base_name": "찹쌀분말",
+          "detail": null,
+          "kind": "INGREDIENT",
+          "rule_group": "찹쌀분말"
+        },
+        {
+          "position": 6,
+          "label": "설탕",
+          "order_no": 15,
+          "ingredient_id": "ING_7921a3bb40fa91bb6cafb2f4",
+          "normalized_name": "설탕",
+          "base_name": "설탕",
+          "detail": null,
+          "kind": "INGREDIENT",
+          "rule_group": "설탕"
+        },
+        {
+          "position": 7,
+          "label": "사양벌꿀",
+          "order_no": 16,
+          "ingredient_id": "ING_6aff74c4d5d31e1c67911f41",
+          "normalized_name": "사양벌꿀",
+          "base_name": "사양벌꿀",
+          "detail": null,
+          "kind": "INGREDIENT",
+          "rule_group": "사양벌꿀"
+        },
+        {
+          "position": 8,
+          "label": "계피가루",
+          "order_no": 17,
+          "ingredient_id": "ING_ff3cae2652a1f5d1840f98bb",
+          "normalized_name": "계피가루",
+          "base_name": "계피가루",
+          "detail": null,
+          "kind": "INGREDIENT",
+          "rule_group": "계피"
+        },
+        {
+          "position": 9,
+          "label": "탄산수소나트륨",
+          "order_no": 18,
+          "ingredient_id": "ING_615009c04bbf85252533b8c5",
+          "normalized_name": "탄산수소나트륨",
+          "base_name": "탄산수소나트륨",
+          "detail": null,
+          "kind": "ADDITIVE",
+          "rule_group": null
+        }
+      ],
+      "foods": [
+        {
+          "food_id": "FOOD_49438d4a6bb0463b9f85a82080f599e2",
+          "canonical_name": "약과",
+          "match": "core",
+          "matched_name": "약과"
+        }
+      ],
+      "provenance": [
+        {
+          "dataset": "C002",
+          "origin": "live_api",
+          "version": 1,
+          "source_changed_on": "2026-12-07",
+          "first_seen_at": "2026-12-07T09:20:33Z",
+          "last_seen_at": "2026-12-07T09:21:25Z",
+          "changed_at": "2026-12-07T09:20:33Z"
+        },
+        {
+          "dataset": "I1250",
+          "origin": "live_api",
+          "version": 1,
+          "source_changed_on": "2026-12-07",
+          "first_seen_at": "2026-12-07T09:20:33Z",
+          "last_seen_at": "2026-12-07T09:21:25Z",
+          "changed_at": "2026-12-07T09:20:33Z"
+        }
+      ],
+      "first_seen_at": "2026-12-07T09:20:33Z",
+      "last_seen_at": "2026-12-07T09:21:25Z",
+      "updated_at": "2026-12-07T09:20:33Z",
+      "provider": {
+        "name": "식품의약품안전처 식품안전나라",
+        "datasets": [
+          "I1250",
+          "C002"
+        ],
+        "scope": "APPROVED_FOOD_NAMES",
+        "notes": [
+          "승인된 음식의 이름·별칭으로 제품명을 검색한 결과만 저장합니다(식품안전나라 전체 데이터가 아님).",
+          "품목제조보고 건수는 판매량·소비량이 아닙니다. 보고일은 실제 출시일과 다를 수 있습니다.",
+          "음식과 제품의 연결은 제품명 규칙으로 추정한 것입니다(core: 음식 자체·변형, derived: 그 맛·스타일의 다른 제품)."
+        ],
+        "storage": "oracle"
+      }
+    },
+    "meta": {
+      "api_version": "1.0.0",
+      "data_mode": "database",
+      "observation_origin": "live_api",
+      "generated_at": "2026-12-07T11:37:10Z",
+      "timezone": "Asia/Seoul",
+      "notice": null
+    }
+  }
+}

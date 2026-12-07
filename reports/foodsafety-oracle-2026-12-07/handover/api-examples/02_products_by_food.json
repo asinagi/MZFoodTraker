@@ -1,0 +1,91 @@
+{
+  "request": "GET /api/v1/public-data/products?food_id=FOOD_49438d4a6bb0463b9f85a82080f599e2&match=core&limit=2",
+  "http_status": 200,
+  "fetched_at": "2026-12-07T11:37:09Z",
+  "response": {
+    "data": {
+      "items": [
+        {
+          "report_no": "2024027951428",
+          "name": "여우당 찹쌀꿀약과",
+          "maker": {
+            "maker_id": "LCNS_20240279514",
+            "name": "주식회사 큐플"
+          },
+          "food_type": {
+            "food_type_id": "FT_8cbae77b051c729ee93f89ab",
+            "name": "과자"
+          },
+          "reported_on": "2026-12-04",
+          "last_updated_on": "2026-12-07",
+          "production": "active",
+          "datasets": [
+            "I1250",
+            "C002"
+          ],
+          "origin": "live_api"
+        },
+        {
+          "report_no": "2024027951429",
+          "name": "여우당 호박찹쌀약과",
+          "maker": {
+            "maker_id": "LCNS_20240279514",
+            "name": "주식회사 큐플"
+          },
+          "food_type": {
+            "food_type_id": "FT_8cbae77b051c729ee93f89ab",
+            "name": "과자"
+          },
+          "reported_on": "2026-12-04",
+          "last_updated_on": "2026-12-07",
+          "production": "active",
+          "datasets": [
+            "I1250",
+            "C002"
+          ],
+          "origin": "live_api"
+        }
+      ],
+      "query": {
+        "q": null,
+        "food_id": "FOOD_49438d4a6bb0463b9f85a82080f599e2",
+        "match": "core",
+        "food_type_id": null,
+        "maker_id": null,
+        "ingredient_id": null,
+        "reported_from": null,
+        "reported_to": null,
+        "production": null,
+        "sort": "recent"
+      },
+      "provider": {
+        "name": "식품의약품안전처 식품안전나라",
+        "datasets": [
+          "I1250",
+          "C002"
+        ],
+        "scope": "APPROVED_FOOD_NAMES",
+        "notes": [
+          "승인된 음식의 이름·별칭으로 제품명을 검색한 결과만 저장합니다(식품안전나라 전체 데이터가 아님).",
+          "품목제조보고 건수는 판매량·소비량이 아닙니다. 보고일은 실제 출시일과 다를 수 있습니다."
+        ],
+        "notes__trimmed": "2 of 3 items shown",
+        "storage": "oracle"
+      }
+    },
+    "page": {
+      "limit": 2,
+      "total_items": 1011,
+      "has_more": true,
+      "next_cursor": "eyJ2IjoxLCJvIjoyLCJmIjoiZGZmZGIwN2JjN2FjN2Q0OSIsImUiOm51bGx9"
+    },
+    "meta": {
+      "api_version": "1.0.0",
+      "data_mode": "database",
+      "observation_origin": "live_api",
+      "generated_at": "2026-12-07T11:37:10Z",
+      "timezone": "Asia/Seoul",
+      "notice": null
+    }
+  }
+}

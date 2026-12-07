@@ -1,0 +1,67 @@
+{
+  "request": "GET /api/v1/public-data/makers?food_id=FOOD_49438d4a6bb0463b9f85a82080f599e2&limit=3",
+  "http_status": 200,
+  "fetched_at": "2026-12-07T11:37:10Z",
+  "response": {
+    "data": {
+      "items": [
+        {
+          "maker_id": "LCNS_19900515025",
+          "name": "농업회사법인호정식품(주)",
+          "industry": "식품제조가공업",
+          "products": 72,
+          "first_reported_on": "2000-02-17",
+          "latest_reported_on": "2026-05-26"
+        },
+        {
+          "maker_id": "LCNS_19890372018",
+          "name": "신광제과",
+          "industry": "식품제조가공업",
+          "products": 56,
+          "first_reported_on": "2011-08-03",
+          "latest_reported_on": "2026-12-03"
+        },
+        {
+          "maker_id": "LCNS_20230503353",
+          "name": "이당푸드",
+          "industry": "식품제조가공업",
+          "products": 50,
+          "first_reported_on": "2023-12-01",
+          "latest_reported_on": "2026-11-14"
+        }
+      ],
+      "query": {
+        "q": null,
+        "food_id": "FOOD_49438d4a6bb0463b9f85a82080f599e2"
+      },
+      "provider": {
+        "name": "식품의약품안전처 식품안전나라",
+        "datasets": [
+          "I1250",
+          "C002"
+        ],
+        "scope": "APPROVED_FOOD_NAMES",
+        "notes": [
+          "승인된 음식의 이름·별칭으로 제품명을 검색한 결과만 저장합니다(식품안전나라 전체 데이터가 아님).",
+          "품목제조보고 건수는 판매량·소비량이 아닙니다. 보고일은 실제 출시일과 다를 수 있습니다.",
+          "음식과 제품의 연결은 제품명 규칙으로 추정한 것입니다(core: 음식 자체·변형, derived: 그 맛·스타일의 다른 제품)."
+        ],
+        "storage": "oracle"
+      }
+    },
+    "page": {
+      "limit": 3,
+      "total_items": 258,
+      "has_more": true,
+      "next_cursor": "eyJ2IjoxLCJvIjozLCJmIjoiMGQyYjMyOTA5MGY2Mjk1MCIsImUiOm51bGx9"
+    },
+    "meta": {
+      "api_version": "1.0.0",
+      "data_mode": "database",
+      "observation_origin": "live_api",
+      "generated_at": "2026-12-07T11:37:10Z",
+      "timezone": "Asia/Seoul",
+      "notice": null
+    }
+  }
+}

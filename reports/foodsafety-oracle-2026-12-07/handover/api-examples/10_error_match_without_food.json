@@ -1,0 +1,28 @@
+{
+  "request": "GET /api/v1/public-data/products?match=core",
+  "http_status": 400,
+  "fetched_at": "2026-12-07T11:37:12Z",
+  "response": {
+    "error": {
+      "code": "INVALID_PARAMETER",
+      "message": "요청 파라미터를 확인하세요.",
+      "details": [
+        {
+          "parameter": "match",
+          "reason": "requires_parameter",
+          "allowed": [
+            "food_id"
+          ]
+        }
+      ]
+    },
+    "meta": {
+      "api_version": "1.0.0",
+      "data_mode": "database",
+      "observation_origin": "live_api",
+      "generated_at": "2026-12-07T11:37:12Z",
+      "timezone": "Asia/Seoul",
+      "notice": null
+    }
+  }
+}

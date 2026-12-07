@@ -1,0 +1,70 @@
+{
+  "request": "GET /api/v1/public-data/products?food_id=FOOD_49438d4a6bb0463b9f85a82080f599e2&reported_from=2025-01-01&reported_to=2025-12-31&limit=1",
+  "http_status": 200,
+  "fetched_at": "2026-12-07T11:37:12Z",
+  "response": {
+    "data": {
+      "items": [
+        {
+          "report_no": "199102270211186",
+          "name": "맛탕 츄이스티 약과",
+          "maker": {
+            "maker_id": "LCNS_19910227021",
+            "name": "(주)호남샤니"
+          },
+          "food_type": {
+            "food_type_id": "FT_8cbae77b051c729ee93f89ab",
+            "name": "과자"
+          },
+          "reported_on": "2025-12-30",
+          "last_updated_on": "2026-07-01",
+          "production": "active",
+          "datasets": [
+            "I1250"
+          ],
+          "datasets__trimmed": "1 of 2 items shown",
+          "origin": "live_api"
+        }
+      ],
+      "query": {
+        "q": null,
+        "food_id": "FOOD_49438d4a6bb0463b9f85a82080f599e2",
+        "match": null,
+        "food_type_id": null,
+        "maker_id": null,
+        "ingredient_id": null,
+        "reported_from": "2025-01-01",
+        "reported_to": "2025-12-31",
+        "production": null,
+        "sort": "recent"
+      },
+      "provider": {
+        "name": "식품의약품안전처 식품안전나라",
+        "datasets": [
+          "I1250"
+        ],
+        "datasets__trimmed": "1 of 2 items shown",
+        "scope": "APPROVED_FOOD_NAMES",
+        "notes": [
+          "승인된 음식의 이름·별칭으로 제품명을 검색한 결과만 저장합니다(식품안전나라 전체 데이터가 아님)."
+        ],
+        "notes__trimmed": "1 of 3 items shown",
+        "storage": "oracle"
+      }
+    },
+    "page": {
+      "limit": 1,
+      "total_items": 169,
+      "has_more": true,
+      "next_cursor": "eyJ2IjoxLCJvIjoxLCJmIjoiODBiZWQ0NjE1ODc2NjhlYSIsImUiOm51bGx9"
+    },
+    "meta": {
+      "api_version": "1.0.0",
+      "data_mode": "database",
+      "observation_origin": "live_api",
+      "generated_at": "2026-12-07T11:37:12Z",
+      "timezone": "Asia/Seoul",
+      "notice": null
+    }
+  }
+}

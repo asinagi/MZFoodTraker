@@ -1,0 +1,443 @@
+{
+ "before_as_of": "2026-12-07T10:25:01Z",
+ "after_as_of": "2026-12-07T10:44:59Z",
+ "row_counts": {
+  "fs_collection_runs": [
+   3,
+   4
+  ],
+  "fs_source_rows": [
+   4704,
+   4704
+  ],
+  "fs_source_row_history": [
+   0,
+   0
+  ],
+  "fs_makers": [
+   414,
+   414
+  ],
+  "fs_food_types": [
+   23,
+   23
+  ],
+  "fs_products": [
+   1637,
+   1637
+  ],
+  "fs_ingredients": [
+   772,
+   772
+  ],
+  "fs_product_ingredients": [
+   14931,
+   14931
+  ],
+  "fs_food_links": [
+   1637,
+   1637
+  ],
+  "fs_food_sync": [
+   5,
+   5
+  ],
+  "fs_schema_migrations": [
+   1,
+   1
+  ],
+  "food_entities": [
+   5,
+   5
+  ],
+  "food_aliases": [
+   6,
+   6
+  ]
+ },
+ "source_rows_by_service": {
+  "C002": {
+   "untouched": 1637
+  },
+  "I1250": {
+   "untouched": 1637
+  },
+  "LEGACY": {
+   "untouched": 1430
+  }
+ },
+ "source_rows_gone": 0,
+ "history_rows_added": 0,
+ "products_new": [],
+ "products_changed": 0,
+ "link_changes": {},
+ "ingredients_new": 0,
+ "ingredient_labels_changed": [
+  {
+   "name": "합성향료(4-Hydroxy-2,5-dimethyl-3(2H)-furanone)",
+   "from": [
+    "INGREDIENT",
+    "합성향료-furanone)"
+   ],
+   "to": [
+    "ADDITIVE",
+    null
+   ]
+  },
+  {
+   "name": "메밀가루",
+   "from": [
+    "INGREDIENT",
+    "밀가루"
+   ],
+   "to": [
+    "INGREDIENT",
+    "메밀"
+   ]
+  },
+  {
+   "name": "메밀볶음",
+   "from": [
+    "INGREDIENT",
+    "메밀볶음"
+   ],
+   "to": [
+    "INGREDIENT",
+    "메밀"
+   ]
+  },
+  {
+   "name": "면류첨가알칼리제",
+   "from": [
+    "INGREDIENT",
+    "면류(카다이프 추정)"
+   ],
+   "to": [
+    "ADDITIVE",
+    null
+   ]
+  }
+ ],
+ "ingredient_rule_versions": {
+  "fs-ingredient-rules-v2": 772
+ },
+ "food_sync": {
+  "두쫀쿠": {
+   "searched_names": [
+    "두쫀쿠"
+   ],
+   "last_mode": [
+    "INCREMENTAL",
+    "INCREMENTAL"
+   ],
+   "last_success_at": [
+    "2026-12-07 09:21:25.054015",
+    "2026-12-07 09:21:25.054015"
+   ],
+   "last_full_success_at": [
+    "2026-12-07 09:20:33.019753",
+    "2026-12-07 09:20:33.019753"
+   ],
+   "last_error_kind": null,
+   "source_totals": {
+    "두쫀쿠": {
+     "C002": 42,
+     "I1250": 42
+    }
+   },
+   "record_computed_at": [
+    "2026-12-07 09:21:25.054015",
+    "2026-12-07 10:44:50.803810"
+   ],
+   "record_market_equal": true,
+   "record_counts": [
+    {
+     "core_products": 29,
+     "derived_products": 13,
+     "products": 42,
+     "with_raw_materials": 42
+    },
+    {
+     "core_products": 29,
+     "derived_products": 13,
+     "products": 42,
+     "with_raw_materials": 42
+    }
+   ]
+  },
+  "약과": {
+   "searched_names": [
+    "약과"
+   ],
+   "last_mode": [
+    "INCREMENTAL",
+    "INCREMENTAL"
+   ],
+   "last_success_at": [
+    "2026-12-07 09:21:25.054015",
+    "2026-12-07 09:21:25.054015"
+   ],
+   "last_full_success_at": [
+    "2026-12-07 09:20:33.019753",
+    "2026-12-07 09:20:33.019753"
+   ],
+   "last_error_kind": null,
+   "source_totals": {
+    "약과": {
+     "C002": 1205,
+     "I1250": 1205
+    }
+   },
+   "record_computed_at": [
+    "2026-12-07 09:21:25.054015",
+    "2026-12-07 10:44:53.368942"
+   ],
+   "record_market_equal": false,
+   "record_counts": [
+    {
+     "core_products": 1011,
+     "derived_products": 194,
+     "products": 1205,
+     "with_raw_materials": 1205
+    },
+    {
+     "core_products": 1011,
+     "derived_products": 194,
+     "products": 1205,
+     "with_raw_materials": 1205
+    }
+   ]
+  },
+  "버터떡": {
+   "searched_names": [
+    "버터떡"
+   ],
+   "last_mode": [
+    "INCREMENTAL",
+    "INCREMENTAL"
+   ],
+   "last_success_at": [
+    "2026-12-07 09:21:25.054015",
+    "2026-12-07 09:21:25.054015"
+   ],
+   "last_full_success_at": [
+    "2026-12-07 09:20:33.019753",
+    "2026-12-07 09:20:33.019753"
+   ],
+   "last_error_kind": null,
+   "source_totals": {
+    "버터떡": {
+     "C002": 168,
+     "I1250": 168
+    }
+   },
+   "record_computed_at": [
+    "2026-12-07 09:21:25.054015",
+    "2026-12-07 10:44:51.132864"
+   ],
+   "record_market_equal": true,
+   "record_counts": [
+    {
+     "core_products": 152,
+     "derived_products": 16,
+     "products": 168,
+     "with_raw_materials": 168
+    },
+    {
+     "core_products": 152,
+     "derived_products": 16,
+     "products": 168,
+     "with_raw_materials": 168
+    }
+   ]
+  },
+  "피자설기": {
+   "searched_names": [
+    "피자설기"
+   ],
+   "last_mode": [
+    "INCREMENTAL",
+    "INCREMENTAL"
+   ],
+   "last_success_at": [
+    "2026-12-07 09:21:25.054015",
+    "2026-12-07 09:21:25.054015"
+   ],
+   "last_full_success_at": [
+    "2026-12-07 09:20:33.019753",
+    "2026-12-07 09:20:33.019753"
+   ],
+   "last_error_kind": null,
+   "source_totals": {
+    "피자설기": {
+     "C002": 81,
+     "I1250": 81
+    }
+   },
+   "record_computed_at": [
+    "2026-12-07 09:21:25.054015",
+    "2026-12-07 10:44:53.850586"
+   ],
+   "record_market_equal": true,
+   "record_counts": [
+    {
+     "core_products": 81,
+     "derived_products": 0,
+     "products": 81,
+     "with_raw_materials": 81
+    },
+    {
+     "core_products": 81,
+     "derived_products": 0,
+     "products": 81,
+     "with_raw_materials": 81
+    }
+   ]
+  },
+  "탕후루": {
+   "searched_names": [
+    "탕후루"
+   ],
+   "last_mode": [
+    "INCREMENTAL",
+    "INCREMENTAL"
+   ],
+   "last_success_at": [
+    "2026-12-07 09:21:25.054015",
+    "2026-12-07 09:21:25.054015"
+   ],
+   "last_full_success_at": [
+    "2026-12-07 09:20:33.019753",
+    "2026-12-07 09:20:33.019753"
+   ],
+   "last_error_kind": null,
+   "source_totals": {
+    "탕후루": {
+     "C002": 141,
+     "I1250": 141
+    }
+   },
+   "record_computed_at": [
+    "2026-12-07 09:21:25.054015",
+    "2026-12-07 10:44:53.647100"
+   ],
+   "record_market_equal": true,
+   "record_counts": [
+    {
+     "core_products": 114,
+     "derived_products": 27,
+     "products": 141,
+     "with_raw_materials": 141
+    },
+    {
+     "core_products": 114,
+     "derived_products": 27,
+     "products": 141,
+     "with_raw_materials": 141
+    }
+   ]
+  }
+ },
+ "runs_after_first_export": [
+  {
+   "run_id": "FSRUN_20261207T104450Z_5d15e441",
+   "run_kind": "REBUILD",
+   "trigger_kind": "MANUAL",
+   "started_at": "2026-12-07 10:44:50.393087",
+   "finished_at": "2026-12-07 10:44:53.857452",
+   "status": "SUCCEEDED",
+   "requests": 0,
+   "rows_fetched": 0,
+   "products_new": 0,
+   "products_changed": 0,
+   "products_unchanged": 0,
+   "error_kind": null,
+   "details_json": {
+    "foods": [
+     {
+      "core_products": 29,
+      "food_id": "FOOD_3007c29a43654e0fb9571c2a2c8c1c86",
+      "links": 42,
+      "match_changes": {},
+      "products": 42
+     },
+     {
+      "core_products": 152,
+      "food_id": "FOOD_713c8ca555e84a759e240c6866869064",
+      "links": 168,
+      "match_changes": {},
+      "products": 168
+     },
+     {
+      "core_products": 1011,
+      "food_id": "FOOD_49438d4a6bb0463b9f85a82080f599e2",
+      "links": 1205,
+      "match_changes": {},
+      "products": 1205
+     },
+     {
+      "core_products": 114,
+      "food_id": "FOOD_fb8431149850473d9a3f81c1508c25a6",
+      "links": 141,
+      "match_changes": {},
+      "products": 141
+     },
+     {
+      "core_products": 81,
+      "food_id": "FOOD_8a50b4db087f4f6bb4240bbec77852c9",
+      "links": 81,
+      "match_changes": {},
+      "products": 81
+     }
+    ],
+    "ingredients_relabelled": [
+     {
+      "from": [
+       "INGREDIENT",
+       "합성향료-furanone)"
+      ],
+      "name": "합성향료(4-Hydroxy-2,5-dimethyl-3(2H)-furanone)",
+      "to": [
+       "ADDITIVE",
+       null
+      ]
+     },
+     {
+      "from": [
+       "INGREDIENT",
+       "면류(카다이프 추정)"
+      ],
+      "name": "면류첨가알칼리제",
+      "to": [
+       "ADDITIVE",
+       null
+      ]
+     },
+     {
+      "from": [
+       "INGREDIENT",
+       "메밀볶음"
+      ],
+      "name": "메밀볶음",
+      "to": [
+       "INGREDIENT",
+       "메밀"
+      ]
+     },
+     {
+      "from": [
+       "INGREDIENT",
+       "밀가루"
+      ],
+      "name": "메밀가루",
+      "to": [
+       "INGREDIENT",
+       "메밀"
+      ]
+     }
+    ],
+    "not_synced": []
+   }
+  }
+ ]
+}

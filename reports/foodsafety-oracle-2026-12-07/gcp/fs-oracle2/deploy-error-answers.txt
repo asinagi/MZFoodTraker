@@ -1,0 +1,5 @@
+/api/v1/public-data/products/1234 404 b'{"error": {"code": "PRODUCT_NOT_FOUND", "message": "\xec\xa0\x9c\xed\x92\x88(\xed\x92\x88\xeb\xaa\xa9\xec\xa0\x9c\xec\xa1'
+/api/v1/public-data/products?match=nope 400 b'{"error": {"code": "INVALID_PARAMETER", "message": "\xec\x9a\x94\xec\xb2\xad \xed\x8c\x8c\xeb\x9d\xbc\xeb\xaf\xb8\xed\x84'
+/api/v1/public-data/products?limit=0 400 b'{"error": {"code": "INVALID_PARAMETER", "message": "\xec\x9a\x94\xec\xb2\xad \xed\x8c\x8c\xeb\x9d\xbc\xeb\xaf\xb8\xed\x84'
+/api/v1/public-data/foods/FOOD_x/analysis 404 b'{"error": {"code": "FOOD_NOT_FOUND", "message": "\xec\x9d\x8c\xec\x8b\x9d\xec\x9d\x84 \xec\xb0\xbe\xec\x9d\x84 \xec\x88\x98 '
+/api/v1/public-data/status 200

@@ -1,0 +1,150 @@
+whoami=gjgjs now=2026-12-07T15:38:18Z head=a5bc4ea docs(trend): follow-up verification — decisions, implementation status, real data acquisition, LLM and scenario evaluation, 24-hour gate review, and the 555e0de deploy
+{
+ "running": true,
+ "paused": false,
+ "last_tick_at": "2026-12-07T15:38:22+00:00",
+ "last_maintenance_at": "2026-12-07T15:36:22+00:00",
+ "supply": {
+  "day": "2026-12-08",
+  "status": "SUCCEEDED",
+  "run_id": "FSRUN_20261207T153623Z_f92b9a0f",
+  "requests": 12,
+  "failed": [],
+  "skipped_for_budget": [],
+  "interrupted_runs_closed": [],
+  "mirrored": [
+   "FOOD_3007c29a43654e0fb9571c2a2c8c1c86",
+   "FOOD_713c8ca555e84a759e240c6866869064",
+   "FOOD_49438d4a6bb0463b9f85a82080f599e2",
+   "FOOD_fb8431149850473d9a3f81c1508c25a6",
+   "FOOD_8a50b4db087f4f6bb4240bbec77852c9"
+  ],
+  "new_food_runs": null
+ },
+ "foods": [
+  {
+   "food_id": "FOOD_3007c29a43654e0fb9571c2a2c8c1c86",
+   "mode": "FULL",
+   "since": null,
+   "requests": 4,
+   "rows": 216,
+   "error": null
+  },
+  {
+   "food_id": "FOOD_713c8ca555e84a759e240c6866869064",
+   "mode": "INCREMENTAL",
+   "since": "20261206",
+   "requests": 2,
+   "rows": 0,
+   "error": null
+  },
+  {
+   "food_id": "FOOD_49438d4a6bb0463b9f85a82080f599e2",
+   "mode": "INCREMENTAL",
+   "since": "20261206",
+   "requests": 2,
+   "rows": 4,
+   "error": null
+  },
+  {
+   "food_id": "FOOD_fb8431149850473d9a3f81c1508c25a6",
+   "mode": "INCREMENTAL",
+   "since": "20261206",
+   "requests": 2,
+   "rows": 0,
+   "error": null
+  },
+  {
+   "food_id": "FOOD_8a50b4db087f4f6bb4240bbec77852c9",
+   "mode": "INCREMENTAL",
+   "since": "20261206",
+   "requests": 2,
+   "rows": 4,
+   "error": null
+  }
+ ]
+}
+--- ledger
+{"day": "2026-12-08", "requests": 14}
+status exit=0
+verify exit=0
+[
+ {
+  "food_id": "FOOD_3007c29a43654e0fb9571c2a2c8c1c86",
+  "equal": true,
+  "differing_fields": []
+ },
+ {
+  "food_id": "FOOD_49438d4a6bb0463b9f85a82080f599e2",
+  "equal": true,
+  "differing_fields": []
+ },
+ {
+  "food_id": "FOOD_713c8ca555e84a759e240c6866869064",
+  "equal": true,
+  "differing_fields": []
+ },
+ {
+  "food_id": "FOOD_8a50b4db087f4f6bb4240bbec77852c9",
+  "equal": true,
+  "differing_fields": []
+ },
+ {
+  "food_id": "FOOD_fb8431149850473d9a3f81c1508c25a6",
+  "equal": true,
+  "differing_fields": []
+ }
+]
+
+--- by_food
+FOOD_3007c29a43654e0fb9571c2a2c8c1c86.json 2026-12-07T15:36:44.881296Z 2026-12-07T15:36:23Z 2 108
+<string>:5: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+FOOD_49438d4a6bb0463b9f85a82080f599e2.json 2026-12-07T15:36:44.886881Z 2026-12-07T15:36:23Z 2 1205
+FOOD_713c8ca555e84a759e240c6866869064.json 2026-12-07T15:36:44.883130Z 2026-12-07T15:36:23Z 2 168
+FOOD_8a50b4db087f4f6bb4240bbec77852c9.json 2026-12-07T15:36:44.891300Z 2026-12-07T15:36:23Z 2 81
+FOOD_fb8431149850473d9a3f81c1508c25a6.json 2026-12-07T15:36:44.889614Z 2026-12-07T15:36:23Z 2 141
+exit=0 bytes=10426533
+a5bc4ea docs(trend): follow-up verification — decisions, implementation status, real data acquisition, LLM and scenario evaluation, 24-hour gate review, and the 555e0de deploy
+--- app log since 2026-12-07T12:30:00Z (supply / foodsafety / errors)
+127.0.0.1 - - [07/Dec/2026 12:36:16] "GET /api/v1/foods/FOOD_3007c29a43654e0fb9571c2a2c8c1c86/public-supply HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 12:38:32] "GET /api/v1/foods/FOOD_3007c29a43654e0fb9571c2a2c8c1c86/public-supply HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 12:38:33] "GET /api/v1/public-data/status HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 12:38:34] "GET /api/v1/public-data/products?limit=1 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 12:38:35] "GET /api/v1/public-data/foods/FOOD_3007c29a43654e0fb9571c2a2c8c1c86/analysis HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 12:38:35] "GET /api/v1/public-data/food-types HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 12:38:35] "GET /api/v1/public-data/makers?limit=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 12:38:35] "GET /api/v1/public-data/ingredients?limit=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 12:38:35] "GET /api/v1/public-data/products/20130622115160 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 12:51:16] "GET /api/v1/foods/FOOD_3007c29a43654e0fb9571c2a2c8c1c86/public-supply HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 13:06:16] "GET /api/v1/foods/FOOD_3007c29a43654e0fb9571c2a2c8c1c86/public-supply HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 13:21:17] "GET /api/v1/foods/FOOD_3007c29a43654e0fb9571c2a2c8c1c86/public-supply HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 13:36:17] "GET /api/v1/foods/FOOD_3007c29a43654e0fb9571c2a2c8c1c86/public-supply HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 13:51:18] "GET /api/v1/foods/FOOD_3007c29a43654e0fb9571c2a2c8c1c86/public-supply HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 14:06:18] "GET /api/v1/foods/FOOD_3007c29a43654e0fb9571c2a2c8c1c86/public-supply HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 14:21:18] "GET /api/v1/foods/FOOD_3007c29a43654e0fb9571c2a2c8c1c86/public-supply HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 14:36:19] "GET /api/v1/foods/FOOD_3007c29a43654e0fb9571c2a2c8c1c86/public-supply HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 14:51:19] "GET /api/v1/foods/FOOD_3007c29a43654e0fb9571c2a2c8c1c86/public-supply HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 15:00:00] "GET /api/v1/public-data/status HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 15:02:00] "GET /api/v1/public-data/status HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 15:04:01] "GET /api/v1/public-data/status HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 15:06:01] "GET /api/v1/public-data/status HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 15:06:19] "GET /api/v1/foods/FOOD_3007c29a43654e0fb9571c2a2c8c1c86/public-supply HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 15:08:01] "GET /api/v1/public-data/status HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 15:10:01] "GET /api/v1/public-data/status HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 15:12:01] "GET /api/v1/public-data/status HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 15:14:01] "GET /api/v1/public-data/status HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 15:16:01] "GET /api/v1/public-data/status HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 15:18:02] "GET /api/v1/public-data/status HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 15:20:02] "GET /api/v1/public-data/status HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 15:21:19] "GET /api/v1/foods/FOOD_3007c29a43654e0fb9571c2a2c8c1c86/public-supply HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 15:22:02] "GET /api/v1/public-data/status HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 15:24:02] "GET /api/v1/public-data/status HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 15:26:02] "GET /api/v1/public-data/status HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 15:28:02] "GET /api/v1/public-data/status HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 15:30:03] "GET /api/v1/public-data/status HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 15:32:03] "GET /api/v1/public-data/status HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 15:34:03] "GET /api/v1/public-data/status HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 15:36:03] "GET /api/v1/public-data/status HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 15:36:20] "GET /api/v1/foods/FOOD_3007c29a43654e0fb9571c2a2c8c1c86/public-supply HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 15:38:03] "GET /api/v1/public-data/status HTTP/1.1" 200 -
+done: /srv/mzfoodtraker/audit/fs-oracle2-autorun-20261207T1538Z

@@ -1,0 +1,661 @@
+{
+ "foods": [
+  {
+   "food_id": "FOOD_3007c29a43654e0fb9571c2a2c8c1c86",
+   "name": "두쫀쿠",
+   "supply_state": "AVAILABLE",
+   "fetched_at": "2026-12-07T15:36:23Z",
+   "supply_counts": {
+    "core_products": 95,
+    "derived_products": 13,
+    "products": 108,
+    "with_raw_materials": 108
+   },
+   "truncated": false,
+   "source_totals": [
+    {
+     "materials_in_source": 42,
+     "name": "두쫀쿠",
+     "products_in_source": 42
+    },
+    {
+     "materials_in_source": 66,
+     "name": "두바이쫀득쿠키",
+     "products_in_source": 66
+    }
+   ],
+   "oracle_totals": {
+    "all": 108,
+    "core": 95,
+    "derived": 13,
+    "other": 0
+   },
+   "status_linked": 108,
+   "status_provider_total": 108,
+   "last_mode": "FULL",
+   "last_success_at": "2026-12-07T15:36:23Z",
+   "analysis_state": "COLLECTED",
+   "monthly_core_supply": 95,
+   "monthly_core_analysis": 95,
+   "sample_product": {
+    "report_no": "20210293501123",
+    "status": 200,
+    "ingredients": 11,
+    "datasets": [
+     "I1250",
+     "C002"
+    ],
+    "name_equal": false
+   }
+  },
+  {
+   "food_id": "FOOD_713c8ca555e84a759e240c6866869064",
+   "name": "버터떡",
+   "supply_state": "AVAILABLE",
+   "fetched_at": "2026-12-07T15:36:23Z",
+   "supply_counts": {
+    "core_products": 152,
+    "derived_products": 16,
+    "products": 168,
+    "with_raw_materials": 168
+   },
+   "truncated": false,
+   "source_totals": [
+    {
+     "materials_in_source": 168,
+     "name": "버터떡",
+     "products_in_source": 168
+    }
+   ],
+   "oracle_totals": {
+    "all": 168,
+    "core": 152,
+    "derived": 16,
+    "other": 0
+   },
+   "status_linked": 168,
+   "status_provider_total": 168,
+   "last_mode": "INCREMENTAL",
+   "last_success_at": "2026-12-07T15:36:23Z",
+   "analysis_state": "COLLECTED",
+   "monthly_core_supply": 152,
+   "monthly_core_analysis": 152,
+   "sample_product": {
+    "report_no": "202602564578",
+    "status": 200,
+    "ingredients": 10,
+    "datasets": [
+     "I1250",
+     "C002"
+    ],
+    "name_equal": false
+   }
+  },
+  {
+   "food_id": "FOOD_49438d4a6bb0463b9f85a82080f599e2",
+   "name": "약과",
+   "supply_state": "AVAILABLE",
+   "fetched_at": "2026-12-07T15:36:23Z",
+   "supply_counts": {
+    "core_products": 1011,
+    "derived_products": 194,
+    "products": 1205,
+    "with_raw_materials": 1205
+   },
+   "truncated": false,
+   "source_totals": [
+    {
+     "materials_in_source": 1205,
+     "name": "약과",
+     "products_in_source": 1205
+    }
+   ],
+   "oracle_totals": {
+    "all": 1205,
+    "core": 1011,
+    "derived": 194,
+    "other": 0
+   },
+   "status_linked": 1205,
+   "status_provider_total": 1205,
+   "last_mode": "INCREMENTAL",
+   "last_success_at": "2026-12-07T15:36:23Z",
+   "analysis_state": "COLLECTED",
+   "monthly_core_supply": 1011,
+   "monthly_core_analysis": 1011,
+   "sample_product": {
+    "report_no": "2024027951429",
+    "status": 200,
+    "ingredients": 8,
+    "datasets": [
+     "I1250",
+     "C002"
+    ],
+    "name_equal": false
+   }
+  },
+  {
+   "food_id": "FOOD_fb8431149850473d9a3f81c1508c25a6",
+   "name": "탕후루",
+   "supply_state": "AVAILABLE",
+   "fetched_at": "2026-12-07T15:36:23Z",
+   "supply_counts": {
+    "core_products": 114,
+    "derived_products": 27,
+    "products": 141,
+    "with_raw_materials": 141
+   },
+   "truncated": false,
+   "source_totals": [
+    {
+     "materials_in_source": 141,
+     "name": "탕후루",
+     "products_in_source": 141
+    }
+   ],
+   "oracle_totals": {
+    "all": 141,
+    "core": 114,
+    "derived": 27,
+    "other": 0
+   },
+   "status_linked": 141,
+   "status_provider_total": 141,
+   "last_mode": "INCREMENTAL",
+   "last_success_at": "2026-12-07T15:36:23Z",
+   "analysis_state": "COLLECTED",
+   "monthly_core_supply": 114,
+   "monthly_core_analysis": 114,
+   "sample_product": {
+    "report_no": "202609354009",
+    "status": 200,
+    "ingredients": 4,
+    "datasets": [
+     "I1250",
+     "C002"
+    ],
+    "name_equal": false
+   }
+  },
+  {
+   "food_id": "FOOD_8a50b4db087f4f6bb4240bbec77852c9",
+   "name": "피자설기",
+   "supply_state": "AVAILABLE",
+   "fetched_at": "2026-12-07T15:36:23Z",
+   "supply_counts": {
+    "core_products": 81,
+    "derived_products": 0,
+    "products": 81,
+    "with_raw_materials": 81
+   },
+   "truncated": false,
+   "source_totals": [
+    {
+     "materials_in_source": 81,
+     "name": "피자설기",
+     "products_in_source": 81
+    }
+   ],
+   "oracle_totals": {
+    "all": 81,
+    "core": 81,
+    "derived": 0,
+    "other": 0
+   },
+   "status_linked": 81,
+   "status_provider_total": 81,
+   "last_mode": "INCREMENTAL",
+   "last_success_at": "2026-12-07T15:36:23Z",
+   "analysis_state": "COLLECTED",
+   "monthly_core_supply": 81,
+   "monthly_core_analysis": 81,
+   "sample_product": {
+    "report_no": "20130622115160",
+    "status": 200,
+    "ingredients": 12,
+    "datasets": [
+     "I1250",
+     "C002"
+    ],
+    "name_equal": false
+   }
+  }
+ ],
+ "status": {
+  "counts": {
+   "products": 1703,
+   "products_with_both_datasets": 1703,
+   "products_from_legacy_cache_only": 0,
+   "makers": 434,
+   "food_types": 24,
+   "ingredients": 786,
+   "product_ingredient_links": 15499,
+   "food_product_links": 1703,
+   "source_rows": {
+    "I1250": 1703,
+    "C002": 1703,
+    "LEGACY": 1430
+   },
+   "source_row_versions_replaced": 0
+  },
+  "foods": [
+   {
+    "food_id": "FOOD_3007c29a43654e0fb9571c2a2c8c1c86",
+    "canonical_name": "두쫀쿠",
+    "linked_products": 108,
+    "provider_i1250_total_for_names": 108,
+    "last_mode": "FULL",
+    "last_success_at": "2026-12-07T15:36:23Z",
+    "last_full_success_at": "2026-12-07T15:36:23Z",
+    "last_error": null
+   },
+   {
+    "food_id": "FOOD_713c8ca555e84a759e240c6866869064",
+    "canonical_name": "버터떡",
+    "linked_products": 168,
+    "provider_i1250_total_for_names": 168,
+    "last_mode": "INCREMENTAL",
+    "last_success_at": "2026-12-07T15:36:23Z",
+    "last_full_success_at": "2026-12-07T09:20:33Z",
+    "last_error": null
+   },
+   {
+    "food_id": "FOOD_49438d4a6bb0463b9f85a82080f599e2",
+    "canonical_name": "약과",
+    "linked_products": 1205,
+    "provider_i1250_total_for_names": 1205,
+    "last_mode": "INCREMENTAL",
+    "last_success_at": "2026-12-07T15:36:23Z",
+    "last_full_success_at": "2026-12-07T09:20:33Z",
+    "last_error": null
+   },
+   {
+    "food_id": "FOOD_fb8431149850473d9a3f81c1508c25a6",
+    "canonical_name": "탕후루",
+    "linked_products": 141,
+    "provider_i1250_total_for_names": 141,
+    "last_mode": "INCREMENTAL",
+    "last_success_at": "2026-12-07T15:36:23Z",
+    "last_full_success_at": "2026-12-07T09:20:33Z",
+    "last_error": null
+   },
+   {
+    "food_id": "FOOD_8a50b4db087f4f6bb4240bbec77852c9",
+    "canonical_name": "피자설기",
+    "linked_products": 81,
+    "provider_i1250_total_for_names": 81,
+    "last_mode": "INCREMENTAL",
+    "last_success_at": "2026-12-07T15:36:23Z",
+    "last_full_success_at": "2026-12-07T09:20:33Z",
+    "last_error": null
+   }
+  ],
+  "last_successful_sync_at": "2026-12-07T15:36:44Z",
+  "runs": [
+   {
+    "run_id": "FSRUN_20261207T153623Z_f92b9a0f",
+    "kind": "SYNC",
+    "trigger": "AUTOMATIC",
+    "status": "SUCCEEDED",
+    "started_at": "2026-12-07T15:36:23Z",
+    "finished_at": "2026-12-07T15:36:44Z",
+    "requests": 12,
+    "rows_fetched": 224,
+    "products_new": 66,
+    "products_changed": 0,
+    "error_kind": null
+   },
+   {
+    "run_id": "FSRUN_20261207T104450Z_5d15e441",
+    "kind": "REBUILD",
+    "trigger": "MANUAL",
+    "status": "SUCCEEDED",
+    "started_at": "2026-12-07T10:44:50Z",
+    "finished_at": "2026-12-07T10:44:53Z",
+    "requests": 0,
+    "rows_fetched": 0,
+    "products_new": 0,
+    "products_changed": 0,
+    "error_kind": null
+   },
+   {
+    "run_id": "FSRUN_20261207T092125Z_20429e6c",
+    "kind": "SYNC",
+    "trigger": "MANUAL",
+    "status": "SUCCEEDED",
+    "started_at": "2026-12-07T09:21:25Z",
+    "finished_at": "2026-12-07T09:21:29Z",
+    "requests": 10,
+    "rows_fetched": 8,
+    "products_new": 0,
+    "products_changed": 0,
+    "error_kind": null
+   },
+   {
+    "run_id": "FSRUN_20261207T092033Z_c87279cb",
+    "kind": "SYNC",
+    "trigger": "MANUAL",
+    "status": "SUCCEEDED",
+    "started_at": "2026-12-07T09:20:33Z",
+    "finished_at": "2026-12-07T09:21:20Z",
+    "requests": 12,
+    "rows_fetched": 3274,
+    "products_new": 207,
+    "products_changed": 1430,
+    "error_kind": null
+   },
+   {
+    "run_id": "FSRUN_20261207T092019Z_d32a0397",
+    "kind": "LEGACY_IMPORT",
+    "trigger": "MANUAL",
+    "status": "SUCCEEDED",
+    "started_at": "2026-12-07T09:20:19Z",
+    "finished_at": "2026-12-07T09:20:27Z",
+    "requests": 0,
+    "rows_fetched": 1430,
+    "products_new": 1430,
+    "products_changed": 0,
+    "error_kind": null
+   }
+  ],
+  "provider": {
+   "name": "식품의약품안전처 식품안전나라",
+   "datasets": [
+    "I1250",
+    "C002"
+   ],
+   "scope": "APPROVED_FOOD_NAMES",
+   "notes": [
+    "승인된 음식의 이름·별칭으로 제품명을 검색한 결과만 저장합니다(식품안전나라 전체 데이터가 아님).",
+    "품목제조보고 건수는 판매량·소비량이 아닙니다. 보고일은 실제 출시일과 다를 수 있습니다.",
+    "음식과 제품의 연결은 제품명 규칙으로 추정한 것입니다(core: 음식 자체·변형, derived: 그 맛·스타일의 다른 제품)."
+   ],
+   "storage": "oracle"
+  }
+ },
+ "timing": {
+  "requests": 43,
+  "median_ms": 209.0,
+  "p95_ms": 445,
+  "max_ms": 1370,
+  "slowest": [
+   {
+    "path": "/api/v1/public-data/foods/FOOD_49438d4a6bb0463b9f85a82080f599e2/analysis",
+    "ms": 1370,
+    "bytes": 46263,
+    "status": 200
+   },
+   {
+    "path": "/api/v1/public-data/foods/FOOD_8a50b4db087f4f6bb4240bbec77852c9/analysis",
+    "ms": 462,
+    "bytes": 3138,
+    "status": 200
+   },
+   {
+    "path": "/api/v1/public-data/products",
+    "ms": 456,
+    "bytes": 1528,
+    "status": 200
+   },
+   {
+    "path": "/api/v1/public-data/products",
+    "ms": 445,
+    "bytes": 1526,
+    "status": 200
+   },
+   {
+    "path": "/api/v1/public-data/products",
+    "ms": 445,
+    "bytes": 1105,
+    "status": 200
+   }
+  ]
+ },
+ "checks": [
+  {
+   "name": "status 200 from oracle",
+   "ok": true,
+   "detail": {
+    "products": 1703,
+    "products_with_both_datasets": 1703,
+    "products_from_legacy_cache_only": 0,
+    "makers": 434,
+    "food_types": 24,
+    "ingredients": 786,
+    "product_ingredient_links": 15499,
+    "food_product_links": 1703,
+    "source_rows": {
+     "I1250": 1703,
+     "C002": 1703,
+     "LEGACY": 1430
+    },
+    "source_row_versions_replaced": 0
+   }
+  },
+  {
+   "name": "두쫀쿠: screen record from Oracle (AVAILABLE)",
+   "ok": true,
+   "detail": "2026-12-07T15:36:23Z"
+  },
+  {
+   "name": "두쫀쿠: products on screen = Oracle links",
+   "ok": true,
+   "detail": "108 / 108 / 108"
+  },
+  {
+   "name": "두쫀쿠: core = Oracle core",
+   "ok": true,
+   "detail": "95 / 95"
+  },
+  {
+   "name": "두쫀쿠: derived = Oracle derived",
+   "ok": true,
+   "detail": "13 / 13"
+  },
+  {
+   "name": "두쫀쿠: monthly core reports (screen) = analysis",
+   "ok": true,
+   "detail": "95 / 95"
+  },
+  {
+   "name": "두쫀쿠: newest product detail with C002 ingredients",
+   "ok": true,
+   "detail": {
+    "report_no": "20210293501123",
+    "status": 200,
+    "ingredients": 11,
+    "datasets": [
+     "I1250",
+     "C002"
+    ],
+    "name_equal": false
+   }
+  },
+  {
+   "name": "버터떡: screen record from Oracle (AVAILABLE)",
+   "ok": true,
+   "detail": "2026-12-07T15:36:23Z"
+  },
+  {
+   "name": "버터떡: products on screen = Oracle links",
+   "ok": true,
+   "detail": "168 / 168 / 168"
+  },
+  {
+   "name": "버터떡: core = Oracle core",
+   "ok": true,
+   "detail": "152 / 152"
+  },
+  {
+   "name": "버터떡: derived = Oracle derived",
+   "ok": true,
+   "detail": "16 / 16"
+  },
+  {
+   "name": "버터떡: monthly core reports (screen) = analysis",
+   "ok": true,
+   "detail": "152 / 152"
+  },
+  {
+   "name": "버터떡: newest product detail with C002 ingredients",
+   "ok": true,
+   "detail": {
+    "report_no": "202602564578",
+    "status": 200,
+    "ingredients": 10,
+    "datasets": [
+     "I1250",
+     "C002"
+    ],
+    "name_equal": false
+   }
+  },
+  {
+   "name": "약과: screen record from Oracle (AVAILABLE)",
+   "ok": true,
+   "detail": "2026-12-07T15:36:23Z"
+  },
+  {
+   "name": "약과: products on screen = Oracle links",
+   "ok": true,
+   "detail": "1205 / 1205 / 1205"
+  },
+  {
+   "name": "약과: core = Oracle core",
+   "ok": true,
+   "detail": "1011 / 1011"
+  },
+  {
+   "name": "약과: derived = Oracle derived",
+   "ok": true,
+   "detail": "194 / 194"
+  },
+  {
+   "name": "약과: monthly core reports (screen) = analysis",
+   "ok": true,
+   "detail": "1011 / 1011"
+  },
+  {
+   "name": "약과: newest product detail with C002 ingredients",
+   "ok": true,
+   "detail": {
+    "report_no": "2024027951429",
+    "status": 200,
+    "ingredients": 8,
+    "datasets": [
+     "I1250",
+     "C002"
+    ],
+    "name_equal": false
+   }
+  },
+  {
+   "name": "탕후루: screen record from Oracle (AVAILABLE)",
+   "ok": true,
+   "detail": "2026-12-07T15:36:23Z"
+  },
+  {
+   "name": "탕후루: products on screen = Oracle links",
+   "ok": true,
+   "detail": "141 / 141 / 141"
+  },
+  {
+   "name": "탕후루: core = Oracle core",
+   "ok": true,
+   "detail": "114 / 114"
+  },
+  {
+   "name": "탕후루: derived = Oracle derived",
+   "ok": true,
+   "detail": "27 / 27"
+  },
+  {
+   "name": "탕후루: monthly core reports (screen) = analysis",
+   "ok": true,
+   "detail": "114 / 114"
+  },
+  {
+   "name": "탕후루: newest product detail with C002 ingredients",
+   "ok": true,
+   "detail": {
+    "report_no": "202609354009",
+    "status": 200,
+    "ingredients": 4,
+    "datasets": [
+     "I1250",
+     "C002"
+    ],
+    "name_equal": false
+   }
+  },
+  {
+   "name": "피자설기: screen record from Oracle (AVAILABLE)",
+   "ok": true,
+   "detail": "2026-12-07T15:36:23Z"
+  },
+  {
+   "name": "피자설기: products on screen = Oracle links",
+   "ok": true,
+   "detail": "81 / 81 / 81"
+  },
+  {
+   "name": "피자설기: core = Oracle core",
+   "ok": true,
+   "detail": "81 / 81"
+  },
+  {
+   "name": "피자설기: derived = Oracle derived",
+   "ok": true,
+   "detail": "0 / 0"
+  },
+  {
+   "name": "피자설기: monthly core reports (screen) = analysis",
+   "ok": true,
+   "detail": "81 / 81"
+  },
+  {
+   "name": "피자설기: newest product detail with C002 ingredients",
+   "ok": true,
+   "detail": {
+    "report_no": "20130622115160",
+    "status": 200,
+    "ingredients": 12,
+    "datasets": [
+     "I1250",
+     "C002"
+    ],
+    "name_equal": false
+   }
+  },
+  {
+   "name": "GET /api/v1/public-data/ingredients?limit=5",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "GET /api/v1/public-data/makers?limit=5",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "GET /api/v1/public-data/food-types",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "GET /api/v1/public-data/products?q=%EC%95%BD%EA%B3%BC&limit=5",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "GET /api/v1/public-data/products?limit=50",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "unknown report number -> 404 PRODUCT_NOT_FOUND",
+   "ok": true,
+   "detail": ""
+  }
+ ]
+}

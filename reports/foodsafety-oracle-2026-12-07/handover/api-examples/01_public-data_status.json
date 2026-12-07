@@ -1,0 +1,154 @@
+{
+  "request": "GET /api/v1/public-data/status",
+  "http_status": 200,
+  "fetched_at": "2026-12-07T11:37:08Z",
+  "response": {
+    "data": {
+      "counts": {
+        "products": 1637,
+        "products_with_both_datasets": 1637,
+        "products_from_legacy_cache_only": 0,
+        "makers": 414,
+        "food_types": 23,
+        "ingredients": 772,
+        "product_ingredient_links": 14931,
+        "food_product_links": 1637,
+        "source_rows": {
+          "I1250": 1637,
+          "C002": 1637,
+          "LEGACY": 1430
+        },
+        "source_row_versions_replaced": 0
+      },
+      "foods": [
+        {
+          "food_id": "FOOD_3007c29a43654e0fb9571c2a2c8c1c86",
+          "canonical_name": "두쫀쿠",
+          "linked_products": 42,
+          "provider_i1250_total_for_names": 42,
+          "last_mode": "INCREMENTAL",
+          "last_success_at": "2026-12-07T09:21:25Z",
+          "last_full_success_at": "2026-12-07T09:20:33Z",
+          "last_error": null
+        },
+        {
+          "food_id": "FOOD_713c8ca555e84a759e240c6866869064",
+          "canonical_name": "버터떡",
+          "linked_products": 168,
+          "provider_i1250_total_for_names": 168,
+          "last_mode": "INCREMENTAL",
+          "last_success_at": "2026-12-07T09:21:25Z",
+          "last_full_success_at": "2026-12-07T09:20:33Z",
+          "last_error": null
+        },
+        {
+          "food_id": "FOOD_49438d4a6bb0463b9f85a82080f599e2",
+          "canonical_name": "약과",
+          "linked_products": 1205,
+          "provider_i1250_total_for_names": 1205,
+          "last_mode": "INCREMENTAL",
+          "last_success_at": "2026-12-07T09:21:25Z",
+          "last_full_success_at": "2026-12-07T09:20:33Z",
+          "last_error": null
+        },
+        {
+          "food_id": "FOOD_fb8431149850473d9a3f81c1508c25a6",
+          "canonical_name": "탕후루",
+          "linked_products": 141,
+          "provider_i1250_total_for_names": 141,
+          "last_mode": "INCREMENTAL",
+          "last_success_at": "2026-12-07T09:21:25Z",
+          "last_full_success_at": "2026-12-07T09:20:33Z",
+          "last_error": null
+        },
+        {
+          "food_id": "FOOD_8a50b4db087f4f6bb4240bbec77852c9",
+          "canonical_name": "피자설기",
+          "linked_products": 81,
+          "provider_i1250_total_for_names": 81,
+          "last_mode": "INCREMENTAL",
+          "last_success_at": "2026-12-07T09:21:25Z",
+          "last_full_success_at": "2026-12-07T09:20:33Z",
+          "last_error": null
+        }
+      ],
+      "last_successful_sync_at": "2026-12-07T09:21:29Z",
+      "runs": [
+        {
+          "run_id": "FSRUN_20261207T104450Z_5d15e441",
+          "kind": "REBUILD",
+          "trigger": "MANUAL",
+          "status": "SUCCEEDED",
+          "started_at": "2026-12-07T10:44:50Z",
+          "finished_at": "2026-12-07T10:44:53Z",
+          "requests": 0,
+          "rows_fetched": 0,
+          "products_new": 0,
+          "products_changed": 0,
+          "error_kind": null
+        },
+        {
+          "run_id": "FSRUN_20261207T092125Z_20429e6c",
+          "kind": "SYNC",
+          "trigger": "MANUAL",
+          "status": "SUCCEEDED",
+          "started_at": "2026-12-07T09:21:25Z",
+          "finished_at": "2026-12-07T09:21:29Z",
+          "requests": 10,
+          "rows_fetched": 8,
+          "products_new": 0,
+          "products_changed": 0,
+          "error_kind": null
+        },
+        {
+          "run_id": "FSRUN_20261207T092033Z_c87279cb",
+          "kind": "SYNC",
+          "trigger": "MANUAL",
+          "status": "SUCCEEDED",
+          "started_at": "2026-12-07T09:20:33Z",
+          "finished_at": "2026-12-07T09:21:20Z",
+          "requests": 12,
+          "rows_fetched": 3274,
+          "products_new": 207,
+          "products_changed": 1430,
+          "error_kind": null
+        },
+        {
+          "run_id": "FSRUN_20261207T092019Z_d32a0397",
+          "kind": "LEGACY_IMPORT",
+          "trigger": "MANUAL",
+          "status": "SUCCEEDED",
+          "started_at": "2026-12-07T09:20:19Z",
+          "finished_at": "2026-12-07T09:20:27Z",
+          "requests": 0,
+          "rows_fetched": 1430,
+          "products_new": 1430,
+          "products_changed": 0,
+          "error_kind": null
+        }
+      ],
+      "provider": {
+        "name": "식품의약품안전처 식품안전나라",
+        "datasets": [
+          "I1250",
+          "C002"
+        ],
+        "scope": "APPROVED_FOOD_NAMES",
+        "notes": [
+          "승인된 음식의 이름·별칭으로 제품명을 검색한 결과만 저장합니다(식품안전나라 전체 데이터가 아님).",
+          "품목제조보고 건수는 판매량·소비량이 아닙니다. 보고일은 실제 출시일과 다를 수 있습니다.",
+          "음식과 제품의 연결은 제품명 규칙으로 추정한 것입니다(core: 음식 자체·변형, derived: 그 맛·스타일의 다른 제품)."
+        ],
+        "storage": "oracle"
+      }
+    },
+    "meta": {
+      "api_version": "1.0.0",
+      "data_mode": "database",
+      "observation_origin": "live_api",
+      "generated_at": "2026-12-07T11:37:08Z",
+      "timezone": "Asia/Seoul",
+      "notice": null
+    }
+  }
+}

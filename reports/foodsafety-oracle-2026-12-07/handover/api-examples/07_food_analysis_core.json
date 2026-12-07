@@ -1,0 +1,330 @@
+{
+  "request": "GET /api/v1/public-data/foods/FOOD_49438d4a6bb0463b9f85a82080f599e2/analysis",
+  "http_status": 200,
+  "fetched_at": "2026-12-07T11:37:11Z",
+  "response": {
+    "data": {
+      "food": {
+        "food_id": "FOOD_49438d4a6bb0463b9f85a82080f599e2",
+        "canonical_name": "약과",
+        "entity_kind": "PRODUCT"
+      },
+      "state": "COLLECTED",
+      "match": "core",
+      "last_success_at": "2026-12-07T09:21:25Z",
+      "monthly": [
+        {
+          "month": "1976-02",
+          "products": 1,
+          "makers": 1,
+          "new_makers": 1,
+          "cumulative_makers": 1
+        },
+        {
+          "month": "1981-09",
+          "products": 1,
+          "makers": 1,
+          "new_makers": 1,
+          "cumulative_makers": 2
+        },
+        {
+          "month": "1992-02",
+          "products": 1,
+          "makers": 1,
+          "new_makers": 1,
+          "cumulative_makers": 3
+        },
+        {
+          "month": "1993-08",
+          "products": 1,
+          "makers": 1,
+          "new_makers": 1,
+          "cumulative_makers": 4
+        },
+        {
+          "month": "1993-09",
+          "products": 1,
+          "makers": 1,
+          "new_makers": 0,
+          "cumulative_makers": 4
+        },
+        {
+          "month": "1994-08",
+          "products": 1,
+          "makers": 1,
+          "new_makers": 1,
+          "cumulative_makers": 5
+        }
+      ],
+      "monthly__trimmed": "6 of 217 items shown",
+      "food_types_by_year": [
+        {
+          "year": "1976",
+          "food_type": "과자",
+          "products": 1
+        },
+        {
+          "year": "1981",
+          "food_type": "과자",
+          "products": 1
+        },
+        {
+          "year": "1992",
+          "food_type": "과자",
+          "products": 1
+        },
+        {
+          "year": "1993",
+          "food_type": "과자",
+          "products": 2
+        },
+        {
+          "year": "1994",
+          "food_type": "과자",
+          "products": 1
+        },
+        {
+          "year": "1995",
+          "food_type": "과자",
+          "products": 4
+        }
+      ],
+      "food_types_by_year__trimmed": "6 of 48 items shown",
+      "ingredients_by_year": [
+        {
+          "year": "1976",
+          "products": 1,
+          "products_with_materials": 1,
+          "top": [
+            {
+              "ingredient": "밀가루",
+              "products": 1,
+              "share": 1.0
+            },
+            {
+              "ingredient": "설탕",
+              "products": 1,
+              "share": 1.0
+            },
+            {
+              "ingredient": "식용유",
+              "products": 1,
+              "share": 1.0
+            },
+            {
+              "ingredient": "엿",
+              "products": 1,
+              "share": 1.0
+            }
+          ]
+        },
+        {
+          "year": "1981",
+          "products": 1,
+          "products_with_materials": 1,
+          "top": [
+            {
+              "ingredient": "물엿",
+              "products": 1,
+              "share": 1.0
+            },
+            {
+              "ingredient": "밀가루",
+              "products": 1,
+              "share": 1.0
+            },
+            {
+              "ingredient": "설탕",
+              "products": 1,
+              "share": 1.0
+            },
+            {
+              "ingredient": "식소다",
+              "products": 1,
+              "share": 1.0
+            },
+            {
+              "ingredient": "식용유",
+              "products": 1,
+              "share": 1.0
+            }
+          ]
+        },
+        {
+          "year": "1992",
+          "products": 1,
+          "products_with_materials": 1,
+          "top": [
+            {
+              "ingredient": "밀가루",
+              "products": 1,
+              "share": 1.0
+            },
+            {
+              "ingredient": "벌꿀",
+              "products": 1,
+              "share": 1.0
+            },
+            {
+              "ingredient": "생강",
+              "products": 1,
+              "share": 1.0
+            },
+            {
+              "ingredient": "설탕",
+              "products": 1,
+              "share": 1.0
+            },
+            {
+              "ingredient": "엿",
+              "products": 1,
+              "share": 1.0
+            },
+            {
+              "ingredient": "옥수수오일",
+              "products": 1,
+              "share": 1.0
+            }
+          ],
+          "top__trimmed": "6 of 8 items shown"
+        },
+        {
+          "year": "1993",
+          "products": 2,
+          "products_with_materials": 2,
+          "top": [
+            {
+              "ingredient": "계피",
+              "products": 2,
+              "share": 1.0
+            },
+            {
+              "ingredient": "물엿",
+              "products": 2,
+              "share": 1.0
+            },
+            {
+              "ingredient": "밀가루",
+              "products": 2,
+              "share": 1.0
+            },
+            {
+              "ingredient": "식물성 기름",
+              "products": 2,
+              "share": 1.0
+            },
+            {
+              "ingredient": "참깨",
+              "products": 1,
+              "share": 0.5
+            },
+            {
+              "ingredient": "찹쌀",
+              "products": 1,
+              "share": 0.5
+            }
+          ]
+        },
+        {
+          "year": "1994",
+          "products": 1,
+          "products_with_materials": 1,
+          "top": [
+            {
+              "ingredient": "기타엿",
+              "products": 1,
+              "share": 1.0
+            },
+            {
+              "ingredient": "대두",
+              "products": 1,
+              "share": 1.0
+            },
+            {
+              "ingredient": "밀가루",
+              "products": 1,
+              "share": 1.0
+            },
+            {
+              "ingredient": "설탕",
+              "products": 1,
+              "share": 1.0
+            },
+            {
+              "ingredient": "소금",
+              "products": 1,
+              "share": 1.0
+            },
+            {
+              "ingredient": "소주",
+              "products": 1,
+              "share": 1.0
+            }
+          ],
+          "top__trimmed": "6 of 7 items shown"
+        },
+        {
+          "year": "1995",
+          "products": 4,
+          "products_with_materials": 4,
+          "top": [
+            {
+              "ingredient": "물엿",
+              "products": 4,
+              "share": 1.0
+            },
+            {
+              "ingredient": "밀가루",
+              "products": 4,
+              "share": 1.0
+            },
+            {
+              "ingredient": "미강유",
+              "products": 3,
+              "share": 0.75
+            },
+            {
+              "ingredient": "베이킹파우더",
+              "products": 2,
+              "share": 0.5
+            },
+            {
+              "ingredient": "설탕",
+              "products": 2,
+              "share": 0.5
+            },
+            {
+              "ingredient": "유채유",
+              "products": 2,
+              "share": 0.5
+            }
+          ],
+          "top__trimmed": "6 of 10 items shown"
+        }
+      ],
+      "ingredients_by_year__trimmed": "6 of 36 items shown",
+      "provider": {
+        "name": "식품의약품안전처 식품안전나라",
+        "datasets": [
+          "I1250",
+          "C002"
+        ],
+        "scope": "APPROVED_FOOD_NAMES",
+        "notes": [
+          "승인된 음식의 이름·별칭으로 제품명을 검색한 결과만 저장합니다(식품안전나라 전체 데이터가 아님).",
+          "품목제조보고 건수는 판매량·소비량이 아닙니다. 보고일은 실제 출시일과 다를 수 있습니다.",
+          "음식과 제품의 연결은 제품명 규칙으로 추정한 것입니다(core: 음식 자체·변형, derived: 그 맛·스타일의 다른 제품)."
+        ],
+        "storage": "oracle"
+      }
+    },
+    "meta": {
+      "api_version": "1.0.0",
+      "data_mode": "database",
+      "observation_origin": "live_api",
+      "generated_at": "2026-12-07T11:37:11Z",
+      "timezone": "Asia/Seoul",
+      "notice": null
+    }
+  }
+}

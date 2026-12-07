@@ -1,0 +1,62 @@
+{
+  "request": "GET /api/v1/public-data/food-types?food_id=FOOD_49438d4a6bb0463b9f85a82080f599e2",
+  "http_status": 200,
+  "fetched_at": "2026-12-07T11:37:10Z",
+  "response": {
+    "data": {
+      "items": [
+        {
+          "food_type_id": "FT_8cbae77b051c729ee93f89ab",
+          "name": "과자",
+          "products": 1054
+        },
+        {
+          "food_type_id": "FT_ed446adc67b5952bf66f7244",
+          "name": "빵류",
+          "products": 94
+        },
+        {
+          "food_type_id": "FT_1cd5e820c1e33b11b082f70e",
+          "name": "향료",
+          "products": 22
+        },
+        {
+          "food_type_id": "FT_a34bce026bf557476c12527c",
+          "name": "기타가공품",
+          "products": 9
+        },
+        {
+          "food_type_id": "FT_3c0b3b6bc191a6072c517301",
+          "name": "당류가공품",
+          "products": 6
+        }
+      ],
+      "items__trimmed": "5 of 16 items shown",
+      "query": {
+        "food_id": "FOOD_49438d4a6bb0463b9f85a82080f599e2"
+      },
+      "provider": {
+        "name": "식품의약품안전처 식품안전나라",
+        "datasets": [
+          "I1250",
+          "C002"
+        ],
+        "scope": "APPROVED_FOOD_NAMES",
+        "notes": [
+          "승인된 음식의 이름·별칭으로 제품명을 검색한 결과만 저장합니다(식품안전나라 전체 데이터가 아님).",
+          "품목제조보고 건수는 판매량·소비량이 아닙니다. 보고일은 실제 출시일과 다를 수 있습니다.",
+          "음식과 제품의 연결은 제품명 규칙으로 추정한 것입니다(core: 음식 자체·변형, derived: 그 맛·스타일의 다른 제품)."
+        ],
+        "storage": "oracle"
+      }
+    },
+    "meta": {
+      "api_version": "1.0.0",
+      "data_mode": "database",
+      "observation_origin": "live_api",
+      "generated_at": "2026-12-07T11:37:11Z",
+      "timezone": "Asia/Seoul",
+      "notice": null
+    }
+  }
+}
