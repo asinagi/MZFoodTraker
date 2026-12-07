@@ -321,12 +321,16 @@ test("식품안전나라 DB 경로(/api/v1/public-data)를 허용하고 비슷�
 });
 test("누적 제품화: 신고 없는 달은 0을 더하고(값을 지어내지 않음), 48개월이 넘으면 연말 누적으로 접는다", () => {
   const m = core.cumulativePermits([{month: "2026-03", products: 1}, {month: "2026-01", products: 2}, {month: "bad", products: 9}, {month: "2026-02", products: -1}]);
-  assert.deepEqual(m, {unit: "month", total: 3, points: [{key: "2026-01", added: 2, total: 2}, {key: "2026-02", added: 0, total: 2}, {key: "2026-03", added: 1, total: 3}]});
+  const mp = [{key: "2026-01", added: 2, total: 2}, {key: "2026-02", added: 0, total: 2}, {key: "2026-03", added: 1, total: 3}];
+  assert.deepEqual(m, {unit: "month", total: 3, points: mp, monthly: mp});
   const y = core.cumulativePermits([{month: "2019-12", products: 1}, {month: "2025-06", products: 4}, {month: "2025-12", products: 1}]);
   assert.equal(y.unit, "year");
   assert.deepEqual(y.points.at(-1), {key: "2025", added: 5, total: 6});
   assert.equal(y.points.length, 7, "2019..2025, every year listed");
-  assert.deepEqual(core.cumulativePermits([]), {unit: "month", points: [], total: 0});
+  // the monthly span stays for 월별 신고 건수 (its last 24 months are drawn when the span is folded by year)
+  assert.equal(y.monthly.length, 6 * 12 + 1, "2019-12..2025-12, every month listed");
+  assert.deepEqual(y.monthly.slice(-7).map((p) => p.added), [4, 0, 0, 0, 0, 0, 1]);
+  assert.deepEqual(core.cumulativePermits([]), {unit: "month", points: [], total: 0, monthly: []});
 });
 test("히트맵 단계: 관측 0은 0단계(옅은 색이 아님), 잘못된 값은 null", () => {
   assert.deepEqual([0, 1, 4, 10].map((v) => core.heatStep(v, 10)), [0, 1, 2, 5]);

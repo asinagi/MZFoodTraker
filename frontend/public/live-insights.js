@@ -37,7 +37,7 @@
       + (o.unit ? "<small>" + esc(o.unit) + "</small>" : "") + "</p>" + (o.sub ? '<p class="viz-tile-sub">' + esc(o.sub) + "</p>" : "")
       + (o.spark ? sparkline(o.spark, o.sparkLabel || o.label) : "") + "</div>";
   }
-  const tiles = (list) => '<div class="viz-tiles">' + list.join("") + "</div>";
+  const tiles = (list) => '<div class="viz-tiles' + (list.length % 2 ? " is-odd" : "") + '">' + list.join("") + "</div>";
 
   // ---- area chart (one series). points: [{label, full, value|null, tip}]; hit columns reuse MZDataCore.bindCharts
   function area(points, o = {}) {
@@ -111,12 +111,16 @@
       rects.forEach((r) => { r.y = r.y * (H - band) / H; r.h = r.h * (H - band) / H; });
       rects.push({...others[0], x: 0, y: H - band, w: W, h: band});
     }
+    let unnamed = 0;
+    const cells = rects.map((r) => {
+      const fits = (r.w / 100 * PX) > Math.min(14, String(r.label).length) * 9 + 12 && (r.h / 100 * (o.height || 170)) > 34;
+      if (!fits) unnamed++;
+      return '<div data-viz-cell class="viz-tm' + (r.other ? " is-other" : "") + '" style="left:' + r.x.toFixed(3) + "%;top:" + r.y.toFixed(3) + "%;width:" + r.w.toFixed(3) + "%;height:" + r.h.toFixed(3) + '%" data-tip="' + esc(r.tip) + '">'
+        + (fits ? "<span>" + esc(r.label) + "<small>" + esc(r.short || "") + "</small></span>" : "") + "</div>";
+    }).join("");
+    // small blocks carry no name; say how to read them until one is picked (the picked block's text replaces this line)
     return '<div class="viz-treemap" data-viz tabindex="0" role="group" aria-label="' + esc((o.label || "트리맵") + ". 칸을 누르거나 화살표로 값을 확인해요.") + '"><div class="viz-tm-area">'
-      + rects.map((r) => {
-        const fits = (r.w / 100 * PX) > Math.min(14, String(r.label).length) * 9 + 12 && (r.h / 100 * (o.height || 170)) > 34;
-        return '<div data-viz-cell class="viz-tm' + (r.other ? " is-other" : "") + '" style="left:' + r.x.toFixed(3) + "%;top:" + r.y.toFixed(3) + "%;width:" + r.w.toFixed(3) + "%;height:" + r.h.toFixed(3) + '%" data-tip="' + esc(r.tip) + '">'
-          + (fits ? "<span>" + esc(r.label) + "<small>" + esc(r.short || "") + "</small></span>" : "") + "</div>";
-      }).join("") + "</div>" + readout("") + "</div>"
+      + cells + "</div>" + readout(unnamed ? "이름이 없는 작은 칸 " + unnamed + "개는 누르면 이름과 값이 보여요." : "") + "</div>"
       + table(o.tableTitle || "항목 전체 보기", o.head || ["항목", "값"], list.map((i) => [i.label, i.tip.replace(/^[^·]*·\s*/, "")]));
   }
 
@@ -145,16 +149,32 @@
       const p = pos[n.id], r = 5 + Math.sqrt((n.weight || 0) / maxW) * 9, right = Math.cos(p.t) >= -0.01;
       const lx = p.x + Math.cos(p.t) * (r + 6), ly = p.y + Math.sin(p.t) * (r + 6) + 4;
       const center = Math.abs(Math.cos(p.t)) < 0.2, room = center ? 130 : right ? W - lx - 2 : lx - 2;  // px left for the label on its side
-      const fit = Math.max(3, Math.floor(room / 11)), label = String(n.label).length > fit ? String(n.label).slice(0, fit - 1) + "…" : n.label;
+      const lines = netLabel(String(n.label), room), up = lines.length > 1 && Math.sin(p.t) < -0.01;  // upper half: grow upward, off the dot
       return '<g data-viz-cell data-node="' + esc(n.id) + '" data-tip="' + esc(n.tip) + '"><circle class="viz-node" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + r.toFixed(1) + '"></circle>'
         + '<circle class="viz-hit-dot" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + Math.max(12, r + 4).toFixed(1) + '"></circle>'
-        + '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="' + (center ? "middle" : right ? "start" : "end") + '">' + esc(label) + "</text></g>";
+        + '<text x="' + lx.toFixed(1) + '" y="' + (up ? ly - 12 : ly).toFixed(1) + '" text-anchor="' + (center ? "middle" : right ? "start" : "end") + '">' + esc(lines[0])
+        + (lines[1] ? '<tspan class="viz-net-sub" x="' + lx.toFixed(1) + '" dy="12">' + esc(lines[1]) + "</tspan>" : "") + "</text></g>";
     }).join("");
     return '<div class="viz-network" data-viz data-kind="network" tabindex="0" role="group" aria-label="' + esc((o.label || "연결 그래프") + ". 점을 누르거나 화살표로 연결을 확인해요.") + '">'
       + '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(o.label || "연결 그래프") + '">' + line + dots + "</svg>" + readout(o.hint || "") + "</div>"
       + table(o.tableTitle || "연결 전체 보기", o.head || ["항목 A", "항목 B", "값"], edges.map((e) => [labelOf(nodes, e.a), labelOf(nodes, e.b), e.text]));
   }
   const labelOf = (nodes, id) => nodes.find((n) => n.id === id)?.label ?? id;
+  // A node label in the units left on its side (svg user units: the 11px name line, the 10px second line). Widths are
+  // estimated per character: Hangul/CJK and "…" 1em, ( ) .4em, a space .3em, anything else .6em. A name with a parenthesis
+  // such as "면류(카다이프 추정)" breaks before it onto the smaller second line instead of losing its end ("면류(카다…").
+  const ems = (s) => [...s].reduce((w, c) => w + (c === "…" || c.charCodeAt(0) > 0x2e7f ? 1 : c === "(" || c === ")" ? 0.4 : c === " " ? 0.3 : 0.6), 0);
+  function clip(s, room, size) {
+    if (ems(s) * size <= room) return s;
+    let out = "";
+    for (const c of s) { if (ems(out + c + "…") * size > room) break; out += c; }
+    return (out || [...s][0]) + "…";
+  }
+  function netLabel(label, room) {
+    if (ems(label) * 11 <= room) return [label];
+    const at = label.indexOf("(");
+    return at > 0 ? [clip(label.slice(0, at), room, 11), clip(label.slice(at), room, 10)] : [clip(label, room, 11)];
+  }
 
   // ---- quadrant (scatter of two different measures; median lines split it). points [{id, label, x, y, tip, foodId}]
   function quadrant(points, o = {}) {

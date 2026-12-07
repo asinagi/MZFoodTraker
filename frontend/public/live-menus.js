@@ -523,10 +523,7 @@
       box().innerHTML = '<p class="supply-count"><strong>' + esc(viz.fmt(c.products)) + (view.capped ? "건 이상" : "건") + "</strong> <small>" + esc(view.countLabel) + (view.capped ? " · 조회 상한에 걸려 실제 신고 제품은 더 많을 수 있어요" : "") + "</small></p>"
         + "<p>" + esc(view.summary) + " · 원재료 기재 " + esc(c.with_raw_materials) + "건 · 허가(신고)일 " + esc(view.range[0] || "?") + " ~ " + esc(view.range[1] || "?") + "</p>" + meta
         + marketHtml(view, core.serverToday(body.meta))
-        // every reported month, fitted to the width with the latest month labelled (a scrolling strip opened on 1976 and hid 2026)
-        + (view.months.length ? '<h3 class="live-sub">월별 신고 건수 <small>(' + esc(view.months[0].month) + " ~ " + esc(view.months[view.months.length - 1].month) + ", 신고가 있는 " + view.months.length + "개월)</small></h3>"
-          + core.chartHtml(view.months.map((m) => ({date: m.month.slice(2), full: m.month, value: m.products, text: String(m.products), tip: m.month + " · 신고 " + m.products + "건"})),
-            {className: "supply-months", label: "월별 신고 건수 " + view.months.length + "개월. 신고가 없는 달은 빠져 있음", height: 70}) : "")
+        + reportsHtml(view.cumulative, view.fetchedAt)
         + '<h3 class="live-sub">최근 신고 제품</h3><div class="product-list">' + view.products.map((p, i) => {
           const key = "ps:" + id + ":" + (p.report_no || "row" + i);
           app.registerProduct(key, entries[key] = {
@@ -551,6 +548,22 @@
       box().innerHTML = errorBlock(error, "supply");
       if (net()) net().innerHTML = errorBlock(error, null);
     }
+  }
+  // 월별 신고 건수: one bar per calendar month up to the last reported month, a month without a report drawn as 0 (API
+  // contract: monthly_permits lists reported months only; dropping the rest made the axis uneven, 8 bars for 11 months).
+  // A span over 48 months shows its last 24 months: the whole history is 누적 제품화's (by year there), so the two
+  // charts do not repeat one another. Fitted to the width with the latest bar labelled. The month of the lookup (KST) is
+  // only counted up to that day: its bar is drawn as in progress.
+  function reportsHtml(cum, fetchedAt) {
+    const all = cum.monthly || [], t = Date.parse(fetchedAt || ""), open = Number.isFinite(t) ? core.kstToday(new Date(t)) : null;
+    if (!all.length) return "";
+    const recent = all.length > 48, list = recent ? all.slice(-24) : all, n = list.length;
+    return '<h3 class="live-sub">월별 신고 건수 <small>(' + (recent ? "최근 24개월: " : "") + esc(list[0].key) + " ~ " + esc(list[n - 1].key) + (recent ? "" : ", " + n + "개월")
+      + " · 신고 없는 달은 0)</small></h3>"
+      + core.chartHtml(list.map((p) => ({date: p.key.slice(2), full: p.key, value: p.added, text: String(p.added), progress: open?.slice(0, 7) === p.key,
+          tip: p.key + " · 신고 " + p.added + "건" + (open?.slice(0, 7) === p.key ? " (" + Number(open.slice(8)) + "일 조회까지, 진행 중)" : "")})),
+        {className: "supply-months", label: "월별 신고 건수 " + n + "개월" + (recent ? "(마지막 신고 달까지 최근 24개월)" : "") + ". 신고가 없는 달은 0", height: 70})
+      + (recent ? '<p class="hint">' + esc(all[0].key.slice(0, 4)) + "년부터의 전체 흐름은 위 누적 제품화에서 볼 수 있어요.</p>" : "");
   }
   // 시장 제품화: who reports, which types, still made or not, and how reports piled up. Counts of reported products only.
   function marketHtml(view, today) {

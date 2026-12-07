@@ -1,6 +1,9 @@
 /* Charts of live-insights.js. One hue (brand green) + gray, hairline axes, thin marks, 2px surface gaps. */
 .mobile-app{--viz-ink:#476438;--viz-zero:#ECEEE8;--viz-other:#AEB5A6;--viz-grid:#D9DED2;--viz-wash:rgba(71,100,56,.12)}
 .mobile-app .viz-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;margin:12px 0 4px}
+/* an odd last tile in a two-column row takes the whole row instead of leaving half of it empty */
+.mobile-app .viz-tiles{container-type:inline-size}
+@container (max-width:411.98px){.mobile-app .viz-tiles.is-odd>.viz-tile:last-child{grid-column:1/-1}}
 .mobile-app .viz-tile{background:var(--surface,#F5F6F3);border-radius:10px;padding:10px 12px;min-width:0}
 .mobile-app .viz-tile-label{margin:0;font-size:11px;line-height:1.4;color:var(--muted,#66705F)}
 .mobile-app .viz-tile-value{margin:4px 0 0;font-size:22px;font-weight:700;line-height:1.2;letter-spacing:-.5px;color:var(--ink,#202820)}
@@ -62,6 +65,7 @@
 .mobile-app .viz-network,.mobile-app .viz-quadrant,.mobile-app .viz-slope{margin-top:8px}
 .viz-network svg,.viz-quadrant svg,.viz-slope svg{display:block;width:100%;height:auto;overflow:visible}
 .viz-network text,.viz-quadrant text,.viz-slope text{font-size:11px;fill:var(--ink,#202820)}
+.viz-network .viz-net-sub{font-size:10px;fill:var(--muted,#66705F)}
 .viz-axis,.viz-axis-title{font-size:10px!important;fill:var(--muted,#66705F)!important}
 .viz-edge{stroke:#9AA391;stroke-linecap:round;opacity:.75;transition:opacity .15s}
 .viz-edge.is-dim{opacity:.12}

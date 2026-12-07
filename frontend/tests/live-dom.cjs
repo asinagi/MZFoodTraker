@@ -93,6 +93,14 @@ function fakeApi(url, mode) {
     const d = ex("food-public-supply"), k = d.response.data;
     k.counts.products = k.market.products = 1205;
     k.market.production = {active: 1205, ended: 0, unknown: 0}; k.market.truncated = false;
+    k.monthly_permits = [{month: "2026-06", products: 2}, {month: "2026-08", products: 15}, {month: "2026-10", products: 7}];  // months without a report are absent
+    d.response.data.fetched_at = "2026-10-31T16:30:00Z";  // 2026-11-01 01:30 KST: October is complete, no bar in progress
+    return reply(d);
+  }
+  if (id === "FOOD_MOCK_DUJJONKU" && mode === "longspan") {  // reports since 2001, like 약과 since 1976
+    const d = ex("food-public-supply");
+    d.response.data.monthly_permits = [{month: "2001-03", products: 1}, {month: "2024-02", products: 2}, {month: "2025-06", products: 3}, {month: "2026-10", products: 7}];
+    d.response.data.fetched_at = "2026-10-31T14:30:00Z";  // 2026-10-31 23:30 KST: October is still open
     return reply(d);
   }
   if (id === "FOOD_MOCK_DUJJONKU") return reply(ex("food-public-supply"));
@@ -198,6 +206,7 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.equal(supplyChart.querySelectorAll(".live-column").length, months.length);
   assert.ok(![...supplyChart.querySelectorAll(".live-column")].at(-1).querySelector("span").classList.contains("label-hidden"), "latest month labelled");
   assert.match(supplyChart.querySelector(".chart-readout").textContent, new RegExp("최근 " + months.at(-1).month));
+  assert.match(supplyChart.previousElementSibling.textContent, /^월별 신고 건수 \(\d{4}-\d\d ~ \d{4}-\d\d, \d+개월 · 신고 없는 달은 0\)$/);
   assert.ok(calls.includes("/api/v1/foods/FOOD_MOCK_DUJJONKU/public-supply"));
   // 3a. redesign: 시장 제품화 (KPI tiles, cumulative step area, makers treemap that sums to the whole, types, production),
   //     연관 관계 (ingredient network, frequency with "함량 아님", food hashtags), 최근 동향 KPIs and the posting-time heatmap
@@ -210,11 +219,18 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.match(d.getElementById("live-supply").textContent, /신고 제품 수 기준 제조업체 집중도/);
   assert.equal(d.querySelectorAll("#live-supply .viz-cumulative .viz-col").length, months.length, "one cumulative point per month from the first to the last");
   assert.match(d.querySelector("#live-supply .viz-cumulative .chart-readout").textContent, new RegExp("누적 " + market.products + "건"));
+  assert.ok(d.querySelector("#products .viz-tiles.is-odd"), "three tiles: the last one may take the whole row (container query)");
   const tm = [...d.querySelectorAll("#live-supply .viz-tm")];
+  const unnamed = tm.filter((x) => !x.querySelector("span")).length;
+  assert.equal(d.querySelector("#live-supply .viz-treemap .chart-readout").textContent, unnamed ? "이름이 없는 작은 칸 " + unnamed + "개는 누르면 이름과 값이 보여요." : "");
   assert.equal(tm.length, market.makers.top.length + (market.makers.top.reduce((s, x) => s + x.products, 0) < market.products ? 1 : 0));
   assert.ok(Math.abs(tm.reduce((s, x) => s + parseFloat(x.style.width) * parseFloat(x.style.height), 0) - 10000) < 1, "treemap blocks fill the whole area");
   await until(() => d.querySelector("#live-ingredient-net .viz-network"), "ingredient network");
   assert.equal(d.querySelectorAll("#live-ingredient-net .viz-edge").length, market.ingredient_pairs.length);
+  // a name with a parenthesis breaks before it onto a second line; the part before it is never what gets cut
+  const paren = [...d.querySelectorAll("#live-ingredient-net text")].filter((t) => t.querySelector("tspan"));
+  assert.ok(paren.length >= 1, "the mock's 면류(카다이프 추정)/캔디류(마시멜로 추정) wrap");
+  for (const t of paren) assert.ok(!t.firstChild.textContent.includes("…") && t.querySelector("tspan").textContent.startsWith("("), t.textContent);
   assert.match(d.getElementById("relations").textContent, /함량 아님/);
   assert.ok(!d.getElementById("interest").contains(d.getElementById("relations")) && !d.getElementById("products").contains(d.getElementById("relations")));
   await until(() => d.querySelector("#live-ig-insights .viz-heat"), "posting-time heatmap");
@@ -458,8 +474,28 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.match(allActive.textContent, /신고 제품 수 기준 제조업체 집중도\(HHI\) 0\.\d{3}/);
   const tileLabels = [...d.querySelectorAll("#products .viz-tile .viz-tile-label")].map((x) => x.textContent);
   assert.deepEqual(tileLabels, ["관련 신고 제품", "제조업체", "최근 12개월 신고"]);
-  const recent = core12(ex("food-public-supply").response.data.monthly_permits, ex("health").response.meta.generated_at);
+  const recent = core12(ex("food-public-supply").response.data.monthly_permits, ex("health").response.meta.generated_at);  // same 24 in 06..10
   assert.match(d.querySelectorAll("#products .viz-tile")[2].textContent, new RegExp("최근 12개월 신고" + recent + "건"));
+  // 월별 신고 건수: one bar per calendar month, a month without a report is a 0 bar (not dropped, not a missing mark)
+  const gapChart = allActive.querySelector(".supply-months[data-chart]");
+  assert.deepEqual([...gapChart.querySelectorAll(".live-column")].map((c) => c.dataset.tip), ["2026-06 · 신고 2건", "2026-07 · 신고 0건", "2026-08 · 신고 15건", "2026-09 · 신고 0건", "2026-10 · 신고 7건"]);
+  assert.equal(gapChart.querySelectorAll(".is-missing").length, 0);
+  assert.equal(gapChart.querySelectorAll(".in-progress").length, 0, "16:30 UTC on 10-31 is November in KST: October is complete");
+  assert.equal(gapChart.previousElementSibling.textContent, "월별 신고 건수 (2026-06 ~ 2026-10, 5개월 · 신고 없는 달은 0)");
+  assert.equal(allActive.querySelectorAll(".viz-cumulative .viz-col").length, 5, "same span as 누적 제품화");
+  dom.window.close();
+
+  // a span over 48 months: 누적 제품화 by year, 월별 신고 건수 the last 24 months up to the last reported month (zeros kept)
+  dom = await boot("#/menus/FOOD_MOCK_DUJJONKU", {mode: "longspan"}); w = dom.window; d = w.document;
+  await until(() => d.querySelector("#live-supply .supply-months"), "supply (long span)");
+  const longBox = d.getElementById("live-supply"), longChart = longBox.querySelector(".supply-months[data-chart]");
+  assert.equal(longChart.previousElementSibling.textContent, "월별 신고 건수 (최근 24개월: 2024-11 ~ 2026-10 · 신고 없는 달은 0)");
+  const longTips = [...longChart.querySelectorAll(".live-column")].map((c) => c.dataset.tip);
+  assert.equal(longTips.length, 24);
+  assert.deepEqual([longTips[0], longTips[7], longTips[23]], ["2024-11 · 신고 0건", "2025-06 · 신고 3건", "2026-10 · 신고 7건 (31일 조회까지, 진행 중)"]);
+  assert.deepEqual([...longChart.querySelectorAll(".in-progress")].map((c) => c.dataset.i), ["23"], "only the month of the lookup (KST) is open");
+  assert.match(longBox.textContent, /2001년부터의 전체 흐름은 위 누적 제품화에서 볼 수 있어요/);
+  assert.equal(longBox.querySelectorAll(".viz-cumulative .viz-col").length, 2026 - 2001 + 1, "누적 제품화 by year, 2001..2026");
   dom.window.close();
 
   assert.deepEqual(errors, []);

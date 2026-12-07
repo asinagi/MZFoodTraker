@@ -241,6 +241,7 @@
   }
   // 누적 제품화: months from the first to the last reported month (a month with no report adds 0, as in the fetched list);
   // longer than 48 months -> one point per year (the running total at the year's last month). Only reported months come in.
+  // monthly: the same span month by month (a month without a report is 0), for 월별 신고 건수.
   function cumulativePermits(months, yearlyAfter = 48) {
     const added = new Map();
     for (const m of months) {
@@ -248,16 +249,16 @@
       added.set(m.month, (added.get(m.month) || 0) + m.products);
     }
     const keys = [...added.keys()].sort();
-    if (!keys.length) return {unit: "month", points: [], total: 0};
+    if (!keys.length) return {unit: "month", points: [], total: 0, monthly: []};
     const step = (ym) => { const [y, mo] = ym.split("-").map(Number); return mo === 12 ? (y + 1) + "-01" : y + "-" + String(mo + 1).padStart(2, "0"); };
     const span = [];
     for (let ym = keys[0]; ym <= keys[keys.length - 1]; ym = step(ym)) span.push(ym);
     let total = 0;
     const monthly = span.map((ym) => { const a = added.get(ym) || 0; total += a; return {key: ym, added: a, total}; });
-    if (monthly.length <= yearlyAfter) return {unit: "month", points: monthly, total};
+    if (monthly.length <= yearlyAfter) return {unit: "month", points: monthly, total, monthly};
     const years = new Map();
     for (const m of monthly) { const y = m.key.slice(0, 4), cur = years.get(y); years.set(y, {key: y, added: (cur?.added || 0) + m.added, total: m.total}); }
-    return {unit: "year", points: [...years.values()], total};
+    return {unit: "year", points: [...years.values()], total, monthly};
   }
   // Reported products in the n calendar months up to today's month (today: YYYY-MM-DD on the API clock). Counts reports, not sales.
   function recentPermits(months, today, n = 12) {
