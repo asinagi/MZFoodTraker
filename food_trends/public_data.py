@@ -730,8 +730,10 @@ def import_legacy(store, foods, cache_dir, *, trigger='MANUAL'):
             with store.db.transaction() as tx:
                 counters = store.apply(tx, run_id, food, searched, [], [], mode='LEGACY',
                                        legacy=[(cache['food'], p) for p in products], now=store.now())
-                record = store.build_record(tx, food, searched, fetched_at)
-                store.save_sync(tx, food, searched, mode='LEGACY', run_id=run_id, success=True, record=record, fetched_at=fetched_at)
+                provider_totals = cache.get('source_totals') or None   # written by lookup() since record version 2; None before
+                record = store.build_record(tx, food, searched, fetched_at, provider_totals)
+                store.save_sync(tx, food, searched, mode='LEGACY', run_id=run_id, success=True, totals=provider_totals, record=record,
+                                fetched_at=fetched_at)
         except TargetError as exc:
             status = 'PARTIAL'
             details['files'].append({'file': path.name, 'food_id': food['food_id'], 'error': exc.code})
@@ -1014,7 +1016,8 @@ class PublicDataReader:
     def products(self, filters, offset, limit, sort='recent'):
         where, binds = self._product_filters(filters)
         total = int(self.tx.scalar('SELECT count(*) FROM fs_products p WHERE ' + where, binds))
-        order = 'p.reported_on DESC, p.report_no' if sort == 'recent' else 'p.product_name, p.report_no'
+        # NULLS LAST both ways: Oracle puts NULL first in DESC, SQLite last (an undated product must not lead either list)
+        order = 'p.reported_on DESC NULLS LAST, p.report_no' if sort == 'recent' else 'p.product_name NULLS LAST, p.report_no'
         rows = self._page('''SELECT p.report_no,p.product_name,p.maker_id,p.maker_name,t.type_name,p.food_type_id,p.reported_on,
             p.production_ended,p.has_i1250,p.has_c002,p.origin,p.last_updated_on FROM fs_products p LEFT JOIN fs_food_types t ON t.food_type_id=p.food_type_id
             WHERE ''' + where + ' ORDER BY ' + order, binds, offset, limit)

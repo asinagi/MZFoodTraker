@@ -663,6 +663,12 @@ class PublicDataOnTarget(TargetCase):
         self.assertEqual((year['year'], year['products'], year['products_with_materials']), ('2026', 6, 5))
         self.assertTrue(all(0 < t['share'] <= 1 for t in year['top']))
 
+    def test_an_undated_product_never_leads_a_list(self):
+        self.provider.rows['I1250'].append(i_row('20250280000099', '두쫀쿠 무일자', '', '꼬랑지마카롱', '20200280351', '과자'))
+        self.sync()
+        first = self.reader(lambda r: [i['report_no'] for i in r.products({'food_id': DUJ['food_id']}, 0, 50)[0]])
+        self.assertEqual((first[0], first[-1]), ('20260280000021', '20250280000099'))
+
     def test_like_wildcards_in_a_query_are_literal(self):
         self.sync()
         self.assertEqual(self.reader(lambda r: r.products({'q': '%'}, 0, 10)[1]), 0)
