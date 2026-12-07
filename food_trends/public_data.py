@@ -1123,6 +1123,11 @@ class PublicDataReader:
                           'rows_fetched': int(r['rows_fetched']), 'products_new': int(r['products_new']), 'products_changed': int(r['products_changed']),
                           'error_kind': r['error_kind']} for r in runs[:10]]}
 
+    def synced(self, food_id):
+        """{last_success_at, last_mode} of a food's last successful sync (or legacy import), None before the first."""
+        rows = self.tx.rows('SELECT last_success_at,last_mode FROM fs_food_sync WHERE food_id=:b_f AND last_success_at IS NOT NULL', {'b_f': food_id})
+        return {'last_success_at': _stamp(rows[0]['last_success_at']), 'last_mode': rows[0]['last_mode']} if rows else None
+
     def food_analysis(self, food_id, match=('core',)):
         """Per-month and per-year series of one food's linked products (core by default). Report counts, never sales."""
         marks = ','.join(':m%d' % i for i in range(len(match)))
