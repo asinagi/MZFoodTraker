@@ -285,8 +285,20 @@ test("end_date는 기기 날짜가 아니라 API 시계(meta.generated_at) 기�
 });
 test("조회 상한(1,000건)에 걸린 신고 수는 상한으로 표시한다", () => {
   const base = JSON.parse(fs.readFileSync(path.join(__dirname, "../../docs/app-api/examples/food-public-supply.json"), "utf8")).response.data;
-  assert.equal(core.supplyView({...base, counts: {...base.counts, products: 1000}}).capped, true);
+  // the record could not compare with the provider total (truncated null): 1,000 rows may be the one-page cap
+  assert.equal(core.supplyView({...base, counts: {...base.counts, products: 1000}, market: {...base.market, truncated: null}}).capped, true);
   assert.equal(core.supplyView(base).capped, false);
+  // the paged Oracle sync: 1,205 rows and the record says nothing was cut (market.truncated false) -> the full count, no "이상"
+  assert.equal(core.supplyView({...base, counts: {...base.counts, products: 1205}, market: {...base.market, truncated: false}}).capped, false);
+  assert.equal(core.supplyView({...base, market: {...base.market, truncated: true}}).capped, true);
+  assert.equal(core.supplyView({...base, counts: {...base.counts, products: 1000}, market: null}).capped, true, "older record: the one-page rule");
+});
+test("최근 12개월 신고는 API 날짜의 달까지 12개 달력 월을 센다", () => {
+  const months = [{month: "2024-12", products: 9}, {month: "2025-12", products: 1}, {month: "2026-01", products: 2}, {month: "2026-12", products: 4}, {month: "bad", products: 50}];
+  assert.deepEqual(core.recentPermits(months, "2026-12-07"), {from: "2026-01", to: "2026-12", products: 6});
+  assert.deepEqual(core.recentPermits(months, "2026-03-01"), {from: "2025-04", to: "2026-03", products: 3});
+  assert.equal(core.recentPermits(months, null), null);
+  assert.deepEqual(core.recentPermits([], "2026-12-07"), {from: "2026-01", to: "2026-12", products: 0});
 });
 test("NAVER 실패 사유는 저장소 장애가 아니라 사유별 안내로 보인다", () => {
   const e = core.apiError(503, {error: {code: "DATA_UNAVAILABLE", message: "x", details: [{field: null, reason: "naver_daily_budget"}]}});

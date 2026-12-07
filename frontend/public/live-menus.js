@@ -520,9 +520,9 @@
       const c = view.counts;
       renderSummary(id);
       $("product-count").textContent = String(c.products); // total reported products; the list below shows only the latest few
-      box().innerHTML = '<p class="supply-count"><strong>' + esc(c.products) + (view.capped ? "건 이상" : "건") + "</strong> <small>" + esc(view.countLabel) + (view.capped ? " · 조회 상한(1,000건)에 도달해 실제 신고 제품은 더 많을 수 있어요" : "") + "</small></p>"
+      box().innerHTML = '<p class="supply-count"><strong>' + esc(viz.fmt(c.products)) + (view.capped ? "건 이상" : "건") + "</strong> <small>" + esc(view.countLabel) + (view.capped ? " · 조회 상한에 걸려 실제 신고 제품은 더 많을 수 있어요" : "") + "</small></p>"
         + "<p>" + esc(view.summary) + " · 원재료 기재 " + esc(c.with_raw_materials) + "건 · 허가(신고)일 " + esc(view.range[0] || "?") + " ~ " + esc(view.range[1] || "?") + "</p>" + meta
-        + marketHtml(view)
+        + marketHtml(view, core.serverToday(body.meta))
         // every reported month, fitted to the width with the latest month labelled (a scrolling strip opened on 1976 and hid 2026)
         + (view.months.length ? '<h3 class="live-sub">월별 신고 건수 <small>(' + esc(view.months[0].month) + " ~ " + esc(view.months[view.months.length - 1].month) + ", 신고가 있는 " + view.months.length + "개월)</small></h3>"
           + core.chartHtml(view.months.map((m) => ({date: m.month.slice(2), full: m.month, value: m.products, text: String(m.products), tip: m.month + " · 신고 " + m.products + "건"})),
@@ -553,7 +553,7 @@
     }
   }
   // 시장 제품화: who reports, which types, still made or not, and how reports piled up. Counts of reported products only.
-  function marketHtml(view) {
+  function marketHtml(view, today) {
     const m = view.market, cum = view.cumulative;
     let html = "";
     if (cum.points.length > 1) {
@@ -566,10 +566,14 @@
     }
     if (!m) return html + '<p class="hint">이 기록은 제조업체·유형·생산 상태 요약을 저장하기 전에 만들어졌어요. 다음 공공데이터 갱신 뒤에 보여요.</p>';
     const p = m.production || {};
+    // every product reported as not ended (the real I1250 rows all say 아니오): no split to draw, and a "생산 중" tile
+    // would only repeat the product count, so the third tile shows the last 12 months of reports instead
+    const split = (p.ended || 0) + (p.unknown || 0) > 0, recent = core.recentPermits(view.months, today);
     html += viz.tiles([
       viz.tile({label: "관련 신고 제품", value: viz.fmt(m.products), unit: "건", sub: "음식 자체·파생 후보"}),
       viz.tile({label: "제조업체", value: viz.fmt(m.makers.distinct), unit: "곳", sub: "상위 3곳 " + viz.pct(m.makers.top3_share)}),
-      viz.tile({label: "생산 중", value: viz.fmt(p.active), unit: "건", sub: "종료 " + viz.fmt(p.ended) + " · 미기재 " + viz.fmt(p.unknown)}),
+      recent ? viz.tile({label: "최근 12개월 신고", value: viz.fmt(recent.products), unit: "건", sub: recent.from + " ~ " + recent.to})
+        : viz.tile({label: "생산 중", value: viz.fmt(p.active), unit: "건", sub: "종료 " + viz.fmt(p.ended) + " · 미기재 " + viz.fmt(p.unknown)}),
     ]);
     const top = m.makers.top || [], rest = m.products - top.reduce((s, x) => s + x.products, 0);
     html += '<h3 class="live-sub">제조업체별 신고 제품 <small>상위 ' + top.length + "곳" + (rest > 0 ? " + 기타" : "") + " · 집중도(HHI) " + esc(Number(m.makers.hhi).toFixed(2)) + "</small></h3>"
@@ -579,11 +583,13 @@
       + '<p class="hint">HHI는 0~1이며 1에 가까울수록 소수 업체에 신고가 몰려 있다는 뜻이에요(신고 제품 수 기준, 매출 아님).</p>'
       + '<h3 class="live-sub">식품 유형</h3>' + viz.bars((m.food_types || []).slice(0, 8).map((t) => ({label: t.name, value: t.products, text: t.products + "개", tip: t.name + " · " + t.products + "개 제품 (" + viz.pct(t.share) + ")"})),
         {label: "식품 유형별 신고 제품 수", head: ["식품 유형", "신고 제품"]})
-      + '<h3 class="live-sub">생산 상태 <small>I1250 생산종료여부</small></h3>' + viz.bars([
+      + '<h3 class="live-sub">생산 상태 <small>I1250 생산종료여부</small></h3>' + (!split
+        ? '<p class="empty-data">받은 신고 제품 ' + esc(viz.fmt(p.active)) + "건 모두 생산종료여부가 '아니오'(생산 중)로 제공돼 나눠 볼 값이 없어요. 생산을 끝낸 제품이 이 목록에 남는지는 확인되지 않았어요.</p>"
+        : viz.bars([
         {label: "생산 중", value: p.active, text: viz.fmt(p.active) + "개", tip: "생산 중 · " + viz.fmt(p.active) + "개 제품"},
         {label: "생산 종료", value: p.ended, text: viz.fmt(p.ended) + "개", tip: "생산 종료 · " + viz.fmt(p.ended) + "개 제품"},
         {label: "미기재", value: p.unknown, text: viz.fmt(p.unknown) + "개", muted: true, tip: "미기재 · " + viz.fmt(p.unknown) + "개 제품 (값이 없거나 이 필드를 보관하기 전 기록)"}],
-        {label: "생산 상태별 신고 제품 수", head: ["생산 상태", "신고 제품"]})
+        {label: "생산 상태별 신고 제품 수", head: ["생산 상태", "신고 제품"]}))
       + (m.truncated ? '<p class="hint">검색어별 제공 총건수가 받은 행보다 많아 일부 제품만 집계했어요.</p>' : "");
     return html;
   }

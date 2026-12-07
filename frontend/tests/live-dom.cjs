@@ -89,6 +89,12 @@ function fakeApi(url, mode) {
     d.response.data.food = ref; return reply(d);
   }
   if (sub === "metrics") { const d = ex("food-metrics-7d"); d.response.data.food = ref; return reply(d); }
+  if (id === "FOOD_MOCK_DUJJONKU" && mode === "allactive") {  // like the real rows: every product 아니오, all pages read (1,205 > 1,000)
+    const d = ex("food-public-supply"), k = d.response.data;
+    k.counts.products = k.market.products = 1205;
+    k.market.production = {active: 1205, ended: 0, unknown: 0}; k.market.truncated = false;
+    return reply(d);
+  }
   if (id === "FOOD_MOCK_DUJJONKU") return reply(ex("food-public-supply"));
   const d = ex("food-public-supply-not-collected"); d.response.data.food = ref; return reply(d);
 }
@@ -109,6 +115,12 @@ async function boot(hash, {mode = "ok", storage = {}} = {}) {
     dom.window.eval(script.src ? fs.readFileSync(path.join(root, new URL(script.src).pathname), "utf8") : script.textContent);
   }
   return dom;
+}
+// expected "최근 12개월 신고" from the example rows, computed apart from the screen code (12 calendar months up to the KST month)
+function core12(months, generatedAt) {
+  const t = new Date(Date.parse(generatedAt) + 9 * 3600 * 1000), y = t.getUTCFullYear(), m = t.getUTCMonth() + 1;
+  const keys = new Set(Array.from({length: 12}, (_, i) => { const dt = new Date(Date.UTC(y, m - 1 - i, 1)); return dt.toISOString().slice(0, 7); }));
+  return months.filter((x) => keys.has(x.month)).reduce((s, x) => s + x.products, 0);
 }
 async function until(check, label) {
   for (let i = 0; i < 100; i++) { try { if (check()) return; } catch {} await new Promise((r) => setTimeout(r, 20)); }
@@ -425,6 +437,21 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.match(score, /인기도72/);
   assert.match(d.getElementById("slot-lifecycle").textContent, /상승 중.*이전 새로 등장/s);
   assert.match(d.getElementById("slot-backfilled-interest").textContent, /최근 90일 · 자동 제공처 승인 대기/);
+  dom.window.close();
+
+  // 식품안전나라 rows as the real data gives them: all 생산종료여부 아니오 -> said in words, no 100% bar and no tile repeating the
+  // count; 1,205 rows with market.truncated false -> the full count, not "1,205건 이상"
+  dom = await boot("#/menus/FOOD_MOCK_DUJJONKU", {mode: "allactive"}); w = dom.window; d = w.document;
+  await until(() => d.querySelector("#live-supply .supply-count"), "supply (all active)");
+  const allActive = d.getElementById("live-supply");
+  assert.equal(allActive.querySelector(".supply-count strong").textContent, "1,205건");
+  assert.ok(!/조회 상한/.test(allActive.textContent), "not called capped");
+  assert.match(allActive.textContent, /1,205건 모두 생산종료여부가 '아니오'/);
+  assert.equal([...allActive.querySelectorAll(".viz-bars")].filter((b) => /생산 상태/.test(b.getAttribute("aria-label") || b.textContent)).length, 0, "no single-value production bars");
+  const tileLabels = [...d.querySelectorAll("#products .viz-tile .viz-tile-label")].map((x) => x.textContent);
+  assert.deepEqual(tileLabels, ["관련 신고 제품", "제조업체", "최근 12개월 신고"]);
+  const recent = core12(ex("food-public-supply").response.data.monthly_permits, ex("health").response.meta.generated_at);
+  assert.match(d.querySelectorAll("#products .viz-tile")[2].textContent, new RegExp("최근 12개월 신고" + recent + "건"));
   dom.window.close();
 
   assert.deepEqual(errors, []);

@@ -216,10 +216,13 @@
       return { ...base, collected: false, counts: null, months: [], ingredients: [], products: [],
         summary: "아직 공공데이터를 조회하지 않았어요. 신고 제품 0건과 다릅니다." };
     const c = data.counts || {};
+    // market.truncated: the record compared each name's provider total_count with the rows received (true/false). Only
+    // when it could not (null, or an older record without market) does the one-page rule apply: 1,000 rows may be a cap.
+    const truncated = data.market && typeof data.market === "object" ? data.market.truncated : null;
     return {
       ...base, collected: true, counts: c,
       summary: "신고 제품 " + c.products + "건 (음식 자체 " + c.core_products + " · 파생 " + c.derived_products + ")",
-      capped: c.products >= 1000,  // one request returns at most 1,000 rows: the real number can be larger
+      capped: truncated === true || (truncated !== false && c.products >= 1000),
       range: [data.first_permitted_on, data.latest_permitted_on],
       months: (data.monthly_permits || []).map((m) => ({ month: m.month, products: m.products })),
       basis: data.ingredient_basis === "core" ? "음식 자체 제품 기준" : "전체 신고 제품 기준",
@@ -255,6 +258,15 @@
     const years = new Map();
     for (const m of monthly) { const y = m.key.slice(0, 4), cur = years.get(y); years.set(y, {key: y, added: (cur?.added || 0) + m.added, total: m.total}); }
     return {unit: "year", points: [...years.values()], total};
+  }
+  // Reported products in the n calendar months up to today's month (today: YYYY-MM-DD on the API clock). Counts reports, not sales.
+  function recentPermits(months, today, n = 12) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(today || "")) return null;
+    const [y, m] = today.split("-").map(Number), to = today.slice(0, 7);
+    const from = new Date(Date.UTC(y, m - n, 1)).toISOString().slice(0, 7);
+    let products = 0;
+    for (const x of months || []) if (x && /^\d{4}-\d{2}$/.test(x.month) && x.month >= from && x.month <= to && typeof x.products === "number" && x.products >= 0) products += x.products;
+    return {from, to, products};
   }
   // Heatmap step for a count (0 stays apart: an observed zero, not a light shade of something)
   function heatStep(value, max, steps = 5) {
@@ -390,7 +402,7 @@
   const api = {
     reportChoices, reportOrigin, relationLabel, reportSummary, ingredientEvidence, snapshotEvidence,
     validateReport,
-    validFoodId, metricView, supplyView, cumulativePermits, heatStep, apiError, latestObserved, kstToday, serverToday,
+    validFoodId, metricView, supplyView, cumulativePermits, recentPermits, heatStep, apiError, latestObserved, kstToday, serverToday,
     codeLabel, formatKst, searchQuery, networkError, chartLabels, chartHtml, bindCharts, SEARCH_MAX,
     modeLabel,
     validEndpoint,
