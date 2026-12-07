@@ -887,7 +887,7 @@
         return;
       }
       const periods = d.long_term.map((p) => p.period_code);
-      state.gt = {data: d, tab: "long", period: periods.includes("12m") ? "12m" : periods[periods.length - 1]};
+      state.gt = {data: d, tab: core.gtFirstTab(d), period: periods.includes("12m") ? "12m" : periods[periods.length - 1]};
       gtRender(id);
       if (isMock(body)) box().insertAdjacentHTML("afterbegin", '<p class="live-mode">' + originBadge(body) + "</p>");
     } catch (error) {

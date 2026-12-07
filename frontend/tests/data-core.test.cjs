@@ -340,3 +340,30 @@ test("히트맵 단계: 관측 0은 0단계(옅은 색이 아님), 잘못된 값
   assert.equal(core.heatStep(-1, 10), null);
   assert.equal(core.heatStep(3, 0), 0);
 });
+test("Google 트렌드 분석은 자료가 있는 첫 탭으로 연다", () => {
+  assert.equal(core.gtFirstTab({long_term: [{period_code: "12m"}], related: {}, comparisons: [{}], regions: [{}]}), "long");
+  assert.equal(core.gtFirstTab({long_term: [], estimate: null, related: {queries: null, topics: null}, comparisons: [{}], regions: [{}]}), "compare");
+  assert.equal(core.gtFirstTab({long_term: [], estimate: null, related: {queries: null, topics: null}, comparisons: [], regions: [{}]}), "regions");
+  assert.equal(core.gtFirstTab({long_term: [], estimate: {points: []}, related: {}, comparisons: [], regions: []}), "long");
+  assert.equal(core.gtFirstTab({long_term: [], related: {queries: {items: []}}, comparisons: [], regions: []}), "related");
+  assert.equal(core.gtFirstTab({}), "long");
+});
+test("사분면: 같은 자리의 점은 이름표 하나를 함께 쓰고, 이름표끼리 겹치지 않는다", () => {
+  require("../public/live-insights.js");
+  const viz = globalThis.MZViz;
+  // the production comparison of 2026-12-07: 약과 and 탕후루 share (2.0, 0%)
+  const pts = [["두쫀쿠", 2.5, 11.1], ["버터떡", 0.88, 16.7], ["약과", 2.0, 0], ["탕후루", 2.0, 0], ["피자설기", 1.0, -42.9]]
+    .map(([label, x, y]) => ({label, x, y, tip: label}));
+  const svg = viz.quadrant(pts, {xName: "최근 평균", yName: "성장률"});
+  const labels = [...svg.matchAll(/<g data-viz-cell[^>]*>(?:(?!<\/g>).)*?<text[^>]*>([^<]*)<\/text><\/g>/g)].map((m) => m[1]);
+  assert.deepEqual(labels.sort(), ["두쫀쿠", "버터떡", "약과·탕후루", "피자설기"]);
+  assert.equal((svg.match(/data-viz-cell/g) || []).length, 5, "every point keeps its own readout cell");
+  const width = (s) => [...s].reduce((w, c) => w + (c.charCodeAt(0) > 0x2e7f ? 11 : 6.2), 0);
+  // crowded corner: eight points close together still get labels that do not overlap and stay inside the plot
+  const crowd = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({x: 300 + (i % 2) * 6, y: 100 + i * 5, label: "음식" + i}));
+  const boxes = viz.quadrantLabels(crowd, 340, 212).filter(Boolean).map((b) => ({l: b.x, r: b.x + width(b.text), t: b.y - 10, b: b.y + 2}));
+  assert.equal(boxes.length, 8);
+  for (const b of boxes) assert.ok(b.l >= 0 && b.r <= 340.5, "inside the plot " + JSON.stringify(b));
+  const overlaps = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((c) => a.l < c.r && a.r > c.l && a.t < c.b && a.b > c.t));
+  assert.equal(overlaps.length, 0, "no two labels overlap");
+});

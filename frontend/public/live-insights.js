@@ -205,9 +205,34 @@
       + '<text class="viz-axis" x="' + (W - Rp) + '" y="' + (H - 8) + '" text-anchor="end">' + esc(fmt(xMax)) + '</text><text class="viz-axis" x="' + L + '" y="' + (H - 8) + '">0</text>'
       + '<text class="viz-axis-title" x="' + ((L + W - Rp) / 2).toFixed(0) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(o.xName) + "</text>"
       + '<text class="viz-axis-title" x="' + (L + 6) + '" y="' + (T + 8) + '">' + esc(o.yName) + "</text>"
-      + points.map((p) => '<g data-viz-cell data-tip="' + esc(p.tip) + '"><circle class="viz-node viz-ring" cx="' + X(p.x).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="5"></circle><circle class="viz-hit-dot" cx="' + X(p.x).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="13"></circle>'
-        + '<text x="' + (X(p.x) + (X(p.x) > W - 90 ? -9 : 9)).toFixed(1) + '" y="' + (Y(p.y) + 4).toFixed(1) + '" text-anchor="' + (X(p.x) > W - 90 ? "end" : "start") + '">' + esc(String(p.label).slice(0, 8)) + "</text></g>").join("")
+      + (() => { const labels = quadrantLabels(points.map((p) => ({x: X(p.x), y: Y(p.y), label: p.label})), W, H - B);
+        return points.map((p, i) => '<g data-viz-cell data-tip="' + esc(p.tip) + '"><circle class="viz-node viz-ring" cx="' + X(p.x).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="5"></circle><circle class="viz-hit-dot" cx="' + X(p.x).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="13"></circle>'
+          + (labels[i] ? '<text x="' + labels[i].x.toFixed(1) + '" y="' + labels[i].y.toFixed(1) + '">' + esc(labels[i].text) + "</text>" : "") + "</g>").join(""); })()
       + "</svg>" + readout("") + "</div>" + table(o.tableTitle || "값 전체 보기", ["음식", o.xName, o.yName], points.map((p) => [p.label, fmt(p.x), yf(p.y)]));
+  }
+
+  // Quadrant labels (screen units): points drawn on the same spot share one label ("탕후루·약과"); every label takes the first
+  // side (right, left, above, below) where it stays inside the plot and clear of the labels already placed. Returns, per point,
+  // {x, y, text} (left edge, baseline) or null for a point whose name is in a shared label.
+  function quadrantLabels(pts, W, bottom) {
+    const width = (s) => [...s].reduce((w, c) => w + (c.charCodeAt(0) > 0x2e7f ? 11 : 6.2), 0), H = 12;
+    const groups = [];
+    pts.forEach((p, i) => {
+      const g = groups.find((q) => Math.abs(q.x - p.x) < 4 && Math.abs(q.y - p.y) < 4);
+      if (g) g.members.push(i); else groups.push({x: p.x, y: p.y, members: [i]});
+    });
+    const placed = [], out = pts.map(() => null);
+    const clear = (b) => b.l >= 0 && b.r <= W && b.t >= 0 && b.b <= bottom + 2 && !placed.some((q) => b.l < q.r && b.r > q.l && b.t < q.b && b.b > q.t);
+    for (const g of groups) {
+      const names = g.members.map((i) => String(pts[i].label));
+      const text = names.length > 1 ? names.map((n) => n.slice(0, 5)).join("·") : names[0].slice(0, 8), w = width(text);
+      const spots = [4, -8, 16, -20, 28, -32, 40, -44].flatMap((dy) => [[9, dy], [-9 - w, dy]]).concat([[-w / 2, -10], [-w / 2, 20]]);
+      const box = ([dx, dy]) => ({l: g.x + dx, r: g.x + dx + w, t: g.y + dy - H + 2, b: g.y + dy + 2, x: g.x + dx, y: g.y + dy});
+      const pick = spots.map(box).find(clear) || box(g.x + 9 + w <= W ? spots[0] : spots[1]);
+      placed.push(pick);
+      out[g.members[0]] = {x: pick.x, y: pick.y, text};
+    }
+    return out;
   }
 
   // ---- slope chart: rank in the previous window -> rank now (only foods ranked in both; new ones listed apart)
@@ -258,5 +283,5 @@
     });
   }
 
-  global.MZViz = {esc, fmt, pct, WEEKDAYS, sparkline, tile, tiles, area, bars, treemap, heatmap, network, quadrant, slope, bind, table};
+  global.MZViz = {esc, fmt, pct, WEEKDAYS, sparkline, tile, tiles, area, bars, treemap, heatmap, network, quadrant, quadrantLabels, slope, bind, table};
 })(typeof window !== "undefined" ? window : globalThis);

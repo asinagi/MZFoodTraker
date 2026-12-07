@@ -400,6 +400,14 @@
     }));
   }
 
+  // GT-PIPELINE-1: the 'Google 트렌드 분석' section opens on the first tab with something to show (long-term, related,
+  // comparison, regions), so a food known only from a several-food request does not open on an empty long-term tab.
+  function gtFirstTab(d) {
+    const has = {long: !!(d?.long_term?.length || d?.estimate), related: !!(d?.related?.queries || d?.related?.topics),
+                 compare: !!d?.comparisons?.length, regions: !!d?.regions?.length};
+    return ["long", "related", "compare", "regions"].find((k) => has[k]) || "long";
+  }
+
   const api = {
     reportChoices, reportOrigin, relationLabel, reportSummary, ingredientEvidence, snapshotEvidence,
     validateReport,
@@ -409,6 +417,7 @@
     validEndpoint,
     pointValue,
     pointLabel,
+    gtFirstTab,
   };
   if (typeof module !== "undefined") module.exports = api;
   global.MZDataCore = api;
