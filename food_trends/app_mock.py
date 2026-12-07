@@ -263,6 +263,67 @@ MOCK_SUPPLY = (
 )
 
 
+# Synthetic 식품안전나라 I1250·C002 rows for /api/v1/public-data. Not real products or makers: every name is [MOCK] and
+# every licence and report number starts with 9999. The real fs_* loader stores them in a SQLite stand-in on the mock clock.
+MOCK_PD_FOODS = ('DUJJONKU', 'YAKGWA')
+MOCK_PD_ROWS = (  # report_no, product name, PRMS_DT, maker, licence, food type, C002 raw materials (None: no C002 row), PRODUCTION
+    ('9999000001001', '가상 두쫀쿠 A', '20261020', '가상제과', '9999000001', '과자',
+     '카다이프, 피스타치오스프레드(피스타치오, 설탕), 마시멜로, 코코아분말, 버터', '아니오'),
+    ('9999000002001', '가상 두쫀쿠 말차', '20261002', '가상베이커리', '9999000002', '과자', '카다이프, 말차분말, 마시멜로, 화이트초콜릿(설탕, 코코아버터)', '아니오'),
+    ('9999000003001', '가상 두쫀쿠 케이크', '20260915', '가상디저트', '9999000003', '빵류', '밀가루(밀:미국산), 카다이프, 피스타치오, 버터, 정제수', '아니오'),
+    ('9999000001002', '가상 두바이쫀득쿠키 B', '20260811', '가상제과', '9999000001', '과자', None, '아니오'),
+    ('9999000004001', '가상 두쫀쿠 C', '20260603', '가상식품', '9999000004', '당류가공품', '마시멜로, 카다이프, 코코아분말', '예'),
+    ('9999000005001', '가상 꿀약과', '20260921', '가상한과', '9999000005', '과자', '밀가루, 조청, 참기름, 생강', '아니오'),
+    ('9999000005002', '가상 미니약과', '20260708', '가상한과', '9999000005', '과자', '밀가루, 물엿, 식물성유지, 계피', '아니오'),
+    ('9999000004002', '가상 약과쿠키', '20260512', '가상식품', '9999000004', '과자', '밀가루, 약과(밀가루, 조청), 설탕, 버터', '아니오'),
+)
+
+
+def _mock_pd_provider(url, timeout):
+    """The 식품안전나라 OpenAPI as the loader calls it, over MOCK_PD_ROWS (PRDLST_NM contains the searched name)."""
+    from urllib.parse import unquote
+    from .foodsafety import split_ingredients
+    _, service, _, start, end, cond = url.split('/api/', 1)[1].split('/')
+    name = unquote(dict(p.split('=', 1) for p in cond.split('&'))['PRDLST_NM'])
+    rows = []
+    for no, product, day, maker, licence, kind, raw, production in MOCK_PD_ROWS:
+        if name not in product or (service == 'C002' and raw is None):
+            continue
+        row = {'PRDLST_REPORT_NO': no, 'PRDLST_NM': '[MOCK] ' + product, 'PRMS_DT': day, 'BSSH_NM': '[MOCK] ' + maker, 'LCNS_NO': licence,
+               'PRDLST_DCNM': kind}
+        if service == 'I1250':
+            row.update(LAST_UPDT_DTM=day, PRODUCTION=production, INDUTY_CD_NM='식품제조가공업', POG_DAYCNT='제조일로부터 30일')
+        else:
+            row.update(RAWMTRL_NM=raw, RAWMTRL_ORDNO=','.join(str(n) for n in range(1, len(split_ingredients(raw)) + 1)), CHNG_DT=day)
+        rows.append(row)
+    if not rows:
+        return {service: {'total_count': '0', 'RESULT': {'CODE': 'INFO-200', 'MSG': '해당하는 데이터가 없습니다.'}}}
+    return {service: {'total_count': str(len(rows)), 'row': rows[int(start) - 1:int(end)], 'RESULT': {'CODE': 'INFO-000', 'MSG': '정상'}}}
+
+
+def mock_public_data(directory):
+    """A new SQLite stand-in in directory holding MOCK_PD_ROWS, synced by the real loader (no network) at MOCK_NOW."""
+    from . import public_data as pd
+    from .public_data_api import PublicDataSource
+    from .target_db import SQLiteTarget
+    from .target_repository import TargetRepository
+    db = SQLiteTarget(Path(directory) / ('public-data-%s.sqlite3' % uuid.uuid4().hex[:8]))
+    repo = TargetRepository(db)
+    repo.migrate()
+    store = pd.PublicDataStore(db, clock=lambda: MOCK_NOW, run_suffix=lambda: 'mock0001', origin='mock')
+    store.migrate()
+    foods = [{'food_id': food_id(suffix), 'canonical_name': '[MOCK] ' + name, 'entity_kind': kind, 'aliases': list(aliases[:2])}
+             for suffix, name, aliases, kind, _ in FOODS if suffix in MOCK_PD_FOODS]
+    with db.transaction() as tx:
+        for f in foods:
+            repo.upsert(tx, 'food_entities', {'food_id': f['food_id'], 'canonical_name': f['canonical_name'], 'entity_kind': f['entity_kind'],
+                                              'status': 'ACTIVE', 'revision': 1, 'default_scope': 'GLOBAL', 'merged_into': None,
+                                              'created_at': MOCK_NOW, 'updated_at': MOCK_NOW})
+    client = pd.ProviderClient({'I1250': 'mock', 'C002': 'mock'}, fetch_json=_mock_pd_provider, sleep=lambda _: None, budget=pd.Budget(50))
+    pd.sync(store, foods, client, now=MOCK_NOW, trigger='AUTOMATIC')
+    return PublicDataSource(db)
+
+
 # Synthetic YouTube videos and NAVER interest for the mock server: not real videos, channels or search data ([MOCK]).
 MOCK_VIDEO_FOODS = {'DUJJONKU': '두쫀쿠', 'YAKGWA': '약과'}
 
@@ -353,7 +414,7 @@ class MockTrendsExplore:
 def mock_api(storage):
     from .public_supply import StaticPublicSupply
     return AppApi(FoodAnalytics(SQLiteAnalyticsStore(storage), clock=lambda: MOCK_NOW, origin='mock'), data_mode='mock',
-                  public_supply=StaticPublicSupply(MOCK_SUPPLY))
+                  public_supply=StaticPublicSupply(MOCK_SUPPLY), public_data=mock_public_data(Path(storage.path).parent))
 
 
 # Screen-by-screen examples (docs/app-api/examples): (file, summary, method, path, query, headers, in_spec)
@@ -395,10 +456,24 @@ EXAMPLES = (
     ('rankings-rss-30d-zero', 'Google 트렌드 RSS 30일 순위 (정상 관측 0 포함)', 'GET', D + '/trends/rankings',
      {'source': 'google_trends_rss', 'period': '30d', 'include_zero': 'true', 'limit': '5'}, {}, False),
     ('sources-status', '데이터 갱신·수집 범위', 'GET', D + '/sources/status', {}, {}, True),
+    ('public-data-products', '식품안전나라 제품 목록 (음식 연결·보고일 최신순, 가상 값)', 'GET', D + '/public-data/products',
+     {'food_id': 'FOOD_MOCK_DUJJONKU', 'limit': '3'}, {}, True),
+    ('public-data-products-search', '제품명 검색·연결 분류 필터 (가상 값)', 'GET', D + '/public-data/products',
+     {'q': '약과', 'food_id': 'FOOD_MOCK_YAKGWA', 'match': 'derived'}, {}, True),
+    ('public-data-product', '제품 상세: 원재료·연결 음식·원본 이력 (가상 값)', 'GET', D + '/public-data/products/9999000001001', {}, {}, True),
+    ('public-data-product-without-c002', 'C002 원재료 행이 없는 제품 (ingredients 빈 목록)', 'GET', D + '/public-data/products/9999000001002', {}, {}, True),
+    ('public-data-ingredients', '원재료 표기별 제품 수 (가상 값)', 'GET', D + '/public-data/ingredients', {'food_id': 'FOOD_MOCK_DUJJONKU', 'limit': '5'}, {}, True),
+    ('public-data-makers', '제조사별 보고 제품 수 (가상 값)', 'GET', D + '/public-data/makers', {}, {}, True),
+    ('public-data-food-types', '식품유형별 제품 수 (가상 값)', 'GET', D + '/public-data/food-types', {'food_id': 'FOOD_MOCK_DUJJONKU'}, {}, True),
+    ('public-data-status', '식품안전나라 저장 현황·수집 회차 (가상 값)', 'GET', D + '/public-data/status', {}, {}, True),
+    ('public-data-analysis', '음식별 제품화 분석 (가상 값)', 'GET', D + '/public-data/foods/FOOD_MOCK_DUJJONKU/analysis', {}, {}, True),
+    ('public-data-analysis-not-collected', '수집 전 음식 (NOT_COLLECTED, 빈 시계열)', 'GET', D + '/public-data/foods/FOOD_MOCK_MALATANG/analysis',
+     {}, {}, True),
     ('error-invalid-parameter', '지원하지 않는 기간', 'GET', F + 'FOOD_MOCK_DUJJONKU/timeline', {'period': '14d'}, {}, True),
     ('error-unknown-parameter', '계약에 없는 파라미터 (오타)', 'GET', D + '/trends/rankings', {'source': 'instagram_graph', 'perod': '7d'}, {}, True),
     ('error-invalid-cursor', '손상된 커서', 'GET', D + '/foods', {'cursor': 'not-a-cursor'}, {}, False),
     ('error-food-not-found', '없는 음식', 'GET', F + 'FOOD_UNKNOWN', {}, {}, True),
+    ('error-product-not-found', '없는 제품 (품목제조보고번호)', 'GET', D + '/public-data/products/1234', {}, {}, True),
     ('error-source-not-rankable', '정책상 순위 미제공 출처', 'GET', D + '/trends/rankings', {'source': 'youtube'}, {}, True),
     ('error-admin-header-rejected', '관리 토큰을 보낸 요청', 'GET', D + '/health', {}, {'X-MZ-Admin-Token': '<관리 토큰 값>'}, False),
     ('error-forbidden-host', '도메인 이름 Host (DNS 재바인딩 방어)', 'GET', D + '/health', {}, {'Host': 'attacker.example:8030'}, False),

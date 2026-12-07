@@ -22,7 +22,8 @@ from food_trends import public_data_schema as pds
 from food_trends.target_db import IntegrityViolation, SQLiteTarget, TargetError, UniqueViolation
 from food_trends.target_repository import TargetRepository
 
-from oracle_support import OWNED, ORACLE_READY, SKIP_REASON, oracle_target, reset_target_schema, settle_after_ddl
+from oracle_support import (OWNED, ORACLE_READY, SKIP_REASON, drop_public_data_tables, oracle_target, reset_target_schema,
+                            settle_after_ddl)
 
 KEYS = {'I1250': 'k1', 'C002': 'k2'}
 T0 = datetime(2026, 12, 1, 3, 0, tzinfo=timezone.utc)   # 12:00 KST
@@ -337,6 +338,34 @@ class TargetCase(unittest.TestCase):
 
     def client(self, budget=100):
         return pd.ProviderClient(KEYS, fetch_json=self.provider, sleep=self.sleeps.append, budget=pd.Budget(budget))
+
+    def app(self, db=None, public_data=True):
+        """The app API over this target (the same wiring as app_api.main for a target store)."""
+        from food_trends.analytics_reader import TargetAnalyticsStore
+        from food_trends.analytics_service import FoodAnalytics
+        from food_trends.app_api import AppApi
+        from food_trends.public_data_api import PublicDataSource
+        db = db or self.db
+        return AppApi(FoodAnalytics(TargetAnalyticsStore(TargetRepository(db))), public_data=PublicDataSource(db) if public_data else None)
+
+    def controller(self, db=None):
+        """The server's execution controller (refresh_supply) over this target, without the rest of the runtime."""
+        from types import SimpleNamespace
+        from food_trends.oracle_rss import OracleExecutionController
+        controller = object.__new__(OracleExecutionController)
+        db = db or self.db
+        controller.execution, controller.last_supply = SimpleNamespace(repo=TargetRepository(db), db=db, now=self.clock), None
+        return controller
+
+    def loop_env(self, ledger, files):
+        from food_trends.oracle_rss import OracleExecutionController
+        real = pd.ProviderClient
+        stack = contextlib.ExitStack()
+        stack.enter_context(mock.patch.dict('os.environ', {'FOODSAFETY_LEDGER': str(ledger), 'FOODSAFETY_DAILY_LIMIT': '50'}))
+        stack.enter_context(mock.patch.object(public_supply, 'RECORD_DIR', files))
+        stack.enter_context(mock.patch.object(foodsafety, 'load_keys', return_value=KEYS))
+        stack.enter_context(mock.patch.object(pd, 'ProviderClient', side_effect=lambda keys: real(keys, fetch_json=self.provider, sleep=self.sleeps.append)))
+        return stack, stack.enter_context(mock.patch.object(OracleExecutionController, 'discover_reports', return_value=None))
 
     def sync(self, budget=100, **kw):
         return pd.sync(self.store, FOODS, self.client(budget), now=self.clock(), **kw)
@@ -747,6 +776,78 @@ class PublicDataOnTarget(TargetCase):
         self.assertEqual(self.one("SELECT run_kind,status FROM fs_collection_runs WHERE run_id=:b_r", {'b_r': result['run_id']}),
                          {'run_kind': 'REBUILD', 'status': 'SUCCEEDED'})
 
+    def test_app_routes_answer_from_the_store_within_the_contract(self):
+        from food_trends import app_contract as contract
+        doc, api = contract.openapi(), self.app()
+        P = '/api/v1/public-data'
+
+        def get(target, status=200):
+            code, body, _ = api.handle('GET', target, {'Host': '127.0.0.1:8030'})
+            self.assertEqual(code, status, (target, body))
+            _, operation = contract.operation_for(doc, target.split('?')[0])
+            schema = (contract.response_schema(doc, operation, code) if str(code) in operation['responses']
+                      else {'$ref': '#/components/schemas/ErrorResponse'})
+            self.assertEqual(contract.check(doc, body, schema), [], target)
+            return body
+
+        before = get(P + '/foods/FOOD_DUJ/analysis')['data']                    # never synced: no number is made up
+        self.assertEqual((before['state'], before['monthly'], before['last_success_at']), ('NOT_COLLECTED', [], None))
+        self.assertEqual(get(P + '/products')['page']['total_items'], 0)
+        self.sync()
+        first = get(P + '/products?limit=3')
+        self.assertEqual((first['page']['total_items'], len(first['data']['items'])), (self.count('fs_products'), 3))
+        rest = get(P + '/products?limit=3&cursor=' + first['page']['next_cursor'])
+        nos = [p['report_no'] for p in first['data']['items'] + rest['data']['items']]
+        self.assertEqual(len(set(nos)), 6)
+        self.assertEqual(get(P + '/products?limit=3&q=x&cursor=' + first['page']['next_cursor'], 400)['error']['code'], 'INVALID_CURSOR')
+        core = get(P + '/products?food_id=FOOD_DUJ&match=core&limit=100')['data']['items']
+        self.assertEqual(len(core), self.count('fs_food_links', "food_id='FOOD_DUJ' AND status='ACTIVE' AND match_kind='core'"))
+        detail = get(P + '/products/20200280351531')['data']
+        self.assertEqual([i['label'] for i in detail['ingredients']],
+                         ['땅콩또는견과류가공품', '백설탕', '건면', '물엿', '카카오분말', '버터', '정제수'])
+        self.assertEqual([f['food_id'] for f in detail['foods']], ['FOOD_DUJ'])
+        self.assertEqual(sorted(p['dataset'] for p in detail['provenance']), ['C002', 'I1250'])
+        self.assertEqual(get(P + '/products/20250280000011')['data']['ingredients'], [])  # no C002 row: empty, not invented
+        self.assertEqual(get(P + '/products/1', 404)['error']['code'], 'PRODUCT_NOT_FOUND')
+        for bad in ('/products/12a', '/products?match=core', '/products?reported_from=2026-03-01&reported_to=2026-01-01',
+                    '/products?maker_id=x', '/products?sort=price', '/ingredients?kind=SUGAR', '/products?q=' + 'a' * 101):
+            self.assertEqual(get(P + bad, 400)['error']['code'], 'INVALID_PARAMETER', bad)
+        self.assertEqual(get(P + '/products?food_id=FOOD_NOPE', 404)['error']['code'], 'FOOD_NOT_FOUND')
+        butter = next(i for i in get(P + '/ingredients?q=버터&limit=5')['data']['items'] if i['name'] == '버터')
+        self.assertEqual(get(P + '/products?ingredient_id=' + butter['ingredient_id'])['page']['total_items'], butter['products'])
+        makers = get(P + '/makers?food_id=FOOD_DUJ')['data']['items']
+        self.assertEqual(sum(m['products'] for m in makers), self.count('fs_food_links', "food_id='FOOD_DUJ' AND status='ACTIVE'"))
+        self.assertEqual(sum(t['products'] for t in get(P + '/food-types')['data']['items']), self.count('fs_products'))
+        status = get(P + '/status')['data']
+        self.assertEqual(status['counts']['products'], self.count('fs_products'))
+        self.assertEqual([f['food_id'] for f in status['foods']], ['FOOD_DUJ', 'FOOD_YAK'])
+        analysis = get(P + '/foods/FOOD_DUJ/analysis')['data']
+        dated_core = self.count('fs_food_links l JOIN fs_products p ON p.report_no=l.report_no',
+                                "l.food_id='FOOD_DUJ' AND l.status='ACTIVE' AND l.match_kind='core' AND p.reported_month IS NOT NULL")
+        self.assertEqual((analysis['state'], sum(m['products'] for m in analysis['monthly'])), ('COLLECTED', dated_core))
+        core_only = sum(m['products'] for m in get(P + '/foods/FOOD_YAK/analysis')['data']['monthly'])
+        wider = sum(m['products'] for m in get(P + '/foods/FOOD_YAK/analysis?match=core_and_derived')['data']['monthly'])
+        self.assertEqual(wider - core_only, self.count('fs_food_links l JOIN fs_products p ON p.report_no=l.report_no',
+                                                       "l.food_id='FOOD_YAK' AND l.status='ACTIVE' AND l.match_kind='derived' AND p.reported_month IS NOT NULL"))
+        self.assertEqual(get(P + '/foods/FOOD_YAK/analysis?match=all', 400)['error']['code'], 'INVALID_PARAMETER')
+
+    def test_the_automatic_loop_syncs_into_the_store_and_mirrors_the_files(self):
+        ledger, files = self.dir / 'foodsafety-daily.json', self.dir / 'by_food'
+        stack, discover = self.loop_env(ledger, files)
+        with stack, mock.patch.object(public_supply, 'daily_refresh', side_effect=AssertionError('file refresh after the migration')):
+            controller = self.controller()
+            report = controller.refresh_supply()
+            calls = len(self.provider.calls)
+            self.assertIs(controller.refresh_supply(), report)                   # the same KST day: no second run, no request
+        self.assertEqual((report['status'], sorted(report['mirrored'])), ('SUCCEEDED', ['FOOD_DUJ', 'FOOD_YAK']))
+        self.assertEqual(len(self.provider.calls), calls)
+        self.assertEqual(json.loads(ledger.read_text(encoding='utf-8')), {'day': '2026-12-01', 'requests': calls})   # shared daily budget
+        discover.assert_called_once_with(str(ledger))                                                              # discovery still follows
+        with self.db.transaction() as tx:
+            stored = self.store.record(tx, 'FOOD_DUJ')
+        self.assertEqual(public_supply.FilePublicSupply(files).get('FOOD_DUJ'), stored)                            # the files are a copy
+        self.assertEqual(self.one('SELECT trigger_kind FROM fs_collection_runs')['trigger_kind'], 'AUTOMATIC')
+
     def test_naive_timestamps_read_back_as_utc(self):
         self.sync()
         with self.db.transaction() as tx:
@@ -783,6 +884,26 @@ class Cli(TargetCase):
         pd.PublicDataStore(target).migrate()
         self.assertIsNone(pd.OraclePublicSupply(target, fallback=files).get(DUJ['food_id']))
 
+    def test_routes_answer_503_before_the_migration_and_without_a_store(self):
+        target = SQLiteTarget(self.dir / 'core-only.sqlite3')
+        TargetRepository(target).migrate()
+        for api, reason in ((self.app(target), 'public_data_not_ready'), (self.app(target, public_data=False), 'public_data_not_configured')):
+            status, body, _ = api.handle('GET', '/api/v1/public-data/status', {'Host': '127.0.0.1'})
+            self.assertEqual((status, body['error']['code'], body['error']['details'][0]['reason']), (503, 'DATA_UNAVAILABLE', reason))
+        pd.PublicDataStore(target).migrate()
+        status, body, _ = self.app(target).handle('GET', '/api/v1/public-data/status', {'Host': '127.0.0.1'})
+        self.assertEqual((status, body['data']['counts']['products']), (200, 0))
+
+    def test_the_automatic_loop_keeps_the_file_refresh_until_the_migration(self):
+        target = SQLiteTarget(self.dir / 'core-only.sqlite3')
+        TargetRepository(target).migrate()
+        stack, _ = self.loop_env(self.dir / 'ledger.json', self.dir / 'by_food')
+        with stack, mock.patch.object(public_supply, 'daily_refresh', return_value={'day': '2026-12-01', 'refreshed': []}) as refresh, \
+                mock.patch.object(pd, 'sync_due', side_effect=AssertionError('no fs_* tables yet')):
+            self.assertEqual(self.controller(target).refresh_supply(), {'day': '2026-12-01', 'refreshed': []})
+        refresh.assert_called_once()
+        self.assertFalse(pd.PublicDataStore(target).ready())
+
     def test_a_target_without_the_core_schema_is_refused(self):
         empty = SQLiteTarget(self.dir / 'empty.sqlite3')
         with self.assertRaises(TargetError) as raised:
@@ -800,6 +921,13 @@ class OraclePublicData(PublicDataOnTarget):
         db = oracle_target()
         reset_target_schema(db)
         return db
+
+    @classmethod
+    def tearDownClass(cls):
+        try:
+            drop_public_data_tables(cls.db)   # other branches' resets refuse tables they do not own
+        finally:
+            super().tearDownClass()
 
 
 if __name__ == '__main__':

@@ -1,0 +1,32 @@
+{
+  "summary": "없는 제품 (품목제조보고번호)",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public-data/products/1234",
+    "query": {},
+    "headers": {}
+  },
+  "status": 404,
+  "in_spec": true,
+  "response": {
+    "error": {
+      "code": "PRODUCT_NOT_FOUND",
+      "message": "제품(품목제조보고번호)을 찾을 수 없습니다.",
+      "details": [
+        {
+          "parameter": "report_no",
+          "reason": "not_found",
+          "allowed": null
+        }
+      ]
+    },
+    "meta": {
+      "api_version": "1.0.0",
+      "data_mode": "mock",
+      "observation_origin": "mock",
+      "generated_at": "2026-11-03T03:00:00Z",
+      "timezone": "Asia/Seoul",
+      "notice": "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+    }
+  }
+}

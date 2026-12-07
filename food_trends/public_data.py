@@ -156,7 +156,7 @@ def parse_ingredients(raw, order=None):
     return out
 
 
-def product_from_rows(report_no, i1250=None, c002=None, legacy=None):
+def product_from_rows(report_no, i1250=None, c002=None, legacy=None, api_origin='live_api'):
     """One fs_products row from the provider rows (I1250 wins for product fields, C002 for raw materials) or, when
     neither exists yet, from the earlier file cache's projection (origin legacy_cache)."""
     i, c, l = i1250 or {}, c002 or {}, legacy or {}
@@ -180,7 +180,7 @@ def product_from_rows(report_no, i1250=None, c002=None, legacy=None):
         'high_cal_low_nutrition': first(i.get('HIENG_LNTRT_DVS_NM')), 'child_certified': first(i.get('CHILD_CRTFC_YN')),
         'domestic_export': first(i.get('ETQTY_XPORT_PRDLST_YN'), c.get('ETQTY_XPORT_PRDLST_YN')),
         'raw_materials_text': raw, 'raw_materials_order': first(c.get('RAWMTRL_ORDNO')),
-        'has_i1250': int(bool(i1250)), 'has_c002': int(bool(c002)), 'origin': 'live_api' if api else 'legacy_cache',
+        'has_i1250': int(bool(i1250)), 'has_c002': int(bool(c002)), 'origin': api_origin if api else 'legacy_cache',
     }
     product['content_hash'] = payload_hash(product)
     return product
@@ -310,9 +310,12 @@ def write_ledger(path, day, used):
 class PublicDataStore:
     """The fs_* tables on one target (Oracle or the SQLite stand-in). Created only by migrate(), never by a constructor."""
 
-    def __init__(self, db, clock=None):
-        self.db = db
+    def __init__(self, db, clock=None, run_suffix=None, origin='live_api'):
+        if origin not in ('live_api', 'mock'):
+            raise ValueError('origin must be live_api or mock')
+        self.db, self.origin = db, origin    # origin of the provider rows this store writes (mock only for the mock server)
         self.clock = clock or (lambda: datetime.now(timezone.utc))
+        self.run_suffix = run_suffix or (lambda: uuid.uuid4().hex[:8])   # fixed only by the mock server (stable examples)
 
     @property
     def oracle(self):
@@ -424,7 +427,7 @@ class PublicDataStore:
     # runs -----------------------------------------------------------
 
     def start_run(self, kind, trigger):
-        run_id = 'FSRUN_%s_%s' % (self.now().strftime('%Y%m%dT%H%M%SZ'), uuid.uuid4().hex[:8])
+        run_id = 'FSRUN_%s_%s' % (self.now().strftime('%Y%m%dT%H%M%SZ'), self.run_suffix())
         with self.db.transaction() as tx:
             self._insert(tx, 'fs_collection_runs', {'run_id': run_id, 'run_kind': kind, 'trigger_kind': trigger, 'started_at': self.now(),
                                                     'status': 'RUNNING', 'requests': 0, 'rows_fetched': 0, 'products_new': 0,
@@ -559,7 +562,7 @@ class PublicDataStore:
         stored = self._source_rows(tx, report_nos)
         seen = {I1250: [], C002: [], LEGACY: []}
         for service in (I1250, C002, LEGACY):
-            origin = 'legacy_cache' if service == LEGACY else 'live_api'
+            origin = 'legacy_cache' if service == LEGACY else self.origin
             for no, payload in fresh[service].items():
                 counters['source_' + self._put_source(tx, run_id, service, no, payload, origin, stored, now, seen[service])] += 1
         for service in (I1250, C002, LEGACY):
@@ -570,7 +573,7 @@ class PublicDataStore:
         unchanged = []
         for no in report_nos:
             get = lambda s: (stored.get((s, no)) or {}).get('payload_json')  # noqa: E731
-            p = product_from_rows(no, get(I1250), get(C002), get(LEGACY))
+            p = product_from_rows(no, get(I1250), get(C002), get(LEGACY), self.origin)
             old = existing.get(no)
             if old is not None and old['content_hash'] == p['content_hash']:
                 unchanged.append(no)
@@ -878,6 +881,19 @@ def sync_due(store, foods, ledger_path, *, now=None, daily_limit=50, client=None
         write_ledger(ledger_path, day, budget.used)
     report['day'] = day
     return report
+
+
+def mirror_records(store, files, food_ids):
+    """Copy each food's record from the store to the record files (FilePublicSupply.put): the files stay a current copy
+    for a rollback to the file-reading app and for any reader of by_food/*.json. No provider call; Oracle stays the source."""
+    written = []
+    with store.db.transaction() as tx:
+        for food_id in food_ids:
+            record = store.record(tx, food_id)
+            if record is not None:
+                files.put(record)
+                written.append(food_id)
+    return written
 
 
 # ---------------------------------------------------------------- rebuild (no provider call)

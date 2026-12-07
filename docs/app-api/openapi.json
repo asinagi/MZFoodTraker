@@ -4757,6 +4757,1259 @@
         }
       }
     },
+    "/api/v1/public-data/products": {
+      "get": {
+        "operationId": "listPublicDataProducts",
+        "tags": [
+          "PublicData"
+        ],
+        "summary": "식품안전나라 제품 목록",
+        "description": "서버 DB(운영 Oracle)에 저장한 품목제조보고 제품(승인 음식의 이름·별칭으로 검색한 범위, 전체 데이터 아님). 제품명·음식·연결 분류·식품유형·제조사·원재료·보고일·생산 여부로 거르고 페이지로 받습니다. 외부 호출 없음.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/PdFood"
+          },
+          {
+            "$ref": "#/components/parameters/PdMatch"
+          },
+          {
+            "$ref": "#/components/parameters/PdFoodType"
+          },
+          {
+            "$ref": "#/components/parameters/PdMaker"
+          },
+          {
+            "$ref": "#/components/parameters/PdIngredient"
+          },
+          {
+            "$ref": "#/components/parameters/PdFrom"
+          },
+          {
+            "$ref": "#/components/parameters/PdTo"
+          },
+          {
+            "$ref": "#/components/parameters/PdProduction"
+          },
+          {
+            "$ref": "#/components/parameters/PdSort"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicDataProductListResponse"
+                },
+                "examples": {
+                  "public-data-products-search": {
+                    "summary": "제품명 검색·연결 분류 필터 (가상 값)",
+                    "value": {
+                      "data": {
+                        "items": [
+                          {
+                            "report_no": "9999000004002",
+                            "name": "[MOCK] 가상 약과쿠키",
+                            "maker": {
+                              "maker_id": "LCNS_9999000004",
+                              "name": "[MOCK] 가상식품"
+                            },
+                            "food_type": {
+                              "food_type_id": "FT_8cbae77b051c729ee93f89ab",
+                              "name": "과자"
+                            },
+                            "reported_on": "2026-05-12",
+                            "last_updated_on": "2026-05-12",
+                            "production": "active",
+                            "datasets": [
+                              "I1250",
+                              "C002"
+                            ],
+                            "origin": "mock"
+                          }
+                        ],
+                        "query": {
+                          "q": "약과",
+                          "food_id": "FOOD_MOCK_YAKGWA",
+                          "match": "derived",
+                          "food_type_id": null,
+                          "maker_id": null,
+                          "ingredient_id": null,
+                          "reported_from": null,
+                          "reported_to": null,
+                          "production": null,
+                          "sort": "recent"
+                        },
+                        "provider": {
+                          "name": "식품의약품안전처 식품안전나라",
+                          "datasets": [
+                            "I1250",
+                            "C002"
+                          ],
+                          "scope": "APPROVED_FOOD_NAMES",
+                          "notes": [
+                            "승인된 음식의 이름·별칭으로 제품명을 검색한 결과만 저장합니다(식품안전나라 전체 데이터가 아님).",
+                            "품목제조보고 건수는 판매량·소비량이 아닙니다. 보고일은 실제 출시일과 다를 수 있습니다.",
+                            "음식과 제품의 연결은 제품명 규칙으로 추정한 것입니다(core: 음식 자체·변형, derived: 그 맛·스타일의 다른 제품)."
+                          ],
+                          "storage": "sqlite_stand_in"
+                        }
+                      },
+                      "page": {
+                        "limit": 20,
+                        "total_items": 1,
+                        "has_more": false,
+                        "next_cursor": null
+                      },
+                      "meta": {
+                        "api_version": "1.0.0",
+                        "data_mode": "mock",
+                        "observation_origin": "mock",
+                        "generated_at": "2026-11-03T03:00:00Z",
+                        "timezone": "Asia/Seoul",
+                        "notice": "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+                      }
+                    }
+                  },
+                  "public-data-products": {
+                    "summary": "식품안전나라 제품 목록 (음식 연결·보고일 최신순, 가상 값)",
+                    "value": {
+                      "data": {
+                        "items": [
+                          {
+                            "report_no": "9999000001001",
+                            "name": "[MOCK] 가상 두쫀쿠 A",
+                            "maker": {
+                              "maker_id": "LCNS_9999000001",
+                              "name": "[MOCK] 가상제과"
+                            },
+                            "food_type": {
+                              "food_type_id": "FT_8cbae77b051c729ee93f89ab",
+                              "name": "과자"
+                            },
+                            "reported_on": "2026-10-20",
+                            "last_updated_on": "2026-10-20",
+                            "production": "active",
+                            "datasets": [
+                              "I1250",
+                              "C002"
+                            ],
+                            "origin": "mock"
+                          },
+                          {
+                            "report_no": "9999000002001",
+                            "name": "[MOCK] 가상 두쫀쿠 말차",
+                            "maker": {
+                              "maker_id": "LCNS_9999000002",
+                              "name": "[MOCK] 가상베이커리"
+                            },
+                            "food_type": {
+                              "food_type_id": "FT_8cbae77b051c729ee93f89ab",
+                              "name": "과자"
+                            },
+                            "reported_on": "2026-10-02",
+                            "last_updated_on": "2026-10-02",
+                            "production": "active",
+                            "datasets": [
+                              "I1250",
+                              "C002"
+                            ],
+                            "origin": "mock"
+                          },
+                          {
+                            "report_no": "9999000003001",
+                            "name": "[MOCK] 가상 두쫀쿠 케이크",
+                            "maker": {
+                              "maker_id": "LCNS_9999000003",
+                              "name": "[MOCK] 가상디저트"
+                            },
+                            "food_type": {
+                              "food_type_id": "FT_ed446adc67b5952bf66f7244",
+                              "name": "빵류"
+                            },
+                            "reported_on": "2026-09-15",
+                            "last_updated_on": "2026-09-15",
+                            "production": "active",
+                            "datasets": [
+                              "I1250",
+                              "C002"
+                            ],
+                            "origin": "mock"
+                          }
+                        ],
+                        "query": {
+                          "q": null,
+                          "food_id": "FOOD_MOCK_DUJJONKU",
+                          "match": null,
+                          "food_type_id": null,
+                          "maker_id": null,
+                          "ingredient_id": null,
+                          "reported_from": null,
+                          "reported_to": null,
+                          "production": null,
+                          "sort": "recent"
+                        },
+                        "provider": {
+                          "name": "식품의약품안전처 식품안전나라",
+                          "datasets": [
+                            "I1250",
+                            "C002"
+                          ],
+                          "scope": "APPROVED_FOOD_NAMES",
+                          "notes": [
+                            "승인된 음식의 이름·별칭으로 제품명을 검색한 결과만 저장합니다(식품안전나라 전체 데이터가 아님).",
+                            "품목제조보고 건수는 판매량·소비량이 아닙니다. 보고일은 실제 출시일과 다를 수 있습니다.",
+                            "음식과 제품의 연결은 제품명 규칙으로 추정한 것입니다(core: 음식 자체·변형, derived: 그 맛·스타일의 다른 제품)."
+                          ],
+                          "storage": "sqlite_stand_in"
+                        }
+                      },
+                      "page": {
+                        "limit": 3,
+                        "total_items": 5,
+                        "has_more": true,
+                        "next_cursor": "eyJ2IjoxLCJvIjozLCJmIjoiNGRlMDY2ZTI3OGRjMjgwZCIsImUiOm51bGx9"
+                      },
+                      "meta": {
+                        "api_version": "1.0.0",
+                        "data_mode": "mock",
+                        "observation_origin": "mock",
+                        "generated_at": "2026-11-03T03:00:00Z",
+                        "timezone": "Asia/Seoul",
+                        "notice": "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/FoodNotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/public-data/products/{report_no}": {
+      "get": {
+        "operationId": "getPublicDataProduct",
+        "tags": [
+          "PublicData"
+        ],
+        "summary": "식품안전나라 제품 상세",
+        "description": "제품 정보, C002 원재료(표시 순서·괄호 보존), 연결된 음식과 연결 분류, 데이터셋별 원본 행 이력.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ReportNo"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicDataProductResponse"
+                },
+                "examples": {
+                  "public-data-product-without-c002": {
+                    "summary": "C002 원재료 행이 없는 제품 (ingredients 빈 목록)",
+                    "value": {
+                      "data": {
+                        "report_no": "9999000001002",
+                        "name": "[MOCK] 가상 두바이쫀득쿠키 B",
+                        "maker": {
+                          "maker_id": "LCNS_9999000001",
+                          "name": "[MOCK] 가상제과"
+                        },
+                        "food_type": {
+                          "food_type_id": "FT_8cbae77b051c729ee93f89ab",
+                          "name": "과자"
+                        },
+                        "reported_on": "2026-08-11",
+                        "last_updated_on": "2026-08-11",
+                        "production": "active",
+                        "datasets": [
+                          "I1250"
+                        ],
+                        "origin": "mock",
+                        "license_no": "9999000001",
+                        "industry": "식품제조가공업",
+                        "shelf_life": "제조일로부터 30일",
+                        "quality_keep_days": null,
+                        "usage": null,
+                        "purpose": null,
+                        "product_form": null,
+                        "packaging": null,
+                        "high_calorie_low_nutrition": null,
+                        "child_certified": null,
+                        "domestic_export": null,
+                        "raw_materials_text": null,
+                        "ingredients": [],
+                        "foods": [
+                          {
+                            "food_id": "FOOD_MOCK_DUJJONKU",
+                            "canonical_name": "[MOCK] 두쫀쿠",
+                            "match": "core",
+                            "matched_name": "두바이쫀득쿠키"
+                          }
+                        ],
+                        "provenance": [
+                          {
+                            "dataset": "I1250",
+                            "origin": "mock",
+                            "version": 1,
+                            "source_changed_on": "2026-08-11",
+                            "first_seen_at": "2026-11-03T03:00:00Z",
+                            "last_seen_at": "2026-11-03T03:00:00Z",
+                            "changed_at": "2026-11-03T03:00:00Z"
+                          }
+                        ],
+                        "first_seen_at": "2026-11-03T03:00:00Z",
+                        "last_seen_at": "2026-11-03T03:00:00Z",
+                        "updated_at": "2026-11-03T03:00:00Z",
+                        "provider": {
+                          "name": "식품의약품안전처 식품안전나라",
+                          "datasets": [
+                            "I1250",
+                            "C002"
+                          ],
+                          "scope": "APPROVED_FOOD_NAMES",
+                          "notes": [
+                            "승인된 음식의 이름·별칭으로 제품명을 검색한 결과만 저장합니다(식품안전나라 전체 데이터가 아님).",
+                            "품목제조보고 건수는 판매량·소비량이 아닙니다. 보고일은 실제 출시일과 다를 수 있습니다.",
+                            "음식과 제품의 연결은 제품명 규칙으로 추정한 것입니다(core: 음식 자체·변형, derived: 그 맛·스타일의 다른 제품)."
+                          ],
+                          "storage": "sqlite_stand_in"
+                        }
+                      },
+                      "meta": {
+                        "api_version": "1.0.0",
+                        "data_mode": "mock",
+                        "observation_origin": "mock",
+                        "generated_at": "2026-11-03T03:00:00Z",
+                        "timezone": "Asia/Seoul",
+                        "notice": "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+                      }
+                    }
+                  },
+                  "public-data-product": {
+                    "summary": "제품 상세: 원재료·연결 음식·원본 이력 (가상 값)",
+                    "value": {
+                      "data": {
+                        "report_no": "9999000001001",
+                        "name": "[MOCK] 가상 두쫀쿠 A",
+                        "maker": {
+                          "maker_id": "LCNS_9999000001",
+                          "name": "[MOCK] 가상제과"
+                        },
+                        "food_type": {
+                          "food_type_id": "FT_8cbae77b051c729ee93f89ab",
+                          "name": "과자"
+                        },
+                        "reported_on": "2026-10-20",
+                        "last_updated_on": "2026-10-20",
+                        "production": "active",
+                        "datasets": [
+                          "I1250",
+                          "C002"
+                        ],
+                        "origin": "mock",
+                        "license_no": "9999000001",
+                        "industry": "식품제조가공업",
+                        "shelf_life": "제조일로부터 30일",
+                        "quality_keep_days": null,
+                        "usage": null,
+                        "purpose": null,
+                        "product_form": null,
+                        "packaging": null,
+                        "high_calorie_low_nutrition": null,
+                        "child_certified": null,
+                        "domestic_export": null,
+                        "raw_materials_text": "카다이프, 피스타치오스프레드(피스타치오, 설탕), 마시멜로, 코코아분말, 버터",
+                        "ingredients": [
+                          {
+                            "position": 1,
+                            "label": "카다이프",
+                            "order_no": 1,
+                            "ingredient_id": "ING_97307c1fc4af58c7b0a164a3",
+                            "normalized_name": "카다이프",
+                            "base_name": "카다이프",
+                            "detail": null,
+                            "kind": "INGREDIENT",
+                            "rule_group": "카다이프"
+                          },
+                          {
+                            "position": 2,
+                            "label": "피스타치오스프레드(피스타치오, 설탕)",
+                            "order_no": 2,
+                            "ingredient_id": "ING_e57736bcc11460cfb87dd5b3",
+                            "normalized_name": "피스타치오스프레드(피스타치오,설탕)",
+                            "base_name": "피스타치오스프레드",
+                            "detail": "피스타치오,설탕",
+                            "kind": "INGREDIENT",
+                            "rule_group": "피스타치오"
+                          },
+                          {
+                            "position": 3,
+                            "label": "마시멜로",
+                            "order_no": 3,
+                            "ingredient_id": "ING_d07f20a833f3fc951ec071ac",
+                            "normalized_name": "마시멜로",
+                            "base_name": "마시멜로",
+                            "detail": null,
+                            "kind": "INGREDIENT",
+                            "rule_group": "마시멜로"
+                          },
+                          {
+                            "position": 4,
+                            "label": "코코아분말",
+                            "order_no": 4,
+                            "ingredient_id": "ING_e57fadee4fe71592891b16e7",
+                            "normalized_name": "코코아분말",
+                            "base_name": "코코아분말",
+                            "detail": null,
+                            "kind": "INGREDIENT",
+                            "rule_group": "카카오"
+                          },
+                          {
+                            "position": 5,
+                            "label": "버터",
+                            "order_no": 5,
+                            "ingredient_id": "ING_46b97d1a17c345c10f924d32",
+                            "normalized_name": "버터",
+                            "base_name": "버터",
+                            "detail": null,
+                            "kind": "INGREDIENT",
+                            "rule_group": "버터"
+                          }
+                        ],
+                        "foods": [
+                          {
+                            "food_id": "FOOD_MOCK_DUJJONKU",
+                            "canonical_name": "[MOCK] 두쫀쿠",
+                            "match": "core",
+                            "matched_name": "두쫀쿠"
+                          }
+                        ],
+                        "provenance": [
+                          {
+                            "dataset": "C002",
+                            "origin": "mock",
+                            "version": 1,
+                            "source_changed_on": "2026-10-20",
+                            "first_seen_at": "2026-11-03T03:00:00Z",
+                            "last_seen_at": "2026-11-03T03:00:00Z",
+                            "changed_at": "2026-11-03T03:00:00Z"
+                          },
+                          {
+                            "dataset": "I1250",
+                            "origin": "mock",
+                            "version": 1,
+                            "source_changed_on": "2026-10-20",
+                            "first_seen_at": "2026-11-03T03:00:00Z",
+                            "last_seen_at": "2026-11-03T03:00:00Z",
+                            "changed_at": "2026-11-03T03:00:00Z"
+                          }
+                        ],
+                        "first_seen_at": "2026-11-03T03:00:00Z",
+                        "last_seen_at": "2026-11-03T03:00:00Z",
+                        "updated_at": "2026-11-03T03:00:00Z",
+                        "provider": {
+                          "name": "식품의약품안전처 식품안전나라",
+                          "datasets": [
+                            "I1250",
+                            "C002"
+                          ],
+                          "scope": "APPROVED_FOOD_NAMES",
+                          "notes": [
+                            "승인된 음식의 이름·별칭으로 제품명을 검색한 결과만 저장합니다(식품안전나라 전체 데이터가 아님).",
+                            "품목제조보고 건수는 판매량·소비량이 아닙니다. 보고일은 실제 출시일과 다를 수 있습니다.",
+                            "음식과 제품의 연결은 제품명 규칙으로 추정한 것입니다(core: 음식 자체·변형, derived: 그 맛·스타일의 다른 제품)."
+                          ],
+                          "storage": "sqlite_stand_in"
+                        }
+                      },
+                      "meta": {
+                        "api_version": "1.0.0",
+                        "data_mode": "mock",
+                        "observation_origin": "mock",
+                        "generated_at": "2026-11-03T03:00:00Z",
+                        "timezone": "Asia/Seoul",
+                        "notice": "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "제품 없음 (PRODUCT_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "error-product-not-found": {
+                    "summary": "없는 제품 (품목제조보고번호)",
+                    "value": {
+                      "error": {
+                        "code": "PRODUCT_NOT_FOUND",
+                        "message": "제품(품목제조보고번호)을 찾을 수 없습니다.",
+                        "details": [
+                          {
+                            "parameter": "report_no",
+                            "reason": "not_found",
+                            "allowed": null
+                          }
+                        ]
+                      },
+                      "meta": {
+                        "api_version": "1.0.0",
+                        "data_mode": "mock",
+                        "observation_origin": "mock",
+                        "generated_at": "2026-11-03T03:00:00Z",
+                        "timezone": "Asia/Seoul",
+                        "notice": "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/public-data/ingredients": {
+      "get": {
+        "operationId": "listPublicDataIngredients",
+        "tags": [
+          "PublicData"
+        ],
+        "summary": "원재료 표기 목록",
+        "description": "정규화한 원재료 표기별 사용 제품 수(많은 순). 서로 다른 표기를 근거 없이 합치지 않습니다.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/PdKind"
+          },
+          {
+            "$ref": "#/components/parameters/PdFood"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicDataIngredientListResponse"
+                },
+                "examples": {
+                  "public-data-ingredients": {
+                    "summary": "원재료 표기별 제품 수 (가상 값)",
+                    "value": {
+                      "data": {
+                        "items": [
+                          {
+                            "ingredient_id": "ING_97307c1fc4af58c7b0a164a3",
+                            "name": "카다이프",
+                            "base_name": "카다이프",
+                            "detail": null,
+                            "kind": "INGREDIENT",
+                            "rule_group": "카다이프",
+                            "products": 4
+                          },
+                          {
+                            "ingredient_id": "ING_d07f20a833f3fc951ec071ac",
+                            "name": "마시멜로",
+                            "base_name": "마시멜로",
+                            "detail": null,
+                            "kind": "INGREDIENT",
+                            "rule_group": "마시멜로",
+                            "products": 3
+                          },
+                          {
+                            "ingredient_id": "ING_46b97d1a17c345c10f924d32",
+                            "name": "버터",
+                            "base_name": "버터",
+                            "detail": null,
+                            "kind": "INGREDIENT",
+                            "rule_group": "버터",
+                            "products": 2
+                          },
+                          {
+                            "ingredient_id": "ING_e57fadee4fe71592891b16e7",
+                            "name": "코코아분말",
+                            "base_name": "코코아분말",
+                            "detail": null,
+                            "kind": "INGREDIENT",
+                            "rule_group": "카카오",
+                            "products": 2
+                          },
+                          {
+                            "ingredient_id": "ING_569c9942ca7b94425686c4f1",
+                            "name": "말차분말",
+                            "base_name": "말차분말",
+                            "detail": null,
+                            "kind": "INGREDIENT",
+                            "rule_group": "말차분말",
+                            "products": 1
+                          }
+                        ],
+                        "query": {
+                          "q": null,
+                          "kind": null,
+                          "food_id": "FOOD_MOCK_DUJJONKU"
+                        },
+                        "provider": {
+                          "name": "식품의약품안전처 식품안전나라",
+                          "datasets": [
+                            "I1250",
+                            "C002"
+                          ],
+                          "scope": "APPROVED_FOOD_NAMES",
+                          "notes": [
+                            "승인된 음식의 이름·별칭으로 제품명을 검색한 결과만 저장합니다(식품안전나라 전체 데이터가 아님).",
+                            "품목제조보고 건수는 판매량·소비량이 아닙니다. 보고일은 실제 출시일과 다를 수 있습니다.",
+                            "음식과 제품의 연결은 제품명 규칙으로 추정한 것입니다(core: 음식 자체·변형, derived: 그 맛·스타일의 다른 제품)."
+                          ],
+                          "storage": "sqlite_stand_in"
+                        }
+                      },
+                      "page": {
+                        "limit": 5,
+                        "total_items": 10,
+                        "has_more": true,
+                        "next_cursor": "eyJ2IjoxLCJvIjo1LCJmIjoiMzFjMDVjNTM1ODRjZWQ3MCIsImUiOm51bGx9"
+                      },
+                      "meta": {
+                        "api_version": "1.0.0",
+                        "data_mode": "mock",
+                        "observation_origin": "mock",
+                        "generated_at": "2026-11-03T03:00:00Z",
+                        "timezone": "Asia/Seoul",
+                        "notice": "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/FoodNotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/public-data/makers": {
+      "get": {
+        "operationId": "listPublicDataMakers",
+        "tags": [
+          "PublicData"
+        ],
+        "summary": "제조사 목록",
+        "description": "인허가번호 기준 제조사별 보고 제품 수와 첫·최근 보고일(많은 순).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/PdFood"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicDataMakerListResponse"
+                },
+                "examples": {
+                  "public-data-makers": {
+                    "summary": "제조사별 보고 제품 수 (가상 값)",
+                    "value": {
+                      "data": {
+                        "items": [
+                          {
+                            "maker_id": "LCNS_9999000004",
+                            "name": "[MOCK] 가상식품",
+                            "industry": "식품제조가공업",
+                            "products": 2,
+                            "first_reported_on": "2026-05-12",
+                            "latest_reported_on": "2026-06-03"
+                          },
+                          {
+                            "maker_id": "LCNS_9999000001",
+                            "name": "[MOCK] 가상제과",
+                            "industry": "식품제조가공업",
+                            "products": 2,
+                            "first_reported_on": "2026-08-11",
+                            "latest_reported_on": "2026-10-20"
+                          },
+                          {
+                            "maker_id": "LCNS_9999000005",
+                            "name": "[MOCK] 가상한과",
+                            "industry": "식품제조가공업",
+                            "products": 2,
+                            "first_reported_on": "2026-07-08",
+                            "latest_reported_on": "2026-09-21"
+                          },
+                          {
+                            "maker_id": "LCNS_9999000003",
+                            "name": "[MOCK] 가상디저트",
+                            "industry": "식품제조가공업",
+                            "products": 1,
+                            "first_reported_on": "2026-09-15",
+                            "latest_reported_on": "2026-09-15"
+                          },
+                          {
+                            "maker_id": "LCNS_9999000002",
+                            "name": "[MOCK] 가상베이커리",
+                            "industry": "식품제조가공업",
+                            "products": 1,
+                            "first_reported_on": "2026-10-02",
+                            "latest_reported_on": "2026-10-02"
+                          }
+                        ],
+                        "query": {
+                          "q": null,
+                          "food_id": null
+                        },
+                        "provider": {
+                          "name": "식품의약품안전처 식품안전나라",
+                          "datasets": [
+                            "I1250",
+                            "C002"
+                          ],
+                          "scope": "APPROVED_FOOD_NAMES",
+                          "notes": [
+                            "승인된 음식의 이름·별칭으로 제품명을 검색한 결과만 저장합니다(식품안전나라 전체 데이터가 아님).",
+                            "품목제조보고 건수는 판매량·소비량이 아닙니다. 보고일은 실제 출시일과 다를 수 있습니다.",
+                            "음식과 제품의 연결은 제품명 규칙으로 추정한 것입니다(core: 음식 자체·변형, derived: 그 맛·스타일의 다른 제품)."
+                          ],
+                          "storage": "sqlite_stand_in"
+                        }
+                      },
+                      "page": {
+                        "limit": 20,
+                        "total_items": 5,
+                        "has_more": false,
+                        "next_cursor": null
+                      },
+                      "meta": {
+                        "api_version": "1.0.0",
+                        "data_mode": "mock",
+                        "observation_origin": "mock",
+                        "generated_at": "2026-11-03T03:00:00Z",
+                        "timezone": "Asia/Seoul",
+                        "notice": "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/FoodNotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/public-data/food-types": {
+      "get": {
+        "operationId": "listPublicDataFoodTypes",
+        "tags": [
+          "PublicData"
+        ],
+        "summary": "식품유형별 제품 수",
+        "description": "식품유형(PRDLST_DCNM)별 제품 수(많은 순).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PdFood"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicDataFoodTypeListResponse"
+                },
+                "examples": {
+                  "public-data-food-types": {
+                    "summary": "식품유형별 제품 수 (가상 값)",
+                    "value": {
+                      "data": {
+                        "items": [
+                          {
+                            "food_type_id": "FT_8cbae77b051c729ee93f89ab",
+                            "name": "과자",
+                            "products": 3
+                          },
+                          {
+                            "food_type_id": "FT_3c0b3b6bc191a6072c517301",
+                            "name": "당류가공품",
+                            "products": 1
+                          },
+                          {
+                            "food_type_id": "FT_ed446adc67b5952bf66f7244",
+                            "name": "빵류",
+                            "products": 1
+                          }
+                        ],
+                        "query": {
+                          "food_id": "FOOD_MOCK_DUJJONKU"
+                        },
+                        "provider": {
+                          "name": "식품의약품안전처 식품안전나라",
+                          "datasets": [
+                            "I1250",
+                            "C002"
+                          ],
+                          "scope": "APPROVED_FOOD_NAMES",
+                          "notes": [
+                            "승인된 음식의 이름·별칭으로 제품명을 검색한 결과만 저장합니다(식품안전나라 전체 데이터가 아님).",
+                            "품목제조보고 건수는 판매량·소비량이 아닙니다. 보고일은 실제 출시일과 다를 수 있습니다.",
+                            "음식과 제품의 연결은 제품명 규칙으로 추정한 것입니다(core: 음식 자체·변형, derived: 그 맛·스타일의 다른 제품)."
+                          ],
+                          "storage": "sqlite_stand_in"
+                        }
+                      },
+                      "meta": {
+                        "api_version": "1.0.0",
+                        "data_mode": "mock",
+                        "observation_origin": "mock",
+                        "generated_at": "2026-11-03T03:00:00Z",
+                        "timezone": "Asia/Seoul",
+                        "notice": "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/FoodNotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/public-data/status": {
+      "get": {
+        "operationId": "getPublicDataStatus",
+        "tags": [
+          "PublicData"
+        ],
+        "summary": "식품안전나라 저장 현황",
+        "description": "저장 건수, 음식별 수집 범위(제공처 총건수와 연결 제품 수), 마지막 성공 수집, 최근 수집 회차.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicDataStatusResponse"
+                },
+                "examples": {
+                  "public-data-status": {
+                    "summary": "식품안전나라 저장 현황·수집 회차 (가상 값)",
+                    "value": {
+                      "data": {
+                        "counts": {
+                          "products": 8,
+                          "products_with_both_datasets": 7,
+                          "products_from_legacy_cache_only": 0,
+                          "makers": 5,
+                          "food_types": 3,
+                          "ingredients": 19,
+                          "product_ingredient_links": 29,
+                          "food_product_links": 8,
+                          "source_rows": {
+                            "I1250": 8,
+                            "C002": 7,
+                            "LEGACY": 0
+                          },
+                          "source_row_versions_replaced": 0
+                        },
+                        "foods": [
+                          {
+                            "food_id": "FOOD_MOCK_DUJJONKU",
+                            "canonical_name": "[MOCK] 두쫀쿠",
+                            "linked_products": 5,
+                            "provider_i1250_total_for_names": 5,
+                            "last_mode": "FULL",
+                            "last_success_at": "2026-11-03T03:00:00Z",
+                            "last_full_success_at": "2026-11-03T03:00:00Z",
+                            "last_error": null
+                          },
+                          {
+                            "food_id": "FOOD_MOCK_YAKGWA",
+                            "canonical_name": "[MOCK] 약과",
+                            "linked_products": 3,
+                            "provider_i1250_total_for_names": 3,
+                            "last_mode": "FULL",
+                            "last_success_at": "2026-11-03T03:00:00Z",
+                            "last_full_success_at": "2026-11-03T03:00:00Z",
+                            "last_error": null
+                          }
+                        ],
+                        "last_successful_sync_at": "2026-11-03T03:00:00Z",
+                        "runs": [
+                          {
+                            "run_id": "FSRUN_20261103T030000Z_mock0001",
+                            "kind": "SYNC",
+                            "trigger": "AUTOMATIC",
+                            "status": "SUCCEEDED",
+                            "started_at": "2026-11-03T03:00:00Z",
+                            "finished_at": "2026-11-03T03:00:00Z",
+                            "requests": 10,
+                            "rows_fetched": 15,
+                            "products_new": 8,
+                            "products_changed": 0,
+                            "error_kind": null
+                          }
+                        ],
+                        "provider": {
+                          "name": "식품의약품안전처 식품안전나라",
+                          "datasets": [
+                            "I1250",
+                            "C002"
+                          ],
+                          "scope": "APPROVED_FOOD_NAMES",
+                          "notes": [
+                            "승인된 음식의 이름·별칭으로 제품명을 검색한 결과만 저장합니다(식품안전나라 전체 데이터가 아님).",
+                            "품목제조보고 건수는 판매량·소비량이 아닙니다. 보고일은 실제 출시일과 다를 수 있습니다.",
+                            "음식과 제품의 연결은 제품명 규칙으로 추정한 것입니다(core: 음식 자체·변형, derived: 그 맛·스타일의 다른 제품)."
+                          ],
+                          "storage": "sqlite_stand_in"
+                        }
+                      },
+                      "meta": {
+                        "api_version": "1.0.0",
+                        "data_mode": "mock",
+                        "observation_origin": "mock",
+                        "generated_at": "2026-11-03T03:00:00Z",
+                        "timezone": "Asia/Seoul",
+                        "notice": "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/public-data/foods/{food_id}/analysis": {
+      "get": {
+        "operationId": "getPublicDataFoodAnalysis",
+        "tags": [
+          "PublicData"
+        ],
+        "summary": "음식별 제품화 분석",
+        "description": "연결 제품의 월별 보고 제품·제조사·신규 제조사, 연도별 식품유형·원재료 그룹 비율. 수집 전 음식은 state=NOT_COLLECTED(빈 시계열). 보고 건수는 판매량이 아니고 보고일은 출시일과 다를 수 있습니다.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FoodId"
+          },
+          {
+            "$ref": "#/components/parameters/PdBasis"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicDataAnalysisResponse"
+                },
+                "examples": {
+                  "public-data-analysis-not-collected": {
+                    "summary": "수집 전 음식 (NOT_COLLECTED, 빈 시계열)",
+                    "value": {
+                      "data": {
+                        "food": {
+                          "food_id": "FOOD_MOCK_MALATANG",
+                          "canonical_name": "[MOCK] 마라탕",
+                          "entity_kind": "DISH"
+                        },
+                        "state": "NOT_COLLECTED",
+                        "match": "core",
+                        "last_success_at": null,
+                        "monthly": [],
+                        "food_types_by_year": [],
+                        "ingredients_by_year": [],
+                        "provider": {
+                          "name": "식품의약품안전처 식품안전나라",
+                          "datasets": [
+                            "I1250",
+                            "C002"
+                          ],
+                          "scope": "APPROVED_FOOD_NAMES",
+                          "notes": [
+                            "승인된 음식의 이름·별칭으로 제품명을 검색한 결과만 저장합니다(식품안전나라 전체 데이터가 아님).",
+                            "품목제조보고 건수는 판매량·소비량이 아닙니다. 보고일은 실제 출시일과 다를 수 있습니다.",
+                            "음식과 제품의 연결은 제품명 규칙으로 추정한 것입니다(core: 음식 자체·변형, derived: 그 맛·스타일의 다른 제품)."
+                          ],
+                          "storage": "sqlite_stand_in"
+                        }
+                      },
+                      "meta": {
+                        "api_version": "1.0.0",
+                        "data_mode": "mock",
+                        "observation_origin": "mock",
+                        "generated_at": "2026-11-03T03:00:00Z",
+                        "timezone": "Asia/Seoul",
+                        "notice": "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+                      }
+                    }
+                  },
+                  "public-data-analysis": {
+                    "summary": "음식별 제품화 분석 (가상 값)",
+                    "value": {
+                      "data": {
+                        "food": {
+                          "food_id": "FOOD_MOCK_DUJJONKU",
+                          "canonical_name": "[MOCK] 두쫀쿠",
+                          "entity_kind": "PRODUCT"
+                        },
+                        "state": "COLLECTED",
+                        "match": "core",
+                        "last_success_at": "2026-11-03T03:00:00Z",
+                        "monthly": [
+                          {
+                            "month": "2026-06",
+                            "products": 1,
+                            "makers": 1,
+                            "new_makers": 1,
+                            "cumulative_makers": 1
+                          },
+                          {
+                            "month": "2026-08",
+                            "products": 1,
+                            "makers": 1,
+                            "new_makers": 1,
+                            "cumulative_makers": 2
+                          },
+                          {
+                            "month": "2026-10",
+                            "products": 2,
+                            "makers": 2,
+                            "new_makers": 1,
+                            "cumulative_makers": 3
+                          }
+                        ],
+                        "food_types_by_year": [
+                          {
+                            "year": "2026",
+                            "food_type": "과자",
+                            "products": 3
+                          },
+                          {
+                            "year": "2026",
+                            "food_type": "당류가공품",
+                            "products": 1
+                          }
+                        ],
+                        "ingredients_by_year": [
+                          {
+                            "year": "2026",
+                            "products": 4,
+                            "products_with_materials": 3,
+                            "top": [
+                              {
+                                "ingredient": "마시멜로",
+                                "products": 3,
+                                "share": 1.0
+                              },
+                              {
+                                "ingredient": "카다이프",
+                                "products": 3,
+                                "share": 1.0
+                              },
+                              {
+                                "ingredient": "카카오",
+                                "products": 2,
+                                "share": 0.667
+                              },
+                              {
+                                "ingredient": "말차분말",
+                                "products": 1,
+                                "share": 0.333
+                              },
+                              {
+                                "ingredient": "버터",
+                                "products": 1,
+                                "share": 0.333
+                              },
+                              {
+                                "ingredient": "초콜릿",
+                                "products": 1,
+                                "share": 0.333
+                              },
+                              {
+                                "ingredient": "피스타치오",
+                                "products": 1,
+                                "share": 0.333
+                              }
+                            ]
+                          }
+                        ],
+                        "provider": {
+                          "name": "식품의약품안전처 식품안전나라",
+                          "datasets": [
+                            "I1250",
+                            "C002"
+                          ],
+                          "scope": "APPROVED_FOOD_NAMES",
+                          "notes": [
+                            "승인된 음식의 이름·별칭으로 제품명을 검색한 결과만 저장합니다(식품안전나라 전체 데이터가 아님).",
+                            "품목제조보고 건수는 판매량·소비량이 아닙니다. 보고일은 실제 출시일과 다를 수 있습니다.",
+                            "음식과 제품의 연결은 제품명 규칙으로 추정한 것입니다(core: 음식 자체·변형, derived: 그 맛·스타일의 다른 제품)."
+                          ],
+                          "storage": "sqlite_stand_in"
+                        }
+                      },
+                      "meta": {
+                        "api_version": "1.0.0",
+                        "data_mode": "mock",
+                        "observation_origin": "mock",
+                        "generated_at": "2026-11-03T03:00:00Z",
+                        "timezone": "Asia/Seoul",
+                        "notice": "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/FoodNotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/trends/lists": {
       "get": {
         "operationId": "listTrendLists",
@@ -4910,7 +6163,7 @@
           },
           "reason": {
             "type": "string",
-            "description": "기계 판독용 사유: unknown_parameter, repeated_parameter, required, unsupported_value, invalid_format, out_of_range, requires_parameter, malformed, mismatched_query, forbidden_header, not_ip_or_localhost, not_found, unknown_route, method_not_allowed, policy_blocked, not_stored, schema_not_ready, storage_unavailable, internal, mock_simulated, not_available_in_mock, naver_not_configured, naver_daily_budget, naver_debounced, naver_authentication, naver_rate_limited, naver_upstream, public_supply_record_unreadable, public_supply_record_version, public_supply_record_food_mismatch"
+            "description": "기계 판독용 사유: unknown_parameter, repeated_parameter, required, unsupported_value, invalid_format, out_of_range, requires_parameter, malformed, mismatched_query, forbidden_header, not_ip_or_localhost, not_found, unknown_route, method_not_allowed, policy_blocked, not_stored, schema_not_ready, storage_unavailable, internal, mock_simulated, not_available_in_mock, naver_not_configured, naver_daily_budget, naver_debounced, naver_authentication, naver_rate_limited, naver_upstream, public_supply_record_unreadable, public_supply_record_version, public_supply_record_food_mismatch, public_data_not_ready, public_data_not_configured"
           },
           "allowed": {
             "type": "array",
@@ -4939,6 +6192,7 @@
               "ADMIN_TOKEN_NOT_ACCEPTED",
               "FORBIDDEN_HOST",
               "FOOD_NOT_FOUND",
+              "PRODUCT_NOT_FOUND",
               "ROUTE_NOT_FOUND",
               "METHOD_NOT_ALLOWED",
               "SOURCE_NOT_RANKABLE",
@@ -8280,6 +9534,1445 @@
           }
         }
       },
+      "PublicDataProvider": {
+        "type": "object",
+        "required": [
+          "datasets",
+          "name",
+          "notes",
+          "scope",
+          "storage"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "제공 기관"
+          },
+          "datasets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "I1250 품목제조보고, C002 원재료"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "APPROVED_FOOD_NAMES"
+            ],
+            "description": "승인 음식의 대표명·별칭으로 제품명을 검색한 결과만 저장(식품안전나라 전체 아님)"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "화면에 함께 보여 줄 해석 주의 문구"
+          },
+          "storage": {
+            "type": "string",
+            "enum": [
+              "oracle",
+              "sqlite_stand_in"
+            ],
+            "description": "읽은 저장소(운영은 oracle)"
+          }
+        },
+        "description": "데이터 출처와 범위."
+      },
+      "PublicDataProduct": {
+        "type": "object",
+        "required": [
+          "datasets",
+          "food_type",
+          "last_updated_on",
+          "maker",
+          "name",
+          "origin",
+          "production",
+          "report_no",
+          "reported_on"
+        ],
+        "properties": {
+          "report_no": {
+            "type": "string",
+            "pattern": "^[0-9]{1,20}$",
+            "description": "품목제조보고번호(식품안전나라 PRDLST_REPORT_NO, 숫자 문자열)"
+          },
+          "name": {
+            "type": "string",
+            "description": "제품명",
+            "nullable": true
+          },
+          "maker": {
+            "type": "object",
+            "required": [
+              "maker_id",
+              "name"
+            ],
+            "properties": {
+              "maker_id": {
+                "type": "string",
+                "description": "제조사 ID (LCNS_ + 인허가번호)",
+                "nullable": true
+              },
+              "name": {
+                "type": "string",
+                "description": "제조사명",
+                "nullable": true
+              }
+            },
+            "description": "제조사"
+          },
+          "food_type": {
+            "type": "object",
+            "required": [
+              "food_type_id",
+              "name"
+            ],
+            "properties": {
+              "food_type_id": {
+                "type": "string",
+                "description": "식품유형 ID",
+                "nullable": true
+              },
+              "name": {
+                "type": "string",
+                "description": "식품유형(PRDLST_DCNM)",
+                "nullable": true
+              }
+            },
+            "description": "식품유형"
+          },
+          "reported_on": {
+            "type": "string",
+            "format": "date",
+            "description": "품목제조 보고일(PRMS_DT). 실제 출시일과 다를 수 있습니다.",
+            "nullable": true
+          },
+          "last_updated_on": {
+            "type": "string",
+            "format": "date",
+            "description": "제공처 최종 수정일(I1250 LAST_UPDT_DTM, 없으면 C002 CHNG_DT)",
+            "nullable": true
+          },
+          "production": {
+            "type": "string",
+            "enum": [
+              "active",
+              "ended",
+              "unknown"
+            ],
+            "description": "생산 종료 여부(I1250 PRODUCTION). I1250 행이 없으면 unknown"
+          },
+          "datasets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "I1250",
+                "C002"
+              ]
+            },
+            "description": "이 제품의 행이 있는 데이터셋"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "live_api",
+              "legacy_cache",
+              "mock"
+            ],
+            "description": "live_api=식품안전나라 응답 원본 행, legacy_cache=이전 파일 캐시의 요약만 있음, mock=Mock 서버 가상 행"
+          }
+        },
+        "description": "식품안전나라 품목제조보고 제품 한 건."
+      },
+      "PublicDataProductQuery": {
+        "type": "object",
+        "required": [
+          "food_id",
+          "food_type_id",
+          "ingredient_id",
+          "maker_id",
+          "match",
+          "production",
+          "q",
+          "reported_from",
+          "reported_to",
+          "sort"
+        ],
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "제품명 검색어",
+            "nullable": true
+          },
+          "food_id": {
+            "type": "string",
+            "description": "연결된 음식 ID",
+            "nullable": true
+          },
+          "match": {
+            "type": "string",
+            "enum": [
+              "core",
+              "derived",
+              "other",
+              null
+            ],
+            "description": "연결 분류 필터",
+            "nullable": true
+          },
+          "food_type_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "maker_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "ingredient_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "reported_from": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "reported_to": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "production": {
+            "type": "string",
+            "enum": [
+              "active",
+              "ended",
+              null
+            ],
+            "nullable": true
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "recent",
+              "name"
+            ]
+          }
+        },
+        "description": "적용된 조건."
+      },
+      "PublicDataProductList": {
+        "type": "object",
+        "required": [
+          "items",
+          "provider",
+          "query"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicDataProduct"
+            }
+          },
+          "query": {
+            "$ref": "#/components/schemas/PublicDataProductQuery"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/PublicDataProvider"
+          }
+        }
+      },
+      "PublicDataProductListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta",
+          "page"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PublicDataProductList"
+          },
+          "page": {
+            "$ref": "#/components/schemas/Page"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        }
+      },
+      "PublicDataProductIngredient": {
+        "type": "object",
+        "required": [
+          "base_name",
+          "detail",
+          "ingredient_id",
+          "kind",
+          "label",
+          "normalized_name",
+          "order_no",
+          "position",
+          "rule_group"
+        ],
+        "properties": {
+          "position": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "원재료 표시 순서(1부터)"
+          },
+          "label": {
+            "type": "string",
+            "description": "C002 원재료명 원문 조각"
+          },
+          "order_no": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "C002 RAWMTRL_ORDNO(조각 수와 맞을 때만, 아니면 null)",
+            "nullable": true
+          },
+          "ingredient_id": {
+            "type": "string",
+            "description": "원재료 표기 ID"
+          },
+          "normalized_name": {
+            "type": "string",
+            "description": "정규화 표기(공백 제거·NFC). 서로 다른 표기를 합치지 않습니다."
+          },
+          "base_name": {
+            "type": "string",
+            "description": "괄호 밖 이름"
+          },
+          "detail": {
+            "type": "string",
+            "description": "괄호 안 내용(원산지·하위 원재료)",
+            "nullable": true
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "INGREDIENT",
+              "ADDITIVE",
+              "WATER",
+              "COMPOSITE_LABEL"
+            ],
+            "description": "INGREDIENT=원재료, ADDITIVE=식품첨가물로 분류, WATER=정제수 등 물, COMPOSITE_LABEL=과자류·곡류가공품처럼 여러 원재료를 묶은 표기"
+          },
+          "rule_group": {
+            "type": "string",
+            "description": "분석용 원재료 그룹(규칙 기반, 예: 코코아분말→카카오). 분류하지 않으면 null",
+            "nullable": true
+          }
+        }
+      },
+      "PublicDataProductFood": {
+        "type": "object",
+        "required": [
+          "canonical_name",
+          "food_id",
+          "match",
+          "matched_name"
+        ],
+        "properties": {
+          "food_id": {
+            "type": "string",
+            "description": "음식 ID"
+          },
+          "canonical_name": {
+            "type": "string",
+            "description": "대표 음식명"
+          },
+          "match": {
+            "type": "string",
+            "enum": [
+              "core",
+              "derived",
+              "other"
+            ],
+            "description": "음식과 제품의 연결 분류(제품명 규칙 추정). core=음식 자체·변형, derived=그 맛·스타일의 다른 제품, other=제품명에 음식명이 없음"
+          },
+          "matched_name": {
+            "type": "string",
+            "description": "이 제품을 찾은 검색어(대표명·별칭)"
+          }
+        }
+      },
+      "PublicDataProvenance": {
+        "type": "object",
+        "required": [
+          "changed_at",
+          "dataset",
+          "first_seen_at",
+          "last_seen_at",
+          "origin",
+          "source_changed_on",
+          "version"
+        ],
+        "properties": {
+          "dataset": {
+            "type": "string",
+            "enum": [
+              "I1250",
+              "C002",
+              "LEGACY"
+            ],
+            "description": "LEGACY=이전 파일 캐시"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "live_api",
+              "legacy_cache",
+              "mock"
+            ],
+            "description": "live_api=식품안전나라 응답, legacy_cache=이전 파일 캐시, mock=Mock 서버 가상 행"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "원본 행 버전(내용이 바뀌면 증가)"
+          },
+          "source_changed_on": {
+            "type": "string",
+            "format": "date",
+            "description": "제공처 변경일",
+            "nullable": true
+          },
+          "first_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "처음 저장 UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "마지막으로 다시 확인 UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
+          },
+          "changed_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "마지막 내용 변경 UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
+          }
+        }
+      },
+      "PublicDataProductDetail": {
+        "type": "object",
+        "required": [
+          "child_certified",
+          "datasets",
+          "domestic_export",
+          "first_seen_at",
+          "food_type",
+          "foods",
+          "high_calorie_low_nutrition",
+          "industry",
+          "ingredients",
+          "last_seen_at",
+          "last_updated_on",
+          "license_no",
+          "maker",
+          "name",
+          "origin",
+          "packaging",
+          "product_form",
+          "production",
+          "provenance",
+          "provider",
+          "purpose",
+          "quality_keep_days",
+          "raw_materials_text",
+          "report_no",
+          "reported_on",
+          "shelf_life",
+          "updated_at",
+          "usage"
+        ],
+        "properties": {
+          "report_no": {
+            "type": "string",
+            "pattern": "^[0-9]{1,20}$",
+            "description": "품목제조보고번호(식품안전나라 PRDLST_REPORT_NO, 숫자 문자열)"
+          },
+          "name": {
+            "type": "string",
+            "description": "제품명",
+            "nullable": true
+          },
+          "maker": {
+            "type": "object",
+            "required": [
+              "maker_id",
+              "name"
+            ],
+            "properties": {
+              "maker_id": {
+                "type": "string",
+                "description": "제조사 ID (LCNS_ + 인허가번호)",
+                "nullable": true
+              },
+              "name": {
+                "type": "string",
+                "description": "제조사명",
+                "nullable": true
+              }
+            },
+            "description": "제조사"
+          },
+          "food_type": {
+            "type": "object",
+            "required": [
+              "food_type_id",
+              "name"
+            ],
+            "properties": {
+              "food_type_id": {
+                "type": "string",
+                "description": "식품유형 ID",
+                "nullable": true
+              },
+              "name": {
+                "type": "string",
+                "description": "식품유형(PRDLST_DCNM)",
+                "nullable": true
+              }
+            },
+            "description": "식품유형"
+          },
+          "reported_on": {
+            "type": "string",
+            "format": "date",
+            "description": "품목제조 보고일(PRMS_DT). 실제 출시일과 다를 수 있습니다.",
+            "nullable": true
+          },
+          "last_updated_on": {
+            "type": "string",
+            "format": "date",
+            "description": "제공처 최종 수정일(I1250 LAST_UPDT_DTM, 없으면 C002 CHNG_DT)",
+            "nullable": true
+          },
+          "production": {
+            "type": "string",
+            "enum": [
+              "active",
+              "ended",
+              "unknown"
+            ],
+            "description": "생산 종료 여부(I1250 PRODUCTION). I1250 행이 없으면 unknown"
+          },
+          "datasets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "I1250",
+                "C002"
+              ]
+            },
+            "description": "이 제품의 행이 있는 데이터셋"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "live_api",
+              "legacy_cache",
+              "mock"
+            ],
+            "description": "live_api=식품안전나라 응답 원본 행, legacy_cache=이전 파일 캐시의 요약만 있음, mock=Mock 서버 가상 행"
+          },
+          "license_no": {
+            "type": "string",
+            "description": "인허가번호(LCNS_NO)",
+            "nullable": true
+          },
+          "industry": {
+            "type": "string",
+            "description": "업종(INDUTY_CD_NM)",
+            "nullable": true
+          },
+          "shelf_life": {
+            "type": "string",
+            "description": "소비기한(POG_DAYCNT 원문)",
+            "nullable": true
+          },
+          "quality_keep_days": {
+            "type": "string",
+            "description": "품질유지기한 원문",
+            "nullable": true
+          },
+          "usage": {
+            "type": "string",
+            "description": "용도 원문",
+            "nullable": true
+          },
+          "purpose": {
+            "type": "string",
+            "description": "용법 원문",
+            "nullable": true
+          },
+          "product_form": {
+            "type": "string",
+            "description": "성상 원문",
+            "nullable": true
+          },
+          "packaging": {
+            "type": "string",
+            "description": "포장재질 원문",
+            "nullable": true
+          },
+          "high_calorie_low_nutrition": {
+            "type": "string",
+            "description": "고열량저영양 여부 원문",
+            "nullable": true
+          },
+          "child_certified": {
+            "type": "string",
+            "description": "어린이기호식품 품질인증 원문",
+            "nullable": true
+          },
+          "domestic_export": {
+            "type": "string",
+            "enum": [
+              "domestic",
+              "domestic_and_export",
+              null
+            ],
+            "description": "내수/수출 구분",
+            "nullable": true
+          },
+          "raw_materials_text": {
+            "type": "string",
+            "description": "C002 원재료명 원문",
+            "nullable": true
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicDataProductIngredient"
+            },
+            "description": "원재료를 표시 순서대로(괄호 안 쉼표로 나누지 않음). C002 행이 없으면 빈 목록"
+          },
+          "foods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicDataProductFood"
+            },
+            "description": "이 제품과 연결된 승인 음식"
+          },
+          "provenance": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicDataProvenance"
+            },
+            "description": "데이터셋별 원본 행 이력"
+          },
+          "first_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "처음 저장 UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "마지막 확인 UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "마지막 변경 UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
+          },
+          "provider": {
+            "$ref": "#/components/schemas/PublicDataProvider"
+          }
+        },
+        "description": "제품 상세(원재료·연결 음식·출처 이력)."
+      },
+      "PublicDataProductResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PublicDataProductDetail"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        }
+      },
+      "PublicDataIngredient": {
+        "type": "object",
+        "required": [
+          "base_name",
+          "detail",
+          "ingredient_id",
+          "kind",
+          "name",
+          "products",
+          "rule_group"
+        ],
+        "properties": {
+          "ingredient_id": {
+            "type": "string",
+            "description": "원재료 표기 ID"
+          },
+          "name": {
+            "type": "string",
+            "description": "정규화 표기"
+          },
+          "base_name": {
+            "type": "string",
+            "description": "괄호 밖 이름"
+          },
+          "detail": {
+            "type": "string",
+            "description": "괄호 안 내용",
+            "nullable": true
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "INGREDIENT",
+              "ADDITIVE",
+              "WATER",
+              "COMPOSITE_LABEL"
+            ],
+            "description": "INGREDIENT=원재료, ADDITIVE=식품첨가물로 분류, WATER=정제수 등 물, COMPOSITE_LABEL=과자류·곡류가공품처럼 여러 원재료를 묶은 표기"
+          },
+          "rule_group": {
+            "type": "string",
+            "description": "분석용 원재료 그룹",
+            "nullable": true
+          },
+          "products": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "이 표기를 쓴 제품 수"
+          }
+        }
+      },
+      "PublicDataIngredientList": {
+        "type": "object",
+        "required": [
+          "items",
+          "provider",
+          "query"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicDataIngredient"
+            }
+          },
+          "query": {
+            "type": "object",
+            "required": [
+              "food_id",
+              "kind",
+              "q"
+            ],
+            "properties": {
+              "q": {
+                "type": "string",
+                "nullable": true
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "INGREDIENT",
+                  "ADDITIVE",
+                  "WATER",
+                  "COMPOSITE_LABEL",
+                  null
+                ],
+                "nullable": true
+              },
+              "food_id": {
+                "type": "string",
+                "nullable": true
+              }
+            },
+            "description": "적용된 조건."
+          },
+          "provider": {
+            "$ref": "#/components/schemas/PublicDataProvider"
+          }
+        }
+      },
+      "PublicDataIngredientListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta",
+          "page"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PublicDataIngredientList"
+          },
+          "page": {
+            "$ref": "#/components/schemas/Page"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        }
+      },
+      "PublicDataMaker": {
+        "type": "object",
+        "required": [
+          "first_reported_on",
+          "industry",
+          "latest_reported_on",
+          "maker_id",
+          "name",
+          "products"
+        ],
+        "properties": {
+          "maker_id": {
+            "type": "string",
+            "description": "LCNS_ + 인허가번호"
+          },
+          "name": {
+            "type": "string",
+            "description": "제조사명"
+          },
+          "industry": {
+            "type": "string",
+            "description": "업종",
+            "nullable": true
+          },
+          "products": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "보고 제품 수"
+          },
+          "first_reported_on": {
+            "type": "string",
+            "format": "date",
+            "description": "첫 보고일",
+            "nullable": true
+          },
+          "latest_reported_on": {
+            "type": "string",
+            "format": "date",
+            "description": "최근 보고일",
+            "nullable": true
+          }
+        }
+      },
+      "PublicDataMakerList": {
+        "type": "object",
+        "required": [
+          "items",
+          "provider",
+          "query"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicDataMaker"
+            }
+          },
+          "query": {
+            "type": "object",
+            "required": [
+              "food_id",
+              "q"
+            ],
+            "properties": {
+              "q": {
+                "type": "string",
+                "nullable": true
+              },
+              "food_id": {
+                "type": "string",
+                "nullable": true
+              }
+            },
+            "description": "적용된 조건."
+          },
+          "provider": {
+            "$ref": "#/components/schemas/PublicDataProvider"
+          }
+        }
+      },
+      "PublicDataMakerListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta",
+          "page"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PublicDataMakerList"
+          },
+          "page": {
+            "$ref": "#/components/schemas/Page"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        }
+      },
+      "PublicDataFoodType": {
+        "type": "object",
+        "required": [
+          "food_type_id",
+          "name",
+          "products"
+        ],
+        "properties": {
+          "food_type_id": {
+            "type": "string",
+            "description": "식품유형 ID"
+          },
+          "name": {
+            "type": "string",
+            "description": "식품유형"
+          },
+          "products": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "제품 수"
+          }
+        }
+      },
+      "PublicDataFoodTypeList": {
+        "type": "object",
+        "required": [
+          "items",
+          "provider",
+          "query"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicDataFoodType"
+            }
+          },
+          "query": {
+            "type": "object",
+            "required": [
+              "food_id"
+            ],
+            "properties": {
+              "food_id": {
+                "type": "string",
+                "nullable": true
+              }
+            },
+            "description": "적용된 조건."
+          },
+          "provider": {
+            "$ref": "#/components/schemas/PublicDataProvider"
+          }
+        }
+      },
+      "PublicDataFoodTypeListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PublicDataFoodTypeList"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        }
+      },
+      "PublicDataStatusCounts": {
+        "type": "object",
+        "required": [
+          "food_product_links",
+          "food_types",
+          "ingredients",
+          "makers",
+          "product_ingredient_links",
+          "products",
+          "products_from_legacy_cache_only",
+          "products_with_both_datasets",
+          "source_row_versions_replaced",
+          "source_rows"
+        ],
+        "properties": {
+          "products": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "저장된 제품 수"
+          },
+          "products_with_both_datasets": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "I1250·C002 행이 모두 있는 제품 수"
+          },
+          "products_from_legacy_cache_only": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "이전 캐시 요약만 있는 제품 수"
+          },
+          "makers": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "제조사 수"
+          },
+          "food_types": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "식품유형 수"
+          },
+          "ingredients": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "원재료 표기 수"
+          },
+          "product_ingredient_links": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "제품-원재료 연결 수"
+          },
+          "food_product_links": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "활성 음식-제품 연결 수"
+          },
+          "source_rows": {
+            "type": "object",
+            "required": [
+              "C002",
+              "I1250",
+              "LEGACY"
+            ],
+            "properties": {
+              "I1250": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "C002": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "LEGACY": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "description": "데이터셋별 원본 행 수"
+          },
+          "source_row_versions_replaced": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "내용이 바뀌어 이력으로 옮긴 원본 행 버전 수"
+          }
+        },
+        "description": "저장 건수."
+      },
+      "PublicDataFoodCoverage": {
+        "type": "object",
+        "required": [
+          "canonical_name",
+          "food_id",
+          "last_error",
+          "last_full_success_at",
+          "last_mode",
+          "last_success_at",
+          "linked_products",
+          "provider_i1250_total_for_names"
+        ],
+        "properties": {
+          "food_id": {
+            "type": "string",
+            "description": "음식 ID"
+          },
+          "canonical_name": {
+            "type": "string",
+            "description": "대표 음식명"
+          },
+          "linked_products": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "활성 연결 제품 수"
+          },
+          "provider_i1250_total_for_names": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "검색어별 제공처 I1250 total_count 합(마지막 전체 검색 기준). 같은 제품이 여러 검색어에 잡히면 중복 포함",
+            "nullable": true
+          },
+          "last_mode": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "INCREMENTAL",
+              "LEGACY",
+              null
+            ],
+            "description": "마지막 성공 방식",
+            "nullable": true
+          },
+          "last_success_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "마지막 성공 UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z).",
+            "nullable": true
+          },
+          "last_full_success_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "마지막 전체 검색 성공 UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z).",
+            "nullable": true
+          },
+          "last_error": {
+            "type": "string",
+            "description": "마지막 시도의 실패 코드(성공이면 null)",
+            "nullable": true
+          }
+        }
+      },
+      "PublicDataRun": {
+        "type": "object",
+        "required": [
+          "error_kind",
+          "finished_at",
+          "kind",
+          "products_changed",
+          "products_new",
+          "requests",
+          "rows_fetched",
+          "run_id",
+          "started_at",
+          "status",
+          "trigger"
+        ],
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "description": "회차 ID"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LEGACY_IMPORT",
+              "SYNC",
+              "REBUILD"
+            ]
+          },
+          "trigger": {
+            "type": "string",
+            "enum": [
+              "AUTOMATIC",
+              "MANUAL"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "RUNNING",
+              "SUCCEEDED",
+              "PARTIAL",
+              "FAILED"
+            ]
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "시작 UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "종료 UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z).",
+            "nullable": true
+          },
+          "requests": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "제공처 요청 수(재시도 포함)"
+          },
+          "rows_fetched": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "받은 행 수"
+          },
+          "products_new": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "새 제품 수"
+          },
+          "products_changed": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "내용이 바뀐 제품 수"
+          },
+          "error_kind": {
+            "type": "string",
+            "description": "실패 코드",
+            "nullable": true
+          }
+        }
+      },
+      "PublicDataStatus": {
+        "type": "object",
+        "required": [
+          "counts",
+          "foods",
+          "last_successful_sync_at",
+          "provider",
+          "runs"
+        ],
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/PublicDataStatusCounts"
+          },
+          "foods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicDataFoodCoverage"
+            },
+            "description": "음식별 수집 범위"
+          },
+          "last_successful_sync_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "마지막 성공(또는 부분 성공) 수집 회차 종료 UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z).",
+            "nullable": true
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicDataRun"
+            },
+            "description": "최근 10회(최신순)"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/PublicDataProvider"
+          }
+        }
+      },
+      "PublicDataStatusResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PublicDataStatus"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        }
+      },
+      "PublicDataMonth": {
+        "type": "object",
+        "required": [
+          "cumulative_makers",
+          "makers",
+          "month",
+          "new_makers",
+          "products"
+        ],
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}$",
+            "description": "YYYY-MM"
+          },
+          "products": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "그 달 보고 제품 수"
+          },
+          "makers": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "그 달 보고한 제조사 수"
+          },
+          "new_makers": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "그 달 처음 보고한 제조사 수"
+          },
+          "cumulative_makers": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "누적 제조사 수"
+          }
+        }
+      },
+      "PublicDataTypeYear": {
+        "type": "object",
+        "required": [
+          "food_type",
+          "products",
+          "year"
+        ],
+        "properties": {
+          "year": {
+            "type": "string",
+            "pattern": "^[0-9]{4}$",
+            "description": "YYYY"
+          },
+          "food_type": {
+            "type": "string",
+            "description": "식품유형",
+            "nullable": true
+          },
+          "products": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "PublicDataIngredientShare": {
+        "type": "object",
+        "required": [
+          "ingredient",
+          "products",
+          "share"
+        ],
+        "properties": {
+          "ingredient": {
+            "type": "string",
+            "description": "원재료 그룹"
+          },
+          "products": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "이 그룹을 표시한 제품 수"
+          },
+          "share": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "그 해 원재료가 기재된 제품 중 비율",
+            "nullable": true
+          }
+        }
+      },
+      "PublicDataIngredientYear": {
+        "type": "object",
+        "required": [
+          "products",
+          "products_with_materials",
+          "top",
+          "year"
+        ],
+        "properties": {
+          "year": {
+            "type": "string",
+            "pattern": "^[0-9]{4}$",
+            "description": "YYYY"
+          },
+          "products": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "그 해 보고 제품 수"
+          },
+          "products_with_materials": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "그 중 C002 원재료가 있는 제품 수"
+          },
+          "top": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicDataIngredientShare"
+            },
+            "description": "최대 10개"
+          }
+        }
+      },
+      "PublicDataAnalysis": {
+        "type": "object",
+        "required": [
+          "food",
+          "food_types_by_year",
+          "ingredients_by_year",
+          "last_success_at",
+          "match",
+          "monthly",
+          "provider",
+          "state"
+        ],
+        "properties": {
+          "food": {
+            "$ref": "#/components/schemas/FoodRef"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "COLLECTED",
+              "NOT_COLLECTED"
+            ],
+            "description": "NOT_COLLECTED=아직 수집 성공 없음(0건과 다름, 빈 시계열)"
+          },
+          "match": {
+            "type": "string",
+            "enum": [
+              "core",
+              "core_and_derived"
+            ],
+            "description": "분석에 넣은 연결 분류"
+          },
+          "last_success_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "마지막 수집 성공 UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z).",
+            "nullable": true
+          },
+          "monthly": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicDataMonth"
+            },
+            "description": "보고가 있는 달만(오름차순). 보고 건수는 판매량이 아닙니다."
+          },
+          "food_types_by_year": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicDataTypeYear"
+            }
+          },
+          "ingredients_by_year": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicDataIngredientYear"
+            }
+          },
+          "provider": {
+            "$ref": "#/components/schemas/PublicDataProvider"
+          }
+        }
+      },
+      "PublicDataAnalysisResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PublicDataAnalysis"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        }
+      },
       "TrendComponents": {
         "type": "object",
         "required": [
@@ -9080,6 +11773,157 @@
           "maxLength": 512
         }
       },
+      "ReportNo": {
+        "name": "report_no",
+        "in": "path",
+        "required": true,
+        "description": "품목제조보고번호",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9]{1,20}$"
+        }
+      },
+      "PdQuery": {
+        "name": "q",
+        "in": "query",
+        "required": false,
+        "description": "이름 부분 일치(대소문자 무시)",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        }
+      },
+      "PdFood": {
+        "name": "food_id",
+        "in": "query",
+        "required": false,
+        "description": "이 음식과 연결된 항목만",
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        }
+      },
+      "PdMatch": {
+        "name": "match",
+        "in": "query",
+        "required": false,
+        "description": "연결 분류(food_id 필요)",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "core",
+            "derived",
+            "other"
+          ]
+        }
+      },
+      "PdFoodType": {
+        "name": "food_type_id",
+        "in": "query",
+        "required": false,
+        "description": "식품유형 ID",
+        "schema": {
+          "type": "string",
+          "pattern": "^FT_[0-9a-f]{24}$"
+        }
+      },
+      "PdMaker": {
+        "name": "maker_id",
+        "in": "query",
+        "required": false,
+        "description": "제조사 ID",
+        "schema": {
+          "type": "string",
+          "pattern": "^LCNS_[0-9A-Za-z-]{1,40}$"
+        }
+      },
+      "PdIngredient": {
+        "name": "ingredient_id",
+        "in": "query",
+        "required": false,
+        "description": "이 원재료 표기를 쓴 제품만",
+        "schema": {
+          "type": "string",
+          "pattern": "^ING_[0-9a-f]{24}$"
+        }
+      },
+      "PdFrom": {
+        "name": "reported_from",
+        "in": "query",
+        "required": false,
+        "description": "보고일 시작(포함)",
+        "schema": {
+          "type": "string",
+          "format": "date"
+        }
+      },
+      "PdTo": {
+        "name": "reported_to",
+        "in": "query",
+        "required": false,
+        "description": "보고일 끝(포함)",
+        "schema": {
+          "type": "string",
+          "format": "date"
+        }
+      },
+      "PdProduction": {
+        "name": "production",
+        "in": "query",
+        "required": false,
+        "description": "생산 종료 여부",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "active",
+            "ended"
+          ]
+        }
+      },
+      "PdSort": {
+        "name": "sort",
+        "in": "query",
+        "required": false,
+        "description": "recent=보고일 최신순(보고일 없는 제품은 끝), name=제품명순",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "recent",
+            "name"
+          ],
+          "default": "recent"
+        }
+      },
+      "PdKind": {
+        "name": "kind",
+        "in": "query",
+        "required": false,
+        "description": "원재료 표기 분류",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "INGREDIENT",
+            "ADDITIVE",
+            "WATER",
+            "COMPOSITE_LABEL"
+          ]
+        }
+      },
+      "PdBasis": {
+        "name": "match",
+        "in": "query",
+        "required": false,
+        "description": "분석에 넣을 연결 분류",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "core",
+            "core_and_derived"
+          ],
+          "default": "core"
+        }
+      },
       "IncludeZero": {
         "name": "include_zero",
         "in": "query",
@@ -9148,6 +11992,16 @@
       },
       "FoodNotFound": {
         "description": "음식 없음 (FOOD_NOT_FOUND)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "ProductNotFound": {
+        "description": "제품 없음 (PRODUCT_NOT_FOUND)",
         "content": {
           "application/json": {
             "schema": {

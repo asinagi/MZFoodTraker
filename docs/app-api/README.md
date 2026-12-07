@@ -181,6 +181,11 @@ HTTP 상태 코드로 **큰 분류**(요청 문제인지 서버 문제인지, �
 | Google 트렌드 Explore 가져오기 (음식 상세 하위) | `GET /api/v1/foods/{food_id}/trends-explore` | 운영자가 직접 내려받아 가져온 CSV: `items[]`(`kind`, `query`(조회일·지역·기간·검색 유형), `normalization`, `time_series`·`geo`·`related`). 가져오기끼리 잇거나 비교하지 않음 |
 | 유행 점수 목록 (인기·급상승·지속·재유행·시장·새 후보) | `GET /api/v1/trends/lists?type=rising&limit=10` | `items[].rank`, `previous_rank`, `movement`, `subject`, `food_id`, `name`, `score`, `components`, `evidence_confidence`, `lifecycle_state`, `links`; `basis`, `calculated_at`, `algorithm_version` |
 | 유행 점수 상세 (음식 상세 하위) | `GET /api/v1/foods/{food_id}/trend` | `state`(SCORED·NOT_SCORED), `components`, `evidence_confidence`, `lifecycle`(state·since·previous_state), `basis`(성장 기준·확산 출처·누락 항목), `history[]`, `search_backfill[]`, `press_links[]` |
+| 식품안전나라 제품 목록·검색 | `GET /api/v1/public-data/products?food_id=...&match=core` | `items[]`(`report_no`, `name`, `maker`, `food_type`, `reported_on`, `production`, `datasets`), `query`, `provider`, `page` |
+| 식품안전나라 제품 상세 (제품별 원재료) | `GET /api/v1/public-data/products/{report_no}` | `ingredients[]`(표시 순서·괄호 보존), `foods[]`(연결 음식·`match`), `provenance[]`, `raw_materials_text` |
+| 원재료 표기·제조사·식품유형 집계 | `GET /api/v1/public-data/ingredients`, `GET /api/v1/public-data/makers`, `GET /api/v1/public-data/food-types` | 표기·제조사·유형별 제품 수 (`food_id`로 음식 범위 지정) |
+| 식품안전나라 저장 현황 | `GET /api/v1/public-data/status` | `counts`, `foods[]`(연결 제품 수·제공처 총건수·마지막 성공), `runs[]`(최근 수집 회차) |
+| 음식별 제품화 분석 | `GET /api/v1/public-data/foods/{food_id}/analysis?match=core` | `state`, `monthly[]`(보고 제품·제조사·신규 제조사), `food_types_by_year[]`, `ingredients_by_year[]` |
 | 최근 YouTube 영상 (음식 상세 하위) | `GET /api/v1/foods/{food_id}/videos?limit=10` | `state`, `items[]`(제목·채널·게시일·썸네일·영상별 조회수·좋아요·링크), `provider`(출처·약관 링크), `notes` |
 
 ### NAVER 검색 관심도 (사용자 요청 시 조회)
@@ -206,8 +211,18 @@ HTTP 상태 코드로 **큰 분류**(요청 문제인지 서버 문제인지, �
 - `notes`는 해석 주의사항입니다. 상세 화면 하단에 함께 보여주세요.
 - `recent_products[].report_no`는 식품안전나라 품목보고번호(제품 식별자)입니다. `food_id`와 다른 값이니 섞어 저장하지 마세요. 이 필드 이전에 만든 기록은 `null`입니다.
 - 기록 파일이 깨졌거나 다른 버전·다른 음식의 기록이면 `NOT_COLLECTED`가 아니라 **503 `DATA_UNAVAILABLE`**(`details[0].reason`: `public_supply_record_unreadable`·`public_supply_record_version`·`public_supply_record_food_mismatch`)입니다. 다시 sync하면 복구됩니다.
-- 신고 건수는 판매량·생산량이 아닙니다. 제품별 원재료 원문은 이 응답에 없습니다(제안: `frontend/SERVICE_FLOW.md`의 제품 원재료 계약안).
-- 실제 서버는 미리 조회해 둔 파일(`python -m food_trends.public_supply`)만 읽고 외부 호출을 하지 않습니다. Mock 서버는 `FOOD_MOCK_DUJJONKU`·`FOOD_MOCK_YAKGWA`에 가상 값을 줍니다.
+- 신고 건수는 판매량·생산량이 아닙니다. 제품별 원재료는 `GET /api/v1/public-data/products/{report_no}`(아래)로 받으세요.
+- 실제 서버는 외부 호출을 하지 않습니다. DB 저장소(Oracle)로 실행하면 서버 DB의 `fs_food_sync` 기록을, 식품안전나라 테이블이 만들어지기 전이면 미리 조회해 둔 파일(`python -m food_trends.public_supply`)을 읽습니다. Mock 서버는 `FOOD_MOCK_DUJJONKU`·`FOOD_MOCK_YAKGWA`에 가상 값을 줍니다.
+
+### 식품안전나라 제품·원재료 (`/api/v1/public-data/*`, 서버 DB)
+
+- 서버 DB(운영은 Oracle)에 저장한 식품안전나라 I1250(품목제조보고)·C002(원재료) 행을 읽습니다. 요청마다 외부 호출을 하지 않습니다(수집은 서버의 자동 수집과 운영자 명령만).
+- **범위**: 승인 음식의 대표명·별칭으로 제품명을 검색한 결과만 저장합니다(`provider.scope=APPROVED_FOOD_NAMES`). 식품안전나라 전체 제품 수나 시장 전체로 표시하지 마세요. `provider.notes`를 화면에 함께 보여 주세요.
+- **연결 분류** `match`: `core`(그 음식 자체·변형), `derived`(그 맛·스타일의 다른 제품, 예: 약과쿠키), `other`(제품명에 음식명이 없음). 제품명 규칙으로 추정한 값입니다. 음식별 개수는 `core`를 기본으로 쓰세요.
+- **보고일** `reported_on`은 품목제조 보고일입니다. 실제 출시일로 표시하지 마세요. 보고 건수는 판매량·소비량이 아닙니다.
+- **원재료** `ingredients[]`는 C002 원재료명 원문을 표시 순서대로 나눈 것입니다. 괄호 안 쉼표(하위 원재료)는 나누지 않으며, 서로 다른 표기(예: `버터`와 `가공버터`)를 합치지 않습니다. `rule_group`은 분석용 규칙 그룹(없으면 `null`)입니다. C002 행이 없는 제품은 빈 목록입니다(원재료 없음이 아니라 미제공).
+- `analysis`의 `state=NOT_COLLECTED`는 아직 수집 성공이 없는 음식입니다(빈 시계열, 0건과 다름). `monthly[]`는 보고가 있는 달만 들어 있습니다.
+- 서버에 식품안전나라 테이블이 없거나 DB 저장소가 아니면 503 `DATA_UNAVAILABLE`(`public_data_not_ready`·`public_data_not_configured`)입니다. Mock 서버는 `[MOCK]` 가상 제품 8건(보고번호 `9999…`, `origin=mock`)을 줍니다.
 
 ### 파라미터
 
@@ -222,7 +237,15 @@ HTTP 상태 코드로 **큰 분류**(요청 문제인지 서버 문제인지, �
 | `source` | 추이·통계(선택), 순위(필수) | `google_trends_rss`, `instagram_graph` (순위에 `youtube`·`naver_datalab`은 422) |
 | `metric` | 순위 | `confirmed_items`(기본, 유일) |
 | `include_zero` | 순위 | `false`(기본) / `true` |
-| `limit`, `cursor` | 음식 목록, 순위 | `limit` 1~100(기본 20), `cursor`는 `page.next_cursor` 그대로 |
+| `limit`, `cursor` | 음식 목록, 순위, `/public-data` 목록 | `limit` 1~100(기본 20), `cursor`는 `page.next_cursor` 그대로 |
+| `q` | `/public-data/products`·`ingredients`·`makers` | 1~100자, 제품명·원재료 표기·제조사명 부분 일치(대소문자 무시) |
+| `food_id` | `/public-data/*` 목록·유형 | 이 음식과 활성 연결된 제품만 (없는 음식은 404) |
+| `match` | `/public-data/products`(`food_id` 필요), `analysis` | 목록: `core`·`derived`·`other` / 분석: `core`(기본)·`core_and_derived` |
+| `food_type_id`, `maker_id`, `ingredient_id` | `/public-data/products` | 목록 응답의 ID (`FT_…`, `LCNS_…`, `ING_…`) |
+| `reported_from`, `reported_to` | `/public-data/products` | `YYYY-MM-DD`, 보고일 범위(포함) |
+| `production` | `/public-data/products` | `active`(생산 중) / `ended`(생산 종료) |
+| `sort` | `/public-data/products` | `recent`(기본, 보고일 최신순, 보고일 없는 제품은 끝) / `name` |
+| `kind` | `/public-data/ingredients` | `INGREDIENT`, `ADDITIVE`, `WATER`, `COMPOSITE_LABEL` |
 
 ## 화면 구현 시 주의
 
@@ -256,6 +279,7 @@ HTTP 상태 코드로 **큰 분류**(요청 문제인지 서버 문제인지, �
 | 플랫폼별 지표 | `food-metrics-7d`, `food-metrics-insufficient`, `food-metrics-legacy` |
 | 미관측·부분 관측 | `food-timeline-not-observed`, `food-timeline-partial` |
 | 데이터 갱신 상태 | `sources-status`, `health` |
+| 식품안전나라 제품·원재료 | `public-data-products`, `public-data-products-search`, `public-data-product`, `public-data-product-without-c002`, `public-data-ingredients`, `public-data-makers`, `public-data-food-types`, `public-data-status`, `public-data-analysis`, `public-data-analysis-not-collected` |
 | 오류 | `error-*` (400·403·404·405·422·500·503) |
 
 ## 버전 정책

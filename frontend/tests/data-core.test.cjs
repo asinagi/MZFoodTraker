@@ -299,6 +299,14 @@ test("새 상세 경로(Instagram 게시물 특성, Google 트렌드 Explore)를
   ["/api/v1/foods/FOOD_A/instagram-insights/x", "/api/v1/foods/FOOD_A/trends-explore-admin", "/api/trends-explore", "/api/trends-explore/import"]
     .forEach((x) => assert.equal(core.validEndpoint(x), false, x));
 });
+test("식품안전나라 DB 경로(/api/v1/public-data)를 허용하고 비슷한 경로는 거부한다", () => {
+  ["/api/v1/public-data/products?food_id=FOOD_A&match=core", "/api/v1/public-data/products/20200280351531", "/api/v1/public-data/ingredients",
+   "/api/v1/public-data/makers", "/api/v1/public-data/food-types", "/api/v1/public-data/status", "/api/v1/public-data/foods/FOOD_A/analysis"]
+    .forEach((x) => assert.equal(core.validEndpoint(x), true, x));
+  ["/api/v1/public-data", "/api/v1/public-data/products/12a", "/api/v1/public-data/products/1/x", "/api/v1/public-data/foods/FOOD_A",
+   "/api/v1/public-data/admin", "/api/v1/public-data/products/" + "1".repeat(21)]
+    .forEach((x) => assert.equal(core.validEndpoint(x), false, x));
+});
 test("누적 제품화: 신고 없는 달은 0을 더하고(값을 지어내지 않음), 48개월이 넘으면 연말 누적으로 접는다", () => {
   const m = core.cumulativePermits([{month: "2026-03", products: 1}, {month: "2026-01", products: 2}, {month: "bad", products: 9}, {month: "2026-02", products: -1}]);
   assert.deepEqual(m, {unit: "month", total: 3, points: [{key: "2026-01", added: 2, total: 2}, {key: "2026-02", added: 0, total: 2}, {key: "2026-03", added: 1, total: 3}]});

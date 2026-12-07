@@ -30,12 +30,17 @@ PERIOD_STATES = ('OBSERVED', 'NOT_OBSERVED', 'INSUFFICIENT_COVERAGE')
 COVERAGES = ('COMPLETE', 'LIMITED', 'PARTIAL', 'NONE')
 CHANGE_REASONS = ('CURRENT_PERIOD_INSUFFICIENT', 'PREVIOUS_PERIOD_INSUFFICIENT', 'COVERAGE_LIMITED', 'PREVIOUS_ZERO')
 SORTS = ('relevance', 'name', '-last_observed_at')
+PD_KINDS = ('INGREDIENT', 'ADDITIVE', 'WATER', 'COMPOSITE_LABEL')
+PD_MATCHES = ('core', 'derived', 'other')
+PD_BASES = ('core', 'core_and_derived')
+PD_ORIGINS = ('live_api', 'legacy_cache', 'mock')
 ERRORS = {
     'INVALID_PARAMETER': (400, '요청 파라미터를 확인하세요.'),
     'INVALID_CURSOR': (400, '페이지 커서가 올바르지 않거나 다른 조건의 커서입니다. 첫 페이지부터 다시 요청하세요.'),
     'ADMIN_TOKEN_NOT_ACCEPTED': (400, '앱 API는 관리 토큰을 받지 않습니다. 관리 토큰을 앱에 넣지 마세요.'),
     'FORBIDDEN_HOST': (403, '허용되지 않은 Host로 요청했습니다. IP 주소 또는 localhost로 접속하세요.'),
     'FOOD_NOT_FOUND': (404, '음식을 찾을 수 없습니다.'),
+    'PRODUCT_NOT_FOUND': (404, '제품(품목제조보고번호)을 찾을 수 없습니다.'),
     'ROUTE_NOT_FOUND': (404, '지원하지 않는 경로입니다.'),
     'METHOD_NOT_ALLOWED': (405, '앱 API는 GET 요청만 지원합니다.'),
     'SOURCE_NOT_RANKABLE': (422, '이 출처는 정책상 순위를 제공하지 않습니다.'),
@@ -47,7 +52,8 @@ DETAIL_REASONS = ('unknown_parameter', 'repeated_parameter', 'required', 'unsupp
                   'unknown_route', 'method_not_allowed', 'policy_blocked', 'not_stored', 'schema_not_ready', 'storage_unavailable',
                   'internal', 'mock_simulated', 'not_available_in_mock', 'naver_not_configured', 'naver_daily_budget', 'naver_debounced',
                   'naver_authentication', 'naver_rate_limited', 'naver_upstream', 'public_supply_record_unreadable',
-                  'public_supply_record_version', 'public_supply_record_food_mismatch')
+                  'public_supply_record_version', 'public_supply_record_food_mismatch', 'public_data_not_ready',
+                  'public_data_not_configured')
 DATE_TIME = re.compile(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z')
 
 
@@ -140,6 +146,25 @@ def _schemas():
     legacy = obj({'value': count('출처 회차가 기록되지 않은 과거 이관 데이터에서 확인된 고유 콘텐츠 수. 본 값에 더하지 마세요.'),
                   'coverage': enum(('UNKNOWN',), '항상 UNKNOWN'), 'origin': enum(('legacy_unknown',), '항상 legacy_unknown')},
                  '출처 불명 과거 데이터. 관측 범위를 알 수 없어 별도로만 표시합니다. 없으면 null.', nullable=True)
+    pd_kind = enum(PD_KINDS, 'INGREDIENT=원재료, ADDITIVE=식품첨가물로 분류, WATER=정제수 등 물, '
+                             'COMPOSITE_LABEL=과자류·곡류가공품처럼 여러 원재료를 묶은 표기')
+    pd_match = enum(PD_MATCHES, '음식과 제품의 연결 분류(제품명 규칙 추정). core=음식 자체·변형, derived=그 맛·스타일의 다른 제품, '
+                                'other=제품명에 음식명이 없음')
+    pd_product = {
+        'report_no': text('품목제조보고번호(식품안전나라 PRDLST_REPORT_NO, 숫자 문자열)', pattern='^[0-9]{1,20}$'),
+        'name': text('제품명', nullable=True),
+        'maker': obj({'maker_id': text('제조사 ID (LCNS_ + 인허가번호)', nullable=True), 'name': text('제조사명', nullable=True)}, '제조사'),
+        'food_type': obj({'food_type_id': text('식품유형 ID', nullable=True), 'name': text('식품유형(PRDLST_DCNM)', nullable=True)}, '식품유형'),
+        'reported_on': day('품목제조 보고일(PRMS_DT). 실제 출시일과 다를 수 있습니다.', nullable=True),
+        'last_updated_on': day('제공처 최종 수정일(I1250 LAST_UPDT_DTM, 없으면 C002 CHNG_DT)', nullable=True),
+        'production': enum(('active', 'ended', 'unknown'), '생산 종료 여부(I1250 PRODUCTION). I1250 행이 없으면 unknown'),
+        'datasets': array(enum(('I1250', 'C002')), '이 제품의 행이 있는 데이터셋'),
+        'origin': enum(PD_ORIGINS, 'live_api=식품안전나라 응답 원본 행, legacy_cache=이전 파일 캐시의 요약만 있음, mock=Mock 서버 가상 행'),
+    }
+    pd_provider = obj({'name': text('제공 기관'), 'datasets': array(text(), 'I1250 품목제조보고, C002 원재료'),
+                       'scope': enum(('APPROVED_FOOD_NAMES',), '승인 음식의 대표명·별칭으로 제품명을 검색한 결과만 저장(식품안전나라 전체 아님)'),
+                       'notes': array(text(), '화면에 함께 보여 줄 해석 주의 문구'),
+                       'storage': enum(('oracle', 'sqlite_stand_in'), '읽은 저장소(운영은 oracle)')}, '데이터 출처와 범위.')
     return {
         'Meta': obj({
             'api_version': text('계약 버전 (SemVer). 1.x 안에서는 필드 추가만 합니다.'),
@@ -427,6 +452,100 @@ def _schemas():
         'SourcesStatus': obj({'data_through': moment('포함 출처의 마지막 성공 관측 시각.', nullable=True),
                               'window': ref('Period'), 'sources': array(ref('SourceStatus')), 'aggregation': ref('Aggregation')}),
         'SourcesStatusResponse': obj({'data': ref('SourcesStatus'), 'meta': ref('Meta')}),
+        'PublicDataProvider': pd_provider,
+        'PublicDataProduct': obj(pd_product, '식품안전나라 품목제조보고 제품 한 건.'),
+        'PublicDataProductQuery': obj({
+            'q': text('제품명 검색어', nullable=True), 'food_id': text('연결된 음식 ID', nullable=True),
+            'match': enum(PD_MATCHES, '연결 분류 필터', nullable=True), 'food_type_id': text(nullable=True), 'maker_id': text(nullable=True),
+            'ingredient_id': text(nullable=True), 'reported_from': day(nullable=True), 'reported_to': day(nullable=True),
+            'production': enum(('active', 'ended'), nullable=True), 'sort': enum(('recent', 'name'))}, '적용된 조건.'),
+        'PublicDataProductList': obj({'items': array(ref('PublicDataProduct')), 'query': ref('PublicDataProductQuery'),
+                                      'provider': ref('PublicDataProvider')}),
+        'PublicDataProductListResponse': obj({'data': ref('PublicDataProductList'), 'page': ref('Page'), 'meta': ref('Meta')}),
+        'PublicDataProductIngredient': obj({
+            'position': scalar('integer', '원재료 표시 순서(1부터)', minimum=1), 'label': text('C002 원재료명 원문 조각'),
+            'order_no': scalar('integer', 'C002 RAWMTRL_ORDNO(조각 수와 맞을 때만, 아니면 null)', nullable=True, minimum=0),
+            'ingredient_id': text('원재료 표기 ID'), 'normalized_name': text('정규화 표기(공백 제거·NFC). 서로 다른 표기를 합치지 않습니다.'),
+            'base_name': text('괄호 밖 이름'), 'detail': text('괄호 안 내용(원산지·하위 원재료)', nullable=True), 'kind': pd_kind,
+            'rule_group': text('분석용 원재료 그룹(규칙 기반, 예: 코코아분말→카카오). 분류하지 않으면 null', nullable=True)}),
+        'PublicDataProductFood': obj({'food_id': text('음식 ID'), 'canonical_name': text('대표 음식명'), 'match': pd_match,
+                                      'matched_name': text('이 제품을 찾은 검색어(대표명·별칭)')}),
+        'PublicDataProvenance': obj({'dataset': enum(('I1250', 'C002', 'LEGACY'), 'LEGACY=이전 파일 캐시'),
+                                     'origin': enum(PD_ORIGINS, 'live_api=식품안전나라 응답, legacy_cache=이전 파일 캐시, mock=Mock 서버 가상 행'), 'version': scalar('integer', '원본 행 버전(내용이 바뀌면 증가)', minimum=1),
+                                     'source_changed_on': day('제공처 변경일', nullable=True), 'first_seen_at': moment('처음 저장'),
+                                     'last_seen_at': moment('마지막으로 다시 확인'), 'changed_at': moment('마지막 내용 변경')}),
+        'PublicDataProductDetail': obj(dict(pd_product, **{
+            'license_no': text('인허가번호(LCNS_NO)', nullable=True), 'industry': text('업종(INDUTY_CD_NM)', nullable=True),
+            'shelf_life': text('소비기한(POG_DAYCNT 원문)', nullable=True), 'quality_keep_days': text('품질유지기한 원문', nullable=True),
+            'usage': text('용도 원문', nullable=True), 'purpose': text('용법 원문', nullable=True),
+            'product_form': text('성상 원문', nullable=True), 'packaging': text('포장재질 원문', nullable=True),
+            'high_calorie_low_nutrition': text('고열량저영양 여부 원문', nullable=True), 'child_certified': text('어린이기호식품 품질인증 원문', nullable=True),
+            'domestic_export': enum(('domestic', 'domestic_and_export'), '내수/수출 구분', nullable=True),
+            'raw_materials_text': text('C002 원재료명 원문', nullable=True),
+            'ingredients': array(ref('PublicDataProductIngredient'), '원재료를 표시 순서대로(괄호 안 쉼표로 나누지 않음). C002 행이 없으면 빈 목록'),
+            'foods': array(ref('PublicDataProductFood'), '이 제품과 연결된 승인 음식'),
+            'provenance': array(ref('PublicDataProvenance'), '데이터셋별 원본 행 이력'),
+            'first_seen_at': moment('처음 저장'), 'last_seen_at': moment('마지막 확인'), 'updated_at': moment('마지막 변경'),
+            'provider': ref('PublicDataProvider')}), '제품 상세(원재료·연결 음식·출처 이력).'),
+        'PublicDataProductResponse': obj({'data': ref('PublicDataProductDetail'), 'meta': ref('Meta')}),
+        'PublicDataIngredient': obj({'ingredient_id': text('원재료 표기 ID'), 'name': text('정규화 표기'), 'base_name': text('괄호 밖 이름'),
+                                     'detail': text('괄호 안 내용', nullable=True), 'kind': pd_kind,
+                                     'rule_group': text('분석용 원재료 그룹', nullable=True), 'products': count('이 표기를 쓴 제품 수')}),
+        'PublicDataIngredientList': obj({'items': array(ref('PublicDataIngredient')),
+                                         'query': obj({'q': text(nullable=True), 'kind': enum(PD_KINDS, nullable=True),
+                                                       'food_id': text(nullable=True)}, '적용된 조건.'),
+                                         'provider': ref('PublicDataProvider')}),
+        'PublicDataIngredientListResponse': obj({'data': ref('PublicDataIngredientList'), 'page': ref('Page'), 'meta': ref('Meta')}),
+        'PublicDataMaker': obj({'maker_id': text('LCNS_ + 인허가번호'), 'name': text('제조사명'), 'industry': text('업종', nullable=True),
+                                'products': count('보고 제품 수'), 'first_reported_on': day('첫 보고일', nullable=True),
+                                'latest_reported_on': day('최근 보고일', nullable=True)}),
+        'PublicDataMakerList': obj({'items': array(ref('PublicDataMaker')),
+                                    'query': obj({'q': text(nullable=True), 'food_id': text(nullable=True)}, '적용된 조건.'),
+                                    'provider': ref('PublicDataProvider')}),
+        'PublicDataMakerListResponse': obj({'data': ref('PublicDataMakerList'), 'page': ref('Page'), 'meta': ref('Meta')}),
+        'PublicDataFoodType': obj({'food_type_id': text('식품유형 ID'), 'name': text('식품유형'), 'products': count('제품 수')}),
+        'PublicDataFoodTypeList': obj({'items': array(ref('PublicDataFoodType')), 'query': obj({'food_id': text(nullable=True)}, '적용된 조건.'),
+                                       'provider': ref('PublicDataProvider')}),
+        'PublicDataFoodTypeListResponse': obj({'data': ref('PublicDataFoodTypeList'), 'meta': ref('Meta')}),
+        'PublicDataStatusCounts': obj({
+            'products': count('저장된 제품 수'), 'products_with_both_datasets': count('I1250·C002 행이 모두 있는 제품 수'),
+            'products_from_legacy_cache_only': count('이전 캐시 요약만 있는 제품 수'), 'makers': count('제조사 수'),
+            'food_types': count('식품유형 수'), 'ingredients': count('원재료 표기 수'), 'product_ingredient_links': count('제품-원재료 연결 수'),
+            'food_product_links': count('활성 음식-제품 연결 수'),
+            'source_rows': obj({'I1250': count(), 'C002': count(), 'LEGACY': count()}, '데이터셋별 원본 행 수'),
+            'source_row_versions_replaced': count('내용이 바뀌어 이력으로 옮긴 원본 행 버전 수')}, '저장 건수.'),
+        'PublicDataFoodCoverage': obj({'food_id': text('음식 ID'), 'canonical_name': text('대표 음식명'), 'linked_products': count('활성 연결 제품 수'),
+                                       'provider_i1250_total_for_names': count('검색어별 제공처 I1250 total_count 합(마지막 전체 검색 기준). '
+                                                                               '같은 제품이 여러 검색어에 잡히면 중복 포함', nullable=True),
+                                       'last_mode': enum(('FULL', 'INCREMENTAL', 'LEGACY'), '마지막 성공 방식', nullable=True),
+                                       'last_success_at': moment('마지막 성공', nullable=True),
+                                       'last_full_success_at': moment('마지막 전체 검색 성공', nullable=True),
+                                       'last_error': text('마지막 시도의 실패 코드(성공이면 null)', nullable=True)}),
+        'PublicDataRun': obj({'run_id': text('회차 ID'), 'kind': enum(('LEGACY_IMPORT', 'SYNC', 'REBUILD')), 'trigger': enum(('AUTOMATIC', 'MANUAL')),
+                              'status': enum(('RUNNING', 'SUCCEEDED', 'PARTIAL', 'FAILED')), 'started_at': moment('시작'),
+                              'finished_at': moment('종료', nullable=True), 'requests': count('제공처 요청 수(재시도 포함)'),
+                              'rows_fetched': count('받은 행 수'), 'products_new': count('새 제품 수'), 'products_changed': count('내용이 바뀐 제품 수'),
+                              'error_kind': text('실패 코드', nullable=True)}),
+        'PublicDataStatus': obj({'counts': ref('PublicDataStatusCounts'), 'foods': array(ref('PublicDataFoodCoverage'), '음식별 수집 범위'),
+                                 'last_successful_sync_at': moment('마지막 성공(또는 부분 성공) 수집 회차 종료', nullable=True),
+                                 'runs': array(ref('PublicDataRun'), '최근 10회(최신순)'), 'provider': ref('PublicDataProvider')}),
+        'PublicDataStatusResponse': obj({'data': ref('PublicDataStatus'), 'meta': ref('Meta')}),
+        'PublicDataMonth': obj({'month': text('YYYY-MM', pattern='^[0-9]{4}-[0-9]{2}$'), 'products': count('그 달 보고 제품 수'),
+                                'makers': count('그 달 보고한 제조사 수'), 'new_makers': count('그 달 처음 보고한 제조사 수'),
+                                'cumulative_makers': count('누적 제조사 수')}),
+        'PublicDataTypeYear': obj({'year': text('YYYY', pattern='^[0-9]{4}$'), 'food_type': text('식품유형', nullable=True), 'products': count()}),
+        'PublicDataIngredientShare': obj({'ingredient': text('원재료 그룹'), 'products': count('이 그룹을 표시한 제품 수'),
+                                          'share': scalar('number', '그 해 원재료가 기재된 제품 중 비율', nullable=True, minimum=0, maximum=1)}),
+        'PublicDataIngredientYear': obj({'year': text('YYYY', pattern='^[0-9]{4}$'), 'products': count('그 해 보고 제품 수'),
+                                         'products_with_materials': count('그 중 C002 원재료가 있는 제품 수'),
+                                         'top': array(ref('PublicDataIngredientShare'), '최대 10개')}),
+        'PublicDataAnalysis': obj({'food': ref('FoodRef'),
+                                   'state': enum(('COLLECTED', 'NOT_COLLECTED'), 'NOT_COLLECTED=아직 수집 성공 없음(0건과 다름, 빈 시계열)'),
+                                   'match': enum(tuple(PD_BASES), '분석에 넣은 연결 분류'), 'last_success_at': moment('마지막 수집 성공', nullable=True),
+                                   'monthly': array(ref('PublicDataMonth'), '보고가 있는 달만(오름차순). 보고 건수는 판매량이 아닙니다.'),
+                                   'food_types_by_year': array(ref('PublicDataTypeYear')), 'ingredients_by_year': array(ref('PublicDataIngredientYear')),
+                                   'provider': ref('PublicDataProvider')}),
+        'PublicDataAnalysisResponse': obj({'data': ref('PublicDataAnalysis'), 'meta': ref('Meta')}),
     }
 
 
@@ -460,6 +579,20 @@ PARAMETERS = {
                           '연령대(10s=13~18세, 20s=19~29세, 60s=60세 이상; 없으면 전체)'),
     'Limit': _param('limit', 'query', {'type': 'integer', 'minimum': 1, 'maximum': 100, 'default': 20}, '페이지 크기'),
     'Cursor': _param('cursor', 'query', {'type': 'string', 'maxLength': 512}, '이전 응답의 page.next_cursor'),
+    'ReportNo': _param('report_no', 'path', {'type': 'string', 'pattern': '^[0-9]{1,20}$'}, '품목제조보고번호', True),
+    'PdQuery': _param('q', 'query', {'type': 'string', 'minLength': 1, 'maxLength': 100}, '이름 부분 일치(대소문자 무시)'),
+    'PdFood': _param('food_id', 'query', {'type': 'string', 'pattern': '^[A-Za-z0-9_-]{1,128}$'}, '이 음식과 연결된 항목만'),
+    'PdMatch': _param('match', 'query', {'type': 'string', 'enum': list(PD_MATCHES)}, '연결 분류(food_id 필요)'),
+    'PdFoodType': _param('food_type_id', 'query', {'type': 'string', 'pattern': '^FT_[0-9a-f]{24}$'}, '식품유형 ID'),
+    'PdMaker': _param('maker_id', 'query', {'type': 'string', 'pattern': '^LCNS_[0-9A-Za-z-]{1,40}$'}, '제조사 ID'),
+    'PdIngredient': _param('ingredient_id', 'query', {'type': 'string', 'pattern': '^ING_[0-9a-f]{24}$'}, '이 원재료 표기를 쓴 제품만'),
+    'PdFrom': _param('reported_from', 'query', {'type': 'string', 'format': 'date'}, '보고일 시작(포함)'),
+    'PdTo': _param('reported_to', 'query', {'type': 'string', 'format': 'date'}, '보고일 끝(포함)'),
+    'PdProduction': _param('production', 'query', {'type': 'string', 'enum': ['active', 'ended']}, '생산 종료 여부'),
+    'PdSort': _param('sort', 'query', {'type': 'string', 'enum': ['recent', 'name'], 'default': 'recent'},
+                     'recent=보고일 최신순(보고일 없는 제품은 끝), name=제품명순'),
+    'PdKind': _param('kind', 'query', {'type': 'string', 'enum': list(PD_KINDS)}, '원재료 표기 분류'),
+    'PdBasis': _param('match', 'query', {'type': 'string', 'enum': list(PD_BASES), 'default': 'core'}, '분석에 넣을 연결 분류'),
     'IncludeZero': _param('include_zero', 'query', {'type': 'string', 'enum': ['true', 'false'], 'default': 'false'},
                           'true면 정상 관측 0인 음식도 순위에 포함'),
 }
@@ -473,6 +606,7 @@ RESPONSES = {
     'BadRequest': _response('잘못된 파라미터·커서 또는 관리 토큰 포함 (INVALID_PARAMETER, INVALID_CURSOR, ADMIN_TOKEN_NOT_ACCEPTED)', 'ErrorResponse'),
     'Forbidden': _response('허용되지 않은 Host (FORBIDDEN_HOST)', 'ErrorResponse'),
     'FoodNotFound': _response('음식 없음 (FOOD_NOT_FOUND)', 'ErrorResponse'),
+    'ProductNotFound': _response('제품 없음 (PRODUCT_NOT_FOUND)', 'ErrorResponse'),
     'SourceNotRankable': _response('정책상 순위 미제공 출처 (SOURCE_NOT_RANKABLE)', 'ErrorResponse'),
     'InternalError': _response('서버 내부 오류 (INTERNAL_ERROR)', 'ErrorResponse'),
     'Unavailable': _response('저장소 사용 불가 (DATA_UNAVAILABLE)', 'ErrorResponse'),
@@ -539,6 +673,34 @@ OPERATIONS = {
         'getSourcesStatus', 'Sources', '데이터 갱신·수집 범위',
         '출처별 마지막 회차·성공 시각, 조회 기간(오늘을 끝으로 하는 period 일수) 회차·coverage·품질, 정책상 제공 여부와 출처 불명 데이터.',
         ('Period',), 'SourcesStatusResponse'),
+    BASE_PATH + '/public-data/products': _operation(
+        'listPublicDataProducts', 'PublicData', '식품안전나라 제품 목록',
+        '서버 DB(운영 Oracle)에 저장한 품목제조보고 제품(승인 음식의 이름·별칭으로 검색한 범위, 전체 데이터 아님). '
+        '제품명·음식·연결 분류·식품유형·제조사·원재료·보고일·생산 여부로 거르고 페이지로 받습니다. 외부 호출 없음.',
+        ('PdQuery', 'PdFood', 'PdMatch', 'PdFoodType', 'PdMaker', 'PdIngredient', 'PdFrom', 'PdTo', 'PdProduction', 'PdSort', 'Limit', 'Cursor'),
+        'PublicDataProductListResponse', (('404', 'FoodNotFound'),)),
+    BASE_PATH + '/public-data/products/{report_no}': _operation(
+        'getPublicDataProduct', 'PublicData', '식품안전나라 제품 상세',
+        '제품 정보, C002 원재료(표시 순서·괄호 보존), 연결된 음식과 연결 분류, 데이터셋별 원본 행 이력.', ('ReportNo',),
+        'PublicDataProductResponse', (('404', 'ProductNotFound'),)),
+    BASE_PATH + '/public-data/ingredients': _operation(
+        'listPublicDataIngredients', 'PublicData', '원재료 표기 목록',
+        '정규화한 원재료 표기별 사용 제품 수(많은 순). 서로 다른 표기를 근거 없이 합치지 않습니다.',
+        ('PdQuery', 'PdKind', 'PdFood', 'Limit', 'Cursor'), 'PublicDataIngredientListResponse', (('404', 'FoodNotFound'),)),
+    BASE_PATH + '/public-data/makers': _operation(
+        'listPublicDataMakers', 'PublicData', '제조사 목록', '인허가번호 기준 제조사별 보고 제품 수와 첫·최근 보고일(많은 순).',
+        ('PdQuery', 'PdFood', 'Limit', 'Cursor'), 'PublicDataMakerListResponse', (('404', 'FoodNotFound'),)),
+    BASE_PATH + '/public-data/food-types': _operation(
+        'listPublicDataFoodTypes', 'PublicData', '식품유형별 제품 수', '식품유형(PRDLST_DCNM)별 제품 수(많은 순).', ('PdFood',),
+        'PublicDataFoodTypeListResponse', (('404', 'FoodNotFound'),)),
+    BASE_PATH + '/public-data/status': _operation(
+        'getPublicDataStatus', 'PublicData', '식품안전나라 저장 현황',
+        '저장 건수, 음식별 수집 범위(제공처 총건수와 연결 제품 수), 마지막 성공 수집, 최근 수집 회차.', (), 'PublicDataStatusResponse'),
+    BASE_PATH + '/public-data/foods/{food_id}/analysis': _operation(
+        'getPublicDataFoodAnalysis', 'PublicData', '음식별 제품화 분석',
+        '연결 제품의 월별 보고 제품·제조사·신규 제조사, 연도별 식품유형·원재료 그룹 비율. 수집 전 음식은 state=NOT_COLLECTED(빈 시계열). '
+        '보고 건수는 판매량이 아니고 보고일은 출시일과 다를 수 있습니다.',
+        ('FoodId', 'PdBasis'), 'PublicDataAnalysisResponse', (('404', 'FoodNotFound'),)),
 }
 
 DESCRIPTION = '''MZFoodTraker의 읽기 전용 앱 데이터 API입니다. 모바일·웹 프레임워크와 무관한 HTTP/JSON 계약입니다.

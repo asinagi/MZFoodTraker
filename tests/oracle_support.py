@@ -134,16 +134,31 @@ def drop_trend_tables(db):
     return sorted(tables)
 
 
+def _disposable_schema(tx):
+    """(user, tables) of the connected account after checking it is the configured disposable test schema."""
+    expected = os.environ.get('ORACLE_TEST_USER', '').upper()
+    user = tx.scalar('SELECT user FROM dual')
+    roles = {r['granted_role'] for r in tx.rows('SELECT granted_role FROM user_role_privs')}
+    tables = {r['table_name'] for r in tx.rows('SELECT table_name FROM user_tables')}
+    production = os.environ.get('ORACLE_PRODUCTION_SCHEMA', '').strip().upper()
+    if user != expected or user in PROTECTED or 'DBA' in roles or not user.endswith('_TEST') or user == production:
+        raise UnsafeSchema('connected account is not the disposable test schema')  # never a production schema
+    return user, tables
+
+
+def drop_public_data_tables(db):
+    """Drop the fs_* tables (FS-ORACLE-1) at the end of a test class, so the disposable schema again holds only the target
+    tables that every branch's reset accepts. Same account checks as reset_target_schema; nothing else is dropped."""
+    with db.transaction() as tx:
+        _, tables = _disposable_schema(tx)
+        for name in sorted(tables & owned_public_data_tables()):
+            tx.execute('DROP TABLE %s CASCADE CONSTRAINTS PURGE' % name)
+
+
 def reset_target_schema(db):
     acquire_test_schema()  # never reset the schema another process is testing on
-    expected = os.environ.get('ORACLE_TEST_USER', '').upper()
     with db.transaction() as tx:
-        user = tx.scalar('SELECT user FROM dual')
-        roles = {r['granted_role'] for r in tx.rows('SELECT granted_role FROM user_role_privs')}
-        tables = {r['table_name'] for r in tx.rows('SELECT table_name FROM user_tables')}
-        production = os.environ.get('ORACLE_PRODUCTION_SCHEMA', '').strip().upper()
-        if user != expected or user in PROTECTED or 'DBA' in roles or not user.endswith('_TEST') or user == production:
-            raise UnsafeSchema('connected account is not the disposable test schema')  # never a production schema
+        user, tables = _disposable_schema(tx)
         if tables - OWNED:
             raise UnsafeSchema('test schema owns objects outside the target specification')
         for name in sorted(tables, key=lambda n: n != 'TARGET_SCHEMA_MIGRATIONS'):

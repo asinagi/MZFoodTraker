@@ -45,7 +45,10 @@ OPENAPI_PATHS = {'/api/v1/health', '/api/v1/foods', '/api/v1/foods/{food_id}', '
                  '/api/v1/foods/{food_id}/metrics', '/api/v1/trends/rankings', '/api/v1/sources/status',
                  '/api/v1/foods/{food_id}/public-supply', '/api/v1/foods/{food_id}/videos', '/api/v1/foods/{food_id}/search-interest',  # 식품안전나라 공급·원재료, YouTube 최근 영상
                  '/api/v1/foods/{food_id}/instagram-insights', '/api/v1/foods/{food_id}/trends-explore',  # DATA-EXPANSION-1
-                 '/api/v1/foods/{food_id}/trend', '/api/v1/trends/lists'}  # trend upgrade: multi-source scores, popular/rising lists
+                 '/api/v1/foods/{food_id}/trend', '/api/v1/trends/lists',  # trend upgrade: multi-source scores, popular/rising lists
+                 '/api/v1/public-data/products', '/api/v1/public-data/products/{report_no}', '/api/v1/public-data/ingredients',  # FS-ORACLE-1
+                 '/api/v1/public-data/makers', '/api/v1/public-data/food-types', '/api/v1/public-data/status',
+                 '/api/v1/public-data/foods/{food_id}/analysis'}
 NATURAL_KEYS = {'source_items': ('source_code', 'external_key'), 'run_items': ('ingest_run_id', 'item_key'), 'food_mentions': ('mention_key',),
                 'metric_observations': ('observation_key',), 'item_query_matches': ('ingest_run_id', 'item_key', 'query_ref'),
                 'quality_results': ('event_key',), 'tracking_slots': ('target_id', 'generation', 'due_slot'),

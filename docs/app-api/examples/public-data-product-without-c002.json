@@ -1,0 +1,89 @@
+{
+  "summary": "C002 원재료 행이 없는 제품 (ingredients 빈 목록)",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public-data/products/9999000001002",
+    "query": {},
+    "headers": {}
+  },
+  "status": 200,
+  "in_spec": true,
+  "response": {
+    "data": {
+      "report_no": "9999000001002",
+      "name": "[MOCK] 가상 두바이쫀득쿠키 B",
+      "maker": {
+        "maker_id": "LCNS_9999000001",
+        "name": "[MOCK] 가상제과"
+      },
+      "food_type": {
+        "food_type_id": "FT_8cbae77b051c729ee93f89ab",
+        "name": "과자"
+      },
+      "reported_on": "2026-08-11",
+      "last_updated_on": "2026-08-11",
+      "production": "active",
+      "datasets": [
+        "I1250"
+      ],
+      "origin": "mock",
+      "license_no": "9999000001",
+      "industry": "식품제조가공업",
+      "shelf_life": "제조일로부터 30일",
+      "quality_keep_days": null,
+      "usage": null,
+      "purpose": null,
+      "product_form": null,
+      "packaging": null,
+      "high_calorie_low_nutrition": null,
+      "child_certified": null,
+      "domestic_export": null,
+      "raw_materials_text": null,
+      "ingredients": [],
+      "foods": [
+        {
+          "food_id": "FOOD_MOCK_DUJJONKU",
+          "canonical_name": "[MOCK] 두쫀쿠",
+          "match": "core",
+          "matched_name": "두바이쫀득쿠키"
+        }
+      ],
+      "provenance": [
+        {
+          "dataset": "I1250",
+          "origin": "mock",
+          "version": 1,
+          "source_changed_on": "2026-08-11",
+          "first_seen_at": "2026-11-03T03:00:00Z",
+          "last_seen_at": "2026-11-03T03:00:00Z",
+          "changed_at": "2026-11-03T03:00:00Z"
+        }
+      ],
+      "first_seen_at": "2026-11-03T03:00:00Z",
+      "last_seen_at": "2026-11-03T03:00:00Z",
+      "updated_at": "2026-11-03T03:00:00Z",
+      "provider": {
+        "name": "식품의약품안전처 식품안전나라",
+        "datasets": [
+          "I1250",
+          "C002"
+        ],
+        "scope": "APPROVED_FOOD_NAMES",
+        "notes": [
+          "승인된 음식의 이름·별칭으로 제품명을 검색한 결과만 저장합니다(식품안전나라 전체 데이터가 아님).",
+          "품목제조보고 건수는 판매량·소비량이 아닙니다. 보고일은 실제 출시일과 다를 수 있습니다.",
+          "음식과 제품의 연결은 제품명 규칙으로 추정한 것입니다(core: 음식 자체·변형, derived: 그 맛·스타일의 다른 제품)."
+        ],
+        "storage": "sqlite_stand_in"
+      }
+    },
+    "meta": {
+      "api_version": "1.0.0",
+      "data_mode": "mock",
+      "observation_origin": "mock",
+      "generated_at": "2026-11-03T03:00:00Z",
+      "timezone": "Asia/Seoul",
+      "notice": "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+    }
+  }
+}

@@ -511,8 +511,19 @@ class OracleExecutionController(ExecutionController):
         ledger = os.environ.get('FOODSAFETY_LEDGER')
         if not ledger:
             return None  # only the collecting backend (start-backend.ps1 -Collect) refreshes
-        report = daily_refresh(FoodAnalytics(TargetAnalyticsStore(self.execution.repo)), FilePublicSupply(RECORD_DIR), ledger,
-                               now=self.execution.now(), daily_limit=int(os.environ.get('FOODSAFETY_DAILY_LIMIT', '50')))
+        from .public_data import PublicDataStore, mirror_records, sync_due
+        from .public_supply import approved_foods
+        analytics, limit = FoodAnalytics(TargetAnalyticsStore(self.execution.repo)), int(os.environ.get('FOODSAFETY_DAILY_LIMIT', '50'))
+        store = PublicDataStore(self.execution.db)
+        if store.ready():
+            # FS-ORACLE-1: once the operator migrated the fs_* tables, the rows and records live in Oracle (same ledger, same
+            # daily budget); the record files are rewritten from Oracle as a copy. Before that, the file refresh as before.
+            report = sync_due(store, approved_foods(analytics), ledger, now=self.execution.now(), daily_limit=limit)
+            if report is not None:
+                synced = [f['food_id'] for f in report['foods'] if 'error' not in f]
+                report['mirrored'] = mirror_records(store, FilePublicSupply(RECORD_DIR), synced)
+        else:
+            report = daily_refresh(analytics, FilePublicSupply(RECORD_DIR), ledger, now=self.execution.now(), daily_limit=limit)
         if report is not None:
             self.last_supply = report
             try:

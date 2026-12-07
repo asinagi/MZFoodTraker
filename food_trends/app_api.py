@@ -23,6 +23,7 @@ from .analytics_reader import AnalyticsUnavailable, SQLiteAnalyticsStore, Target
 from .analytics_service import B8_SOURCES, FoodAnalytics, FoodNotFound, SourceNotRankable, parse_day, stamp
 from .api import LOOPBACK, TOKEN_HEADER
 from .classifier import normalize
+from .public_data_api import ROUTES as PUBLIC_DATA_ROUTES, PublicDataRoutes
 
 ALLOW = 'GET, HEAD, OPTIONS'
 MIN_DAY = date(2000, 1, 1)
@@ -41,7 +42,7 @@ ROUTES = ((re.compile(r'/api/v1/health'), 'health', ()),
           (re.compile(r'/api/v1/foods/([^/]+)/trend'), 'food_trend', ()),  # TREND-UPGRADE (trend_public)
           (re.compile(r'/api/v1/trends/lists'), 'trend_lists', ('type', 'limit')),
           (re.compile(r'/api/v1/trends/rankings'), 'rankings', ('source', 'metric', 'period', 'end_date', 'kind', 'include_zero', 'limit', 'cursor')),
-          (re.compile(r'/api/v1/sources/status'), 'status', ('period',)))
+          (re.compile(r'/api/v1/sources/status'), 'status', ('period',))) + PUBLIC_DATA_ROUTES  # /api/v1/public-data/* (fs_* tables)
 MOCK_NOTICE = '가상 데이터입니다. 실제 유행 분석 결과가 아닙니다.'
 TEST_NOTICE = 'Mock 수집 회차로 만든 테스트 데이터입니다. 실제 유행 분석 결과가 아닙니다.'
 
@@ -74,8 +75,9 @@ def host_allowed(host):
         return False
 
 
-class AppApi:
-    def __init__(self, analytics, data_mode='database', public_supply=None, naver=None, trends_explore=None, trends=None):
+class AppApi(PublicDataRoutes):
+    def __init__(self, analytics, data_mode='database', public_supply=None, naver=None, trends_explore=None, trends=None,
+                 public_data=None):
         """public_supply: get(food_id) -> 식품안전나라 기록 또는 None (public_supply.FilePublicSupply). 없으면 모두 NOT_COLLECTED."""
         if data_mode not in ('database', 'mock'):
             raise ValueError('data_mode must be database or mock')
@@ -83,6 +85,7 @@ class AppApi:
         self.naver = naver  # naver_ondemand.NaverOnDemand: the only route that calls an external API, on a user's request
         self.trends_explore = trends_explore  # trends_explore.FileTrendsExploreStore: operator-imported Google Trends CSV (read only)
         self.trends = trends  # trend_public.TrendPublic: stored trend lists and scores (read-only); None = not configured
+        self.public_data = public_data  # public_data_api.PublicDataSource: the fs_* tables (식품안전나라 I1250·C002) on the target
 
     def meta(self):
         notice = None
@@ -502,8 +505,15 @@ def main(argv=None):
         if args.store != 'sqlite':
             from .trend_public import TrendPublic
             trends = TrendPublic(store.repo.db)
-        api = AppApi(FoodAnalytics(store, origin=args.observation_origin), public_supply=FilePublicSupply(args.public_supply_dir), naver=naver,
-                     trends_explore=FileTrendsExploreStore(args.trends_explore_dir or TRENDS_EXPLORE_DIR), trends=trends)
+        supply, public_data = FilePublicSupply(args.public_supply_dir), None
+        db = getattr(getattr(store, 'repo', None), 'db', None)
+        if db is not None:  # a target store: 식품안전나라 from its fs_* tables (the files only until they are migrated)
+            from .public_data import OraclePublicSupply
+            from .public_data_api import PublicDataSource
+            supply, public_data = OraclePublicSupply(db, fallback=supply), PublicDataSource(db)
+        api = AppApi(FoodAnalytics(store, origin=args.observation_origin), public_supply=supply, naver=naver,
+                     trends_explore=FileTrendsExploreStore(args.trends_explore_dir or TRENDS_EXPLORE_DIR), trends=trends,
+                     public_data=public_data)
         server = make_app_server(api, port=args.port, cors_origins=args.cors_origin)
         print('App API (read-only, %s): http://127.0.0.1:%d/api/v1/health' % (args.store, server.server_port), flush=True)
         try:

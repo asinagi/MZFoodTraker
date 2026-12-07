@@ -1,0 +1,89 @@
+{
+  "summary": "제조사별 보고 제품 수 (가상 값)",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public-data/makers",
+    "query": {},
+    "headers": {}
+  },
+  "status": 200,
+  "in_spec": true,
+  "response": {
+    "data": {
+      "items": [
+        {
+          "maker_id": "LCNS_9999000004",
+          "name": "[MOCK] 가상식품",
+          "industry": "식품제조가공업",
+          "products": 2,
+          "first_reported_on": "2026-05-12",
+          "latest_reported_on": "2026-06-03"
+        },
+        {
+          "maker_id": "LCNS_9999000001",
+          "name": "[MOCK] 가상제과",
+          "industry": "식품제조가공업",
+          "products": 2,
+          "first_reported_on": "2026-08-11",
+          "latest_reported_on": "2026-10-20"
+        },
+        {
+          "maker_id": "LCNS_9999000005",
+          "name": "[MOCK] 가상한과",
+          "industry": "식품제조가공업",
+          "products": 2,
+          "first_reported_on": "2026-07-08",
+          "latest_reported_on": "2026-09-21"
+        },
+        {
+          "maker_id": "LCNS_9999000003",
+          "name": "[MOCK] 가상디저트",
+          "industry": "식품제조가공업",
+          "products": 1,
+          "first_reported_on": "2026-09-15",
+          "latest_reported_on": "2026-09-15"
+        },
+        {
+          "maker_id": "LCNS_9999000002",
+          "name": "[MOCK] 가상베이커리",
+          "industry": "식품제조가공업",
+          "products": 1,
+          "first_reported_on": "2026-10-02",
+          "latest_reported_on": "2026-10-02"
+        }
+      ],
+      "query": {
+        "q": null,
+        "food_id": null
+      },
+      "provider": {
+        "name": "식품의약품안전처 식품안전나라",
+        "datasets": [
+          "I1250",
+          "C002"
+        ],
+        "scope": "APPROVED_FOOD_NAMES",
+        "notes": [
+          "승인된 음식의 이름·별칭으로 제품명을 검색한 결과만 저장합니다(식품안전나라 전체 데이터가 아님).",
+          "품목제조보고 건수는 판매량·소비량이 아닙니다. 보고일은 실제 출시일과 다를 수 있습니다.",
+          "음식과 제품의 연결은 제품명 규칙으로 추정한 것입니다(core: 음식 자체·변형, derived: 그 맛·스타일의 다른 제품)."
+        ],
+        "storage": "sqlite_stand_in"
+      }
+    },
+    "page": {
+      "limit": 20,
+      "total_items": 5,
+      "has_more": false,
+      "next_cursor": null
+    },
+    "meta": {
+      "api_version": "1.0.0",
+      "data_mode": "mock",
+      "observation_origin": "mock",
+      "generated_at": "2026-11-03T03:00:00Z",
+      "timezone": "Asia/Seoul",
+      "notice": "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+    }
+  }
+}

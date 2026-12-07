@@ -23,7 +23,7 @@ from .target_schema import C, NN, Table, ddl as _ddl
 PUBLIC_DATA_SCHEMA_VERSION = 1
 MIGRATIONS_TABLE = 'fs_schema_migrations'
 SERVICES = "('I1250','C002','LEGACY')"
-ORIGINS = "('live_api','legacy_cache')"
+ORIGINS = "('live_api','legacy_cache','mock')"   # mock: the mock server's synthetic rows (food_trends.app_mock), never on a real target
 
 
 def _in(col, values):

@@ -1,0 +1,98 @@
+{
+  "summary": "원재료 표기별 제품 수 (가상 값)",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public-data/ingredients",
+    "query": {
+      "food_id": "FOOD_MOCK_DUJJONKU",
+      "limit": "5"
+    },
+    "headers": {}
+  },
+  "status": 200,
+  "in_spec": true,
+  "response": {
+    "data": {
+      "items": [
+        {
+          "ingredient_id": "ING_97307c1fc4af58c7b0a164a3",
+          "name": "카다이프",
+          "base_name": "카다이프",
+          "detail": null,
+          "kind": "INGREDIENT",
+          "rule_group": "카다이프",
+          "products": 4
+        },
+        {
+          "ingredient_id": "ING_d07f20a833f3fc951ec071ac",
+          "name": "마시멜로",
+          "base_name": "마시멜로",
+          "detail": null,
+          "kind": "INGREDIENT",
+          "rule_group": "마시멜로",
+          "products": 3
+        },
+        {
+          "ingredient_id": "ING_46b97d1a17c345c10f924d32",
+          "name": "버터",
+          "base_name": "버터",
+          "detail": null,
+          "kind": "INGREDIENT",
+          "rule_group": "버터",
+          "products": 2
+        },
+        {
+          "ingredient_id": "ING_e57fadee4fe71592891b16e7",
+          "name": "코코아분말",
+          "base_name": "코코아분말",
+          "detail": null,
+          "kind": "INGREDIENT",
+          "rule_group": "카카오",
+          "products": 2
+        },
+        {
+          "ingredient_id": "ING_569c9942ca7b94425686c4f1",
+          "name": "말차분말",
+          "base_name": "말차분말",
+          "detail": null,
+          "kind": "INGREDIENT",
+          "rule_group": "말차분말",
+          "products": 1
+        }
+      ],
+      "query": {
+        "q": null,
+        "kind": null,
+        "food_id": "FOOD_MOCK_DUJJONKU"
+      },
+      "provider": {
+        "name": "식품의약품안전처 식품안전나라",
+        "datasets": [
+          "I1250",
+          "C002"
+        ],
+        "scope": "APPROVED_FOOD_NAMES",
+        "notes": [
+          "승인된 음식의 이름·별칭으로 제품명을 검색한 결과만 저장합니다(식품안전나라 전체 데이터가 아님).",
+          "품목제조보고 건수는 판매량·소비량이 아닙니다. 보고일은 실제 출시일과 다를 수 있습니다.",
+          "음식과 제품의 연결은 제품명 규칙으로 추정한 것입니다(core: 음식 자체·변형, derived: 그 맛·스타일의 다른 제품)."
+        ],
+        "storage": "sqlite_stand_in"
+      }
+    },
+    "page": {
+      "limit": 5,
+      "total_items": 10,
+      "has_more": true,
+      "next_cursor": "eyJ2IjoxLCJvIjo1LCJmIjoiMzFjMDVjNTM1ODRjZWQ3MCIsImUiOm51bGx9"
+    },
+    "meta": {
+      "api_version": "1.0.0",
+      "data_mode": "mock",
+      "observation_origin": "mock",
+      "generated_at": "2026-11-03T03:00:00Z",
+      "timezone": "Asia/Seoul",
+      "notice": "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+    }
+  }
+}

@@ -23,6 +23,7 @@
 | 400 | `ADMIN_TOKEN_NOT_ACCEPTED` | 요청에 `X-MZ-Admin-Token` 헤더가 있음 | 앱 코드에서 관리 토큰을 제거하세요. 앱 API에는 인증 헤더가 필요 없습니다 ([ACCESS.md](ACCESS.md)) |
 | 403 | `FORBIDDEN_HOST` | `Host`가 IP 주소·`localhost`가 아님 (DNS 재바인딩 방어) | Base URL을 IP 주소(`127.0.0.1`, `10.0.2.2`, LAN IP) 또는 `localhost`로 설정 |
 | 404 | `FOOD_NOT_FOUND` | 등록되지 않은 `food_id` | "음식을 찾을 수 없음" 화면. 저장된 ID라면 목록을 새로 받으세요 |
+| 404 | `PRODUCT_NOT_FOUND` | 서버에 저장되지 않은 품목제조보고번호 (`/public-data/products/{report_no}`). 서버는 승인 음식 이름으로 검색된 제품만 저장합니다 | "제품 정보를 찾을 수 없음" 표시. 목록(`/public-data/products`)을 새로 받으세요 |
 | 404 | `ROUTE_NOT_FOUND` | 지원하지 않는 경로 | Base URL·경로(`/api/v1/...`) 확인 |
 | 405 | `METHOD_NOT_ALLOWED` | POST·PUT·PATCH·DELETE (GET·HEAD·OPTIONS만 지원. TRACE 같은 기타 메서드는 HTTP 서버 기본 501) | 읽기 전용 API입니다. 응답 `Allow` 헤더 참고 |
 | 422 | `SOURCE_NOT_RANKABLE` | 순위에 `youtube`(정책상 비활성) 또는 `naver_datalab`(저장하지 않는 지수) 지정 | 순위 출처는 `google_trends_rss`, `instagram_graph`만 사용 |
@@ -47,7 +48,9 @@
 | `unknown_route`, `method_not_allowed` | 경로·메서드 오류 |
 | `policy_blocked`, `not_stored` | 순위를 만들 수 없는 출처 (`allowed`에 순위 가능 출처) |
 | `schema_not_ready`, `storage_unavailable` | 저장소 사용 불가 |
-| `public_supply_record_unreadable`, `public_supply_record_version`, `public_supply_record_food_mismatch` | 식품안전나라 기록 파일을 읽을 수 없음(미수집과 다름) |
+| `public_supply_record_unreadable`, `public_supply_record_version`, `public_supply_record_food_mismatch` | 식품안전나라 기록(파일 또는 DB)을 읽을 수 없음(미수집과 다름) |
+| `public_data_not_ready` | 식품안전나라 저장 테이블(`fs_*`)이 아직 만들어지지 않음(마이그레이션 전). `/public-data/*`만 해당 |
+| `public_data_not_configured` | 이 서버에 식품안전나라 DB 저장소가 연결되지 않음(DB가 아닌 저장소로 실행). `/public-data/*`만 해당 |
 | `not_available_in_mock` | Mock 서버에서는 NAVER 실시간 조회를 하지 않음 |
 | `naver_not_configured` | NAVER 실시간 조회가 꺼져 있거나 인증 정보가 없음 |
 | `naver_daily_budget` | 오늘 NAVER 조회 한도를 다 씀(내일 다시) |

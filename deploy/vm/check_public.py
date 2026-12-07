@@ -65,6 +65,24 @@ def main(argv=None):
                  '/api/v1/sources/status', '/api/v1/trends/rankings?source=instagram_graph&period=7d&limit=10', '/api/v1/foods/%s/public-supply' % fid,
                  '/api/v1/foods/%s/videos' % fid, '/api/v1/foods/%s/instagram-insights' % fid, '/api/v1/foods/%s/trends-explore' % fid):
         check('GET ' + path.split('?')[0].replace(fid, '{id}'), call(path)[0] == 200)
+    # FS-ORACLE-1: 식품안전나라 rows in Oracle. Before the operator's one-time migration the routes answer 503 public_data_not_ready.
+    s, b, _ = call('/api/v1/public-data/status')
+    body = json.loads(b or b'{}')
+    reason = ((body.get('error') or {}).get('details') or [{}])[0].get('reason')
+    if s == 503 and reason == 'public_data_not_ready':
+        check('GET /api/v1/public-data/status', True, 'fs_* tables not migrated yet (deploy/vm/public_data.sh --migrate)')
+    else:
+        counts = (body.get('data') or {}).get('counts') or {}
+        check('GET /api/v1/public-data/status', s == 200 and body['data']['provider']['storage'] == 'oracle',
+              'products=%s links=%s' % (counts.get('products'), counts.get('food_product_links')))
+        listed = json.loads(call('/api/v1/public-data/products?limit=1')[1])
+        check('public-data products match status', s == 200 and listed['page']['total_items'] == counts.get('products'))
+        for path in ('/api/v1/public-data/foods/%s/analysis' % fid, '/api/v1/public-data/food-types', '/api/v1/public-data/makers?limit=5',
+                     '/api/v1/public-data/ingredients?limit=5'):
+            check('GET ' + path.split('?')[0].replace(fid, '{id}'), call(path)[0] == 200)
+        first = listed['data']['items'][:1]
+        if first:
+            check('GET /api/v1/public-data/products/{report_no}', call('/api/v1/public-data/products/' + first[0]['report_no'])[0] == 200)
     for kind in ('DISH', 'PRODUCT', 'INGREDIENT', 'FOOD_CONCEPT'):
         items = json.loads(call('/api/v1/foods?kind=%s&limit=100' % kind)[1])['data']['items']
         check('category filter %s' % kind, all(f['entity_kind'] == kind for f in items), '%d foods' % len(items))

@@ -55,6 +55,14 @@ class ServerTest(unittest.TestCase):
         for path in ('/api/trends-explore', '/api/v1/foods/FOOD_A/trends-explore/x', '/api/v1/foods/FOOD_A/trend/x', '/api/v1/trends/lists/x',
                      '/api/trend-admin/overview'):
             self.assertEqual(self.get(path)[0], 404, path)
+    def test_public_data_paths_are_allowed(self):
+        for path in ('/api/v1/public-data/products?food_id=FOOD_A&match=core', '/api/v1/public-data/products/20200280351531',
+                     '/api/v1/public-data/ingredients', '/api/v1/public-data/makers', '/api/v1/public-data/food-types',
+                     '/api/v1/public-data/status', '/api/v1/public-data/foods/FOOD_A/analysis?match=core'):
+            self.assertEqual(self.get(path)[0], 503, path)  # allowed, the API is just not running in this test
+        for path in ('/api/v1/public-data', '/api/v1/public-data/products/12a', '/api/v1/public-data/products/1/x',
+                     '/api/v1/public-data/foods/FOOD_A', '/api/v1/public-data/admin', '/api/v1/public-data/products/' + '1' * 21):
+            self.assertEqual(self.get(path)[0], 404, path)
     def test_public_supply_path_is_allowed(self):
         # 503 = passed the allow-list, only the B8 port is missing
         self.assertEqual(self.get('/api/v1/foods/FOOD_A/public-supply')[0],503)

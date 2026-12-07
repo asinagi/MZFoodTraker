@@ -1,0 +1,124 @@
+{
+  "summary": "음식별 제품화 분석 (가상 값)",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/public-data/foods/FOOD_MOCK_DUJJONKU/analysis",
+    "query": {},
+    "headers": {}
+  },
+  "status": 200,
+  "in_spec": true,
+  "response": {
+    "data": {
+      "food": {
+        "food_id": "FOOD_MOCK_DUJJONKU",
+        "canonical_name": "[MOCK] 두쫀쿠",
+        "entity_kind": "PRODUCT"
+      },
+      "state": "COLLECTED",
+      "match": "core",
+      "last_success_at": "2026-11-03T03:00:00Z",
+      "monthly": [
+        {
+          "month": "2026-06",
+          "products": 1,
+          "makers": 1,
+          "new_makers": 1,
+          "cumulative_makers": 1
+        },
+        {
+          "month": "2026-08",
+          "products": 1,
+          "makers": 1,
+          "new_makers": 1,
+          "cumulative_makers": 2
+        },
+        {
+          "month": "2026-10",
+          "products": 2,
+          "makers": 2,
+          "new_makers": 1,
+          "cumulative_makers": 3
+        }
+      ],
+      "food_types_by_year": [
+        {
+          "year": "2026",
+          "food_type": "과자",
+          "products": 3
+        },
+        {
+          "year": "2026",
+          "food_type": "당류가공품",
+          "products": 1
+        }
+      ],
+      "ingredients_by_year": [
+        {
+          "year": "2026",
+          "products": 4,
+          "products_with_materials": 3,
+          "top": [
+            {
+              "ingredient": "마시멜로",
+              "products": 3,
+              "share": 1.0
+            },
+            {
+              "ingredient": "카다이프",
+              "products": 3,
+              "share": 1.0
+            },
+            {
+              "ingredient": "카카오",
+              "products": 2,
+              "share": 0.667
+            },
+            {
+              "ingredient": "말차분말",
+              "products": 1,
+              "share": 0.333
+            },
+            {
+              "ingredient": "버터",
+              "products": 1,
+              "share": 0.333
+            },
+            {
+              "ingredient": "초콜릿",
+              "products": 1,
+              "share": 0.333
+            },
+            {
+              "ingredient": "피스타치오",
+              "products": 1,
+              "share": 0.333
+            }
+          ]
+        }
+      ],
+      "provider": {
+        "name": "식품의약품안전처 식품안전나라",
+        "datasets": [
+          "I1250",
+          "C002"
+        ],
+        "scope": "APPROVED_FOOD_NAMES",
+        "notes": [
+          "승인된 음식의 이름·별칭으로 제품명을 검색한 결과만 저장합니다(식품안전나라 전체 데이터가 아님).",
+          "품목제조보고 건수는 판매량·소비량이 아닙니다. 보고일은 실제 출시일과 다를 수 있습니다.",
+          "음식과 제품의 연결은 제품명 규칙으로 추정한 것입니다(core: 음식 자체·변형, derived: 그 맛·스타일의 다른 제품)."
+        ],
+        "storage": "sqlite_stand_in"
+      }
+    },
+    "meta": {
+      "api_version": "1.0.0",
+      "data_mode": "mock",
+      "observation_origin": "mock",
+      "generated_at": "2026-11-03T03:00:00Z",
+      "timezone": "Asia/Seoul",
+      "notice": "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+    }
+  }
+}
