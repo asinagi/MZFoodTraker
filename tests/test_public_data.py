@@ -318,7 +318,7 @@ class TargetCase(unittest.TestCase):
     def one(self, sql, binds=None):
         with self.db.transaction() as tx:
             rows = tx.rows(sql, binds or {})
-        return {k: (v.read() if hasattr(v, 'read') else v) for k, v in rows[0].items()} if rows else None
+            return {k: (v.read() if hasattr(v, 'read') else v) for k, v in rows[0].items()} if rows else None
 
     def reader(self, fn):
         with self.db.transaction() as tx:
@@ -415,7 +415,7 @@ class PublicDataOnTarget(TargetCase):
         self.assertEqual((duj['source_changed'], duj['products_changed'], duj['products_new']), (2, 1, 0))
         self.assertEqual(self.count('fs_source_row_history'), 2)
         history = self.one("SELECT version_no,payload_json,replaced_by_run FROM fs_source_row_history WHERE service='I1250'")
-        self.assertEqual((history['version_no'], json.loads(history['payload_json'])['POG_DAYCNT'], history['replaced_by_run']),
+        self.assertEqual((history['version_no'], pd._json(history['payload_json'])['POG_DAYCNT'], history['replaced_by_run']),
                          (1, '제조일로부터 30일', report['run_id']))
         self.assertEqual(self.one("SELECT version_no,source_changed_on FROM fs_source_rows WHERE service='I1250' AND report_no='2021036314847'"),
                          {'version_no': 2, 'source_changed_on': '20261202'})
@@ -669,6 +669,45 @@ class PublicDataOnTarget(TargetCase):
         self.assertEqual((tie['equal'], tie['differing_fields']), (False, ['recent_products']))
         self.assertIn('same report dates', tie['recent_products'])
 
+    def test_the_app_reads_records_from_the_store(self):
+        files = public_supply.FilePublicSupply(self.dir / 'files')
+        self.sync()
+        with self.db.transaction() as tx:
+            stored = self.store.record(tx, DUJ['food_id'])
+        files.put(dict(stored, counts=dict(stored['counts'], products=999)))   # a stale file must not win once the store is ready
+        supply = pd.OraclePublicSupply(self.db, fallback=files)
+        self.assertEqual(supply.get(DUJ['food_id']), stored)
+        self.assertIsNone(supply.get('FOOD_UNSYNCED'))                         # NOT_COLLECTED, not the file
+        with self.assertRaises(ValueError):
+            supply.get('../x')
+        with self.db.transaction() as tx:
+            self.store._update(tx, 'fs_food_sync', {'food_id': YAK['food_id'], 'record_json': dict(stored)}, ['record_json'])
+        with self.assertRaises(public_supply.RecordUnreadable) as raised:
+            supply.get(YAK['food_id'])
+        self.assertEqual(raised.exception.reason, 'public_supply_record_food_mismatch')
+
+    def test_rebuild_recomputes_matches_and_records_without_a_call(self):
+        self.sync()
+        calls = len(self.provider.calls)
+        before = self.counts()
+        with mock.patch.object(foodsafety, 'match_kind', side_effect=lambda name, names: 'derived' if '대왕' in (name or '') else 'core'):
+            result = pd.rebuild(self.store, FOODS + [{'food_id': 'FOOD_NEW', 'canonical_name': '신메뉴', 'aliases': []}])
+        self.assertEqual(len(self.provider.calls), calls)
+        self.assertEqual((result['status'], result['not_synced']), ('SUCCEEDED', ['FOOD_NEW']))
+        duj = result['foods'][0]
+        self.assertEqual((duj['links'], duj['match_changes']), (6, {'core->derived': 1, 'derived->core': 1}))
+        self.assertEqual(self.one("SELECT match_kind FROM fs_food_links WHERE report_no='20110275040697'")['match_kind'], 'derived')
+        with self.db.transaction() as tx:
+            record = self.store.record(tx, DUJ['food_id'])
+            state = self.store.sync_state(tx)[DUJ['food_id']]
+        self.assertEqual((record['counts']['products'], record['counts']['core_products'], record['fetched_at']), (6, 5, '2026-12-01T03:00:00Z'))
+        self.assertEqual((state['last_success_at'], state['last_mode']), (T0, 'FULL'))           # sync state untouched
+        after = self.counts()
+        self.assertEqual(after.pop('fs_collection_runs'), before.pop('fs_collection_runs') + 1)
+        self.assertEqual(after, before)
+        self.assertEqual(self.one("SELECT run_kind,status FROM fs_collection_runs WHERE run_id=:b_r", {'b_r': result['run_id']}),
+                         {'run_kind': 'REBUILD', 'status': 'SUCCEEDED'})
+
     def test_naive_timestamps_read_back_as_utc(self):
         self.sync()
         with self.db.transaction() as tx:
@@ -692,6 +731,18 @@ class Cli(TargetCase):
         self.assertEqual((code, status['schema_version'], status['storage'], status['counts']['products']), (0, 1, 'sqlite_stand_in', 8))
         code, migrated = self.run_cli('--migrate')
         self.assertEqual((code, migrated['applied']), (0, []))
+
+    def test_the_file_records_are_served_until_the_store_is_migrated(self):
+        target = SQLiteTarget(self.dir / 'core-only.sqlite3')
+        TargetRepository(target).migrate()
+        files = public_supply.FilePublicSupply(self.dir / 'files')
+        record = public_supply.record_from_report(DUJ, foodsafety.build_report('두쫀쿠', ['두바이쫀득쿠키'], fixture_rows()['I1250'][:1], []))
+        files.put(record)
+        supply = pd.OraclePublicSupply(target, fallback=files)
+        self.assertEqual(supply.get(DUJ['food_id']), record)
+        self.assertIsNone(pd.OraclePublicSupply(target).get(DUJ['food_id']))
+        pd.PublicDataStore(target).migrate()
+        self.assertIsNone(pd.OraclePublicSupply(target, fallback=files).get(DUJ['food_id']))
 
     def test_a_target_without_the_core_schema_is_refused(self):
         empty = SQLiteTarget(self.dir / 'empty.sqlite3')
