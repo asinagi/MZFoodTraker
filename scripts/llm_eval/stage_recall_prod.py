@@ -82,6 +82,86 @@ def main():
                       if not isinstance(v, dict)}, 'scores': out['scores'], 'instagram': out['instagram']['by_category']}, ensure_ascii=False))
 
 
+EARLY_PARTS = ('food', 'burst', 'spread', 'newness', 'context')
+
+
+def auc(pos, neg):
+    """Mann-Whitney AUC: the chance a positive outranks a negative (ties half). None without both classes."""
+    import bisect
+    if not pos or not neg:
+        return None
+    ns = sorted(neg)
+    wins = sum(bisect.bisect_left(ns, x) + 0.5 * (bisect.bisect_right(ns, x) - bisect.bisect_left(ns, x)) for x in pos)
+    return round(wins / (len(pos) * len(ns)), 3)
+
+
+def discrimination(foodish, targets=()):
+    """How well the early score and each of its parts separate (request §6), on the terms that have an early score.
+    Labels are proxies, not ground truth: the LLM's own verdicts (the judged terms only, and the LLM saw a different input)
+    and the stage-recall target list (real trend foods, a handful). Reported with the class sizes."""
+    rows = [r for r in foodish if r['early'] is not None]
+    target_norms = {flat(n) for n in targets}
+
+    def comps(r):
+        out = {'early': r['early'], 'rule_food_confidence': r['conf_new'], 'priority': r['priority']}
+        out.update({k: r['early_parts'].get(k) for k in EARLY_PARTS})
+        return out
+    judged = [r for r in rows if r['llm']]
+    labels = {
+        'llm_food_vs_not': ([r for r in judged if r['llm']['is_food']], [r for r in judged if not r['llm']['is_food']]),
+        'llm_trending_food_vs_other_judged': (
+            [r for r in judged if r['llm']['is_food'] and (r['llm']['food_confidence'] or 0) >= 80 and r['llm']['trend_context'] == 'POSITIVE'
+             and not r['generic']],
+            [r for r in judged if not (r['llm']['is_food'] and (r['llm']['food_confidence'] or 0) >= 80 and r['llm']['trend_context'] == 'POSITIVE'
+                                       and not r['generic'])]),
+        'target_vs_other_foodish': ([r for r in rows if r['norm'] in target_norms], [r for r in rows if r['norm'] not in target_norms]),
+    }
+    out = {'terms_with_early': len(rows)}
+    for name, (pos, neg) in labels.items():
+        res = {'positives': len(pos), 'negatives': len(neg), 'auc': {}}
+        for c in ('early', 'rule_food_confidence', 'priority') + EARLY_PARTS:
+            pv = [comps(r)[c] for r in pos if comps(r)[c] is not None]
+            nv = [comps(r)[c] for r in neg if comps(r)[c] is not None]
+            res['auc'][c] = auc(pv, nv)
+        res['mean'] = {c: {'pos': round(sum(comps(r)[c] or 0 for r in pos) / len(pos), 1) if pos else None,
+                           'neg': round(sum(comps(r)[c] or 0 for r in neg) / len(neg), 1) if neg else None} for c in ('early',) + EARLY_PARTS}
+        out[name] = res
+    ranked = sorted(rows, key=lambda r: -(r['early'] or 0))
+    pos_rank = {r['norm']: i + 1 for i, r in enumerate(ranked)}
+    out['target_early_rank'] = sorted(({'name': r['name'], 'early': r['early'], 'rank': pos_rank[r['norm']], 'of': len(ranked),
+                                        'parts': r['early_parts']} for r in rows if r['norm'] in target_norms), key=lambda x: x['rank'])
+    out['top100_llm_judged'] = sum(1 for r in ranked[:100] if r['llm'])
+    out['top100_llm_food'] = sum(1 for r in ranked[:100] if r['llm'] and r['llm']['is_food'])
+    out['top100_generic_or_lexicon'] = sum(1 for r in ranked[:100] if r['generic'] or r['lexicon'])
+    return out
+
+
+def source_quality(t, rows):
+    """Per source (request §5: do the trade papers add only generic new products and advertising words?): documents and
+    their promotional share, the terms each source found, and how many of those are generic / lexicon-known / pass the
+    high-recall filter / were judged food or trending by the LLM; 'only' = terms no other source found."""
+    docs = {r['source_code']: {'docs': r['n'], 'promo': r['p']} for r in t.rows(
+        'SELECT source_code, COUNT(*) n, SUM(promo) p FROM tr_documents GROUP BY source_code')}
+    out = {}
+    for src in sorted(set(docs) | {s for r in rows for s in (r['sources'] or ())}):
+        mine = [r for r in rows if src in (r['sources'] or ())]
+        only = [r for r in mine if set(r['sources']) == {src}]
+
+        def stats(rs):
+            judged = [r for r in rs if r['llm']]
+            return {'terms': len(rs), 'foodish': sum(r['class_new'] in FOODISH for r in rs), 'generic': sum(bool(r['generic']) for r in rs),
+                    'lexicon_known': sum(1 for r in rs if r['lexicon'] not in (None, 'BRAND')),
+                    'high_recall': sum(bool(r['high_recall']) for r in rs), 'sendable_food_signal': sum(bool(r['sendable'] and r['food_signal']) for r in rs),
+                    'llm_judged': len(judged), 'llm_food': sum(1 for r in judged if r['llm']['is_food']),
+                    'llm_trending_food': sum(1 for r in judged if r['llm']['is_food'] and r['llm']['trend_context'] == 'POSITIVE'),
+                    'llm_brand_or_ad': sum(1 for r in judged if r['llm']['entity_type'] in ('BRAND', 'RESTAURANT', 'GENERAL_KEYWORD')),
+                    'early_ge_60': sum((r['early'] or 0) >= 60 for r in rs)}
+        d = docs.get(src, {})
+        out[src] = dict(documents=d.get('docs', 0), promo_share=round((d.get('promo') or 0) / d['docs'], 3) if d.get('docs') else None,
+                        all=stats(mine), only_this_source=stats(only))
+    return out
+
+
 def evaluate(store, t, now, lexicon_dir, targets=()):
     """Everything below reads through `t` / `store` only."""
     out = {'read_only': True, 'code': 'mounted branch', 'errors': {}}
@@ -135,10 +215,10 @@ def evaluate(store, t, now, lexicon_dir, targets=()):
             filt = candidate_filter.prefilter(term, info, new, view, settings)
             strict_old = candidate_filter.strict_pass(info, old, settings)
             early = momentum = long_score = None
-            mparts = {}
+            mparts, eparts = {}, {}
             if a and new['term_class'] in FOODISH:
                 long_score, _ = discovery_score(info, new, a, observed, term, now, settings)
-                early, _ = early_discovery(info, new, a, term, now, settings)
+                early, eparts = early_discovery(info, new, a, term, now, settings)
                 momentum, mparts = short_momentum(a, coverage, observed, now, settings)
             prio = candidate_filter.queue_priority(info, new, early, filt)
             prio_v0 = candidate_filter.queue_priority(info, new, early, dict(filt, general_only=False))   # before the general-only rule
@@ -148,6 +228,7 @@ def evaluate(store, t, now, lexicon_dir, targets=()):
                          'conf_new': new['food_confidence'], 'lexicon': view.lexicon.get(term['normalized_form']), 'generic': new.get('generic'),
                          'strict': strict_old, 'high_recall': filt['high_recall'], 'noise': filt['noise'], 'sendable': filt['sendable'],
                          'clusters': info['clusters'], 'sources': info['sources'], 'early': early, 'momentum': momentum, 'long': long_score,
+                         'early_parts': {k: round(eparts[k], 1) for k in EARLY_PARTS if eparts.get(k) is not None},
                          'rare_word': info.get('rare_word'), 'priority': prio, 'priority_v0': prio_v0, 'food_signal': filt['food_signal'], 'general_only': filt['general_only'],
                          'momentum_basis': mparts.get('basis'), 'momentum_missing': (mparts.get('missing') or {}).get('short_term_momentum'),
                          'llm': j and {k: j[k] for k in ('model', 'is_food', 'food_confidence', 'entity_type', 'trend_context', 'decision')},
@@ -201,6 +282,8 @@ def evaluate(store, t, now, lexicon_dir, targets=()):
                          'foodish_with_evidence': len(foodish), 'early_computable': sum(r['early'] is not None for r in foodish),
                          'momentum_computable': sum(r['momentum'] is not None for r in foodish), 'long_computable': sum(r['long'] is not None for r in foodish),
                          'early_ge_60': sum((r['early'] or 0) >= 60 for r in foodish), 'early_ge_70': sum((r['early'] or 0) >= 70 for r in foodish)}
+        out['discrimination'] = discrimination(foodish, targets)
+        out['source_quality'] = source_quality(t, rows)
         def candidate(r):
             return (r['llm'] and r['llm']['is_food'] and (r['llm']['food_confidence'] or 0) >= 80 and r['llm']['trend_context'] == 'POSITIVE'
                     and not r['generic'] and r['state'] not in ('MERGED', 'REJECTED'))
@@ -271,7 +354,7 @@ def evaluate(store, t, now, lexicon_dir, targets=()):
                             'names': cats}
     out['rows'] = [{k: r[k] for k in ('name', 'state', 'class_old', 'conf_old', 'class_new', 'conf_new', 'lexicon', 'generic', 'strict', 'high_recall',
                                       'noise', 'sendable', 'food_signal', 'general_only', 'rare_word', 'clusters', 'sources', 'early', 'momentum',
-                                      'momentum_basis', 'momentum_missing', 'long', 'priority', 'priority_v0', 'llm')} for r in rows]
+                                      'momentum_basis', 'momentum_missing', 'long', 'priority', 'priority_v0', 'llm', 'early_parts')} for r in rows]
     return out
 
 

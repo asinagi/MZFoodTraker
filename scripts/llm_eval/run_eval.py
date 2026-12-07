@@ -30,7 +30,8 @@ import dataset  # noqa: E402
 from trend_support import NOW, Clock, approve, backend, doc, press_runs, target  # noqa: E402
 
 FOODISH = ('FOOD', 'FOOD_PRODUCT', 'INGREDIENT')
-KEYS = ('NVIDIA_API_KEY', 'LLM_BASE_URL', 'LLM_PRIMARY_MODEL', 'LLM_FALLBACK_MODEL', 'LLM_PROVIDER')
+KEYS = ('NVIDIA_API_KEY', 'LLM_BASE_URL', 'LLM_PRIMARY_MODEL', 'LLM_FALLBACK_MODEL', 'LLM_PROVIDER',
+        'CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'GROQ_API_KEY')   # llm_client.PROVIDERS: the same evaluation for any provider
 
 
 def load_env(path):
