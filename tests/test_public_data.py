@@ -915,6 +915,27 @@ class Cli(TargetCase):
         status, body, _ = self.app(target).handle('GET', '/api/v1/public-data/status', {'Host': '127.0.0.1'})
         self.assertEqual((status, body['data']['counts']['products']), (200, 0))
 
+    def test_errors_keep_their_status_when_the_server_runs_as_a_script(self):
+        """The server runs `python -m food_trends.app_api`, so that module is __main__, a second copy of its classes; the
+        public-data routes' errors must still be the ones its handler catches (production answered 500 for these)."""
+        import runpy
+        import warnings
+        from food_trends.analytics_reader import TargetAnalyticsStore
+        from food_trends.analytics_service import FoodAnalytics
+        from food_trends.public_data_api import PublicDataSource
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore', RuntimeWarning)   # "found in sys.modules": the second copy is the point
+            script = runpy.run_module('food_trends.app_api', run_name='__fs_oracle_as_script__')
+        api = script['AppApi'](FoodAnalytics(TargetAnalyticsStore(TargetRepository(self.db))), public_data=PublicDataSource(self.db))
+        for target, expected in (('/api/v1/public-data/products/1234', (404, 'PRODUCT_NOT_FOUND')),
+                                 ('/api/v1/public-data/products/12a', (400, 'INVALID_PARAMETER')),
+                                 ('/api/v1/public-data/products?match=core', (400, 'INVALID_PARAMETER')),
+                                 ('/api/v1/public-data/products?reported_from=2026-13-01', (400, 'INVALID_PARAMETER')),
+                                 ('/api/v1/public-data/makers?q=' + '%01', (400, 'INVALID_PARAMETER'))):
+            with self.subTest(target=target):
+                status, body, _ = api.handle('GET', target, {'Host': '127.0.0.1'})
+                self.assertEqual((status, body['error']['code']), expected)
+
     def test_the_automatic_loop_keeps_the_file_refresh_until_the_migration(self):
         target = SQLiteTarget(self.dir / 'core-only.sqlite3')
         TargetRepository(target).migrate()

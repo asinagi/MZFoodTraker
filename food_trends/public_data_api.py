@@ -84,7 +84,7 @@ class PublicDataRoutes:
 
     @staticmethod
     def _pd_error(name, reason, values=None):
-        from .app_api import ApiError, detail
+        from .app_errors import ApiError, detail   # not .app_api: the server runs that module as __main__
         return ApiError('INVALID_PARAMETER', [detail(name, reason, values)] if values else [detail(name, reason)])
 
     def _pd_text(self, params, name):
@@ -153,7 +153,7 @@ class PublicDataRoutes:
                 'page': self._pd_page('pd_products', params, offset, limit, total)}
 
     def _pd_product(self, report_no, params):
-        from .app_api import ApiError, detail
+        from .app_errors import ApiError, detail
         if not REPORT_NO.fullmatch(report_no):
             raise ApiError('INVALID_PARAMETER', [detail('report_no', 'invalid_format')])
         with self._pd().read() as reader:

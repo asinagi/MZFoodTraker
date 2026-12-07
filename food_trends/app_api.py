@@ -22,6 +22,7 @@ from . import app_contract as contract
 from .analytics_reader import AnalyticsUnavailable, SQLiteAnalyticsStore, TargetAnalyticsStore
 from .analytics_service import B8_SOURCES, FoodAnalytics, FoodNotFound, SourceNotRankable, parse_day, stamp
 from .api import LOOPBACK, TOKEN_HEADER
+from .app_errors import ApiError, detail  # one class whether this module is imported or run as __main__
 from .classifier import normalize
 from .public_data_api import ROUTES as PUBLIC_DATA_ROUTES, PublicDataRoutes
 
@@ -45,17 +46,6 @@ ROUTES = ((re.compile(r'/api/v1/health'), 'health', ()),
           (re.compile(r'/api/v1/sources/status'), 'status', ('period',))) + PUBLIC_DATA_ROUTES  # /api/v1/public-data/* (fs_* tables)
 MOCK_NOTICE = '가상 데이터입니다. 실제 유행 분석 결과가 아닙니다.'
 TEST_NOTICE = 'Mock 수집 회차로 만든 테스트 데이터입니다. 실제 유행 분석 결과가 아닙니다.'
-
-
-class ApiError(Exception):
-    def __init__(self, code, details=(), headers=None):
-        super().__init__(code)
-        self.code, self.details, self.headers = code, list(details), headers or {}
-        self.status, self.message = contract.ERRORS[code]
-
-
-def detail(parameter, reason, allowed=None):
-    return {'parameter': parameter, 'reason': reason, 'allowed': list(allowed) if allowed is not None else None}
 
 
 def host_allowed(host):
