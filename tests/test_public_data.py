@@ -370,6 +370,23 @@ class TargetCase(unittest.TestCase):
     def sync(self, budget=100, **kw):
         return pd.sync(self.store, FOODS, self.client(budget), now=self.clock(), **kw)
 
+    def add_food(self, food_id, name, kind, aliases=()):
+        """An approval (admin or trend bridge): an ACTIVE food entity with ACTIVE aliases; removed after the test."""
+        with self.db.transaction() as tx:
+            self.repo.upsert(tx, 'food_entities', {'food_id': food_id, 'canonical_name': name, 'entity_kind': kind, 'status': 'ACTIVE',
+                                                   'revision': 1, 'default_scope': 'GLOBAL', 'merged_into': None,
+                                                   'created_at': self.clock(), 'updated_at': self.clock()})
+            for i, alias in enumerate(aliases):
+                self.repo.upsert(tx, 'food_aliases', {'alias_id': 'ALIAS_%s_%d' % (food_id, i), 'food_id': food_id, 'surface_form': alias,
+                                                      'normalized_form': alias, 'scope': 'GLOBAL', 'normalization_version': 'test',
+                                                      'status': 'ACTIVE', 'revision': 1, 'created_at': self.clock(), 'updated_at': self.clock()})
+
+        def remove():
+            with self.db.transaction() as tx:
+                for table in ('fs_food_links', 'fs_food_sync', 'food_aliases', 'food_entities'):
+                    tx.execute('DELETE FROM %s WHERE food_id=:b_f' % table, {'b_f': food_id})
+        self.addCleanup(remove)
+
     def count(self, table, where='1=1', binds=None):
         with self.db.transaction() as tx:
             return int(tx.scalar('SELECT count(*) FROM %s WHERE %s' % (table, where), binds or {}))
@@ -871,6 +888,62 @@ class PublicDataOnTarget(TargetCase):
             stored = self.store.record(tx, 'FOOD_DUJ')
         self.assertEqual(public_supply.FilePublicSupply(files).get('FOOD_DUJ'), stored)                            # the files are a copy
         self.assertEqual(self.one('SELECT trigger_kind FROM fs_collection_runs')['trigger_kind'], 'AUTOMATIC')
+
+    def test_a_food_approved_after_the_days_run_is_collected_at_the_next_hourly_pass(self):
+        ledger, files = self.dir / 'ledger.json', self.dir / 'by_food'
+        stack, discover = self.loop_env(ledger, files)
+        with stack:
+            controller = self.controller()
+            day = controller.refresh_supply()                                    # 12:00 KST: the day's run (두쫀쿠, 약과)
+            products, sources, calls = self.count('fs_products'), self.count('fs_source_rows'), len(self.provider.calls)
+            # approved later that day: an ACTIVE food with an alias; its one product is also 약과's
+            self.add_food('FOOD_KKUL', '꿀약과', 'DISH', aliases=['페스츄리 꿀약과'])
+            self.clock.advance(hours=1)
+            self.assertIs(controller.refresh_supply(), day)                      # the next hourly pass
+            late = day['new_food_runs'][-1]
+            self.assertEqual((late['foods'], late['status'], late['requests'], late['mirrored']), (['FOOD_KKUL'], 'SUCCEEDED', 4, ['FOOD_KKUL']))
+            searched = self.provider.calls[calls:]
+            self.assertEqual(({c[1] for c in searched}, {c[4] for c in searched}), ({'꿀약과', '페스츄리 꿀약과'}, {None}))  # FULL, both names
+            self.assertEqual((self.count('fs_products'), self.count('fs_source_rows')), (products, sources))   # the stored product is reused
+            self.assertEqual(self.count('fs_food_links', 'report_no=:b_n', {'b_n': '2016035539611'}), 2)       # linked to both foods
+            self.assertEqual(public_supply.FilePublicSupply(files).get('FOOD_KKUL')['counts']['products'], 1)
+            self.assertEqual(json.loads(ledger.read_text(encoding='utf-8'))['requests'], calls + 4)            # same daily budget
+            self.clock.advance(hours=1)
+            controller.refresh_supply()                                          # tried once that day: no more requests
+            self.assertEqual(len(self.provider.calls), calls + 4)
+            discover.assert_called_once()                                        # report discovery stays once a day
+            self.clock.advance(days=1)                                           # the next day it is incremental like the others
+            modes = {f['food_id']: f['mode'] for f in controller.refresh_supply()['foods']}
+            self.assertEqual(modes['FOOD_KKUL'], 'INCREMENTAL')
+            with self.db.transaction() as tx:                                    # tracking ends: the food is retired
+                tx.execute("UPDATE food_entities SET status='RETIRED' WHERE food_id='FOOD_KKUL'")
+            self.clock.advance(days=1)
+            report = controller.refresh_supply()
+        self.assertNotIn('FOOD_KKUL', [f['food_id'] for f in report['foods']])  # no longer searched
+        self.assertEqual(self.count('fs_food_links', "food_id='FOOD_KKUL' AND status='ACTIVE'"), 1)           # what it had is kept
+        self.assertEqual(self.count('fs_food_sync', "food_id='FOOD_KKUL'"), 1)
+
+    def test_an_interrupted_run_is_closed_and_its_foods_are_searched_again(self):
+        old = self.store.start_run('SYNC', 'AUTOMATIC')                         # cut off by a restart: never finished
+        self.clock.advance(hours=5)
+        recent = self.store.start_run('SYNC', 'MANUAL')                         # an operator's run still going
+        self.clock.advance(hours=2)
+        client = pd.ProviderClient(KEYS, fetch_json=self.provider, sleep=self.sleeps.append)
+        report = pd.sync_due(self.store, FOODS, self.dir / 'ledger.json', now=self.clock(), client=client)
+        self.assertEqual((report['status'], report['interrupted_runs_closed'], len(report['foods'])), ('SUCCEEDED', [old], 2))
+        with self.db.transaction() as tx:
+            runs = {r['run_id']: r for r in tx.rows('SELECT run_id,status,error_kind,finished_at FROM fs_collection_runs')}
+        self.assertEqual((runs[old]['status'], runs[old]['error_kind'], runs[old]['finished_at'] is not None), ('FAILED', 'interrupted', True))
+        self.assertEqual((runs[recent]['status'], runs[recent]['finished_at']), ('RUNNING', None))
+
+    def test_the_ledger_counts_a_request_before_it_is_sent(self):
+        ledger, seen = self.dir / 'ledger.json', []
+
+        def fetch(url, timeout):
+            seen.append(json.loads(ledger.read_text(encoding='utf-8'))['requests'])
+            return self.provider(url, timeout)
+        pd.sync_due(self.store, FOODS, ledger, now=self.clock(), client=pd.ProviderClient(KEYS, fetch_json=fetch, sleep=self.sleeps.append))
+        self.assertEqual(seen, list(range(1, 7)))   # a process stopped at any request has already counted it
 
     def test_naive_timestamps_read_back_as_utc(self):
         self.sync()

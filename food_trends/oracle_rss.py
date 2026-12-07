@@ -507,6 +507,10 @@ class OracleExecutionController(ExecutionController):
         from .analytics_service import FoodAnalytics
         from .public_supply import RECORD_DIR, FilePublicSupply, daily_refresh
         if self.last_supply and self.last_supply.get('day') == self.execution.now().astimezone(__import__('datetime').timezone(__import__('datetime').timedelta(hours=9))).date().isoformat():
+            try:
+                self.supply_new_foods()
+            except Exception:
+                pass  # a failed late pass never hides the day's report; the food is searched in the next day's run
             return self.last_supply
         ledger = os.environ.get('FOODSAFETY_LEDGER')
         if not ledger:
@@ -531,6 +535,43 @@ class OracleExecutionController(ExecutionController):
             except Exception:
                 pass  # discovery from new reports never blocks the supply refresh
         return report
+
+    def supply_new_foods(self):
+        """FS-ORACLE-2: a food approved after the day's 식품안전나라 run (by an admin or by the trend bridge, both through the
+        same food service) has no fs_food_sync row yet. The next hourly pass searches it once that day (FULL: every page of
+        every name, so its earlier reports come too) instead of waiting for the next day's run, inside the same daily budget.
+        A food is tried once a day here: one that does not fit the budget or fails waits for the next day's run."""
+        import os
+        ledger = os.environ.get('FOODSAFETY_LEDGER')
+        if not ledger or not self.last_supply:
+            return None
+        from .analytics_reader import TargetAnalyticsStore
+        from .analytics_service import FoodAnalytics
+        from .public_data import PublicDataStore, estimate_requests, mirror_records, read_ledger, sync_due
+        from .public_supply import RECORD_DIR, FilePublicSupply, approved_foods
+        store = PublicDataStore(self.execution.db)
+        if not store.ready():
+            return None
+        tried = self.last_supply.setdefault('new_foods_tried', [])
+        state = store.sync_state()
+        new = [f for f in approved_foods(FoodAnalytics(TargetAnalyticsStore(self.execution.repo)))
+               if f['food_id'] not in state and f['food_id'] not in tried]
+        if not new:
+            return None
+        tried.extend(f['food_id'] for f in new)
+        limit = int(os.environ.get('FOODSAFETY_DAILY_LIMIT', '50'))
+        left = limit - read_ledger(ledger, self.last_supply['day'])
+        names = lambda f: list(dict.fromkeys([f['canonical_name']] + [a for a in f.get('aliases') or [] if a]))  # noqa: E731
+        fit = [f for f in new if estimate_requests('FULL', names(f), None) <= left]
+        report = sync_due(store, fit, ledger, now=self.execution.now(), daily_limit=limit) if fit else None
+        summary = {'at': self.execution.now().isoformat(), 'foods': [f['food_id'] for f in new],
+                   'waiting_for_budget': [f['food_id'] for f in new if f not in fit]}
+        if report is not None:
+            synced = [f['food_id'] for f in report['foods'] if 'error' not in f]
+            summary.update({k: report.get(k) for k in ('run_id', 'status', 'requests', 'failed', 'skipped_for_budget')},
+                           mirrored=mirror_records(store, FilePublicSupply(RECORD_DIR), synced))
+        self.last_supply.setdefault('new_food_runs', []).append(summary)
+        return summary
 
     def discover_reports(self, ledger=None):
         """Names in newly reported products (food_trends.foodsafety_discovery): a list for the admin, never a candidate."""
