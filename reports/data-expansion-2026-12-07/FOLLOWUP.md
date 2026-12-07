@@ -64,7 +64,7 @@
 
 **사용자가 할 일(최소)**
 
-1. main(`630677e` 이후)을 받은 checkout에서 `python deploy/vm/trends_explore_guide.py --env "D:\mz 제조기\data\deploy-gcppp.env"`를 실행합니다(`--list`는 계획과 상태만 보여 줌). 지금 `D:\mz 제조기` 폴더는 `ced0390`이라 도우미가 없으니 먼저 main을 받아야 합니다.
+1. main(`630677e` 이후)을 받은 checkout에서 `python deploy/vm/trends_explore_guide.py --env "D:\mz 제조기\data\deploy-gcp\app.env"`를 실행합니다(`--list`는 계획과 상태만 보여 줌). 지금 `D:\mz 제조기` 폴더는 `ced0390`이라 도우미가 없으니 먼저 main을 받아야 합니다.
 2. 행마다 Enter를 누르고, 열린 Explore 화면에서 도우미가 알려 준 카드의 내려받기(↓)를 1~4번 누른 뒤 다시 Enter를 누릅니다. 22행(저검색량 행이 생기면 23행), 필수 파일 37개입니다.
 3. CAPTCHA나 "요청이 많다"는 안내가 나오면 직접 풀거나 `q`로 그날은 멈춥니다.
 

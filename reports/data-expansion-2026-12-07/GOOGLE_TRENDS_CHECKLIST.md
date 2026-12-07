@@ -24,8 +24,8 @@
 main(`630677e` 이후)을 받은 checkout에서 실행합니다. 관리자 계정은 `app.env`에서 읽고 화면에 내지 않습니다.
 
 ```
-python deploy/vm/trends_explore_guide.py --env "D:\mz 제조기\data\deploy-gcppp.env"          # 남은 행을 차례로
-python deploy/vm/trends_explore_guide.py --env "D:\mz 제조기\data\deploy-gcppp.env" --list   # 계획과 상태만 보기
+python deploy/vm/trends_explore_guide.py --env "D:\mz 제조기\data\deploy-gcp\app.env"          # 남은 행을 차례로
+python deploy/vm/trends_explore_guide.py --env "D:\mz 제조기\data\deploy-gcp\app.env" --list   # 계획과 상태만 보기
 ```
 
 1. 도우미가 행과 받을 파일을 보여 줍니다. Enter를 누르면 기본 브라우저에 그 행의 Explore 링크가 열립니다.
