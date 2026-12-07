@@ -652,7 +652,7 @@ class PublicDataOnTarget(TargetCase):
         self.assertIsNone(out['none'])
         counts = out['stats']['counts']
         self.assertEqual((counts['products'], counts['products_with_both_datasets'], counts['makers'], counts['food_product_links']), (8, 6, 5, 8))
-        self.assertEqual(counts['source_rows'], {'C002': 7, 'I1250': 7})
+        self.assertEqual(counts['source_rows'], {'C002': 7, 'I1250': 7, 'LEGACY': 0})
         coverage = {f['food_id']: f for f in out['stats']['foods']}
         self.assertEqual((coverage[DUJ['food_id']]['linked_products'], coverage[DUJ['food_id']]['provider_i1250_total_for_names']), (6, 5))
         self.assertEqual(out['stats']['last_successful_sync_at'], '2026-12-01T03:00:00Z')

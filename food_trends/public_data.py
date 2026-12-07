@@ -1113,7 +1113,7 @@ class PublicDataReader:
             'ingredients': int(q('SELECT count(*) FROM fs_ingredients')),
             'product_ingredient_links': int(q('SELECT count(*) FROM fs_product_ingredients')),
             'food_product_links': int(q("SELECT count(*) FROM fs_food_links WHERE status='ACTIVE'")),
-            'source_rows': {r['service']: int(r['n']) for r in self.tx.rows('SELECT service,count(*) AS n FROM fs_source_rows GROUP BY service')},
+            'source_rows': dict({I1250: 0, C002: 0, LEGACY: 0}, **{r['service']: int(r['n']) for r in self.tx.rows('SELECT service,count(*) AS n FROM fs_source_rows GROUP BY service')}),
             'source_row_versions_replaced': int(q('SELECT count(*) FROM fs_source_row_history')),
         }
         runs = self.tx.rows('''SELECT run_id,run_kind,trigger_kind,status,started_at,finished_at,requests,rows_fetched,products_new,products_changed,error_kind
