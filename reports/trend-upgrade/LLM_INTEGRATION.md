@@ -17,7 +17,8 @@
 - OpenAI 호환 `/chat/completions`로 보냅니다.
 - 응답은 `response_format: json_schema(strict)`로 묶습니다. 스키마는 `llm_judge.JUDGEMENT_SCHEMA`입니다.
 - 추론은 `nvext.max_thinking_tokens=0`으로 끕니다. 2026-12-07 시험 호출에서 두 모델 모두 이 값을 받았습니다.
-- 한 요청에 후보 5개를 보내고, 후보당 근거는 6개까지입니다. 시스템 프롬프트는 한국어 11개 규칙이며 버전은 `food-llm-v2`입니다.
+- 한 요청에 후보 5개를 보내고, 후보당 근거는 6개까지입니다. 시스템 프롬프트는 한국어 12개 규칙이며 버전은 `food-llm-v3`입니다.
+- 요청에는 기준 날짜 `as_of`(KST)와 근거별 `days_ago`가 들어갑니다. 유행 문맥(trend_context) 판단에 필요합니다. 두 값은 입력 해시에 넣지 않으므로, 날이 바뀌었다는 이유만으로 같은 후보를 다시 보내지 않습니다.
 - 후보마다 돌려받는 값:
   - 이름: `candidate_id`, `candidate_name`, `canonical_name`, `aliases`
   - 판정: `entity_type`, `is_food`, `food_confidence`(0–100), `category`, `existing_food_id`, `decision`
