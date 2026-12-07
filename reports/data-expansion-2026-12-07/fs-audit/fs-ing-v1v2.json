@@ -1,0 +1,82 @@
+{
+ "버터떡": {
+  "ingredient_products": [
+   152,
+   152
+  ],
+  "pairs_changed": {},
+  "main_changed": {},
+  "top_pair_now": [
+   [
+    "버터",
+    "설탕"
+   ],
+   146
+  ]
+ },
+ "두쫀쿠": {
+  "ingredient_products": [
+   29,
+   29
+  ],
+  "pairs_changed": {},
+  "main_changed": {},
+  "top_pair_now": [
+   [
+    "마가린",
+    "카카오"
+   ],
+   16
+  ]
+ },
+ "약과": {
+  "ingredient_products": [
+   1011,
+   1011
+  ],
+  "pairs_changed": {},
+  "main_changed": {
+   "밀가루": [
+    346,
+    344
+   ]
+  },
+  "top_pair_now": [
+   [
+    "물엿",
+    "밀가루"
+   ],
+   825
+  ]
+ },
+ "탕후루": {
+  "ingredient_products": [
+   114,
+   114
+  ],
+  "pairs_changed": {},
+  "main_changed": {},
+  "top_pair_now": [
+   [
+    "구아검",
+    "설탕"
+   ],
+   39
+  ]
+ },
+ "피자설기": {
+  "ingredient_products": [
+   81,
+   81
+  ],
+  "pairs_changed": {},
+  "main_changed": {},
+  "top_pair_now": [
+   [
+    "설탕",
+    "소금"
+   ],
+   61
+  ]
+ }
+}
