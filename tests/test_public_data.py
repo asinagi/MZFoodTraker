@@ -195,6 +195,28 @@ class Schema(unittest.TestCase):
             self.assertRegex(oracle, r'REFERENCES %s\b' % parent)
 
 
+class OperatorScript(unittest.TestCase):
+    def test_the_server_wrapper_is_strict_lf_and_never_resets_or_wipes(self):
+        data = (Path(__file__).resolve().parents[1] / 'deploy' / 'vm' / 'public_data.sh').read_bytes()
+        text = data.decode('utf-8')
+        self.assertNotIn(b'', data)
+        self.assertIn('set -euo pipefail', text)
+        self.assertIn('--store oracle-production', text)
+        self.assertIn('--ledger /data/run/foodsafety-daily.json', text)    # a manual sync shares the collector's daily budget
+        for forbidden in ('down -v', 'volume rm', 'DROP ', 'drop ', 'TRUNCATE', 'reset_target_schema', 'table_exists_action', 'oracle-test'):
+            self.assertNotIn(forbidden, text)
+
+    def test_the_ledger_keeps_its_mode_when_rewritten(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'run' / 'foodsafety-daily.json'
+            pd.write_ledger(path, '2026-12-07', 11)
+            self.assertEqual(pd.read_ledger(path, '2026-12-07'), 11)
+            self.assertEqual(pd.read_ledger(path, '2026-12-08'), 0)
+            pd.write_ledger(path, '2026-12-07', 23)
+            self.assertEqual(json.loads(path.read_text(encoding='utf-8')), {'day': '2026-12-07', 'requests': 23})
+            self.assertFalse(path.with_suffix('.tmp').exists())
+
+
 # ---------------------------------------------------------------- provider client
 
 class Client(unittest.TestCase):
