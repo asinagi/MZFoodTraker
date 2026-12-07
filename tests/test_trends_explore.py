@@ -144,6 +144,17 @@ class Record(unittest.TestCase):
         self.assertEqual(record(geo='kr-11')['query']['geo'], 'KR-11')
         self.assertEqual(record(geo='worldwide')['query']['geo'], 'WORLDWIDE')
 
+    def test_retrieved_on_is_a_kst_day(self):
+        # 2026-12-07 16:00 UTC is 2026-12-08 01:00 KST: a same-day download (KST) is not a future date
+        late = datetime(2026, 12, 7, 16, tzinfo=timezone.utc)
+        self.assertEqual(record(retrieved_on='2026-12-08', now=late)['query']['retrieved_on'], '2026-12-08')
+        with self.assertRaises(tx.ImportRejected) as caught:
+            record(retrieved_on='2026-12-09', now=late)
+        self.assertEqual(caught.exception.reason, 'invalid_retrieved_on')
+        # 2026-12-07 14:59 UTC is still 2026-12-07 23:59 KST
+        with self.assertRaises(tx.ImportRejected):
+            record(retrieved_on='2026-12-08', now=datetime(2026, 12, 7, 14, 59, tzinfo=timezone.utc))
+
     def test_same_file_hashes_the_same_whatever_the_line_endings(self):
         crlf = record(WEEKLY_EN)['file']['sha256']
         self.assertEqual(record(WEEKLY_EN.replace('\r\n', '\n'))['file']['sha256'], crlf)

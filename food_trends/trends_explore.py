@@ -31,6 +31,7 @@ from .paths import PROJECT_ROOT
 
 RECORD_DIR = PROJECT_ROOT / 'data' / 'google_trends' / 'explore'
 RECORD_VERSION = 1
+KST = timezone(timedelta(hours=9))  # the admin form and the download guide state the retrieved-on day in KST
 MAX_CSV_BYTES = 512 * 1024
 MAX_ROWS = 6000
 IMPORT_ID = re.compile(r'GTX_[0-9a-f]{32}')
@@ -272,7 +273,11 @@ def build_record(csv_text, *, file_name, retrieved_on, geo, period_label, search
     except ValueError:
         raise ImportRejected('invalid_retrieved_on', '조회일(내려받은 날)을 YYYY-MM-DD로 입력하세요.') from None
     now = now or datetime.now(timezone.utc)
-    if retrieved > now.date() or retrieved < date(2004, 1, 1):
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    # today in KST, not UTC: from 00:00 to 09:00 KST the UTC date is still the day before, and an operator's
+    # same-day download would be refused as a future date
+    if retrieved > now.astimezone(KST).date() or retrieved < date(2004, 1, 1):
         raise ImportRejected('invalid_retrieved_on', '조회일이 범위를 벗어났습니다.')
     geo = _clean(geo).upper()
     if not re.fullmatch(r'[A-Z]{2}(-[A-Z0-9]{1,3})?|WORLDWIDE', geo):
