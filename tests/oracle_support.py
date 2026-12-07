@@ -18,6 +18,10 @@ ORACLE_READY = bool(os.environ.get('ORACLE_TEST_DSN')) and os.environ.get('ORACL
 SKIP_REASON = 'Real Oracle test schema not configured (ORACLE_TEST_*): Oracle compatibility NOT_VERIFIED'
 PROTECTED = {'SYS', 'SYSTEM', 'SYSBACKUP', 'SYSDG', 'SYSKM', 'SYSRAC', 'AUDSYS', 'OUTLN', 'DBSNMP', 'XDB', 'PDBADMIN'}
 OWNED = {t.name.upper() for t in TABLES} | {'TARGET_SCHEMA_MIGRATIONS'}
+# The trend worker's tables (TREND-UPGRADE, trend_schema) live beside the target schema; a reset drops them too.
+from food_trends.trend_schema import MIGRATIONS_TABLE as _TREND_MIGRATIONS, TABLES as _TREND_TABLES  # noqa: E402
+TREND_OWNED = {t.name.upper() for t in _TREND_TABLES} | {_TREND_MIGRATIONS.upper()}
+OWNED |= TREND_OWNED
 
 
 class UnsafeSchema(RuntimeError):
@@ -108,6 +112,23 @@ def settle_after_ddl(db, seconds=4):
     wait = max(0.0, seconds - float(age if age is not None else seconds))
     time.sleep(wait)
     return wait
+
+
+def drop_trend_tables(db):
+    """Drop only the trend tables from the test schema (same account checks as a reset). A test that creates them calls this
+    at its end, so the shared test schema again owns only target tables, which a reset from any branch accepts."""
+    acquire_test_schema()
+    expected = os.environ.get('ORACLE_TEST_USER', '').upper()
+    with db.transaction() as tx:
+        user = tx.scalar('SELECT user FROM dual')
+        roles = {r['granted_role'] for r in tx.rows('SELECT granted_role FROM user_role_privs')}
+        production = os.environ.get('ORACLE_PRODUCTION_SCHEMA', '').strip().upper()
+        if user != expected or user in PROTECTED or 'DBA' in roles or not user.endswith('_TEST') or user == production:
+            raise UnsafeSchema('connected account is not the disposable test schema')
+        tables = {r['table_name'] for r in tx.rows('SELECT table_name FROM user_tables')} & TREND_OWNED
+        for name in sorted(tables):
+            tx.execute('DROP TABLE %s CASCADE CONSTRAINTS PURGE' % name)
+    return sorted(tables)
 
 
 def reset_target_schema(db):

@@ -107,8 +107,10 @@ TABLES = (
           C('source_ref', 'key'), C('anchor_keyword', 'text'), NN('notes_json', 'json')), ('batch_id',),
           checks=('complete IN (0,1)', _in('status', ('STORED', 'REJECTED_UNRELATED', 'EMPTY'))),
           indexes=(('fetched_at',),)),
-    Table('tr_series_points', (NN('batch_id', 'id'), NN('keyword', 'text'), NN('point_start', 'ts'), NN('point_end', 'ts'),
-          C('value', 'real'), NN('value_state', 'code'), NN('is_partial', 'int')), ('batch_id', 'keyword', 'point_start'),
+    # Oracle refuses TIMESTAMP WITH TIME ZONE in a primary or unique key (ORA-02329), so the point is keyed by
+    # point_key: point_start as a UTC ISO-8601 string, e.g. 2026-12-01T15:00:00Z.
+    Table('tr_series_points', (NN('batch_id', 'id'), NN('keyword', 'text'), NN('point_key', 'code'), NN('point_start', 'ts'),
+          NN('point_end', 'ts'), C('value', 'real'), NN('value_state', 'code'), NN('is_partial', 'int')), ('batch_id', 'keyword', 'point_key'),
           fks=((('batch_id',), 'tr_query_batches', ('batch_id',)),),
           checks=(_in('value_state', VALUE_STATES), 'is_partial IN (0,1)', 'value IS NULL OR (value>=0 AND value<=100)')),
     Table('tr_related_queries', (NN('batch_id', 'id'), NN('keyword', 'text'), NN('kind', 'code'), NN('rank_no', 'int'),

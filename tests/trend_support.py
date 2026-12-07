@@ -113,14 +113,14 @@ LLM_ENV = {'LLM_ENABLED': 'true', 'NVIDIA_API_KEY': 'nvapi-test-not-a-key', 'LLM
 class World:
     """One temporary target with everything the pipeline needs."""
 
-    def __init__(self, environ=None, verdicts=None, transport=None, use_kiwi=True):
+    def __init__(self, environ=None, verdicts=None, transport=None, use_kiwi=True, db=None):
         from food_trends.discovery_engine import DiscoveryEngine
         from food_trends.llm_client import LlmClient, LlmConfig
         from food_trends.term_extract import Extractor
         from food_trends.trend_pipeline import TrendPipeline
         self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.clock = Clock()
-        self.db = target(self.tmp.name)
+        self.db = db if db is not None else target(self.tmp.name)  # db: a migrated real Oracle test target (test_trend_oracle)
         self.backend = backend(self.db, self.clock)
         self.store = TrendStore(self.db, self.clock)
         self.store.migrate()
