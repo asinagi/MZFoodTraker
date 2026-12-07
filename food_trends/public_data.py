@@ -18,6 +18,7 @@ import argparse
 import hashlib
 import inspect
 import json
+import os
 import re
 import sys
 import time
@@ -288,10 +289,19 @@ def read_ledger(path, day):
 
 
 def write_ledger(path, day, used):
+    """Atomic rewrite that keeps the file's owner and mode: the collector (an unprivileged account) and the other
+    식품안전나라 callers write the same file in place, so an operator's one-off run as root must not take it over."""
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix('.tmp')
     tmp.write_text(json.dumps({'day': day, 'requests': used}), encoding='utf-8')
+    try:
+        st = p.stat() if p.exists() else p.parent.stat()
+        os.chmod(tmp, (st.st_mode & 0o666) if p.exists() else 0o644)
+        if hasattr(os, 'geteuid') and os.geteuid() == 0:
+            os.chown(tmp, st.st_uid, st.st_gid)
+    except OSError:
+        pass
     tmp.replace(p)
 
 
