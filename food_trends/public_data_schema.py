@@ -34,7 +34,7 @@ TABLES = (
     Table('fs_collection_runs', (NN('run_id', 'id'), NN('run_kind', 'code'), NN('trigger_kind', 'code'), NN('started_at', 'ts'),
           C('finished_at', 'ts'), NN('status', 'code'), NN('requests', 'int'), NN('rows_fetched', 'int'), NN('products_new', 'int'),
           NN('products_changed', 'int'), NN('products_unchanged', 'int'), C('error_kind', 'code'), NN('details_json', 'json')),
-          ('run_id',), checks=(_in('run_kind', ('LEGACY_IMPORT', 'SYNC')), _in('trigger_kind', ('AUTOMATIC', 'MANUAL')),
+          ('run_id',), checks=(_in('run_kind', ('LEGACY_IMPORT', 'SYNC', 'REBUILD')), _in('trigger_kind', ('AUTOMATIC', 'MANUAL')),
                                _in('status', ('RUNNING', 'SUCCEEDED', 'PARTIAL', 'FAILED')), 'requests>=0', 'rows_fetched>=0'),
           indexes=(('started_at',),),
           mutable=('finished_at', 'status', 'requests', 'rows_fetched', 'products_new', 'products_changed', 'products_unchanged',

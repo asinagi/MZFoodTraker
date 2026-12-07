@@ -434,7 +434,7 @@ class PublicDataStore:
         stored = {}
         for r in self._in_chunks(tx, 'SELECT service,report_no,payload_json,payload_hash,origin,version_no,changed_at FROM fs_source_rows WHERE {in}',
                                  'report_no', report_nos):
-            r['payload_json'] = json.loads(self._text(r['payload_json']))
+            r['payload_json'] = _json(r['payload_json'])
             r['changed_at'] = _aware(r['changed_at'])
             stored[(r['service'], r['report_no'])] = r
         return stored
@@ -659,9 +659,8 @@ class PublicDataStore:
                 return self.sync_state(tx)
         out = {}
         for r in tx.rows('SELECT food_id,searched_names_json,last_mode,last_success_at,last_full_success_at,source_totals_json FROM fs_food_sync'):
-            r['searched_names_json'] = json.loads(self._text(r['searched_names_json']))
-            totals = self._text(r['source_totals_json'])
-            r['source_totals_json'] = json.loads(totals) if totals else None
+            r['searched_names_json'] = _json(r['searched_names_json'])
+            r['source_totals_json'] = _json(r['source_totals_json'])
             for k in ('last_success_at', 'last_full_success_at'):
                 r[k] = _aware(r[k])
             out[r['food_id']] = r
@@ -669,8 +668,16 @@ class PublicDataStore:
 
     def record(self, tx, food_id):
         rows = tx.rows('SELECT record_json FROM fs_food_sync WHERE food_id=:b_f', {'b_f': food_id})
-        text = self._text(rows[0]['record_json']) if rows else None
-        return json.loads(text) if text else None
+        return _json(rows[0]['record_json']) if rows else None
+
+
+def _json(value):
+    """A JSON column's value: SQLite text, an Oracle CLOB, or the value python-oracledb already parsed (IS JSON column)."""
+    if hasattr(value, 'read'):
+        value = value.read()
+    if value is None or value == '':
+        return None
+    return json.loads(value) if isinstance(value, (str, bytes, bytearray)) else value
 
 
 def _aware(value):
@@ -860,7 +867,88 @@ def sync_due(store, foods, ledger_path, *, now=None, daily_limit=50, client=None
     return report
 
 
+# ---------------------------------------------------------------- rebuild (no provider call)
+
+def rebuild(store, foods, *, trigger='MANUAL'):
+    """Recompute every synced food's link match kinds (this MATCH_VERSION) and its app record from the rows already in
+    the store: no provider call. For a new matcher or record version; sync times, totals and rows stay as they are."""
+    run_id = store.start_run('REBUILD', trigger)
+    details = {'foods': [], 'not_synced': []}
+    status = 'SUCCEEDED'
+    for food in foods:
+        try:
+            with store.db.transaction() as tx:
+                state = store.sync_state(tx).get(food['food_id'])
+                if not state or not state.get('last_success_at'):
+                    details['not_synced'].append(food['food_id'])
+                    continue
+                names = state['searched_names_json']
+                links = tx.rows("SELECT report_no,match_kind,match_version FROM fs_food_links WHERE food_id=:b_f AND status='ACTIVE'",
+                                {'b_f': food['food_id']})
+                stored = store._source_rows(tx, [r['report_no'] for r in links])
+                changed = {}
+                for link in links:
+                    no = link['report_no']
+                    payload = next((stored[(s, no)]['payload_json'] for s in (I1250, C002, LEGACY) if (s, no) in stored), {})
+                    kind = foodsafety.match_kind(payload.get('PRDLST_NM') or payload.get('name'), names)
+                    if kind != link['match_kind'] or link['match_version'] != MATCH_VERSION:
+                        store._update(tx, 'fs_food_links', {'food_id': food['food_id'], 'report_no': no, 'match_kind': kind,
+                                                            'match_version': MATCH_VERSION}, ['match_kind', 'match_version'])
+                        if kind != link['match_kind']:
+                            key = '%s->%s' % (link['match_kind'], kind)
+                            changed[key] = changed.get(key, 0) + 1
+                record = store.build_record(tx, food, names, state['last_success_at'], state.get('source_totals_json'))
+                store._update(tx, 'fs_food_sync', {'food_id': food['food_id'], 'record_json': record, 'record_version': record.get('record_version'),
+                                                   'record_computed_at': store.now()}, ['record_json', 'record_version', 'record_computed_at'])
+        except TargetError as exc:
+            status = 'PARTIAL'
+            details['foods'].append({'food_id': food['food_id'], 'error': exc.code})
+            continue
+        details['foods'].append({'food_id': food['food_id'], 'links': len(links), 'match_changes': changed,
+                                 'products': record['counts']['products'], 'core_products': record['counts'].get('core_products')})
+    store.finish_run(run_id, status, {}, details)
+    return {'run_id': run_id, 'status': status, 'match_version': MATCH_VERSION, **details}
+
+
 # ---------------------------------------------------------------- reads (app API)
+
+class OraclePublicSupply:
+    """The app API's public-supply source: get(food_id) -> the food's record from fs_food_sync, read in a read-only
+    transaction. Until the fs_* schema is migrated the earlier file records (`fallback`) are served unchanged; from then
+    on the store is the system of record and a food without a record is NOT_COLLECTED."""
+
+    def __init__(self, db, fallback=None):
+        self.db, self.fallback = db, fallback
+        self._ready = False
+
+    def get(self, food_id):
+        from .analytics_reader import AnalyticsUnavailable
+        from .public_supply import FOOD_ID, RECORD_VERSION, RecordUnreadable
+        if not FOOD_ID.fullmatch(food_id or ''):
+            raise ValueError('invalid food_id')
+        try:
+            with self.db.transaction() as tx:
+                if self.db.dialect == 'oracle':
+                    tx.execute('SET TRANSACTION READ ONLY')
+                if not self._ready:
+                    self._ready = PublicDataStore(self.db).ready(tx)
+                if not self._ready:
+                    return self.fallback.get(food_id) if self.fallback else None
+                rows = tx.rows('SELECT record_json FROM fs_food_sync WHERE food_id=:b_f', {'b_f': food_id})
+                try:
+                    record = _json(rows[0]['record_json']) if rows else None
+                except ValueError:
+                    raise RecordUnreadable('public_supply_record_unreadable') from None
+        except TargetError:
+            raise AnalyticsUnavailable('storage_unavailable') from None
+        if record is None:
+            return None
+        if not isinstance(record, dict) or record.get('record_version') != RECORD_VERSION:
+            raise RecordUnreadable('public_supply_record_version')
+        if record.get('food_id') != food_id:
+            raise RecordUnreadable('public_supply_record_food_mismatch')
+        return record
+
 
 def _like(text):
     return '%' + text.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
@@ -1023,7 +1111,7 @@ class PublicDataReader:
             (SELECT count(*) FROM fs_food_links l WHERE l.food_id=s.food_id AND l.status='ACTIVE') AS linked FROM fs_food_sync s ORDER BY s.canonical_name''')
         coverage = []
         for f in foods:
-            totals = json.loads(self._t(f['source_totals_json']) or 'null') or {}
+            totals = _json(f['source_totals_json']) or {}
             provider = sum(int((t or {}).get(I1250) or 0) for t in totals.values()) if totals else None
             coverage.append({'food_id': f['food_id'], 'canonical_name': f['canonical_name'], 'linked_products': int(f['linked']),
                              'provider_i1250_total_for_names': provider, 'last_mode': f['last_mode'], 'last_success_at': _stamp(f['last_success_at']),
@@ -1142,6 +1230,7 @@ def main(argv=None):
     group.add_argument('--import-legacy', metavar='DIR', help='load the earlier cache files (data/foodsafety) without any API call')
     group.add_argument('--sync', action='store_true', help='search the provider for the approved foods and store the result')
     group.add_argument('--verify-records', metavar='DIR', help='compare the records in Oracle with the files in DIR (read only)')
+    group.add_argument('--rebuild', action='store_true', help='recompute match kinds and records from the stored rows (no API call)')
     parser.add_argument('--food', action='append', default=[], help='--sync: only this FOOD_ID (repeatable)')
     parser.add_argument('--full', action='store_true', help='--sync: full re-search instead of the planned mode')
     parser.add_argument('--max-requests', type=int, default=60, help='--sync: request budget of this command (default 60)')
@@ -1166,6 +1255,8 @@ def main(argv=None):
             foods = _foods(store.db)
             if args.import_legacy:
                 result = import_legacy(store, foods, args.import_legacy)
+            elif args.rebuild:
+                result = rebuild(store, foods)
             else:
                 now = store.now()
                 day = now.astimezone(KST).date().isoformat()
