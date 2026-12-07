@@ -329,6 +329,18 @@ def mock_public_data(directory):
     return PublicDataSource(db)
 
 
+_SHARED_PUBLIC_DATA = {}
+
+
+def shared_mock_public_data():
+    """The mock rows for a mock-mode server built without a public-data source (SQLite or target), as MOCK_SUPPLY is for
+    /public-supply: one store per process in a temporary directory removed at exit."""
+    if 'source' not in _SHARED_PUBLIC_DATA:
+        directory = tempfile.TemporaryDirectory(prefix='mzfoodtraker-mock-pd-', ignore_cleanup_errors=True)
+        _SHARED_PUBLIC_DATA.update(directory=directory, source=mock_public_data(directory.name))
+    return _SHARED_PUBLIC_DATA['source']
+
+
 # Synthetic YouTube videos and NAVER interest for the mock server: not real videos, channels or search data ([MOCK]).
 MOCK_VIDEO_FOODS = {'DUJJONKU': '두쫀쿠', 'YAKGWA': '약과'}
 

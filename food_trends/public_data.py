@@ -1299,7 +1299,10 @@ def main(argv=None):
                 now = store.now()
                 day = now.astimezone(KST).date().isoformat()
                 used = read_ledger(args.ledger, day) if args.ledger else 0
-                budget = Budget(used + args.max_requests, used)
+                limit = used + max(0, args.max_requests)
+                if args.ledger:   # an operator's sync counts against the same daily limit as the automatic loop
+                    limit = min(limit, int(os.environ.get('FOODSAFETY_DAILY_LIMIT', '50')))
+                budget = Budget(limit, used)
                 client = ProviderClient(foodsafety.load_keys(), budget=budget)
                 try:
                     result = sync(store, foods, client, now=now, trigger='MANUAL', force_full=args.full, food_ids=args.food)

@@ -872,6 +872,27 @@ class Cli(TargetCase):
         code, migrated = self.run_cli('--migrate')
         self.assertEqual((code, migrated['applied']), (0, []))
 
+    def test_a_manual_sync_stays_inside_the_shared_daily_limit(self):
+        ledger = self.dir / 'ledger.json'
+        day = datetime.now(timezone.utc).astimezone(pd.KST).date().isoformat()   # the command runs on the real clock
+        real = pd.ProviderClient
+        for limit, used in (('50', 50), ('0', 0)):
+            pd.write_ledger(ledger, day, used)
+            with mock.patch.dict('os.environ', {'FOODSAFETY_DAILY_LIMIT': limit}), \
+                    mock.patch.object(foodsafety, 'load_keys', return_value=KEYS), \
+                    mock.patch.object(pd, 'ProviderClient', side_effect=lambda keys, budget: real(keys, fetch_json=self.provider,
+                                                                                                  sleep=self.sleeps.append, budget=budget)):
+                code, result = self.run_cli('--sync', '--max-requests', '30', '--ledger', str(ledger))
+            with self.subTest(limit=limit):
+                self.assertEqual((code, result['requests'], len(self.provider.calls), pd.read_ledger(ledger, day)), (0, 0, 0, used))
+        with mock.patch.dict('os.environ', {'FOODSAFETY_DAILY_LIMIT': '50'}), mock.patch.object(foodsafety, 'load_keys', return_value=KEYS), \
+                mock.patch.object(pd, 'ProviderClient', side_effect=lambda keys, budget: real(keys, fetch_json=self.provider,
+                                                                                              sleep=self.sleeps.append, budget=budget)):
+            pd.write_ledger(ledger, day, 10)
+            code, result = self.run_cli('--sync', '--max-requests', '30', '--ledger', str(ledger))
+        self.assertEqual((code, pd.read_ledger(ledger, day)), (0, 10 + result['requests']))
+        self.assertGreater(result['requests'], 0)
+
     def test_the_file_records_are_served_until_the_store_is_migrated(self):
         target = SQLiteTarget(self.dir / 'core-only.sqlite3')
         TargetRepository(target).migrate()

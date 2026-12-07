@@ -75,6 +75,10 @@ class PublicDataRoutes:
     def _pd(self):
         from .analytics_reader import AnalyticsUnavailable
         if getattr(self, 'public_data', None) is None:
+            if getattr(self, 'data_mode', None) == 'mock':   # every mock-mode server serves the same synthetic rows ([MOCK])
+                from .app_mock import shared_mock_public_data
+                self.public_data = shared_mock_public_data()
+                return self.public_data
             raise AnalyticsUnavailable('public_data_not_configured')
         return self.public_data
 
