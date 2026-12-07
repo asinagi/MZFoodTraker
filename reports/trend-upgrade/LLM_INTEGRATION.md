@@ -5,13 +5,15 @@
 ## 1. 구성
 | 항목 | 값(환경변수, 기본값) |
 |---|---|
-| 제공자 | `LLM_PROVIDER=nvidia`. 다른 값이면 `PROVIDER_NOT_SUPPORTED` |
-| 주소 | `LLM_BASE_URL=https://integrate.api.nvidia.com/v1`. https이고 이 호스트가 아니면 호출하지 않음 |
+| 제공자 | `LLM_PROVIDER=nvidia`(기본, 사용 중). `cloudflare`, `groq`는 등록만 되어 있음(2026-12-08, 계정 없음). 그 밖의 값은 `PROVIDER_NOT_SUPPORTED`. 목록과 약관 범위는 `llm_client.PROVIDERS` |
+| 주소 | 제공자별 기본값(NVIDIA `https://integrate.api.nvidia.com/v1`). `LLM_BASE_URL`로 바꿔도 https이고 그 제공자의 호스트가 아니면 호출하지 않음 |
 | 주 모델 / 대체 모델 | `LLM_PRIMARY_MODEL=z-ai/glm-5.3-flash` / `LLM_FALLBACK_MODEL=nvidia/nemotron-3.5-lightning-30b-a3b` |
 | 생성 설정 | `LLM_TEMPERATURE=0`(0–0.3만 허용), `LLM_MAX_TOKENS=1500`, `LLM_TIMEOUT_SECONDS=90` |
 | 예산 | `LLM_MAX_RPM=10`(1–40), `LLM_DAILY_REQUEST_LIMIT=200`(1–5000). `tr_llm_calls`에서 세므로 재시작해도 초기화되지 않음 |
 | 스위치 | `LLM_ENABLED`(LLM 호출), `AUTO_APPROVAL_ENABLED`(실제 자동 승인). 운영값은 `LLM_ENABLED=true`, `AUTO_APPROVAL_ENABLED=false` |
-| 키 | `NVIDIA_API_KEY`. 서버 `app.env`에만 둠. 화면·API에는 `key_configured: true/false`만 보임 |
+| 키 | 제공자별 환경변수(`NVIDIA_API_KEY`, `CLOUDFLARE_API_TOKEN`과 `CLOUDFLARE_ACCOUNT_ID`, `GROQ_API_KEY`). 서버 `app.env`에만 둠. 화면·API에는 `key_configured: true/false`만 보이고 계정 ID도 가려짐 |
+| 배포 종류 | `TREND_ENVIRONMENT`. 추세 워커는 저장소로 정함(`oracle-production`이면 언제나 `production`, `oracle-test`는 `isolated-test`). 값이 없으면 `production` |
+| 공개 사용 | 운영 배포의 LIMITED/ON과 `TREND_LLM_OUTPUT_PUBLIC`은 제공자 약관이 공개 사용을 허용할 때만 동작. NVIDIA 체험 키는 `EVALUATION_ONLY`라 열리지 않음. 소유자가 구독 등으로 확인한 뒤 `LLM_PUBLIC_USE_CONFIRMED=<제공자>`를 넣어야 함(DISCOVERY_FOLLOWUP.md 1절) |
 
 ## 2. 요청 형식
 - OpenAI 호환 `/chat/completions`로 보냅니다.

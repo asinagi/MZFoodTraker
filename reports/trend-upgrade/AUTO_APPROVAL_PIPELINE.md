@@ -63,7 +63,7 @@
 |---|---|---|
 | 1. 섀도 | mode=SHADOW, `LLM_ENABLED=true`, `AUTO_APPROVAL_ENABLED=false` | **운영 중**(배포 2026-12-07, OPERATIONAL_VALIDATION.md) |
 | 2. 검증 | 섀도 결정과 관리자 판단을 비교(라벨 내보내기). 정밀도 95% 이상이 목표 | 실제 후보가 쌓인 뒤 |
-| 3. 제한 | mode=LIMITED, `AUTO_APPROVAL_ENABLED=true` | **보류**: NVIDIA 체험판 약관이 운영 사용을 허용하지 않음. 오프라인 평가도 목표 미달(LLM_EVALUATION.md) |
+| 3. 제한 | mode=LIMITED, `AUTO_APPROVAL_ENABLED=true` | **공개 서비스에서는 보류**: NVIDIA 체험 약관 §1.2·§1.4·§4.2. 2026-12-08부터 코드가 운영 배포에서 SHADOW로 강제합니다(`trend_pipeline.mode`). 통제된 시험 환경에서는 LIMITED·ON을 실제 GLM으로 끝까지 검증했습니다(DISCOVERY_FOLLOWUP.md 3절) |
 | 4. 정상 | mode=ON | 보류 |
 
 3단계 이상으로 가려면 다음 두 가지가 모두 필요합니다. 둘 다 소유자 결정 사항입니다.
