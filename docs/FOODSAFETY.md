@@ -4,8 +4,11 @@
 
 - 1단계 `food_trends/foodsafety.py`: 음식 이름으로 조회·정제·분석하는 독립 모듈
 - 2단계 `food_trends/public_supply.py`: 승인된 음식(FOOD_ID)과 별칭에 연결하고 앱 API `GET /api/v1/foods/{food_id}/public-supply`로 제공
+- 3단계 `food_trends/public_data.py` (FS-ORACLE-1): I1250·C002 원본 행·제품·제조사·식품유형·원재료·음식 연결을 운영 Oracle(`MZ_APP`)의
+  `fs_*` 테이블에 저장하고 `/api/v1/public-data/*`로 제공. 아래 [3단계](#3단계-oracle-저장-fs-oracle-1) 참고
 
-기존 DB(SQLite·Oracle)는 읽기만 하며 스키마·마이그레이션은 바꾸지 않습니다.
+1·2단계는 DB를 읽기만 합니다. 3단계의 `fs_*` 테이블은 핵심 스키마(TARGET_SCHEMA_VERSION 10)와 따로 버전을 관리하며(`fs_schema_migrations`),
+운영자가 명시적으로 `--migrate`를 실행할 때만 만들어집니다.
 
 | 파일 | 역할 |
 | --- | --- |
@@ -121,9 +124,49 @@ python -m food_trends.public_supply --store oracle-production --food FOOD_... --
   예시: `docs/app-api/examples/food-public-supply*.json`
 - 테스트: `tests/test_public_supply.py` (11개, 외부 접속 없음)
 
+## 3단계: Oracle 저장 (FS-ORACLE-1)
+
+| 테이블 | 키 | 내용 |
+| --- | --- | --- |
+| `fs_schema_migrations` | version | 이 테이블 묶음의 스키마 버전(1)·체크섬 |
+| `fs_collection_runs` | run_id | 수집·이관·재계산 회차(LEGACY_IMPORT·SYNC·REBUILD), 요청 수, 신규·변경 제품 수, 상태 |
+| `fs_source_rows` | (service, report_no) | 제공처 응답 행 원본 JSON(I1250·C002) 또는 이전 캐시 요약(LEGACY), 해시·버전 |
+| `fs_source_row_history` | (service, report_no, version_no) | 내용이 바뀐 행의 이전 버전 (덮어쓰지 않음) |
+| `fs_products` | report_no | 품목제조보고번호 기준 제품 한 건(I1250 우선, 원재료는 C002) |
+| `fs_makers` | maker_id = `LCNS_`+인허가번호 | 제조사 (인허가번호 UNIQUE) |
+| `fs_food_types` | food_type_id | 식품유형(PRDLST_DCNM, 이름 UNIQUE) |
+| `fs_ingredients` | ingredient_id | 정규화 원재료 표기(공백 제거·NFC). 서로 다른 표기를 합치지 않음 |
+| `fs_product_ingredients` | (report_no, position) | 제품별 원재료 표시 순서·원문 조각·C002 순번 |
+| `fs_food_links` | (food_id, report_no) | 승인 음식 ↔ 제품 연결: 찾은 검색어, `match_kind`(core·derived·other), `match_version`, ACTIVE·REVOKED |
+| `fs_food_sync` | food_id | 음식별 마지막 시도·성공·전체 검색 시각, 제공처 총건수, 앱 기록(`record_json`, 파일 기록과 같은 형식) |
+
+운영 서버(GCP)에서는 `deploy/vm/public_data.sh`로 실행합니다(일회성 컨테이너, 운영 승인 파일은 컨테이너 안에서만 생성).
+
+```bash
+deploy/vm/public_data.sh --migrate                          # fs_* 테이블 생성 (명시적, 다시 실행해도 그대로)
+deploy/vm/public_data.sh --import-legacy /data/foodsafety   # 이전 캐시 파일 이관 (API 호출 없음)
+deploy/vm/public_data.sh --sync --full --max-requests 30    # 전체 재검색 (공유 일일 한도 원장에 함께 기록)
+deploy/vm/public_data.sh --verify-records /data/foodsafety/by_food   # Oracle 기록과 파일 기록 비교 (읽기 전용)
+deploy/vm/public_data.sh --status                           # 건수·음식별 수집 상태·최근 회차 (읽기 전용)
+deploy/vm/public_data.sh --rebuild                          # 연결 분류·기록 재계산 (API 호출 없음)
+```
+
+- **자동 수집**: 서버의 자동 루프(`oracle_rss.refresh_supply`, live-automatic 모드에서만)가 하루 한 번(KST) `sync_due`를 실행합니다.
+  `fs_*` 테이블이 없으면 이전처럼 파일 갱신(`daily_refresh`)을 하고, 생긴 뒤에는 Oracle에 저장한 다음 파일(`by_food/*.json`)을 Oracle 기록으로 다시 씁니다(복사본).
+  하루 요청 한도(기본 50, `FOODSAFETY_DAILY_LIMIT`)는 원장 파일(`FOODSAFETY_LEDGER`) 하나를 신규 제품 탐색(`foodsafety_discovery`)과 함께 씁니다.
+  로컬 PC는 수집하지 않습니다(운영 서버만).
+- **증분 수집**: 제공처는 `CHNG_DT`(변경일자) 조건을 지원하지만 기간이 7일을 넘으면 거부합니다(ERROR-303). 그래서 음식마다 최근 성공 하루 전부터
+  `PRDLST_NM`+`CHNG_DT`로 바뀐 행만 받고(INCREMENTAL), 7일마다 또는 검색어가 바뀌면 전체 재검색(FULL)을 합니다. 삭제된 제품은 FULL에서만 알 수 있어
+  그때 보이지 않은 연결을 REVOKED로 바꿉니다(행은 지우지 않음).
+- **재실행 안전**: 같은 행은 해시가 같으면 다시 쓰지 않고, 바뀐 행은 이전 버전을 이력 테이블로 옮깁니다. 음식 하나는 한 트랜잭션이라 실패한 음식은 이전 상태를 유지합니다.
+- **연결 분류(fs-match-v2)**: `foodsafety.match_kind(제품명, 검색어, 식품유형)`. 제품명 규칙 추정이므로 화면에 "추정"임을 알립니다.
+  표본 평가는 `reports/foodsafety-oracle-2026-12-07/matching/`에 있습니다.
+- 앱 API는 `fs_food_sync.record_json`을 읽고(마이그레이션 전에는 파일), `/api/v1/public-data/*`는 읽기 전용 트랜잭션으로 조회만 합니다(`docs/app-api/README.md`).
+- 테스트: `tests/test_public_data.py` (SQLite 대역 + Oracle 테스트 스키마 `OraclePublicData`, 끝나면 `fs_*` 테이블 삭제)
+
 ## 다음 단계 후보 (팀 합의 필요)
 
-1. 파일 기록 대신 Oracle 테이블로 저장 (스키마 버전·이관·대조 범위 결정 필요)
-2. 승인·별칭 변경 시 자동 sync (지금은 명령으로 수동 실행)
+1. ~~파일 기록 대신 Oracle 테이블로 저장~~ → 3단계에서 구현
+2. 승인·별칭 변경 시 즉시 sync (지금은 다음 날 자동 수집 또는 운영자 명령; 검색어가 바뀌면 FULL로 다시 검색)
 3. 재료별 가격·판매처: 네이버 쇼핑 검색 API (공공데이터 아님, 가격은 저장하지 않고 조회 시 사용)
 4. 핵심 원재료를 근거로 AI 기본 레시피 생성
