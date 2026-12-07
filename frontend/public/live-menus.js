@@ -5,7 +5,7 @@
 (() => {
   "use strict";
   if (!document.body.classList.contains("mobile-app")) return;
-  const app = window.MZApp, core = window.MZDataCore;
+  const app = window.MZApp, core = window.MZDataCore, viz = window.MZViz;
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);
   const kindText = (k) => core.codeLabel("kind", k).text;
@@ -16,7 +16,22 @@
   const plainName = (name) => String(name || "").replace(/^\[MOCK\]\s*/, "");
   const when = (iso) => core.formatKst(iso);  // KST "12월 1일 16:17" (FE-P1-04)
   core.bindCharts(document);
+  viz.bind(document);
 
+  // Promise.allSettled with at most `limit` requests in flight: a lazy home section asks about up to
+  // ten foods, and a burst of ten connections overflows a small server backlog (seen on the dev server)
+  async function settleLimited(list, run, limit = 4) {
+    const out = new Array(list.length);
+    let next = 0;
+    const worker = async () => {
+      while (next < list.length) {
+        const i = next++;
+        try { out[i] = {status: "fulfilled", value: await run(list[i])}; } catch (reason) { out[i] = {status: "rejected", reason}; }
+      }
+    };
+    await Promise.all(Array.from({length: Math.min(limit, list.length)}, worker));
+    return out;
+  }
   async function get(path) {
     if (!core.validEndpoint(path)) throw Error("허용되지 않은 조회입니다.");
     let response, body;
@@ -59,9 +74,19 @@
   const grid = document.querySelector("#phone-home .menu-grid");
   const homeHead = document.querySelector("#phone-home .home-menu .section-head");
   homeHead.insertAdjacentHTML("afterend", '<p class="live-mode" id="live-home-mode" role="status">음식 목록을 불러오는 중…</p>');
+  const lazySection = (id, title, hint) => '<section class="pad home-viz" id="' + id + '"><div class="section-head"><div class="section-title"><h2>' + title + "</h2></div></div>"
+    + '<p class="hint">' + hint + '</p><div class="lazy-body" aria-live="polite"><p class="loading-caption">화면에 보이면 불러와요.</p></div></section>';
   document.querySelector("#phone-home .home-menu").insertAdjacentHTML("beforebegin",
-    '<section class="home-trending pad" id="live-trending" aria-live="polite"><div class="section-head"><div class="section-title"><h2>지금 뜨는 음식</h2></div></div>'
-    + '<div id="live-trending-body"><p class="loading-caption">관측 순위를 불러오는 중…</p></div></section>');
+    '<section class="pad home-overview" id="live-home-overview"><div class="section-head"><div class="section-title"><h2>최근 동향</h2></div></div>'
+    + '<div id="live-home-kpis" aria-live="polite"><p class="loading-caption">수집 상태를 불러오는 중…</p></div></section>'
+    + '<section class="home-trending pad" id="live-trending" aria-live="polite"><div class="section-head"><div class="section-title"><h2>지금 뜨는 음식</h2></div></div>'
+    + '<div id="live-trending-body"><p class="loading-caption">관측 순위를 불러오는 중…</p></div></section>'
+    + '<section class="pad home-viz" id="live-rank-change"><div class="section-head"><div class="section-title"><h2>순위 변화</h2></div></div>'
+    + '<div id="live-rank-change-body" aria-live="polite"><p class="loading-caption">순위를 불러오는 중…</p></div></section>'
+    + "<!-- slots for feat/trend-upgrade (mz-6b): popular, rising, new candidates, sustained, resurgent. Hidden until that branch fills them. -->"
+    + '<div class="trend-slots" id="home-trend-slots" hidden>' + ["popular", "rising", "new-candidates", "sustained", "resurgent"].map((k) => '<section class="pad trend-slot" data-slot="' + k + '" hidden></section>').join("") + "</div>"
+    + lazySection("live-market-map", "관심과 제품화", "가로는 Instagram 7일 확인 게시물, 세로는 식품안전나라 신고 제품 수예요. 서로 다른 지표라 합치지 않고 위치만 비교해요. 가운데 선은 각 축의 중앙값이에요.")
+    + lazySection("live-food-network", "함께 확인되는 음식", "같은 Instagram 게시물에서 함께 확인된 승인 음식끼리 이었어요(최근 30일). 선이 굵을수록 함께 나온 게시물이 많아요."));
   grid.insertAdjacentHTML("afterend", '<button type="button" class="secondary-button live-more" id="live-home-more" hidden>음식 더 보기</button>');
   document.querySelector("#phone-home .catalog-source").innerHTML = "<summary>자료 안내</summary><p>메뉴 목록은 데이터 서버에 승인된 음식입니다. "
     + "사진 자료가 없어 이름 카드로 표시합니다. 상세 화면에서 출처별 관측 기록과 식품안전나라 신고 제품을 따로 확인할 수 있어요. 데이터 모드와 응답 시각은 목록 위에 표시됩니다.</p>";
@@ -80,7 +105,7 @@
       $("live-home-mode").innerHTML = modeLine(body.meta) + " · 승인 음식 " + esc(body.page?.total_items ?? "?") + "개 중 " + state.homeFoods.length + "개 표시 (최근 관측순)";
       grid.innerHTML = state.homeFoods.length ? state.homeFoods.map(card).join("") : '<p class="empty-data">승인된 음식이 아직 없어요.</p>';
       app.renderGlobal();
-      if (!more) loadTrending(state.homeFoods);
+      if (!more) { state.rankingReady = loadTrending(state.homeFoods); lazy("live-market-map", loadMarketMap); lazy("live-food-network", loadFoodNetwork); }
     } catch (error) {
       if (seq !== state.homeSeq) return;
       $("live-trending-body").innerHTML = '<p class="empty-data">음식 목록을 불러오지 못해 순위를 만들 수 없어요.</p>';
@@ -103,13 +128,15 @@
       if (seq !== state.homeSeq) return;
       const basis = ranking.data.basis;
       if (ranking.data.items.length) {
+        loadRankChange(ranking, seq);
         ranking.data.items.forEach((i) => register({...i.food, aliases: []}));
         body.innerHTML = '<p class="live-mode">Instagram 게시물 수 · 7일 순위 (' + esc(basis.period.start_date) + " ~ " + esc(basis.period.end_date) + ") · " + modeLine(ranking.meta) + "</p>"
           + ranking.data.items.map((i) => trendRow(i.rank, i.food, "게시물 " + esc(i.current.value) + "건 · " + esc(coverageText(i.current.coverage)),
             i.change.state === "COMPARABLE" ? "이전 7일 대비 " + (i.change.absolute > 0 ? "+" : "") + esc(i.change.absolute) : "이전 기간과 비교 불가")).join("")
           + '<p class="hint">확인된 게시물 수 기준이며 판매량이 아니에요. 다른 출처와 합산하지 않습니다.</p>';
-        return;
+        return ranking.data.items;
       }
+      $("live-rank-change-body").innerHTML = '<p class="empty-data">7일 순위가 없어 순위 변화를 그리지 않아요. 음식마다 7일 연속 관측이 쌓이면 보여요.</p>';
       const end = core.serverToday(ranking.meta);
       const settled = await Promise.allSettled(foods.slice(0, 20).map((food) =>
         get("/api/v1/foods/" + encodeURIComponent(food.food_id) + "/timeline?" + new URLSearchParams({period: "7d", source: "instagram_graph", end_date: end}))
@@ -130,8 +157,87 @@
             + (x.inProgress ? (x.date ? " · " : "") + "오늘 수집 중 (지금까지 " + amount(x.inProgress.value, x.inProgress.lowerBound) + ")" : ""))).join("")
           + '<p class="hint">' + why + " 음식마다 관측 범위가 달라 값끼리 순위를 매기지 않아요. “이상”은 수집 쪽수 상한에 걸려 실제보다 작을 수 있다는 뜻이에요. 판매량이 아니며 다른 출처와 합산하지 않습니다.</p>"
         : '<p class="empty-data">최근 7일 동안 수집된 Instagram 관측이 없어요. 가짜 순위를 대신 보여주지 않습니다.</p><p class="hint">' + why + " 수집은 관리자가 승인해 실행합니다.</p>";
+      return [];
     } catch (error) {
-      if (seq === state.homeSeq) body.innerHTML = errorBlock(error, "trending");
+      if (seq === state.homeSeq) { body.innerHTML = errorBlock(error, "trending"); $("live-rank-change-body").innerHTML = ""; }
+      return [];
+    }
+  }
+  // 순위 변화: the same 7-day ranking for the previous window (end_date = its last day); only foods ranked in both are drawn
+  async function loadRankChange(ranking, seq) {
+    const box = $("live-rank-change-body"), prev = ranking.data.basis.previous_period;
+    try {
+      // the whole previous ranking (API maximum 100), so "new" really means "not ranked before", not "below the top 10"
+      const before = await get("/api/v1/trends/rankings?" + new URLSearchParams({source: "instagram_graph", period: "7d", limit: "100", end_date: prev.end_date}));
+      if (seq !== state.homeSeq) return;
+      const was = new Map(before.data.items.map((i) => [i.food.food_id, i.rank]));
+      const both = ranking.data.items.filter((i) => was.has(i.food.food_id)), fresh = ranking.data.items.filter((i) => !was.has(i.food.food_id));
+      const label = (d) => d.start_date.slice(5).replace("-", "/") + "~" + d.end_date.slice(5).replace("-", "/");
+      box.innerHTML = viz.slope(both.map((i) => ({label: plainName(i.food.canonical_name), before: was.get(i.food.food_id), after: i.rank,
+        tip: i.food.canonical_name + " · " + was.get(i.food.food_id) + "위 → " + i.rank + "위 (게시물 " + i.current.value + "건)"})),
+        {label: "Instagram 7일 순위 변화", beforeName: label(prev), afterName: label(ranking.data.basis.period), empty: "이전 7일 순위와 겹치는 음식이 없어요."})
+        + (fresh.length ? '<p class="hint">이전 7일 순위에 없던 음식: ' + fresh.map((i) => esc(i.food.canonical_name)).join(", ") + "</p>" : "")
+        + '<p class="hint">두 기간 모두 7일 연속 관측된 음식만 이었어요. 순위는 확인 게시물 수 기준이며 판매량이 아니에요.</p>';
+    } catch (error) {
+      if (seq === state.homeSeq) box.innerHTML = errorBlock(error, null);
+    }
+  }
+  // Charts below the fold load when they come into view (or on a button where the browser cannot tell)
+  function lazy(id, run) {
+    const el = $(id), body = el.querySelector(".lazy-body"), seq = state.homeSeq;
+    delete el.dataset.loaded;
+    const go = () => { if (el.dataset.loaded || seq !== state.homeSeq) return; el.dataset.loaded = "1"; body.innerHTML = '<p class="loading-caption">불러오는 중…</p>'; run(body, seq); };
+    if (typeof IntersectionObserver === "function") {
+      body.innerHTML = '<p class="loading-caption">화면에 보이면 불러와요.</p>';
+      const io = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) { io.disconnect(); go(); } }, {rootMargin: "200px"});
+      io.observe(el);
+    } else {
+      body.innerHTML = '<button type="button" class="secondary-button" data-lazy-go>불러오기</button>';
+      body.querySelector("[data-lazy-go]").onclick = go;
+    }
+  }
+  // 관심과 제품화: foods of the 7-day ranking (comparable observation) against their reported products
+  async function loadMarketMap(body, seq) {
+    try {
+      const items = await state.rankingReady;
+      if (seq !== state.homeSeq) return;
+      if (!items.length) { body.innerHTML = '<p class="empty-data">7일 순위가 없어 비교할 가로축 값이 없어요. 관측이 쌓이면 보여요.</p>'; return; }
+      const settled = await settleLimited(items, (i) => get("/api/v1/foods/" + encodeURIComponent(i.food.food_id) + "/public-supply").then((r) => ({i, view: core.supplyView(r.data)})));
+      if (seq !== state.homeSeq) return;
+      const ok = settled.filter((x) => x.status === "fulfilled").map((x) => x.value), failed = settled.length - ok.length;
+      const points = ok.filter((x) => x.view.collected).map(({i, view}) => ({label: plainName(i.food.canonical_name), x: i.current.value, y: view.counts.products,
+        tip: i.food.canonical_name + " · 게시물 " + i.current.value + (i.current.coverage === "COMPLETE" ? "건" : "건 이상") + " · 신고 제품 " + view.counts.products + (view.capped ? "건 이상" : "건")}));
+      const missing = ok.filter((x) => !x.view.collected).map((x) => x.i.food.canonical_name);
+      body.innerHTML = viz.quadrant(points, {label: "Instagram 7일 게시물과 신고 제품 수", xName: "7일 게시물", yName: "신고 제품"})
+        + (missing.length ? '<p class="hint">공공데이터 조회 전이라 뺀 음식: ' + missing.map(esc).join(", ") + "</p>" : "")
+        + (failed ? '<p class="data-error">' + failed + "개 음식의 공공데이터를 불러오지 못했어요.</p>" : "");
+    } catch (error) {
+      if (seq === state.homeSeq) body.innerHTML = errorBlock(error, null);
+    }
+  }
+  // 함께 확인되는 음식: co_foods of each food's Instagram insights (30-day confirmed posts), one line per pair
+  async function loadFoodNetwork(body, seq) {
+    try {
+      const ranked = await state.rankingReady;
+      if (seq !== state.homeSeq) return;
+      const foods = (ranked.length ? ranked.map((i) => i.food) : state.homeFoods).slice(0, 10);
+      const settled = await settleLimited(foods, (f) => get("/api/v1/foods/" + encodeURIComponent(f.food_id) + "/instagram-insights").then((r) => r.data));
+      if (seq !== state.homeSeq) return;
+      const data = settled.filter((x) => x.status === "fulfilled").map((x) => x.value), nodes = new Map(), edges = new Map();
+      for (const d of data) {
+        nodes.set(d.food.food_id, {id: d.food.food_id, label: plainName(d.food.canonical_name), weight: d.window.posts, tip: d.food.canonical_name + " · 확인 게시물 " + viz.fmt(d.window.posts) + "건"});
+        for (const c of d.co_foods || []) {
+          const key = [d.food.food_id, c.food.food_id].sort().join("|");
+          edges.set(key, Math.max(edges.get(key) || 0, c.shared_posts));
+          if (!nodes.has(c.food.food_id)) nodes.set(c.food.food_id, {id: c.food.food_id, label: plainName(c.food.canonical_name), weight: 0, tip: c.food.canonical_name});
+        }
+      }
+      const used = new Set([...edges.keys()].flatMap((k) => k.split("|")));
+      body.innerHTML = viz.network([...nodes.values()].filter((n) => used.has(n.id)), [...edges].map(([k, w]) => { const [a, b] = k.split("|"); return {a, b, weight: w, text: w + "건"}; }),
+        {label: "같은 게시물에서 함께 확인된 음식 연결", hint: "점을 누르면 그 음식의 연결만 진하게 보여요.", head: ["음식", "함께 확인된 음식", "게시물"], empty: "최근 30일 동안 같은 게시물에서 함께 확인된 승인 음식이 없어요."})
+        + (settled.length > data.length ? '<p class="data-error">' + (settled.length - data.length) + "개 음식의 게시물 특성을 불러오지 못했어요.</p>" : "");
+    } catch (error) {
+      if (seq === state.homeSeq) body.innerHTML = errorBlock(error, null);
     }
   }
 
@@ -143,6 +249,11 @@
     try {
       const res = await get("/api/v1/sources/status");
       const d = res.data, w = d.window;
+      const now = Date.parse(res.meta.generated_at), ago = (iso) => { const t = Date.parse(iso); if (!Number.isFinite(t) || !Number.isFinite(now)) return "기록 없음";
+        const m = Math.max(0, Math.round((now - t) / 60000)); return m < 60 ? m + "분 전" : m < 2880 ? Math.round(m / 60) + "시간 전" : Math.round(m / 1440) + "일 전"; };
+      $("live-home-kpis").innerHTML = viz.tiles(d.sources.filter((s) => s.availability === "INCLUDED").map((s) => viz.tile({label: s.source_name + " 마지막 수집", value: ago(s.last_successful_run_at),
+        sub: "최근 " + w.days + "일 " + (s.window_stats?.runs_successful ?? 0) + "/" + (s.window_stats?.runs_total ?? 0) + "회 성공"})))
+        + '<p class="live-mode">' + modeLine(res.meta) + "</p>";
       body.innerHTML = '<p class="live-mode">' + modeLine(res.meta) + " · 최근 수집 반영 " + esc(when(d.data_through)) + "</p><ul class=\"live-status-list\">"
         + d.sources.map((s) => "<li><strong>" + esc(s.source_name) + "</strong> "
           + (s.availability !== "INCLUDED" ? "· " + esc(availabilityText(s))
@@ -151,6 +262,7 @@
           + "</li>").join("") + "</ul><p class=\"hint\">수집 주기와 출처는 운영자가 정해요. 마지막 성공 수집 시각으로 자료가 얼마나 최근인지 확인하세요.</p>";
     } catch (error) {
       body.innerHTML = errorBlock(error, "status");
+      $("live-home-kpis").innerHTML = errorBlock(error, "status");
     }
   }
 
@@ -204,35 +316,62 @@
 
   // ---- detail
   function placeholder(id, name) { app.registerMenu(id, {name: name || "불러오는 중…", photo: "", description: "", keywords: ""}); }
+  const TABS = [["interest", "최근 동향"], ["trend-long", "장기 추세"], ["products", "시장 제품화"], ["relations", "연관 관계"], ["checks", "확인할 것"]];
+  const head = (title, icon, extra = "") => '<div class="section-head"><div class="section-title"><span class="round-icon" aria-hidden="true"><svg class="icon"><use href="#i-' + icon + '"></use></svg></span><h2>' + title + "</h2></div>" + extra + "</div>";
+  const NAVER_PERIODS = {"7d": "7일", "30d": "30일", "90d": "90일", "180d": "180일", "365d": "1년"};
+  const selectHtml = (id, label, options, selected) => '<label class="live-period"><span class="sr-only">' + label + '</span><select id="' + id + '" aria-label="' + label + '">'
+    + Object.entries(options).map(([k, v]) => '<option value="' + k + '"' + (k === selected ? " selected" : "") + ">" + v + "</option>").join("") + "</select></label>";
   function renderDetail(id) {
     const seq = ++state.detailSeq;
-    state.detail = {id, food: null, timeline: null, metrics: null, supply: null, meta: null};
+    state.detail = {id, food: null, timeline: null, metrics: null, supply: null, insights: null, meta: null};
     // FE-P1-09: name, one mode line (Mock badge kept), then the latest value of each source; aliases folded, sources in the sheet
     document.querySelector("#phone-detail .menu-heading").innerHTML = '<div class="eyebrow" id="live-kind">음식</div><h1 id="detail-menu-name">' + esc(app.menuName(id))
       + '</h1><p class="live-mode" id="live-detail-mode">불러오는 중…</p><div class="live-summary" id="live-summary" aria-live="polite"><p class="loading-caption">최근 관측을 불러오는 중…</p></div>'
-      + '<details class="live-aliases-wrap"><summary id="live-aliases-summary">검색 별칭</summary><p class="live-aliases" id="live-aliases"></p></details>';
-    $("interest").innerHTML = '<div class="section-head"><div class="section-title"><span class="round-icon" aria-hidden="true"><svg class="icon"><use href="#i-doc"></use></svg></span><h2>출처별 관측 기록</h2></div>'
-      + '<label class="live-period"><span class="sr-only">기간</span><select id="live-period">' + Object.entries(PERIODS).map(([k, v]) => '<option value="' + k + '"' + (k === state.period ? " selected" : "") + ">" + v + "</option>").join("") + "</select></label></div>"
-      + '<p class="hint">확인된 고유 콘텐츠 수(게시물·트렌드 항목)입니다. 관심의 단서이며 판매량이 아니에요. 0은 관측 결과 0건, —는 미관측입니다. 공공데이터 신고 제품과 합산하지 않아요.</p><div id="live-observations" aria-live="polite"><p class="loading-caption">관측 기록을 불러오는 중…</p></div>'
+      + '<details class="live-aliases-wrap"><summary id="live-aliases-summary">검색 별칭</summary><p class="live-aliases" id="live-aliases"></p></details>'
+      + "<!-- slot for feat/trend-upgrade (mz-6b): score breakdown. Stays hidden until that branch fills it. -->"
+      + '<section class="trend-slot" id="slot-score-breakdown" data-slot="score-breakdown" hidden></section>';
+    document.querySelector("#phone-detail .section-tabs").innerHTML = TABS.map(([anchor, label]) => '<a href="#' + anchor + '" data-anchor="' + anchor + '">' + label + "</a>").join("");
+    // 최근 동향: KPI tiles (one per source, never summed), the per-source charts, Instagram post traits, recent videos
+    $("interest").innerHTML = head("최근 동향", "doc", selectHtml("live-period", "기간", PERIODS, state.period))
+      + '<p class="hint">확인된 고유 콘텐츠 수(게시물·트렌드 항목)입니다. 관심의 단서이며 판매량이 아니에요. 0은 관측 결과 0건, —는 미관측입니다. 공공데이터 신고 제품과 합산하지 않아요.</p>'
+      + '<div id="live-kpis" aria-live="polite"></div><div id="live-observations" aria-live="polite"><p class="loading-caption">관측 기록을 불러오는 중…</p></div>'
+      + '<h3 class="live-sub">Instagram 게시물 특성 <small>최근 30일 확인 게시물</small></h3><div id="live-ig-insights" aria-live="polite"><p class="loading-caption">불러오는 중…</p></div>'
+      + '<section class="product-section" id="live-videos"><h3 class="live-sub">최근 YouTube 영상</h3>'
+      + '<p class="hint">음식 이름으로 검색된 영상이에요. 조회수·좋아요는 영상마다 YouTube가 준 값 그대로이며 합산하지 않아요.</p><div id="live-videos-body"><p class="loading-caption">불러오는 중…</p></div></section>'
       + '<button class="source-link" data-source="" style="width:100%"><span><svg class="icon tiny"><use href="#i-info"></use></svg>자료 출처 · 조회 조건</span><svg class="icon"><use href="#i-next"></use></svg></button>';
-    $("products").innerHTML = '<div class="section-head"><div class="section-title"><span class="round-icon" aria-hidden="true"><svg class="icon"><use href="#i-box"></use></svg></span><h2>공공데이터 신고 제품 <span class="count" id="product-count"></span></h2></div></div>'
+    $("products").innerHTML = head('시장 제품화 <span class="count" id="product-count"></span>', "box")
       + '<p class="hint">식품안전나라 품목제조보고에 신고된 제품이에요. 신고 건수는 판매량·생산량이 아니며, 관측 기록과 합산하지 않아요.</p><div id="live-supply" aria-live="polite"><p class="loading-caption">공공데이터를 불러오는 중…</p></div>'
       + '<div class="live-unsupported" role="note"><strong>제품별 원재료 상세 비교 · 앱 API 미지원</strong><p>현재 public-supply 응답에는 제품별 원재료 원문이 없어 두 제품을 원재료로 비교할 수 없어요. '
       + '위의 “제품 자료로 후보 비교하기”에서 식품안전나라 JSON 파일을 열면 비교할 수 있어요(파일은 서버로 보내지 않아요).</p></div>';
     $("live-period").onchange = (e) => { state.period = e.target.value; loadObservations(id, ++state.detailSeq); };
-    document.getElementById("live-extra")?.remove();
-    $("products").insertAdjacentHTML("afterend", '<div id="live-extra"><div class="section-divider"></div>'
-      + '<section class="product-section" id="live-videos"><div class="section-head"><div class="section-title"><h2>최근 YouTube 영상</h2></div></div>'
-      + '<p class="hint">음식 이름으로 검색된 영상이에요. 조회수·좋아요는 영상마다 YouTube가 준 값 그대로이며 합산하지 않아요.</p><div id="live-videos-body"><p class="loading-caption">불러오는 중…</p></div></section>'
-      + '<div class="section-divider"></div><section class="product-section" id="live-naver"><div class="section-head"><div class="section-title"><h2>NAVER 검색어 트렌드</h2></div></div>'
-      + '<p class="hint">누를 때만 NAVER에 조회하고 결과는 저장하지 않아요. 상대값(기간 최댓값=100)이며 검색량이 아니에요.</p>'
-      + '<div class="data-controls"><label class="live-period"><span class="sr-only">기간</span><select id="live-naver-period"><option value="7d">7일</option><option value="30d" selected>30일</option><option value="90d">90일</option></select></label>'
-      + '<button type="button" id="live-naver-go" class="secondary-button">조회하기</button></div><div id="live-naver-body"></div></section></div>');
+    ["live-extra", "live-relations"].forEach((x) => document.getElementById(x)?.remove());
+    // 장기 추세: NAVER on demand (nothing stored) and Google Trends Explore files an operator imported, each on its own scale
+    $("interest").nextElementSibling.insertAdjacentHTML("afterend", '<div id="live-extra"><section class="evidence" id="trend-long">' + head("장기 추세", "doc")
+      + '<p class="hint">조회 한 번, 가져온 파일 하나가 각자 자기 기준(최댓값 100)을 써요. 서로 다른 조회·파일의 값을 이어 붙이거나 비교하지 않아요.</p>'
+      + '<section class="product-section" id="live-naver"><h3 class="live-sub">NAVER 검색어 트렌드</h3>'
+      + '<p class="hint">누를 때만 NAVER에 조회하고 결과는 저장하지 않아요. 상대값(기간 최댓값=100)이며 검색량이 아니에요. 180일·1년은 주 단위예요.</p>'
+      + '<div class="data-controls live-naver-controls">' + selectHtml("live-naver-period", "기간", NAVER_PERIODS, "30d")
+      + selectHtml("live-naver-device", "기기", {"": "모든 기기", pc: "PC", mo: "모바일"}, "")
+      + selectHtml("live-naver-gender", "성별", {"": "모든 성별", f: "여성", m: "남성"}, "")
+      + selectHtml("live-naver-age", "연령", {"": "모든 연령", "10s": "13~18세", "20s": "19~29세", "30s": "30대", "40s": "40대", "50s": "50대", "60s": "60세+"}, "")
+      + '<button type="button" id="live-naver-go" class="secondary-button">조회하기</button></div><div id="live-naver-body"></div></section>'
+      + '<section class="product-section" id="live-explore"><h3 class="live-sub">Google 트렌드 Explore <small>운영자가 내려받아 가져온 파일</small></h3><div id="live-explore-body" aria-live="polite"><p class="loading-caption">불러오는 중…</p></div></section>'
+      + "<!-- slots for feat/trend-upgrade (mz-6b): lifecycle, backfilled search interest. Hidden until that branch fills them. -->"
+      + '<section class="trend-slot" id="slot-lifecycle" data-slot="lifecycle" hidden></section><section class="trend-slot" id="slot-backfilled-interest" data-slot="backfilled-search-interest" hidden></section>'
+      + '</section><div class="section-divider"></div></div>');
+    // 연관 관계: food hashtags used together, foods sharing posts, ingredients reported together
+    $("products").nextElementSibling.insertAdjacentHTML("afterend", '<div id="live-relations"><section class="evidence" id="relations">' + head("연관 관계", "search")
+      + '<p class="hint">함께 쓰인 해시태그와 함께 기재된 원재료예요. 함께 나온 횟수이며 인과나 인기 순위가 아니에요.</p>'
+      + '<h3 class="live-sub">함께 쓰인 음식 해시태그 <small>Instagram · 최근 30일</small></h3><div id="live-cotags" aria-live="polite"><p class="loading-caption">불러오는 중…</p></div>'
+      + '<h3 class="live-sub">원재료 연결 <small>식품안전나라 · 같은 제품에 함께 기재</small></h3><div id="live-ingredient-net" aria-live="polite"><p class="loading-caption">불러오는 중…</p></div>'
+      + '</section><div class="section-divider"></div></div>');
     $("live-naver-go").onclick = () => loadNaver(id);
     loadVideos(id);
     loadFood(id, seq);
     loadObservations(id, seq);
     loadSupply(id, seq);
+    loadInsights(id);
+    loadExplore(id);
   }
   const current = (id, seq) => seq === state.detailSeq && state.detail.id === id;
   async function loadFood(id, seq) {
@@ -284,6 +423,21 @@
       + (metrics.status === "rejected" ? '<p class="data-error">기간 통계를 불러오지 못했어요: ' + esc(metrics.reason.message) + "</p>" : "")
       + data.series.map((series) => sourceCard(series, metricBy[series.source_code])).join("");
     renderSummary(id);
+    renderKpis(id);
+  }
+  // 최근 동향 KPI row: one tile per source (never summed): the period's distinct items, the change, and the daily line
+  function renderKpis(id) {
+    const d = state.detail, box = $("live-kpis");
+    if (d.id !== id || !box || !d.timeline) return;
+    const metricBy = {};
+    (d.metrics?.data.sources || []).forEach((s) => { metricBy[s.source_code] = s; });
+    const list = d.timeline.data.series.filter((s) => s.availability === "INCLUDED").map((s) => {
+      const metric = metricBy[s.source_code]?.metrics?.[0], view = metric ? core.metricView(metric) : null;
+      return viz.tile({label: s.source_name + " · " + PERIODS[state.period].split(" ")[0], value: view ? view.label : "—", unit: view && view.value !== null ? s.metric.item_label : "",
+        sub: view ? view.change : "기간 통계를 불러오지 못했어요", spark: s.points.map((p) => core.pointValue(p)),
+        sparkLabel: s.source_name + " " + PERIODS[state.period] + " 추이. 끊긴 곳은 미관측"});
+    });
+    box.innerHTML = list.length ? viz.tiles(list) : "";
   }
   // FE-P1-09: first-screen summary. Each source on its own line (never summed): its latest observed point in this period.
   function renderSummary(id) {
@@ -322,7 +476,7 @@
     return html + '<p class="hint">관측 0건 ' + zero + "칸 · 미관측 " + missing + "칸" + (metricSource?.last_observed_at ? " · 마지막 관측 " + esc(when(metricSource.last_observed_at)) : "") + "</p></article>";
   }
   async function loadSupply(id, seq) {
-    const box = () => $("live-supply");
+    const box = () => $("live-supply"), net = () => $("live-ingredient-net");
     try {
       const body = await get("/api/v1/foods/" + encodeURIComponent(id) + "/public-supply");
       if (state.detail.id !== id || !box()) return;
@@ -336,6 +490,7 @@
         renderSummary(id);
         box().innerHTML = '<p class="empty-data">' + esc(view.summary) + "</p>" + meta
           + '<p class="hint">공공데이터 조회는 운영자가 승인해 실행해요. 이 화면은 저장된 기록만 읽어요.</p>' + notes;
+        if (net()) net().innerHTML = '<p class="empty-data">공공데이터를 아직 조회하지 않아 원재료 연결이 없어요.</p>';
         return;
       }
       const c = view.counts;
@@ -343,12 +498,11 @@
       $("product-count").textContent = String(c.products); // total reported products; the list below shows only the latest few
       box().innerHTML = '<p class="supply-count"><strong>' + esc(c.products) + (view.capped ? "건 이상" : "건") + "</strong> <small>" + esc(view.countLabel) + (view.capped ? " · 조회 상한(1,000건)에 도달해 실제 신고 제품은 더 많을 수 있어요" : "") + "</small></p>"
         + "<p>" + esc(view.summary) + " · 원재료 기재 " + esc(c.with_raw_materials) + "건 · 허가(신고)일 " + esc(view.range[0] || "?") + " ~ " + esc(view.range[1] || "?") + "</p>" + meta
+        + marketHtml(view)
         // every reported month, fitted to the width with the latest month labelled (a scrolling strip opened on 1976 and hid 2026)
         + (view.months.length ? '<h3 class="live-sub">월별 신고 건수 <small>(' + esc(view.months[0].month) + " ~ " + esc(view.months[view.months.length - 1].month) + ", 신고가 있는 " + view.months.length + "개월)</small></h3>"
           + core.chartHtml(view.months.map((m) => ({date: m.month.slice(2), full: m.month, value: m.products, text: String(m.products), tip: m.month + " · 신고 " + m.products + "건"})),
             {className: "supply-months", label: "월별 신고 건수 " + view.months.length + "개월. 신고가 없는 달은 빠져 있음", height: 70}) : "")
-        + (view.ingredients.length ? '<h3 class="live-sub">자주 기재된 원재료 <small>(' + esc(view.basis) + ")</small></h3><ul class=\"live-ingredients\">" + view.ingredients.map((i) =>
-          "<li><strong>" + esc(i.name) + "</strong> " + esc(i.products) + "개 제품 · " + esc(i.share) + (i.estimated ? " · 식품유형으로 추정" : "") + "</li>").join("") + "</ul>" : "")
         + '<h3 class="live-sub">최근 신고 제품</h3><div class="product-list">' + view.products.map((p, i) => {
           const key = "ps:" + id + ":" + (p.report_no || "row" + i);
           app.registerProduct(key, {
@@ -362,10 +516,168 @@
             + esc(p.name || "제품명 미제공") + "</strong><span>" + esc(p.maker || "제조사 미기재") + " · " + esc(p.food_type || "유형 미기재") + " · " + (p.match === "core" ? "음식 자체·변형 후보" : "파생 제품 후보") + "</span></span>"
             + '<svg class="icon"><use href="#i-next"></use></svg></button>';
         }).join("") + "</div>" + notes;
+      if (net()) net().innerHTML = ingredientHtml(view);
     } catch (error) {
       if (state.detail.id !== id || !box()) return;
       $("product-count").textContent = "";
       box().innerHTML = errorBlock(error, "supply");
+      if (net()) net().innerHTML = errorBlock(error, null);
+    }
+  }
+  // 시장 제품화: who reports, which types, still made or not, and how reports piled up. Counts of reported products only.
+  function marketHtml(view) {
+    const m = view.market, cum = view.cumulative;
+    let html = "";
+    if (cum.points.length > 1) {
+      const unit = cum.unit === "year" ? "연도" : "월";
+      html += '<h3 class="live-sub">누적 제품화 <small>허가(신고)일이 있는 제품 ' + esc(cum.total) + "건 · " + (cum.unit === "year" ? "연말 기준 누적" : "월말 기준 누적") + "</small></h3>"
+        + viz.area(cum.points.map((p) => ({label: cum.unit === "year" ? p.key : p.key.slice(2), full: p.key, value: p.total, text: "누적 " + p.total + "건 (+" + p.added + ")",
+          tip: p.key + " · 누적 " + p.total + "건 (그 " + (cum.unit === "year" ? "해" : "달") + " +" + p.added + ")"})),
+          {step: true, label: "누적 신고 제품 수 " + cum.points.length + "개 " + unit, xName: unit, yName: "누적 신고 제품", tableTitle: unit + "별 누적 보기", className: "viz-cumulative"})
+        + '<p class="hint">신고가 없는 ' + (cum.unit === "year" ? "해는" : "달은") + " 누적값이 그대로예요. 받은 제품 목록으로 센 값이며 판매량이 아니에요" + (view.capped ? " · 조회 상한에 걸려 일부만 받았어요" : "") + ".</p>";
+    }
+    if (!m) return html + '<p class="hint">이 기록은 제조업체·유형·생산 상태 요약을 저장하기 전에 만들어졌어요. 다음 공공데이터 갱신 뒤에 보여요.</p>';
+    const p = m.production || {};
+    html += viz.tiles([
+      viz.tile({label: "관련 신고 제품", value: viz.fmt(m.products), unit: "건", sub: "음식 자체·파생 후보"}),
+      viz.tile({label: "제조업체", value: viz.fmt(m.makers.distinct), unit: "곳", sub: "상위 3곳 " + viz.pct(m.makers.top3_share)}),
+      viz.tile({label: "생산 중", value: viz.fmt(p.active), unit: "건", sub: "종료 " + viz.fmt(p.ended) + " · 미기재 " + viz.fmt(p.unknown)}),
+    ]);
+    const top = m.makers.top || [], rest = m.products - top.reduce((s, x) => s + x.products, 0);
+    html += '<h3 class="live-sub">제조업체별 신고 제품 <small>상위 ' + top.length + "곳" + (rest > 0 ? " + 기타" : "") + " · 집중도(HHI) " + esc(Number(m.makers.hhi).toFixed(2)) + "</small></h3>"
+      + viz.treemap(top.map((x) => ({label: x.name, value: x.products, short: viz.pct(x.share), tip: x.name + " · " + x.products + "개 제품 (" + viz.pct(x.share) + ")"}))
+        .concat(rest > 0 ? [{label: "기타 " + (m.makers.distinct - top.length) + "곳", value: rest, other: true, short: viz.pct(rest / m.products), tip: "기타 " + (m.makers.distinct - top.length) + "곳 · " + rest + "개 제품 (" + viz.pct(rest / m.products) + ")"}] : []),
+        {label: "제조업체별 신고 제품 수 트리맵", head: ["제조업체", "신고 제품"]})
+      + '<p class="hint">HHI는 0~1이며 1에 가까울수록 소수 업체에 신고가 몰려 있다는 뜻이에요(신고 제품 수 기준, 매출 아님).</p>'
+      + '<h3 class="live-sub">식품 유형</h3>' + viz.bars((m.food_types || []).slice(0, 8).map((t) => ({label: t.name, value: t.products, text: t.products + "개", tip: t.name + " · " + t.products + "개 제품 (" + viz.pct(t.share) + ")"})),
+        {label: "식품 유형별 신고 제품 수", head: ["식품 유형", "신고 제품"]})
+      + '<h3 class="live-sub">생산 상태 <small>I1250 생산종료여부</small></h3>' + viz.bars([
+        {label: "생산 중", value: p.active, text: viz.fmt(p.active) + "개", tip: "생산 중 · " + viz.fmt(p.active) + "개 제품"},
+        {label: "생산 종료", value: p.ended, text: viz.fmt(p.ended) + "개", tip: "생산 종료 · " + viz.fmt(p.ended) + "개 제품"},
+        {label: "미기재", value: p.unknown, text: viz.fmt(p.unknown) + "개", muted: true, tip: "미기재 · " + viz.fmt(p.unknown) + "개 제품 (값이 없거나 이 필드를 보관하기 전 기록)"}],
+        {label: "생산 상태별 신고 제품 수", head: ["생산 상태", "신고 제품"]})
+      + (m.truncated ? '<p class="hint">검색어별 제공 총건수가 받은 행보다 많아 일부 제품만 집계했어요.</p>' : "");
+    return html;
+  }
+  // 연관 관계 · 원재료: ingredients reported together (lines), how often each is listed, and which comes first on the label
+  function ingredientHtml(view) {
+    const m = view.market, freq = view.ingredients;
+    let html = "";
+    if (m && (m.ingredient_pairs || []).length) {
+      const weight = {};
+      freq.forEach((i) => { weight[i.name] = i.products; });
+      const names = [...new Set(m.ingredient_pairs.flatMap((x) => [x.a, x.b]))];
+      html += viz.network(names.map((n) => ({id: n, label: n, weight: weight[n] ?? m.ingredient_pairs.filter((x) => x.a === n || x.b === n).reduce((s, x) => s + x.products, 0),
+        tip: n + (weight[n] != null ? " · " + weight[n] + "개 제품에 기재" : "") + " · 연결 " + m.ingredient_pairs.filter((x) => x.a === n || x.b === n).length + "개"})),
+        m.ingredient_pairs.map((x) => ({a: x.a, b: x.b, weight: x.products, text: x.products + "개 제품 (" + viz.pct(x.share) + ")"})),
+        {label: "함께 기재된 원재료 연결 그래프. 선이 굵을수록 함께 기재된 제품이 많음", hint: "점을 누르면 그 원재료의 연결만 진하게 보여요.", head: ["원재료", "함께 기재된 원재료", "제품 수"]})
+        + '<p class="hint">원재료를 적은 제품 ' + esc(m.ingredient_products) + "개 기준(" + (m.ingredient_basis === "core" ? "음식 자체 제품" : "전체 관련 제품") + ")이에요. 함량이 아니라 함께 적힌 횟수예요.</p>";
+    } else html += '<p class="empty-data">함께 기재된 원재료 연결을 만들 자료가 아직 없어요.</p>';
+    if (freq.length) html += '<h3 class="live-sub">자주 기재된 원재료 <small>(' + esc(view.basis) + ")</small></h3>"
+      + viz.bars(freq.map((i) => ({label: i.name + (i.estimated ? " *" : ""), value: i.products, text: i.products + "개", tip: i.name + " · " + i.products + "개 제품 · " + i.share + (i.estimated ? " · 식품유형으로 추정" : "")})),
+        {label: "자주 기재된 원재료", head: ["원재료", "기재 제품"]}) + '<p class="hint">비율은 원재료를 적은 제품 중 그 재료가 적힌 비율이에요(함량 아님). * 표시는 식품유형으로 추정한 이름이에요.</p>';
+    if (m && (m.main_ingredients || []).length) html += '<h3 class="live-sub">첫 번째로 적힌 원재료</h3>'
+      + viz.bars(m.main_ingredients.map((i) => ({label: i.name, value: i.products, text: i.products + "개", tip: i.name + " · " + i.products + "개 제품에서 첫 재료 (" + viz.pct(i.share) + ")"})),
+        {label: "첫 번째로 적힌 원재료", head: ["원재료", "제품 수"]}) + '<p class="hint">원재료는 많이 넣은 순서로 적는 표시기준에 따른 해석이에요(물·첨가물은 빼고 셈). 함량 수치는 없어요.</p>';
+    return html;
+  }
+
+  // ---- Instagram post traits (최근 동향) and food hashtags / foods used together (연관 관계): one request, confirmed posts only
+  const MEDIA = {IMAGE: "사진", VIDEO: "동영상(릴스 포함)", CAROUSEL_ALBUM: "여러 장(캐러셀)"};
+  const SAMPLING = {COMPLETE: "모든 수집 회차가 끝까지 수집됨", LIMITED: "일부 회차는 수집 쪽수 상한까지만 수집(표본)", NONE: "완료된 수집 회차 없음"};
+  async function loadInsights(id) {
+    const box = () => $("live-ig-insights"), rel = () => $("live-cotags");
+    try {
+      const body = await get("/api/v1/foods/" + encodeURIComponent(id) + "/instagram-insights");
+      if (state.detail.id !== id || !box()) return;
+      const d = body.data;
+      state.detail.insights = d;
+      if (d.state !== "AVAILABLE") {
+        const none = originBadge(body) + '<p class="empty-data">최근 ' + esc(d.window.evidence_days) + "일 안에 이 음식으로 확인된 Instagram 게시물이 없어요. 수집 전이거나 근거 보관 기간이 지났다는 뜻이며 0건과 달라요.</p>";
+        box().innerHTML = none;
+        if (rel()) rel().innerHTML = none;
+        return;
+      }
+      const w = d.window, t = d.posting_time, rows = [...t.weekday_hour].sort((a, b) => a.weekday - b.weekday);
+      box().innerHTML = '<p class="live-mode">' + originBadge(body) + "확인 게시물 " + esc(viz.fmt(w.posts)) + "건 · 작성일 " + esc(w.first_published_on || "?") + " ~ " + esc(w.last_published_on || "?")
+        + " · " + esc(SAMPLING[d.sampling.state] || "수집 상태 확인 필요") + "</p>"
+        + '<h4 class="live-sub4">게시물 유형</h4>' + viz.bars(d.media_types.map((m) => ({label: MEDIA[m.media_type] || "기타", value: m.posts, text: viz.pct(m.share),
+          tip: (MEDIA[m.media_type] || "기타") + " · " + viz.fmt(m.posts) + "건 (" + viz.pct(m.share) + ")"})), {label: "게시물 유형별 비율", head: ["유형", "게시물"]})
+        + '<h4 class="live-sub4">작성 요일·시간 <small>한국 시간 · 게시물 ' + esc(viz.fmt(t.posts_with_time)) + "건</small></h4>"
+        + viz.heatmap(rows.map((r) => ({label: viz.WEEKDAYS[r.weekday] || "?", cells: r.hours})), {label: "요일과 시간대별 작성 게시물 수 히트맵", colLabel: (c) => c + "시",
+          colTick: (c) => (c % 6 === 0 ? String(c) : ""), valueText: (v) => viz.fmt(v) + "건"})
+        + viz.table("요일·시간 합계 보기", ["구분", "게시물"], t.by_weekday.map((v, i) => [viz.WEEKDAYS[i] + "요일", viz.fmt(v) + "건"]).concat(t.by_hour.map((v, h) => [h + "시", viz.fmt(v) + "건"])))
+        + '<p class="hint">작성 시각은 게시물이 올라온 시각이며 판매 시간이 아니에요.' + (d.sampling.state === "LIMITED" ? " 상한에 걸린 회차가 있어 일부 시간대가 덜 잡혔을 수 있어요." : "") + "</p>"
+        + (d.notes.length ? '<details class="source-guide"><summary>해석할 때 주의할 점</summary><ul>' + d.notes.map((n) => "<li>" + esc(n) + "</li>").join("") + "</ul></details>" : "");
+      if (!rel()) return;
+      const tags = d.co_tags;
+      rel().innerHTML = (tags.items.length
+        ? viz.bars(tags.items.map((x) => ({label: "#" + x.tag, value: x.posts, text: viz.fmt(x.posts) + "건", foodId: x.food?.food_id,
+            tip: "#" + x.tag + " · " + viz.fmt(x.posts) + "건 (태그가 있는 게시물의 " + viz.pct(x.share) + ")" + (x.food ? " · 승인 음식" : "")})), {label: "함께 쓰인 음식 해시태그", head: ["해시태그", "게시물"]})
+        : '<p class="empty-data">' + esc(tags.min_posts) + "건 이상 함께 쓰인 음식 해시태그가 없어요.</p>")
+        + '<p class="hint">음식 이름 해시태그만 보여줘요(일반어·계정처럼 보이는 태그 ' + esc(tags.excluded_tags) + "개 제외, " + esc(tags.min_posts) + "건 이상). 원문 캡션은 30일 뒤 지워져요.</p>"
+        + '<h4 class="live-sub4">같은 게시물에서 확인된 다른 음식</h4>' + (d.co_foods.length
+          ? viz.bars(d.co_foods.map((x) => ({label: x.food.canonical_name, value: x.shared_posts, text: viz.fmt(x.shared_posts) + "건", foodId: x.food.food_id,
+              tip: x.food.canonical_name + " · 함께 확인된 게시물 " + viz.fmt(x.shared_posts) + "건"})), {label: "같은 게시물에서 확인된 음식", head: ["음식", "함께 확인된 게시물"]})
+          : '<p class="empty-data">같은 게시물에서 함께 확인된 다른 승인 음식이 없어요.</p>');
+    } catch (error) {
+      if (state.detail.id !== id) return;
+      if (box()) box().innerHTML = errorBlock(error, "insights");
+      if (rel()) rel().innerHTML = errorBlock(error, null);
+    }
+  }
+
+  // ---- Google Trends Explore files (장기 추세): one card per file; each file is its own 0-100 scale, never joined
+  const NORM = {RELATIVE_0_100_MAX_POINT_IN_FILE: "이 파일의 가장 높은 지점 = 100", RELATIVE_0_100_TOP_REGION_IN_FILE: "이 파일의 가장 높은 지역 = 100",
+    TOP_RELATIVE_0_100_RISING_GROWTH_TEXT: "인기 = 1위 대비 상대값, 급상승 = 증가율 문구"};
+  const EXPLORE_KIND = {TIME_SERIES: "관심도 변화", GEO: "지역별 관심도", RELATED_QUERIES: "관련 검색어", RELATED_TOPICS: "관련 주제"};
+  const PROPERTY = {web: "웹 검색", images: "이미지 검색", news: "뉴스 검색", shopping: "Google 쇼핑", youtube: "YouTube 검색"};
+  const exploreText = (v) => (v.value_text == null ? "데이터 없음" : v.value_text === "<1" ? "<1 (0보다 크고 1 미만)" : v.value_text);
+  function exploreCard(item) {
+    const q = item.query, ts = item.time_series;
+    let html = '<article class="live-explore-card"><header><h4>' + esc(EXPLORE_KIND[item.kind] || "가져온 파일") + " · " + esc(q.terms.join(", ")) + "</h4></header>"
+      + '<p class="live-mode">지역 ' + esc(q.geo) + " · " + esc(q.period_label) + " · " + esc(PROPERTY[q.search_property] || q.search_property) + " · 조회일 " + esc(q.retrieved_on)
+      + (q.category ? " · " + esc(q.category) : "") + "<br>기준: " + esc(NORM[item.normalization] || "확인 필요") + "</p>";
+    if (ts) {
+      const tick = (at) => (ts.resolution === "month" ? at.slice(2, 7) : ts.resolution === "time" ? at.slice(5, 13).replace("T", " ") + "시" : at.slice(5));
+      html += ts.series.map((s) => {
+        const small = s.points.filter((p) => p.value_text === "<1").length, blank = s.points.filter((p) => p.value_text == null).length;
+        return (ts.series.length > 1 ? '<h5 class="live-sub5">' + esc(s.term) + "</h5>" : "")
+          + viz.area(s.points.map((p) => ({label: tick(p.at), full: p.at, value: p.value, text: exploreText(p), tip: p.at.slice(0, 10) + " · " + exploreText(p)})),
+            {max: 100, maxLabel: "100", label: s.term + " 상대 관심도 " + s.points.length + "개 지점, 이 파일 안 최고 = 100", xName: "날짜", yName: "상대값", empty: "숫자로 된 값이 없어요."})
+          + (small || blank ? '<p class="hint">' + (small ? "“<1” " + small + "개 지점은 정확한 값이 없어 점을 찍지 않았어요. " : "") + (blank ? "빈 칸 " + blank + "개는 데이터 부족이에요." : "") + "</p>" : "");
+      }).join("") + (ts.series.length > 1 ? '<p class="hint">같은 파일 안의 검색어끼리는 같은 기준이라 비교할 수 있어요. 다른 파일과는 비교하지 않아요.</p>' : "");
+    } else if (item.geo) {
+      html += item.geo.terms.map((t, k) => (item.geo.terms.length > 1 ? '<h5 class="live-sub5">' + esc(t.term) + "</h5>" : "")
+        + viz.bars(item.geo.regions.map((r) => ({r, v: r.values[k] || {}})).sort((a, b) => (b.v.value ?? -1) - (a.v.value ?? -1)).map(({r, v}) => ({label: r.region, value: v.value ?? 0,
+          text: v.value_text == null ? "—" : v.value_text, muted: v.value == null, tip: r.region + " · " + exploreText(v)})), {label: t.term + " 지역별 상대 관심도", head: ["지역", "상대값"]})).join("");
+    } else {
+      for (const section of ["TOP", "RISING"]) {
+        const rows = item.related.filter((r) => r.section === section);
+        if (!rows.length) continue;
+        html += '<h5 class="live-sub5">' + (section === "TOP" ? "인기" : "급상승") + "</h5>"
+          + (section === "TOP"
+            ? viz.bars(rows.map((r) => ({label: r.label, value: r.value ?? 0, text: r.value_text ?? "—", tip: r.rank + "위 " + r.label + " · " + (r.value_text ?? "—")})), {label: "인기 " + EXPLORE_KIND[item.kind], head: ["항목", "상대값"]})
+            : '<ol class="live-related">' + rows.map((r) => "<li>" + esc(r.label) + " <small>" + esc(r.breakout ? "급등(Breakout)" : r.value_text || "—") + "</small></li>").join("") + "</ol>");
+      }
+    }
+    return html + (item.note ? '<p class="hint">메모: ' + esc(item.note) + "</p>" : "") + "</article>";
+  }
+  async function loadExplore(id) {
+    const box = () => $("live-explore-body");
+    try {
+      const body = await get("/api/v1/foods/" + encodeURIComponent(id) + "/trends-explore");
+      if (state.detail.id !== id || !box()) return;
+      const d = body.data;
+      const notes = d.notes.length ? '<details class="source-guide"><summary>해석할 때 주의할 점</summary><ul>' + d.notes.map((n) => "<li>" + esc(n) + "</li>").join("") + "</ul></details>" : "";
+      if (d.state !== "AVAILABLE") {
+        box().innerHTML = originBadge(body) + '<p class="empty-data">이 음식에 연결해 가져온 Google 트렌드 파일이 없어요.</p><p class="hint">운영자가 Google 트렌드 Explore에서 CSV를 내려받아 관리 화면에서 가져오면 파일별로 보여요. 자동으로 조회하지 않아요.</p>' + notes;
+        return;
+      }
+      box().innerHTML = '<p class="live-mode">' + originBadge(body) + "가져온 파일 " + esc(d.total_imports) + "개" + (d.items.length < d.total_imports ? " 중 최근 " + esc(d.items.length) + "개" : "") + " · 파일마다 따로 그려요</p>"
+        + d.items.map(exploreCard).join("") + notes;
+    } catch (error) {
+      if (state.detail.id === id && box()) box().innerHTML = errorBlock(error, "explore");
     }
   }
 
@@ -401,20 +713,25 @@
   // ---- NAVER: only when the user presses the button; the server keeps no response
   async function loadNaver(id) {
     const box = $("live-naver-body"), button = $("live-naver-go"), period = $("live-naver-period").value;
+    const params = new URLSearchParams({period});
+    for (const k of ["device", "gender", "age"]) { const v = $("live-naver-" + k)?.value; if (v) params.set(k, v); }
     button.disabled = true;
     box.innerHTML = '<p class="loading-caption">NAVER에 조회하는 중…</p>';
     try {
-      const body = await get("/api/v1/foods/" + encodeURIComponent(id) + "/search-interest?" + new URLSearchParams({period}));
+      const body = await get("/api/v1/foods/" + encodeURIComponent(id) + "/search-interest?" + params);
       if (state.detail.id !== id) return;
-      const d = body.data;
-      box.innerHTML = '<p class="live-mode">' + originBadge(body) + esc(d.period.start_date) + " ~ " + esc(d.period.end_date)
+      const d = body.data, weekly = d.time_unit === "week", last = d.points.length - 1;
+      box.innerHTML = '<p class="live-mode">' + originBadge(body) + esc(d.period.start_date) + " ~ " + esc(d.period.end_date) + (weekly ? " · 주 단위(월요일 시작)" : "")
+        + (d.filters?.label ? " · 조건 " + esc(d.filters.label) : "")
         + (isMock(body) ? " · 가상 응답 · NAVER에 조회하지 않음" : " · 조회 시각 " + esc(when(d.queried_at)))
         + " · 검색어 " + esc(d.keywords.join(", ")) + " · 오늘 " + esc(d.budget.used_today) + "/" + esc(d.budget.daily_limit) + "회</p>"
-        + core.chartHtml(d.points.map((p) => {
+        + core.chartHtml(d.points.map((p, i) => {
           const v = typeof p.ratio === "number" && Number.isFinite(p.ratio) ? p.ratio : null;
-          return {date: p.date.slice(5), full: p.date, value: v, text: v === null ? "—" : String(Math.round(v)),
-            tip: p.date.slice(5) + " · " + (v === null ? "값 없음" : String(v) + " (상대값, 최댓값 100)")};  // the API value exactly
-        }), {className: "naver-chart", label: "NAVER 검색어 트렌드 상대값 " + d.points.length + "일, 이 기간 최댓값 100", height: 90})
+          const partial = weekly && i === last && d.partial_last_point;
+          return {date: p.date.slice(5), full: p.date + (weekly ? " 주" : ""), value: v, text: v === null ? "—" : String(Math.round(v)), progress: partial,
+            tip: p.date.slice(5) + (weekly ? " 주" : "") + " · " + (v === null ? "값 없음" : String(v) + " (상대값, 최댓값 100)") + (partial ? " · 이번 주는 어제까지만" : "")};  // the API value exactly
+        }), {className: "naver-chart", label: "NAVER 검색어 트렌드 상대값 " + d.points.length + (weekly ? "주" : "일") + ", 이 조회의 최댓값 100", height: 90})
+        + (d.partial_last_point ? '<p class="hint">마지막 주는 어제까지만 들어 있어 다른 주보다 짧아요(옅은 막대).</p>' : "")
         + "<ul class=\"live-ingredients\">" + d.notes.map((n) => "<li>" + esc(n) + "</li>").join("") + "</ul>";
     } catch (error) {
       if (state.detail.id === id) box.innerHTML = errorBlock(error, null);
@@ -448,6 +765,8 @@
     else if (id && what === "detail") renderDetail(id);
     else if (id && what === "observations") loadObservations(id, state.detailSeq);
     else if (id && what === "supply") loadSupply(id, state.detailSeq);
+    else if (id && what === "insights") loadInsights(id);
+    else if (id && what === "explore") loadExplore(id);
   });
   window.MZLive = {enabled: true, placeholder, renderDetail, search, sourceSheet, reloadHome: () => loadHome()};
   loadHome();

@@ -34,10 +34,13 @@ class FakeNaver:
             raise HTTPError(request.full_url, self.status, 'x', {}, io.BytesIO(b'{}'))
         start = date.fromisoformat(body['startDate'])
         days = (date.fromisoformat(body['endDate']) - start).days + 1
+        step = 7 if body['timeUnit'] == 'week' else 1               # weekly points are labelled with the week's first day
+        count = -(-days // step)
         group = body['keywordGroups'][0]
         return {'startDate': body['startDate'], 'endDate': body['endDate'], 'timeUnit': body['timeUnit'],
                 'results': [{'title': group['groupName'], 'keywords': group['keywords'],
-                             'data': [{'period': (start + timedelta(days=i)).isoformat(), 'ratio': 100.0 * (i + 1) / days} for i in range(days)]}]}
+                             'data': [{'period': (start + timedelta(days=i * step)).isoformat(), 'ratio': 100.0 * (i + 1) / count}
+                                      for i in range(count)]}]}
 
 
 class Clock:
@@ -91,6 +94,42 @@ class OnDemand(unittest.TestCase):
         self.clock.t += 86400                                          # next day (KST): the budget is back
         self.assertEqual(restarted.trend(FOOD, [], '90d')['budget']['used_today'], 1)
 
+    def test_long_periods_ask_for_whole_weeks_starting_on_a_monday(self):
+        naver = service(self.tmp.name, self.fake, self.clock, limit=10)
+        for period, least in (('180d', 180), ('365d', 365)):
+            data = naver.trend(FOOD, [], period)
+            body = self.fake.bodies[-1]
+            start, end = date.fromisoformat(body['startDate']), date.fromisoformat(body['endDate'])
+            self.assertEqual((body['timeUnit'], start.weekday(), data['time_unit']), ('week', 0, 'week'))
+            self.assertEqual(end, date.today() - timedelta(days=1))
+            self.assertTrue(least <= data['period']['days'] == (end - start).days + 1 < least + 7)
+            self.assertEqual(len(data['points']), -(-data['period']['days'] // 7))
+            self.assertEqual(data['partial_last_point'], end.weekday() != 6)  # a week cut short by yesterday is flagged
+        daily = naver.trend(FOOD, [], '90d')
+        self.assertEqual((self.fake.bodies[-1]['timeUnit'], daily['time_unit'], len(daily['points']), daily['partial_last_point']),
+                         ('date', 'date', 90, False))
+
+    def test_device_gender_and_age_are_separate_requests_with_their_own_scale(self):
+        naver = service(self.tmp.name, self.fake, self.clock, limit=10)
+        plain = naver.trend(FOOD, [], '30d')
+        self.assertFalse({'device', 'gender', 'ages'} & set(self.fake.bodies[-1]))
+        self.assertEqual(plain['filters'], {'device': None, 'gender': None, 'age': None, 'age_codes': [], 'label': None})
+        narrowed = naver.trend(FOOD, [], '30d', device='mo', gender='f', age='20s')   # not a repeat: other filters
+        body = self.fake.bodies[-1]
+        self.assertEqual((body['device'], body['gender'], body['ages']), ('mo', 'f', ['3', '4']))
+        self.assertEqual(narrowed['filters'], {'device': 'mo', 'gender': 'f', 'age': '20s', 'age_codes': ['3', '4'],
+                                               'label': '모바일 · 여성 · 19~29세'})
+        self.assertIn('비교하지 마세요', narrowed['notes'][-1])
+        self.assertNotIn(narrowed['notes'][-1], plain['notes'])
+        self.assertEqual(naver.trend(FOOD, [], '30d', age='60s')['filters']['label'], '60세 이상')
+        for bad in ({'device': 'tablet'}, {'gender': 'x'}, {'age': '0s'}):
+            with self.subTest(bad=bad):
+                with self.assertRaises(NaverError) as caught:
+                    naver.trend(FOOD, [], '30d', **bad)
+                self.assertEqual(caught.exception.kind, 'validation')
+        self.assertEqual(len(self.fake.bodies), 3)
+        self.assertEqual([f.name for f in Path(self.tmp.name).iterdir()], ['ledger.json'])   # still only the day's count
+
     def test_not_configured_and_provider_errors_send_nothing_more(self):
         config = NaverConfig(client_id='', client_secret='', enabled=True)
         bare = NaverOnDemand(config, Path(self.tmp.name) / 'l.json', client=NaverClient(config, sender=self.fake), clock=self.clock)
@@ -139,7 +178,22 @@ class Route(unittest.TestCase):
         self.assertEqual(status, 404)
         status, body = self.get(api, '/api/v1/foods/FOOD_MOCK_DUJJONKU/search-interest?period=1y')
         self.assertEqual(status, 400)
+        status, body = self.get(api, '/api/v1/foods/FOOD_MOCK_DUJJONKU/search-interest?device=tablet')
+        self.assertEqual(status, 400)
         self.assertEqual(len(fake.bodies), 1)
+
+    def test_long_period_with_filters_answers_the_contract(self):
+        fake = FakeNaver()
+        api = self.api(service(tempfile.mkdtemp(dir=self.temp.name), fake, Clock()))
+        status, body = self.get(api, '/api/v1/foods/FOOD_MOCK_DUJJONKU/search-interest?period=365d&device=mo&age=30s')
+        data = body['data']
+        self.assertEqual((status, data['time_unit'], data['filters']['label']), (200, 'week', '모바일 · 30~39세'))
+        self.assertEqual((fake.bodies[0]['device'], fake.bodies[0]['ages']), ('mo', ['5', '6']))
+        mock = self.api(service(tempfile.mkdtemp(dir=self.temp.name), fake, Clock()), mode='mock')
+        status, body = self.get(mock, '/api/v1/foods/FOOD_MOCK_DUJJONKU/search-interest?period=180d&gender=m')
+        self.assertEqual((status, body['data']['provider']['origin'], body['data']['time_unit'], body['data']['filters']['gender']),
+                         (200, 'mock', 'week', 'm'))
+        self.assertEqual(len(fake.bodies), 1)                          # mock mode never calls out
 
     def test_mock_mode_and_a_server_without_naver_never_call_out(self):
         fake = FakeNaver()

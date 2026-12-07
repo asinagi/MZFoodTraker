@@ -28,6 +28,15 @@
       ],
       "queried_at": "2026-11-03T03:00:00Z",
       "scale": "RELATIVE_0_100_WITHIN_REQUEST",
+      "time_unit": "date",
+      "filters": {
+        "device": null,
+        "gender": null,
+        "age": null,
+        "age_codes": [],
+        "label": null
+      },
+      "partial_last_point": false,
       "points": [
         {
           "date": "2026-10-27",

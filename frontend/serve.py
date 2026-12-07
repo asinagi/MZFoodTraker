@@ -9,7 +9,7 @@ from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHand
 from urllib.error import HTTPError, URLError
 
 ROOT = Path(__file__).resolve().parent / "public"
-API_PATH = re.compile(r'^/api/v1/(health|foods(?:/[A-Za-z0-9_-]{1,128}(?:/(?:timeline|metrics|public-supply|videos|search-interest))?)?|sources/status|trends/rankings)$')
+API_PATH = re.compile(r'^/api/v1/(health|foods(?:/[A-Za-z0-9_-]{1,128}(?:/(?:timeline|metrics|public-supply|videos|search-interest|instagram-insights|trends-explore))?)?|sources/status|trends/rankings)$')
 ERROR_BODY_LIMIT = 64 * 1024
 
 
@@ -103,12 +103,17 @@ class Handler(SimpleHTTPRequestHandler):
     do_DELETE = do_POST
     do_PATCH = do_POST
 
+class Server(ThreadingHTTPServer):
+    # the home screen asks about several foods at once; the default backlog of 5 refused some of them
+    request_queue_size = 64
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--port', type=int, default=8088)
     parser.add_argument('--api-port', type=int, choices=[8020, 8030])
     args = parser.parse_args()
-    server = ThreadingHTTPServer(('127.0.0.1', args.port), Handler)
+    server = Server(('127.0.0.1', args.port), Handler)
     server.api_port = args.api_port
     print(f'MZ web: http://127.0.0.1:{args.port} | B8 port: {args.api_port or "not connected"}', flush=True)
     try:

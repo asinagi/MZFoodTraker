@@ -289,8 +289,13 @@ class Gateway(frontend.Handler):
         self.wfile.write(data)
 
 
+class GatewayServer(ThreadingHTTPServer):
+    # the home screen asks about several foods at once; the default backlog of 5 is too small for that burst
+    request_queue_size = 64
+
+
 def make_gateway(port, api_port, admin_port, environ=None, host='0.0.0.0'):
-    server = ThreadingHTTPServer((host, port), Gateway)
+    server = GatewayServer((host, port), Gateway)
     server.daemon_threads = True
     server.api_port, server.admin_port = api_port, admin_port
     server.public_hosts = public_hosts(environ)

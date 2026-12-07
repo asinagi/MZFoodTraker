@@ -30,6 +30,12 @@ function fakeApi(url, mode) {
     if (mode === "sparse") { doc.response.data.items = []; doc.response.data.excluded = {insufficient_coverage: 2, not_observed: 6, zero_value: 0}; }
     return reply(doc);
   }
+  const traits = p.match(/^\/api\/v1\/foods\/([^/]+)\/(instagram-insights|trends-explore)$/);
+  if (traits) {  // the Mock examples: 두쫀쿠 has both, every other food answers NOT_COLLECTED
+    const [, fid, kind] = traits, base = kind === "instagram-insights" ? "food-instagram-insights" : "food-trends-explore";
+    if (fid === "FOOD_GONE") return reply(ex("error-food-not-found"));
+    return reply(ex(fid === "FOOD_MOCK_DUJJONKU" ? base : base + "-not-collected"));
+  }
   const extra = p.match(/^\/api\/v1\/foods\/([^/]+)\/(videos|search-interest)$/);
   if (extra) {
     const [, fid, kind] = extra, food = {food_id: fid, canonical_name: "[MOCK] 두쫀쿠", entity_kind: "PRODUCT"};
@@ -106,6 +112,24 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.match(d.getElementById("live-trending").textContent, /합산하지 않습니다/);
   assert.match(d.getElementById("live-status").textContent, /마지막 성공 수집/);
   assert.match(d.getElementById("live-status").textContent, /저장하지 않으므로/);
+  // 1c. redesign: 최근 동향 KPI tiles (included sources only), 순위 변화 (previous window from the API), hidden slots,
+  //     and the two charts below the fold behind a button where the browser cannot observe visibility (jsdom)
+  const statusDoc = ex("sources-status").response.data;
+  assert.equal(d.querySelectorAll("#live-home-kpis .viz-tile").length, statusDoc.sources.filter((x) => x.availability === "INCLUDED").length);
+  await until(() => d.querySelector("#live-rank-change .viz-slope"), "rank change");
+  const ranked = ex("rankings-instagram-7d").response.data.items;
+  assert.equal(d.querySelectorAll("#live-rank-change .viz-slope-line").length, ranked.length);
+  assert.ok(d.getElementById("home-trend-slots").hidden && d.querySelectorAll("#home-trend-slots [data-slot]").length === 5, "five hidden slots for the trend branch");
+  const lazyBefore = calls.length;
+  assert.ok(d.querySelector("#live-market-map [data-lazy-go]") && d.querySelector("#live-food-network [data-lazy-go]"), "no request until asked");
+  assert.equal(calls.length, lazyBefore);
+  d.querySelector("#live-market-map [data-lazy-go]").click();
+  await until(() => !/불러오는 중/.test(d.querySelector("#live-market-map .lazy-body").textContent), "market map");
+  assert.equal(calls.filter((c) => /\/public-supply$/.test(c)).length >= ranked.length, true);
+  assert.match(d.getElementById("live-market-map").textContent, /두 개 이상이어야|공공데이터 조회 전이라 뺀 음식/);
+  d.querySelector("#live-food-network [data-lazy-go]").click();
+  await until(() => !/불러오는 중/.test(d.querySelector("#live-food-network .lazy-body").textContent), "food network");
+  assert.match(d.getElementById("live-food-network").textContent, /함께 확인된 승인 음식이 없어요/, "the mock has no co-occurring foods: said, not drawn");
 
   // 2. FOOD_ID route -> detail with all four sources, observed 0 kept as 0
   d.querySelector('[data-open-detail="FOOD_MOCK_DUJJONKU"]').click();
@@ -123,7 +147,8 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   // 3. public supply: separate section, provider/date/mode, counts never called sales
   const supply = d.getElementById("live-supply").textContent;
   assert.match(supply, /24/); assert.match(supply, /판매량·생산량이 아닙니다/); assert.match(supply, /식품안전나라/);
-  assert.match(supply, /11월 3일 \d\d:\d\d/); assert.ok(!/UTC/.test(supply), "KST, no UTC (FE-P1-04)"); assert.match(supply, /가상 데이터/); assert.match(supply, /함량 아님/);
+  assert.match(supply, /11월 3일 \d\d:\d\d/); assert.ok(!/UTC/.test(supply), "KST, no UTC (FE-P1-04)"); assert.match(supply, /가상 데이터/);
+  assert.ok(!/(\d{2,})개 제품 \(1\d\d%\)/.test(supply), "maker shares never exceed the whole");
   assert.ok(!d.getElementById("interest").contains(d.getElementById("live-supply")), "not merged into observations");
   assert.match(d.querySelector("#products .live-unsupported").textContent, /미지원/);
   assert.equal(d.getElementById("product-count").textContent, "24", "badge = total reported products, not the 5 listed");
@@ -135,6 +160,34 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.ok(![...supplyChart.querySelectorAll(".live-column")].at(-1).querySelector("span").classList.contains("label-hidden"), "latest month labelled");
   assert.match(supplyChart.querySelector(".chart-readout").textContent, new RegExp("최근 " + months.at(-1).month));
   assert.ok(calls.includes("/api/v1/foods/FOOD_MOCK_DUJJONKU/public-supply"));
+  // 3a. redesign: 시장 제품화 (KPI tiles, cumulative step area, makers treemap that sums to the whole, types, production),
+  //     연관 관계 (ingredient network, frequency with "함량 아님", food hashtags), 최근 동향 KPIs and the posting-time heatmap
+  const market = ex("food-public-supply").response.data.market;
+  assert.equal(d.querySelectorAll("#products .viz-tile").length, 3);
+  assert.equal(d.querySelectorAll("#live-supply .viz-cumulative .viz-col").length, months.length, "one cumulative point per month from the first to the last");
+  assert.match(d.querySelector("#live-supply .viz-cumulative .chart-readout").textContent, new RegExp("누적 " + market.products + "건"));
+  const tm = [...d.querySelectorAll("#live-supply .viz-tm")];
+  assert.equal(tm.length, market.makers.top.length + (market.makers.top.reduce((s, x) => s + x.products, 0) < market.products ? 1 : 0));
+  assert.ok(Math.abs(tm.reduce((s, x) => s + parseFloat(x.style.width) * parseFloat(x.style.height), 0) - 10000) < 1, "treemap blocks fill the whole area");
+  await until(() => d.querySelector("#live-ingredient-net .viz-network"), "ingredient network");
+  assert.equal(d.querySelectorAll("#live-ingredient-net .viz-edge").length, market.ingredient_pairs.length);
+  assert.match(d.getElementById("relations").textContent, /함량 아님/);
+  assert.ok(!d.getElementById("interest").contains(d.getElementById("relations")) && !d.getElementById("products").contains(d.getElementById("relations")));
+  await until(() => d.querySelector("#live-ig-insights .viz-heat"), "posting-time heatmap");
+  assert.equal(d.querySelectorAll("#live-ig-insights .viz-heat-cell").length, 7 * 24);
+  const insights = ex("food-instagram-insights").response.data;
+  assert.equal(d.querySelectorAll("#live-ig-insights .viz-bars li").length, insights.media_types.length);
+  assert.equal(d.querySelectorAll("#live-cotags .viz-bars li").length, insights.co_tags.items.length);
+  assert.match(d.getElementById("live-cotags").textContent, new RegExp("일반어·계정처럼 보이는 태그 " + insights.co_tags.excluded_tags + "개 제외"));
+  const firstCell = d.querySelector("#live-ig-insights .viz-heat-cell");
+  firstCell.dispatchEvent(new w.Event("pointerover", {bubbles: true}));
+  assert.match(d.querySelector("#live-ig-insights .viz-heat .chart-readout").textContent, /^월 0시 · \d+건$/);
+  assert.ok(d.querySelectorAll("#live-kpis .viz-tile").length >= 1, "a KPI tile per included source");
+  assert.equal(d.querySelectorAll("#interest .live-source-card").length, 4, "the per-source charts stay under the tiles");
+  await until(() => d.querySelector("#live-explore-body .live-explore-card"), "explore file");
+  assert.match(d.getElementById("live-explore-body").textContent, /이 파일의 가장 높은 지점 = 100/);
+  assert.match(d.getElementById("live-explore-body").textContent, /조회일 2026-11-02/);
+  for (const slot of ["slot-score-breakdown", "slot-lifecycle", "slot-backfilled-interest"]) assert.ok(d.getElementById(slot)?.hidden, slot + " is left empty and hidden");
 
   // 3b. YouTube list: link to YouTube, values as given, attribution; NAVER is NOT called until the button
   await until(() => d.querySelector("#live-videos .live-video"), "videos");
@@ -146,6 +199,7 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   d.getElementById("live-naver-go").click();
   await until(() => d.querySelectorAll("#live-naver .live-column").length === 2, "naver chart");
   assert.equal(calls.filter((c) => c.includes("/search-interest")).length, 1);
+  assert.ok(calls.some((c) => c === "/api/v1/foods/FOOD_MOCK_DUJJONKU/search-interest?period=30d"), "no filter sent when none is chosen");
   assert.ok(d.getElementById("live-naver-go").disabled, "button waits before another request");
   assert.match(d.getElementById("live-naver").textContent, /검색량이 아닙니다/);
   // FE-P1-08: the NAVER chart fits (grid of n columns), the readout shows the API value exactly
@@ -220,7 +274,8 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.equal(d.querySelector('#live-trending [data-open-detail="FOOD_MOCK_HEUGIMJA"]'), null, "not observed is not ranked");
   // end_date comes from the API clock (examples: generated_at 2026-11-03), never the device date (the mock answers 400 to later dates)
   assert.ok(calls.some((c) => c.includes("/timeline?") && c.includes("end_date=2026-11-03")));
-  assert.ok(!calls.some((c) => c.includes("end_date=") && !c.includes("end_date=2026-11-03")), "every end_date is the API date");
+  const previousEnd = ex("rankings-instagram-7d").response.data.basis.previous_period.end_date;  // 순위 변화: the API's own previous window
+  assert.ok(!calls.some((c) => c.includes("end_date=") && !c.includes("end_date=2026-11-03") && !(c.startsWith("/api/v1/trends/rankings?") && c.includes("end_date=" + previousEnd))), "every end_date is the API date");
   d.querySelector("#live-trending .live-trend").click();
   assert.match(w.location.hash, /^#\/menus\/FOOD_MOCK_/);
   await until(() => d.querySelectorAll("#interest .live-source-card").length === 4 && !/불러오는 중/.test(d.getElementById("live-supply").textContent) && d.getElementById("live-aliases").textContent, "detail from trending");
@@ -284,7 +339,8 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
     assert.ok(!/UTC|B8|검색 관심/.test(text), sel + ": " + text.match(/UTC|B8|검색 관심/));
     assert.ok(!/[A-Z][A-Z_]{5,}/.test(text.replace(/\[MOCK\]/g, "")), sel + " shows a code: " + text.match(/[A-Z][A-Z_]{5,}/));
   }
-  assert.match(d.querySelector(".section-tabs").textContent, /관측 기록.*신고 제품.*확인할 것/s);
+  assert.match(d.querySelector(".section-tabs").textContent, /최근 동향.*장기 추세.*시장 제품화.*연관 관계.*확인할 것/s);
+  assert.deepEqual([...d.querySelectorAll(".section-tabs a")].map((a) => a.dataset.anchor).filter((x) => !d.getElementById(x)), [], "every tab has its section");
   // FE-P1-08: 30 days = 30 columns in one grid, sparse date labels, the latest date labelled, a readout
   d.getElementById("live-period").value = "30d"; d.getElementById("live-period").dispatchEvent(new w.Event("change"));
   await until(() => d.querySelectorAll("#interest .live-source-card")[1]?.querySelectorAll(".live-column").length === 30, "30 days");

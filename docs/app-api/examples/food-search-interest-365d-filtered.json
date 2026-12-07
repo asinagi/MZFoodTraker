@@ -1,0 +1,284 @@
+{
+  "summary": "NAVER 검색 관심도 1년·주별·조건 (가상 값)",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/foods/FOOD_MOCK_DUJJONKU/search-interest",
+    "query": {
+      "period": "365d",
+      "device": "mo",
+      "gender": "f",
+      "age": "20s"
+    },
+    "headers": {}
+  },
+  "status": 200,
+  "in_spec": true,
+  "response": {
+    "data": {
+      "food": {
+        "food_id": "FOOD_MOCK_DUJJONKU",
+        "canonical_name": "[MOCK] 두쫀쿠",
+        "entity_kind": "PRODUCT"
+      },
+      "period": {
+        "start_date": "2025-11-03",
+        "end_date": "2026-11-02",
+        "days": 365,
+        "timezone": "Asia/Seoul"
+      },
+      "keywords": [
+        "[MOCK] 두쫀쿠"
+      ],
+      "queried_at": "2026-11-03T03:00:00Z",
+      "scale": "RELATIVE_0_100_WITHIN_REQUEST",
+      "time_unit": "week",
+      "filters": {
+        "device": "mo",
+        "gender": "f",
+        "age": "20s",
+        "age_codes": [
+          "3",
+          "4"
+        ],
+        "label": "모바일 · 여성 · 19~29세"
+      },
+      "partial_last_point": true,
+      "points": [
+        {
+          "date": "2025-11-03",
+          "ratio": 41.1
+        },
+        {
+          "date": "2025-11-10",
+          "ratio": 42.3
+        },
+        {
+          "date": "2025-11-17",
+          "ratio": 43.4
+        },
+        {
+          "date": "2025-11-24",
+          "ratio": 44.5
+        },
+        {
+          "date": "2025-12-01",
+          "ratio": 45.7
+        },
+        {
+          "date": "2025-12-08",
+          "ratio": 46.8
+        },
+        {
+          "date": "2025-12-15",
+          "ratio": 47.9
+        },
+        {
+          "date": "2025-12-22",
+          "ratio": 49.1
+        },
+        {
+          "date": "2025-12-29",
+          "ratio": 50.2
+        },
+        {
+          "date": "2026-01-05",
+          "ratio": 51.3
+        },
+        {
+          "date": "2026-01-12",
+          "ratio": 52.5
+        },
+        {
+          "date": "2026-01-19",
+          "ratio": 53.6
+        },
+        {
+          "date": "2026-01-26",
+          "ratio": 54.7
+        },
+        {
+          "date": "2026-02-02",
+          "ratio": 55.8
+        },
+        {
+          "date": "2026-02-09",
+          "ratio": 57.0
+        },
+        {
+          "date": "2026-02-16",
+          "ratio": 58.1
+        },
+        {
+          "date": "2026-02-23",
+          "ratio": 59.2
+        },
+        {
+          "date": "2026-03-02",
+          "ratio": 60.4
+        },
+        {
+          "date": "2026-03-09",
+          "ratio": 61.5
+        },
+        {
+          "date": "2026-03-16",
+          "ratio": 62.6
+        },
+        {
+          "date": "2026-03-23",
+          "ratio": 63.8
+        },
+        {
+          "date": "2026-03-30",
+          "ratio": 64.9
+        },
+        {
+          "date": "2026-04-06",
+          "ratio": 66.0
+        },
+        {
+          "date": "2026-04-13",
+          "ratio": 67.2
+        },
+        {
+          "date": "2026-04-20",
+          "ratio": 68.3
+        },
+        {
+          "date": "2026-04-27",
+          "ratio": 69.4
+        },
+        {
+          "date": "2026-05-04",
+          "ratio": 70.6
+        },
+        {
+          "date": "2026-05-11",
+          "ratio": 71.7
+        },
+        {
+          "date": "2026-05-18",
+          "ratio": 72.8
+        },
+        {
+          "date": "2026-05-25",
+          "ratio": 74.0
+        },
+        {
+          "date": "2026-06-01",
+          "ratio": 75.1
+        },
+        {
+          "date": "2026-06-08",
+          "ratio": 76.2
+        },
+        {
+          "date": "2026-06-15",
+          "ratio": 77.4
+        },
+        {
+          "date": "2026-06-22",
+          "ratio": 78.5
+        },
+        {
+          "date": "2026-06-29",
+          "ratio": 79.6
+        },
+        {
+          "date": "2026-07-06",
+          "ratio": 80.8
+        },
+        {
+          "date": "2026-07-13",
+          "ratio": 81.9
+        },
+        {
+          "date": "2026-07-20",
+          "ratio": 83.0
+        },
+        {
+          "date": "2026-07-27",
+          "ratio": 84.2
+        },
+        {
+          "date": "2026-08-03",
+          "ratio": 85.3
+        },
+        {
+          "date": "2026-08-10",
+          "ratio": 86.4
+        },
+        {
+          "date": "2026-08-17",
+          "ratio": 87.5
+        },
+        {
+          "date": "2026-08-24",
+          "ratio": 88.7
+        },
+        {
+          "date": "2026-08-31",
+          "ratio": 89.8
+        },
+        {
+          "date": "2026-09-07",
+          "ratio": 90.9
+        },
+        {
+          "date": "2026-09-14",
+          "ratio": 92.1
+        },
+        {
+          "date": "2026-09-21",
+          "ratio": 93.2
+        },
+        {
+          "date": "2026-09-28",
+          "ratio": 94.3
+        },
+        {
+          "date": "2026-10-05",
+          "ratio": 95.5
+        },
+        {
+          "date": "2026-10-12",
+          "ratio": 96.6
+        },
+        {
+          "date": "2026-10-19",
+          "ratio": 97.7
+        },
+        {
+          "date": "2026-10-26",
+          "ratio": 98.9
+        },
+        {
+          "date": "2026-11-02",
+          "ratio": 100.0
+        }
+      ],
+      "budget": {
+        "daily_limit": 100,
+        "used_today": 0
+      },
+      "provider": {
+        "name": "NAVER 데이터랩 (Mock)",
+        "stored": false,
+        "origin": "mock"
+      },
+      "notes": [
+        "가상 데이터입니다. NAVER에 조회하지 않았습니다.",
+        "상대값(기간 최댓값=100)이며 검색량이 아닙니다.",
+        "기기·성별·연령 조건은 그 조건만으로 따로 조회한 결과입니다. 기준(100)이 조회마다 다시 정해지므로 다른 조건·기간의 결과와 수치를 비교하지 마세요."
+      ]
+    },
+    "meta": {
+      "api_version": "1.0.0",
+      "data_mode": "mock",
+      "observation_origin": "mock",
+      "generated_at": "2026-11-03T03:00:00Z",
+      "timezone": "Asia/Seoul",
+      "notice": "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+    }
+  }
+}

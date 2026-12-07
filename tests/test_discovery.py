@@ -195,6 +195,48 @@ class DiscoveryStandInTests(test_oracle_live.OracleLiveStandInTests):
         status, later, _ = api.handle('GET', '/api/v1/foods/%s/videos' % food['food_id'], host)
         self.assertEqual(later['data']['items'], [])
 
+    def test_instagram_insights_describe_confirmed_posts_and_show_only_food_hashtags(self):
+        from food_trends import app_contract as contract
+        from food_trends.analytics_reader import TargetAnalyticsStore
+        from food_trends.analytics_service import KST, FoodAnalytics
+        from food_trends.app_api import AppApi
+        from oracle_support import settle_after_ddl
+        self.wire.provider = FreshFeed()
+        self.wire.provider.posts = [('9300%02d' % i, '#두쫀쿠 #머랭롤 #두바이쫀득쿠키 #맛스타그램 #홍길동') for i in range(4)] + \
+                                   [('930099', '#두쫀쿠 #머랭롤')]
+        self.transfer_all()
+        backend = self.live()
+        food = self.food(backend, '두쫀쿠')
+        api = AppApi(FoodAnalytics(TargetAnalyticsStore(self.repo), clock=lambda: self.now, origin='live_api'), data_mode='database')
+        host, path = {'Host': '127.0.0.1:8020'}, '/api/v1/foods/%s/instagram-insights' % food['food_id']
+        settle_after_ddl(self.target)
+        status, before, _ = api.handle('GET', path, host)
+        self.assertEqual((status, before['data']['state'], before['data']['window']['posts']), (200, 'NOT_COLLECTED', 0))
+        self.activate(backend, food['food_id'], 'instagram_graph')
+        backend.execution.schedule(mode='live')
+        self.run_all(backend)
+        sent = len(self.wire.calls)
+        status, body, _ = api.handle('GET', path, host)
+        self.assertEqual(len(self.wire.calls), sent)                                 # read time only: nothing is requested
+        self.assertEqual(status, 200, body)
+        doc = contract.openapi()
+        _, op = contract.operation_for(doc, path)
+        self.assertEqual(contract.check(doc, body, contract.response_schema(doc, op, '200')), [])
+        data = body['data']
+        self.assertEqual((data['state'], data['window']['posts']), ('AVAILABLE', 5))
+        self.assertEqual(data['media_types'], [{'media_type': 'IMAGE', 'posts': 5, 'share': 1.0}])
+        posted = (NOW - timedelta(hours=3)).astimezone(KST)
+        self.assertEqual(data['posting_time']['weekday_hour'][posted.weekday()]['hours'][posted.hour], 5)
+        self.assertEqual(sum(data['posting_time']['by_hour']), 5)
+        tags = {t['tag']: t['posts'] for t in data['co_tags']['items']}
+        self.assertEqual(tags, {'머랭롤': 5, '두바이쫀득쿠키': 4})                     # generic and name-like tags are not shown
+        self.assertEqual(data['co_tags']['excluded_tags'], 2)
+        self.assertIn(data['sampling']['state'], ('COMPLETE', 'LIMITED'))
+        self.now = self.now + timedelta(days=31)                                      # captions purged, links expired
+        backend.controller.maintain()
+        status, later, _ = api.handle('GET', path, host)
+        self.assertEqual((later['data']['state'], later['data']['window']['posts']), ('NOT_COLLECTED', 0))
+
     def test_scheduling_previews_do_not_pile_up(self):
         self.transfer_all()
         backend = self.live()

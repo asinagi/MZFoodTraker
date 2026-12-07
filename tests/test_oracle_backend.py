@@ -43,7 +43,8 @@ KST = timezone(timedelta(hours=9))
 HOST = {'Host': '127.0.0.1:8020'}
 OPENAPI_PATHS = {'/api/v1/health', '/api/v1/foods', '/api/v1/foods/{food_id}', '/api/v1/foods/{food_id}/timeline',
                  '/api/v1/foods/{food_id}/metrics', '/api/v1/trends/rankings', '/api/v1/sources/status',
-                 '/api/v1/foods/{food_id}/public-supply', '/api/v1/foods/{food_id}/videos', '/api/v1/foods/{food_id}/search-interest'}  # 식품안전나라 공급·원재료, YouTube 최근 영상
+                 '/api/v1/foods/{food_id}/public-supply', '/api/v1/foods/{food_id}/videos', '/api/v1/foods/{food_id}/search-interest',  # 식품안전나라 공급·원재료, YouTube 최근 영상
+                 '/api/v1/foods/{food_id}/instagram-insights', '/api/v1/foods/{food_id}/trends-explore'}  # DATA-EXPANSION-1
 NATURAL_KEYS = {'source_items': ('source_code', 'external_key'), 'run_items': ('ingest_run_id', 'item_key'), 'food_mentions': ('mention_key',),
                 'metric_observations': ('observation_key',), 'item_query_matches': ('ingest_run_id', 'item_key', 'query_ref'),
                 'quality_results': ('event_key',), 'tracking_slots': ('target_id', 'generation', 'due_slot'),
@@ -367,7 +368,8 @@ class OracleBackendStandInTests(unittest.TestCase):
             self.run_all()
             base = '/api/v1/foods/' + food['food_id']
             requests = ['/api/v1/health', '/api/v1/foods?q=두바이', base, base + '/timeline?period=7d&end_date=2026-11-02', base + '/metrics?period=7d',
-                        '/api/v1/trends/rankings?source=instagram_graph&end_date=2026-11-02', '/api/v1/sources/status', '/api/v1/foods/FOOD_MISSING']
+                        '/api/v1/trends/rankings?source=instagram_graph&end_date=2026-11-02', '/api/v1/sources/status', '/api/v1/foods/FOOD_MISSING',
+                        base + '/instagram-insights', base + '/trends-explore']
             for target in requests:
                 status, body = self.get(target)
                 with self.subTest(target=target):

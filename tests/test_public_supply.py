@@ -50,6 +50,54 @@ class Records(unittest.TestCase):
         self.assertFalse(estimated['카카오'])
         self.assertEqual(record['searched_names'], ['두쫀쿠', '두바이쫀득쿠키'])
 
+    def test_market_summary_counts_makers_types_production_and_ingredient_pairs(self):
+        def product(match, maker, food_type, raw=None, industry=None, ended=None):
+            return {'match': match, 'maker': maker, 'food_type': food_type, 'raw_materials': raw, 'industry': industry,
+                    'production_ended': ended}
+        products = [product('core', '가제과', '과자', '설탕, 버터, 피스타치오', '과자류제조업', False),
+                    product('core', '가제과', '과자', '설탕, 버터', None, True),
+                    product('derived', '나식품', '빵류', '밀가루, 설탕', '즉석판매제조가공업'),
+                    product('core', ' ', '', '정제수, 버터, 설탕', None, False),
+                    product('unrelated', '다식품', '과자', '설탕')]                    # not counted: not this food
+        report = {'products': products, 'top_ingredients_basis': 'all',
+                  'source_totals': {'두쫀쿠': {foodsafety.SERVICE_PRODUCTS: 10, foodsafety.SERVICE_MATERIALS: 3}}}
+        market = ps.market_summary(report)
+        self.assertEqual(market['products'], 4)
+        self.assertEqual(market['makers'], {'distinct': 3, 'top3_share': 1.0, 'hhi': 0.375,
+                                            'top': [{'name': '가제과', 'products': 2, 'share': 0.5},
+                                                    {'name': '(업소명 미기재)', 'products': 1, 'share': 0.25},
+                                                    {'name': '나식품', 'products': 1, 'share': 0.25}]})
+        self.assertEqual([(t['name'], t['products']) for t in market['food_types']], [('과자', 2), ('(유형 미기재)', 1), ('빵류', 1)])
+        self.assertEqual([(t['name'], t['products']) for t in market['industries']], [('과자류제조업', 1), ('즉석판매제조가공업', 1)])
+        self.assertEqual(market['production'], {'active': 2, 'ended': 1, 'unknown': 1})   # 미기재는 생산 중으로 치지 않음
+        self.assertEqual((market['ingredient_basis'], market['ingredient_products']), ('all', 4))
+        self.assertEqual(market['ingredient_pairs'][0], {'a': '버터', 'b': '설탕', 'products': 3, 'share': 0.75})
+        self.assertNotIn('정제수', {p['a'] for p in market['ingredient_pairs']} | {p['b'] for p in market['ingredient_pairs']})
+        self.assertEqual([(i['name'], i['products']) for i in market['main_ingredients']], [('설탕', 2), ('밀가루', 1), ('버터', 1)])
+        self.assertEqual(market['source_totals'], [{'name': '두쫀쿠', 'products_in_source': 10, 'materials_in_source': 3}])
+        self.assertTrue(market['truncated'])                                      # 제공자 총건수 10 > 받은 5행
+        core = ps.market_summary(dict(report, top_ingredients_basis='core', source_totals=None))
+        self.assertEqual((core['ingredient_basis'], core['ingredient_products'], core['truncated'], core['source_totals']),
+                         ('core', 3, None, []))
+        self.assertIsNone(ps.market_summary({'products': products[4:]}))         # 관련 제품이 없으면 요약하지 않음
+
+    def test_production_flag_and_new_i1250_fields(self):
+        self.assertEqual([foodsafety.production_ended(v) for v in ('예', 'Y', 'yes', '아니오', '아니요', 'N', '', None, '모름')],
+                         [True, True, True, False, False, False, None, None, None])
+        row = dict(DUJJON_PRODUCTS[0], PRODUCTION='아니오', INDUTY_CD_NM='과자류제조업', LCNS_NO='20200280351',
+                   POG_DAYCNT='제조일로부터 30일', LAST_UPDT_DTM='2026-01-14 10:00:00')
+        report = foodsafety.build_report('두쫀쿠', [], [row], [], fetched_at='2026-11-10T01:00:00Z',
+                                         source_totals={'두쫀쿠': {foodsafety.SERVICE_PRODUCTS: 1, foodsafety.SERVICE_MATERIALS: 0}})
+        kept = report['products'][0]
+        self.assertEqual((kept['license_no'], kept['industry'], kept['production_ended'], kept['shelf_life']),
+                         ('20200280351', '과자류제조업', False, '제조일로부터 30일'))
+        record = ps.record_from_report(REF, report)
+        self.assertEqual((record['record_version'], record['market']['production'], record['market']['truncated']),
+                         (2, {'active': 1, 'ended': 0, 'unknown': 0}, False))
+        old = ps.record_from_report(REF, dujjon_report())                        # 필드 보관 전 응답: 모두 unknown
+        self.assertEqual(old['market']['production'], {'active': 0, 'ended': 0, 'unknown': 3})
+        self.assertIsNone(old['market']['truncated'])
+
     def test_file_store_round_trip_and_rejects_bad_ids_and_stale_files(self):
         store = ps.FilePublicSupply(self.tmp.name)
         self.assertIsNone(store.get('FOOD_X'))

@@ -38,6 +38,14 @@ REASONS = {'youtube': 'YouTube 영상의 음식 언급 추출·파생 지표는 
 RANKING_NOTES = ('같은 출처·단위·기간의 고유 콘텐츠 수만 비교합니다. 출처를 합친 종합 점수는 제공하지 않습니다.',)
 INSTAGRAM_NOTES = ('Instagram은 음식별 해시태그 검색 회차가 성공한 날만 관측합니다. 추적 해시태그 수와 페이지 상한에 따라 값의 범위가 다를 수 있습니다.',)
 PROVIDER_VALUES = 5
+INSIGHT_DAYS = 30            # Instagram caption evidence window (links expire with it)
+INSIGHT_TAGS = 15
+INSIGHT_MIN_TAG_POSTS = 2
+INSIGHT_MEDIA = ('IMAGE', 'VIDEO', 'CAROUSEL_ALBUM')
+INSIGHT_NOTES = ('최근 30일 근거 창(캡션 보관 기간) 안의, 음식 별칭이 정확히 확인된 게시물만 봅니다. 기간이 지난 게시물은 빠집니다.',
+                 '게시물은 1시간마다 해시태그 검색이 돌려준 것입니다. 수집이 페이지 상한(LIMITED)에 닿은 회차가 있으면 비율은 그 표본의 비율입니다.',
+                 '함께 쓴 해시태그는 음식 이름으로 보이는 태그와 승인된 음식 이름만 보여 줍니다(지명·홍보·계정성 태그 제외). 게시물 2건 이상인 태그만.',
+                 '시간대는 게시물 작성 시각(KST)입니다. 노출·조회 수가 아닙니다.')
 
 
 class FoodNotFound(LookupError):
@@ -415,6 +423,92 @@ class FoodAnalytics:
                 'notes': ['조회수·좋아요는 영상마다 YouTube API가 준 값 그대로이며, 합산하거나 순위·점수로 쓰지 않습니다.',
                           '음식 이름 검색 결과라 음식과 관계없는 영상이 섞일 수 있습니다.',
                           '영상 정보는 조회 후 29일이 지나면 삭제됩니다.']}
+
+    def instagram_insights(self, food_id):
+        """What a food's confirmed Instagram posts that are still within their evidence window (ACTIVE links: caption kept
+        30 days) show beyond counts: post types, posting hour and weekday (KST), food-like hashtags used together, and other
+        approved foods sharing a post. Read time only; nothing is stored. Posts are those our hourly hashtag searches
+        returned, so when a run hits the page limit (coverage LIMITED) the shares describe that sample, not all posts."""
+        from .discovery import FOOD_WORDS, DiscoverySettings, tag_kind
+        now = self.now()
+        with self.store.session() as session:
+            catalog = Catalog(session)
+            root = catalog.resolve(food_id)
+            supported = getattr(self.store, 'supports_insights', False)
+            ids = sorted(catalog.members[root])
+            rows = session.instagram_posts(ids) if supported else []
+            links = session.instagram_links() if supported else []
+            scope = [r for r in session.food_scope('instagram_graph', ids)
+                     if r['origin'] == self.origin and r['observed_at'] >= now - timedelta(days=INSIGHT_DAYS)] if supported else []
+        posts = {}
+        for row in rows:
+            if row['item_key'] in posts:
+                continue
+            body = row['content_json']
+            body = json.loads(body) if isinstance(body, str) else (body or {})
+            published = instant(row['published_at']) or (instant(body['published_at']) if body.get('published_at') else None)
+            tags = body.get('caption_tags') if row['field_purged_at'] is None and isinstance(body.get('caption_tags'), list) else None
+            posts[row['item_key']] = (body.get('media_type'), published, tags)
+        n = len(posts)
+        known = {}
+        for other in catalog.active():
+            for text in [catalog.foods[other]['canonical_name']] + catalog.alias_texts(other):
+                known[normalize(text).replace(' ', '').casefold()] = other
+        own = {k for k, v in known.items() if v == root}
+        media = Counter((m if m in INSIGHT_MEDIA else 'OTHER') for m, _, _ in posts.values())
+        heat = [[0] * 24 for _ in range(7)]
+        published_days = []
+        for _, moment, _ in posts.values():
+            if moment:
+                local = moment.astimezone(KST)
+                heat[local.weekday()][local.hour] += 1
+                published_days.append(local.date())
+        settings = DiscoverySettings()
+        tag_posts, tagged, dropped = Counter(), 0, set()
+        for _, _, tags in posts.values():
+            if tags is None:
+                continue
+            tagged += 1
+            for tag in set(tags):
+                flat = tag.replace(' ', '').casefold()
+                if flat in own:
+                    continue
+                if flat in known or (tag_kind(flat, settings) is None and any(w in flat for w in FOOD_WORDS)):
+                    tag_posts[flat] += 1
+                else:
+                    dropped.add(flat)
+        co_tags = [{'tag': t, 'posts': c, 'share': round(c / tagged, 3) if tagged else None,
+                    'food': catalog.ref(known[t]) if t in known and known[t] != root else None}
+                   for t, c in sorted(tag_posts.items(), key=lambda kv: (-kv[1], kv[0])) if c >= INSIGHT_MIN_TAG_POSTS][:INSIGHT_TAGS]
+        shared = Counter()
+        post_foods = defaultdict(set)
+        for link in links:
+            if link['food_id'] in catalog.root:
+                post_foods[link['item_key']].add(catalog.root[link['food_id']])
+        for key in posts:
+            for other in post_foods.get(key, ()):
+                if other != root and catalog.foods[other]['status'] == 'ACTIVE':
+                    shared[other] += 1
+        runs = Counter(r['coverage'] for r in scope)
+        sampling = 'NONE' if not scope else ('COMPLETE' if set(runs) <= {'COMPLETE'} else 'LIMITED')
+        return {
+            'food': catalog.ref(root), 'state': 'AVAILABLE' if n else 'NOT_COLLECTED',
+            'provider': {'name': 'Instagram (해시태그 검색)', 'origin': self.origin},
+            'window': {'evidence_days': INSIGHT_DAYS, 'posts': n,
+                       'first_published_on': min(published_days).isoformat() if published_days else None,
+                       'last_published_on': max(published_days).isoformat() if published_days else None,
+                       'generated_at': stamp(now)},
+            'sampling': {'state': sampling, 'runs_complete': runs.get('COMPLETE', 0),
+                         'runs_limited': runs.get('LIMITED', 0) + runs.get('PARTIAL', 0), 'runs_failed': runs.get('NONE', 0)},
+            'media_types': [{'media_type': m, 'posts': c, 'share': round(c / n, 3)}
+                            for m, c in sorted(media.items(), key=lambda kv: (-kv[1], kv[0]))],
+            'posting_time': {'timezone': contract.TIMEZONE, 'weekday_hour': [{'weekday': d, 'hours': heat[d]} for d in range(7)],
+                             'by_weekday': [sum(row) for row in heat], 'by_hour': [sum(heat[d][h] for d in range(7)) for h in range(24)],
+                             'posts_with_time': len(published_days)},
+            'co_tags': {'posts_with_tags': tagged, 'min_posts': INSIGHT_MIN_TAG_POSTS, 'items': co_tags,
+                        'excluded_tags': len(dropped)},
+            'co_foods': [{'food': catalog.ref(f), 'shared_posts': c} for f, c in sorted(shared.items(), key=lambda kv: (-kv[1], kv[0]))],
+            'notes': list(INSIGHT_NOTES) + ([] if supported else ['이 저장소에는 Instagram 게시물 본문이 없어 분석할 수 없습니다.'])}
 
     def metrics(self, food_id, days, end, source=None):
         today, current_days = self.today(), days_ending(end, days)

@@ -1,0 +1,40 @@
+{
+  "summary": "Explore 가져오기 없음 (NOT_COLLECTED)",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/foods/FOOD_MOCK_MALATANG/trends-explore",
+    "query": {},
+    "headers": {}
+  },
+  "status": 200,
+  "in_spec": true,
+  "response": {
+    "data": {
+      "food": {
+        "food_id": "FOOD_MOCK_MALATANG",
+        "canonical_name": "[MOCK] 마라탕",
+        "entity_kind": "DISH"
+      },
+      "state": "NOT_COLLECTED",
+      "provider": {
+        "name": "Google 트렌드 Explore (운영자가 내려받은 CSV)",
+        "origin": "mock"
+      },
+      "items": [],
+      "total_imports": 0,
+      "notes": [
+        "Google 트렌드 Explore 화면에서 운영자가 직접 내려받은 CSV입니다(자동 수집 아님).",
+        "값은 이 파일 안에서만 의미가 있는 상대값입니다(가장 높은 지점 또는 지역=100). 검색량이 아니며, 다른 가져오기와 이어 붙이거나 비교하지 않습니다.",
+        "\"<1\"은 0보다 크지만 1 미만이라는 뜻이고, 빈 칸은 데이터 부족입니다. 둘 다 숫자로 바꾸지 않았습니다."
+      ]
+    },
+    "meta": {
+      "api_version": "1.0.0",
+      "data_mode": "mock",
+      "observation_origin": "mock",
+      "generated_at": "2026-11-03T03:00:00Z",
+      "timezone": "Asia/Seoul",
+      "notice": "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+    }
+  }
+}

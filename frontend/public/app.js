@@ -13,7 +13,7 @@ const statusLabels={active:'검토 중',paused:'보류',done:'검토 마침'};
 const nextOptions=['구매처 확인하기','조리·보관 조건 확인','우리 매장과 맞는지 확인'];
 const originalProducts=$('product-list').innerHTML;
 // Design-prototype sections, restored when a legacy (butter/cookie) record is reopened after a live B8 food.
-const originalSections={heading:document.querySelector('#phone-detail .menu-heading').innerHTML,interest:$('interest').innerHTML,products:$('products').innerHTML,productHint:document.querySelector('.product-sheet .hint').innerHTML};
+const originalSections={tabs:document.querySelector('#phone-detail .section-tabs').innerHTML,heading:document.querySelector('#phone-detail .menu-heading').innerHTML,interest:$('interest').innerHTML,products:$('products').innerHTML,productHint:document.querySelector('.product-sheet .hint').innerHTML};
 let liveSections=false,preservedRaw={};
 const stores=new Map();
 let auth=null,currentView='home',selectedMenu='butter',resumingMenu='butter',viewedProduct='dough';
@@ -80,7 +80,7 @@ function openDetail(key,opts={}){
  if(!menuData[key]){if(window.MZLive&&FOOD_KEY.test(key))window.MZLive.placeholder(key,records()[key]?.name);else key='butter'}
  if(!opts.preserveOrigin)detailOrigin=currentView==='search'?'search':'home';
  selectedMenu=key;const d=menuData[key],live=!!d.live;
- if(!live&&liveSections){document.querySelector('#phone-detail .menu-heading').innerHTML=originalSections.heading;$('interest').innerHTML=originalSections.interest;$('products').innerHTML=originalSections.products;liveSections=false}
+ if(!live&&liveSections){document.querySelector('#phone-detail .section-tabs').innerHTML=originalSections.tabs;['live-extra','live-relations'].forEach(x=>document.getElementById(x)?.remove());document.querySelector('#phone-detail .menu-heading').innerHTML=originalSections.heading;$('interest').innerHTML=originalSections.interest;$('products').innerHTML=originalSections.products;liveSections=false}
  $('detail-menu-name').textContent=d.name;setPhoto($('detail-photo'),key,d.name+' 메뉴 연출 이미지');$('detail-photo').closest('figure').hidden=!menuPhoto(key);
  if(live){liveSections=true;window.MZLive.renderDetail(key)}
  else{$('product-count').textContent=key==='butter'?'2':'';$('product-list').innerHTML=key==='butter'?originalProducts:'<p class="hint" style="padding:12px 0">연결된 제품 자료가 아직 없어요.<br>메뉴를 저장하고 필요한 재료부터 확인해 보세요.</p>';
@@ -88,7 +88,7 @@ function openDetail(key,opts={}){
  closeSheets();syncSaveButton();if(!opts.keepScroll)detailScroll.scrollTop=0;setView('detail');
  $('detail-save-error').hidden=true;if(!live)renderSourceState();
 }
-function currentSection(){const links=[...document.querySelectorAll('.section-tabs a')];let active=0;['interest','products','checks'].forEach((id,i)=>{if($(id).getBoundingClientRect().top<=detailScroll.getBoundingClientRect().top+72)active=i});links.forEach((a,i)=>{a.classList.toggle('current',i===active);a.setAttribute('aria-current',i===active?'true':'false')});detailPhone.querySelector('.back-title').textContent=detailScroll.scrollTop>210?menuName(selectedMenu):'메뉴 살펴보기'}
+function currentSection(){const links=[...document.querySelectorAll('#phone-detail .section-tabs a')];let active=0;links.forEach((a,i)=>{const el=$(a.dataset.anchor);if(el&&el.getBoundingClientRect().top<=detailScroll.getBoundingClientRect().top+72)active=i});links.forEach((a,i)=>{a.classList.toggle('current',i===active);a.setAttribute('aria-current',i===active?'true':'false')});detailPhone.querySelector('.back-title').textContent=detailScroll.scrollTop>210?menuName(selectedMenu):'메뉴 살펴보기'}
 function openProduct(key){const p=products[key];if(!p)return;viewedProduct=key;['name','maker','type','ingredients','date'].forEach(k=>$('product-'+k).textContent=p[k]||'미기재');document.querySelector('.product-sheet .hint').innerHTML=p.hint||originalSections.productHint;closeSheets();detailPhone.classList.add('show-product');window.MZRoute?.onProduct(key)}
 function beginAuth(intent={kind:'return'}){
  pendingIntent=intent;authOrigin={view:currentView,menu:selectedMenu,scroll:detailScroll.scrollTop,product:detailPhone.classList.contains('show-product')?viewedProduct:null};authStack=[];

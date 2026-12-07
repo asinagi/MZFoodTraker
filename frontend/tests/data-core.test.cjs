@@ -293,3 +293,24 @@ test("NAVER 실패 사유는 저장소 장애가 아니라 사유별 안내로 �
   assert.match(e.message, /한도/); assert.equal(e.reason, "naver_daily_budget");
   assert.match(core.apiError(503, {error: {code: "DATA_UNAVAILABLE", details: [{reason: "storage_unavailable"}]}}).message, /저장소/);
 });
+test("새 상세 경로(Instagram 게시물 특성, Google 트렌드 Explore)를 허용하고 비슷한 경로는 거부한다", () => {
+  assert.equal(core.validEndpoint("/api/v1/foods/FOOD_A/instagram-insights"), true);
+  assert.equal(core.validEndpoint("/api/v1/foods/FOOD_A/trends-explore"), true);
+  ["/api/v1/foods/FOOD_A/instagram-insights/x", "/api/v1/foods/FOOD_A/trends-explore-admin", "/api/trends-explore", "/api/trends-explore/import"]
+    .forEach((x) => assert.equal(core.validEndpoint(x), false, x));
+});
+test("누적 제품화: 신고 없는 달은 0을 더하고(값을 지어내지 않음), 48개월이 넘으면 연말 누적으로 접는다", () => {
+  const m = core.cumulativePermits([{month: "2026-03", products: 1}, {month: "2026-01", products: 2}, {month: "bad", products: 9}, {month: "2026-02", products: -1}]);
+  assert.deepEqual(m, {unit: "month", total: 3, points: [{key: "2026-01", added: 2, total: 2}, {key: "2026-02", added: 0, total: 2}, {key: "2026-03", added: 1, total: 3}]});
+  const y = core.cumulativePermits([{month: "2019-12", products: 1}, {month: "2025-06", products: 4}, {month: "2025-12", products: 1}]);
+  assert.equal(y.unit, "year");
+  assert.deepEqual(y.points.at(-1), {key: "2025", added: 5, total: 6});
+  assert.equal(y.points.length, 7, "2019..2025, every year listed");
+  assert.deepEqual(core.cumulativePermits([]), {unit: "month", points: [], total: 0});
+});
+test("히트맵 단계: 관측 0은 0단계(옅은 색이 아님), 잘못된 값은 null", () => {
+  assert.deepEqual([0, 1, 4, 10].map((v) => core.heatStep(v, 10)), [0, 1, 2, 5]);
+  assert.equal(core.heatStep(null, 10), null);
+  assert.equal(core.heatStep(-1, 10), null);
+  assert.equal(core.heatStep(3, 0), 0);
+});

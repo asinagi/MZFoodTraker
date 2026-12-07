@@ -33,6 +33,7 @@
       "ingredient_basis": null,
       "top_ingredients": [],
       "recent_products": [],
+      "market": null,
       "notes": [
         "품목제조보고 대상 제품만 포함합니다. 매장에서 직접 만들어 파는 메뉴(즉석판매)는 대부분 없습니다.",
         "이름 포함 검색이라 다른 음식이 섞일 수 있어 derived(파생)로 구분합니다(이름 규칙 기반 추정).",

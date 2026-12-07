@@ -218,7 +218,34 @@ def _mock_supply(suffix, name, months, ingredients, products):
                                 for i, n in ingredients],
             'recent_products': [{'report_no': 'MOCK-%s-%02d' % (suffix, i), 'name': '[MOCK] ' + n, 'maker': '[MOCK] ' + m,
                                  'food_type': t, 'permitted_on': d, 'match': k}
-                                for i, (n, m, t, d, k) in enumerate(products, 1)]}
+                                for i, (n, m, t, d, k) in enumerate(products, 1)],
+            'market': _mock_market(total, ingredients, products)}
+
+
+def _mock_market(total, ingredients, products):
+    """Synthetic market block: shares follow the mock products above, every maker is [MOCK]."""
+    from collections import Counter
+    share = lambda c: round(c / total, 3)
+
+    def apportion(counter):  # scale the listed products up to `total`; largest remainders keep the sum exact
+        raw = [(k, v * total / len(products)) for k, v in counter.most_common()]
+        counts = {k: int(x) for k, x in raw}
+        for k, _ in sorted(raw, key=lambda kv: -(kv[1] - int(kv[1])))[:total - sum(counts.values())]:
+            counts[k] += 1
+        return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+
+    makers = apportion(Counter('[MOCK] ' + p[1] for p in products))
+    rows = lambda counts: [{'name': k, 'products': v, 'share': share(v)} for k, v in counts]
+    top = [i for i, _ in ingredients]
+    return {'basis': 'related_products', 'products': total,
+            'makers': {'distinct': len(makers), 'top': rows(makers), 'top3_share': share(sum(v for _, v in makers[:3])),
+                       'hhi': round(sum((v / total) ** 2 for _, v in makers), 4)},
+            'food_types': rows(apportion(Counter(p[2] for p in products))), 'industries': [{'name': '식품제조가공업', 'products': total, 'share': 1.0}],
+            'production': {'active': total - 1, 'ended': 1, 'unknown': 0}, 'ingredient_basis': 'core', 'ingredient_products': total,
+            'ingredient_pairs': [{'a': a, 'b': b, 'products': min(n, m) // 2, 'share': share(min(n, m) // 2)}
+                                 for (a, n), (b, m) in zip(ingredients, ingredients[1:])],
+            'main_ingredients': [{'name': top[0], 'products': total // 2, 'share': share(total // 2)}],
+            'source_totals': [], 'truncated': False}
 
 
 MOCK_SUPPLY = (
@@ -257,16 +284,70 @@ def mock_videos(food, limit):
             'notes': ['가상 데이터입니다. 실제 유행 분석 결과가 아닙니다.', '조회수·좋아요는 영상별 값이며 합산하지 않습니다.']}
 
 
-def mock_search_interest(food, period):
+def mock_search_interest(food, period, device=None, gender=None, age=None):
     from datetime import date, timedelta
-    days = {'7d': 7, '30d': 30, '90d': 90}[period]
+    from .naver_ondemand import FILTER_NOTE, PERIODS, TIME_UNITS, filters_view
+    days, unit = PERIODS[period], TIME_UNITS[period]
     end = date(2026, 11, 2)
-    points = [{'date': (end - timedelta(days=days - 1 - i)).isoformat(), 'ratio': round(40 + 60 * (i + 1) / days, 1)} for i in range(days)]
-    return {'food': food, 'period': {'start_date': points[0]['date'], 'end_date': end.isoformat(), 'days': days, 'timezone': 'Asia/Seoul'},
+    start = end - timedelta(days=days - 1)
+    if unit == 'week':
+        start -= timedelta(days=start.weekday())
+        dates = [start + timedelta(days=7 * i) for i in range((end - start).days // 7 + 1)]
+    else:
+        dates = [start + timedelta(days=i) for i in range(days)]
+    points = [{'date': d.isoformat(), 'ratio': round(40 + 60 * (i + 1) / len(dates), 1)} for i, d in enumerate(dates)]
+    filtered = any((device, gender, age))
+    return {'food': food, 'period': {'start_date': start.isoformat(), 'end_date': end.isoformat(), 'days': (end - start).days + 1,
+                                     'timezone': 'Asia/Seoul'},
             'keywords': [food['canonical_name']], 'queried_at': '2026-11-03T03:00:00Z', 'scale': 'RELATIVE_0_100_WITHIN_REQUEST',
+            'time_unit': unit, 'filters': filters_view(device, gender, age), 'partial_last_point': unit == 'week' and end.weekday() != 6,
             'points': points, 'budget': {'daily_limit': 100, 'used_today': 0},
             'provider': {'name': 'NAVER 데이터랩 (Mock)', 'stored': False, 'origin': 'mock'},
-            'notes': ['가상 데이터입니다. NAVER에 조회하지 않았습니다.', '상대값(기간 최댓값=100)이며 검색량이 아닙니다.']}
+            'notes': ['가상 데이터입니다. NAVER에 조회하지 않았습니다.', '상대값(기간 최댓값=100)이며 검색량이 아닙니다.'] + ([FILTER_NOTE] if filtered else [])}
+
+
+def mock_instagram_insights(food):
+    """Synthetic insights for the two mock foods the screens use; every other food is NOT_COLLECTED. origin=mock."""
+    suffix = food['food_id'].replace('FOOD_MOCK_', '')
+    base = {'food': food, 'provider': {'name': 'Instagram (Mock)', 'origin': 'mock'},
+            'notes': ['가상 데이터입니다. 실제 Instagram 게시물이 아닙니다.']}
+    if suffix not in ('DUJJONKU', 'YAKGWA'):
+        return dict(base, state='NOT_COLLECTED',
+                    window={'evidence_days': 30, 'posts': 0, 'first_published_on': None, 'last_published_on': None,
+                            'generated_at': '2026-11-03T03:00:00Z'},
+                    sampling={'state': 'NONE', 'runs_complete': 0, 'runs_limited': 0, 'runs_failed': 0}, media_types=[],
+                    posting_time={'timezone': 'Asia/Seoul', 'weekday_hour': [{'weekday': d, 'hours': [0] * 24} for d in range(7)], 'by_weekday': [0] * 7,
+                                  'by_hour': [0] * 24, 'posts_with_time': 0},
+                    co_tags={'posts_with_tags': 0, 'min_posts': 2, 'items': [], 'excluded_tags': 0}, co_foods=[])
+    scale = 3 if suffix == 'DUJJONKU' else 1
+    heat = [[((d * 7 + h * 3) % 5) * scale if 9 <= h <= 23 else 0 for h in range(24)] for d in range(7)]
+    posts = sum(map(sum, heat))
+    tags = [('피스타치오', 9), ('카다이프', 7), ('쫀득쿠키', 5)] if suffix == 'DUJJONKU' else [('개성주악', 4), ('양갱', 3)]
+    return dict(base, state='AVAILABLE',
+                window={'evidence_days': 30, 'posts': posts, 'first_published_on': '2026-10-04', 'last_published_on': '2026-11-02',
+                        'generated_at': '2026-11-03T03:00:00Z'},
+                sampling={'state': 'LIMITED', 'runs_complete': 10, 'runs_limited': 20, 'runs_failed': 0},
+                media_types=[{'media_type': m, 'posts': c, 'share': round(c / posts, 3)} for m, c in
+                             (('VIDEO', posts // 2), ('CAROUSEL_ALBUM', posts // 3), ('IMAGE', posts - posts // 2 - posts // 3))],
+                posting_time={'timezone': 'Asia/Seoul', 'weekday_hour': [{'weekday': d, 'hours': heat[d]} for d in range(7)], 'by_weekday': [sum(r) for r in heat],
+                              'by_hour': [sum(heat[d][h] for d in range(7)) for h in range(24)], 'posts_with_time': posts},
+                co_tags={'posts_with_tags': posts, 'min_posts': 2, 'excluded_tags': 12,
+                         'items': [{'tag': t, 'posts': c, 'share': round(c / posts, 3), 'food': None} for t, c in tags]},
+                co_foods=[])
+
+
+class MockTrendsExplore:
+    """One synthetic Explore import for the mock 두쫀쿠 screen (origin mock, never a real Google file)."""
+
+    def for_food(self, food_ids):
+        if 'FOOD_MOCK_DUJJONKU' not in food_ids:
+            return []
+        from .trends_explore import build_record
+        rows = '\n'.join('2026-%02d-01,%d' % (m, v) for m, v in zip(range(1, 11), (3, 8, 21, 55, 100, 74, 40, 28, 19, 15)))
+        record = build_record('Category: All categories\n\nMonth,두쫀쿠: (South Korea)\n' + rows + '\n', file_name='mock-multiTimeline.csv',
+                              retrieved_on='2026-11-02', geo='KR', period_label='가상 데이터 (Mock)', food_ids=['FOOD_MOCK_DUJJONKU'],
+                              note='가상 데이터입니다. Google 트렌드에서 내려받은 파일이 아닙니다.', now=MOCK_NOW)
+        return [dict(record, import_id='GTX_' + '0' * 32, imported_at='2026-11-03T03:00:00Z')]
 
 
 def mock_api(storage):
@@ -303,6 +384,12 @@ EXAMPLES = (
     ('food-videos', '최근 YouTube 영상 (가상 값)', 'GET', F + 'FOOD_MOCK_DUJJONKU/videos', {'limit': '5'}, {}, True),
     ('food-videos-not-collected', 'YouTube 검색 결과 없음 (NOT_COLLECTED)', 'GET', F + 'FOOD_MOCK_MALATANG/videos', {}, {}, True),
     ('food-search-interest', 'NAVER 검색 관심도 (가상 값, 외부 호출 없음)', 'GET', F + 'FOOD_MOCK_DUJJONKU/search-interest', {'period': '7d'}, {}, True),
+    ('food-search-interest-365d-filtered', 'NAVER 검색 관심도 1년·주별·조건 (가상 값)', 'GET', F + 'FOOD_MOCK_DUJJONKU/search-interest',
+     {'period': '365d', 'device': 'mo', 'gender': 'f', 'age': '20s'}, {}, True),
+    ('food-instagram-insights', 'Instagram 게시물 특성 (가상 값)', 'GET', F + 'FOOD_MOCK_DUJJONKU/instagram-insights', {}, {}, True),
+    ('food-instagram-insights-not-collected', 'Instagram 확인 게시물 없음 (NOT_COLLECTED)', 'GET', F + 'FOOD_MOCK_MALATANG/instagram-insights', {}, {}, True),
+    ('food-trends-explore', 'Google 트렌드 Explore 가져오기 (가상 값)', 'GET', F + 'FOOD_MOCK_DUJJONKU/trends-explore', {}, {}, True),
+    ('food-trends-explore-not-collected', 'Explore 가져오기 없음 (NOT_COLLECTED)', 'GET', F + 'FOOD_MOCK_MALATANG/trends-explore', {}, {}, True),
     ('rankings-instagram-7d', 'Instagram 7일 순위', 'GET', D + '/trends/rankings', {'source': 'instagram_graph', 'period': '7d'}, {}, True),
     ('rankings-rss-7d', 'Google 트렌드 RSS 7일 순위', 'GET', D + '/trends/rankings', {'source': 'google_trends_rss', 'period': '7d'}, {}, True),
     ('rankings-rss-30d-zero', 'Google 트렌드 RSS 30일 순위 (정상 관측 0 포함)', 'GET', D + '/trends/rankings',

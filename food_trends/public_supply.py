@@ -23,7 +23,11 @@ from . import foodsafety
 from .paths import PROJECT_ROOT
 
 RECORD_DIR = PROJECT_ROOT / 'data' / 'foodsafety' / 'by_food'
-RECORD_VERSION = 1
+RECORD_VERSION = 2          # 2: 'market' 요약 추가. 1로 저장된 기록도 읽는다(market=null)
+READABLE_VERSIONS = (1, 2)
+TOP_MAKERS = 10
+TOP_PAIRS = 15
+PAIR_POOL = 12              # 원재료 동시 기재는 빈도 상위 12개 재료 사이에서만 센다
 FOOD_ID = re.compile(r'[A-Za-z0-9_-]{1,128}')
 PROVIDER = '식품안전나라 (식품의약품안전처)'
 DATASETS = ('I1250', 'C002')
@@ -40,6 +44,71 @@ NOTES = (
 def _day(yyyymmdd):
     s = re.sub(r'\D', '', str(yyyymmdd or ''))
     return f'{s[:4]}-{s[4:6]}-{s[6:8]}' if len(s) >= 8 else None
+
+
+def _share(n, total):
+    return round(n / total, 3) if total else None
+
+
+def _ranked(counter):
+    return sorted(counter.items(), key=lambda kv: (-kv[1], kv[0]))
+
+
+def market_summary(report):
+    """관련 신고 제품(core·derived, 품목보고번호 기준 중복 제거)으로 본 시장 제품화 요약. 판매량·생산량이 아니다.
+
+    - makers: 업소명별 신고 제품 수, 상위 3곳 비율, HHI(0~1, 1에 가까울수록 소수 업체에 집중)
+    - food_types / industries: 식품유형·업종 분포(업종은 이 필드를 보관하기 시작한 갱신분부터 채워진다)
+    - production: 생산종료여부(I1250 PRODUCTION) 집계. 보관 전 기록·미기재는 unknown
+    - ingredient_pairs: 원재료 기재 제품에서 상위 재료 두 개가 함께 기재된 제품 수(재료 관계망의 선)
+    - main_ingredients: 표시 순서상 첫 재료(물·첨가물 등 제외 후). 원재료명은 많이 쓴 순서로 적는다는 표시기준에 따른 해석
+    - truncated: 검색어별 제공자 total_count가 받은 행보다 많아 일부만 받은 경우 True, 확인할 수 없으면 None
+    """
+    from collections import Counter
+    from itertools import combinations
+    related = [p for p in report['products'] if p.get('match') in ('core', 'derived')]
+    n = len(related)
+    if not n:
+        return None
+    basis = 'core' if report.get('top_ingredients_basis') == 'core' else 'all'
+    makers = Counter((p.get('maker') or '').strip() or '(업소명 미기재)' for p in related)
+    types = Counter((p.get('food_type') or '').strip() or '(유형 미기재)' for p in related)
+    industries = Counter(p['industry'] for p in related if p.get('industry'))
+    production = Counter({True: 'ended', False: 'active'}.get(p.get('production_ended'), 'unknown') for p in related)
+    sets, first = [], Counter()
+    for p in related:
+        if not p.get('raw_materials') or (basis == 'core' and p['match'] != 'core'):
+            continue
+        names = [x for x in (foodsafety.canonical_ingredient(r) for r in foodsafety.split_ingredients(p['raw_materials'])) if x]
+        sets.append(set(names))
+        if names:
+            first[names[0]] += 1
+    freq = Counter(i for s in sets for i in s)
+    pool = {i for i, _ in _ranked(freq)[:PAIR_POOL]}
+    pairs = Counter()
+    for s in sets:
+        pairs.update(combinations(sorted(s & pool), 2))
+    totals = report.get('source_totals')
+    fetched_rows = len(report['products'])
+    truncated = any((t or 0) > fetched_rows for per in totals.values() for t in per.values()) if totals else None
+    return {
+        'basis': 'related_products',
+        'products': n,
+        'makers': {'distinct': len(makers),
+                   'top': [{'name': m, 'products': c, 'share': _share(c, n)} for m, c in _ranked(makers)[:TOP_MAKERS]],
+                   'top3_share': _share(sum(c for _, c in _ranked(makers)[:3]), n),
+                   'hhi': round(sum((c / n) ** 2 for c in makers.values()), 4)},
+        'food_types': [{'name': t, 'products': c, 'share': _share(c, n)} for t, c in _ranked(types)],
+        'industries': [{'name': t, 'products': c, 'share': _share(c, n)} for t, c in _ranked(industries)],
+        'production': {'active': production['active'], 'ended': production['ended'], 'unknown': production['unknown']},
+        'ingredient_basis': basis,
+        'ingredient_products': len(sets),
+        'ingredient_pairs': [{'a': a, 'b': b, 'products': c, 'share': _share(c, len(sets))} for (a, b), c in _ranked(pairs)[:TOP_PAIRS]],
+        'main_ingredients': [{'name': i, 'products': c, 'share': _share(c, len(sets))} for i, c in _ranked(first)[:TOP_INGREDIENTS]],
+        'source_totals': [{'name': name, 'products_in_source': per.get(foodsafety.SERVICE_PRODUCTS),
+                           'materials_in_source': per.get(foodsafety.SERVICE_MATERIALS)} for name, per in (totals or {}).items()],
+        'truncated': truncated,
+    }
 
 
 def record_from_report(food_ref, report):
@@ -68,6 +137,7 @@ def record_from_report(food_ref, report):
         'recent_products': [{'report_no': p.get('report_no') or None, 'name': p['name'] or '', 'maker': p['maker'] or '',
                              'food_type': p['food_type'] or '', 'permitted_on': _day(p['permitted_on']), 'match': p['match']}
                             for p in (core or report['products'])[:RECENT_PRODUCTS]],
+        'market': market_summary(report),
     }
 
 
@@ -78,11 +148,12 @@ def api_data(food_ref, record, origin='live_api'):
     if record is None:
         return {'food': ref, 'state': 'NOT_COLLECTED', 'provider': provider, 'fetched_at': None, 'searched_names': [],
                 'counts': None, 'first_permitted_on': None, 'latest_permitted_on': None, 'monthly_permits': [],
-                'ingredient_basis': None, 'top_ingredients': [], 'recent_products': [], 'notes': list(NOTES)}
+                'ingredient_basis': None, 'top_ingredients': [], 'recent_products': [], 'market': None, 'notes': list(NOTES)}
     data = {k: record[k] for k in ('fetched_at', 'searched_names', 'counts', 'first_permitted_on', 'latest_permitted_on',
                                    'monthly_permits', 'ingredient_basis', 'top_ingredients')}
     # report_no(품목보고번호)는 제품 식별자이며 FOOD_ID와 다르다. 이 필드 이전에 저장한 기록은 null로 둔다.
     data['recent_products'] = [dict(p, report_no=p.get('report_no') or None) for p in record['recent_products']]
+    data['market'] = record.get('market')  # 버전 1 기록에는 없다(null: 다음 일일 갱신 때 채워짐)
     return dict(data, food=ref, state='AVAILABLE', provider=provider, notes=list(NOTES))
 
 
@@ -113,7 +184,7 @@ class FilePublicSupply:
             record = json.loads(path.read_text(encoding='utf-8'))
         except (OSError, ValueError):
             raise RecordUnreadable('public_supply_record_unreadable') from None  # 다시 sync하면 put()이 덮어쓴다
-        if not isinstance(record, dict) or record.get('record_version') != RECORD_VERSION:
+        if not isinstance(record, dict) or record.get('record_version') not in READABLE_VERSIONS:
             raise RecordUnreadable('public_supply_record_version')
         if record.get('food_id') != food_id:
             raise RecordUnreadable('public_supply_record_food_mismatch')

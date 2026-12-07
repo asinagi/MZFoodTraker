@@ -75,6 +75,21 @@ class ReadSession:
                            "JOIN source_contents c ON c.item_key = m.item_key AND c.source_code = 'youtube' "
                            "WHERE t.source_id = 'youtube'" + clause, binds, times=('refreshed_at', 'expires_at'), texts=('content_json',))
 
+    def instagram_links(self):
+        """Every ACTIVE confirmed Instagram link (food, post): which approved foods share a post. No content."""
+        return self._query("SELECT m.food_id AS food_id, m.item_key AS item_key FROM food_mentions m "
+                           "WHERE m.source_code='instagram_graph' AND m.status='ACTIVE'")
+
+    def instagram_posts(self, food_ids):
+        """A food's ACTIVE confirmed Instagram posts with the stored payload (caption fields are gone once purged)."""
+        clause, binds = _in('m.food_id', food_ids, 'f')
+        return self._query("SELECT m.food_id AS food_id, m.item_key AS item_key, s.published_at AS published_at, "
+                           "c.content_json AS content_json, c.field_purged_at AS field_purged_at "
+                           "FROM food_mentions m JOIN source_items s ON s.item_key=m.item_key "
+                           "LEFT JOIN source_contents c ON c.payload_ref=s.payload_ref "
+                           "WHERE m.source_code='instagram_graph' AND m.status='ACTIVE' AND s.source_code='instagram_graph'" + clause,
+                           binds, times=('published_at', 'field_purged_at'), texts=('content_json',))
+
     def relations(self):
         return self._query("SELECT from_food_id,to_food_id,relation_type FROM food_relations WHERE status='ACTIVE'")
 
@@ -135,6 +150,7 @@ class ReadSession:
 class SQLiteAnalyticsStore:
     """The application's SQLite database through Storage's read-only connection (mode=ro, query_only)."""
     supports_videos = False  # the legacy SQLite schema keeps no per-food YouTube search results
+    supports_insights = False  # nor stored Instagram payloads (source_contents)
 
     def __init__(self, storage):
         self.storage = storage
@@ -159,6 +175,7 @@ class SQLiteAnalyticsStore:
 
 class TargetAnalyticsStore:
     supports_videos = True
+    supports_insights = True
     """The B6 target schema through TargetRepository's adapter: Oracle (read-only transaction) or the SQLite stand-in.
 
     On Oracle every request, its schema version check included, is one transaction whose first statement is

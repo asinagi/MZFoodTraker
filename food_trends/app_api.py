@@ -35,7 +35,9 @@ ROUTES = ((re.compile(r'/api/v1/health'), 'health', ()),
           (re.compile(r'/api/v1/foods/([^/]+)/metrics'), 'metrics', ('period', 'end_date', 'source')),
           (re.compile(r'/api/v1/foods/([^/]+)/public-supply'), 'public_supply', ()),
           (re.compile(r'/api/v1/foods/([^/]+)/videos'), 'videos', ('limit',)),
-          (re.compile(r'/api/v1/foods/([^/]+)/search-interest'), 'search_interest', ('period',)),
+          (re.compile(r'/api/v1/foods/([^/]+)/search-interest'), 'search_interest', ('period', 'device', 'gender', 'age')),
+          (re.compile(r'/api/v1/foods/([^/]+)/instagram-insights'), 'instagram_insights', ()),
+          (re.compile(r'/api/v1/foods/([^/]+)/trends-explore'), 'trends_explore', ()),
           (re.compile(r'/api/v1/trends/rankings'), 'rankings', ('source', 'metric', 'period', 'end_date', 'kind', 'include_zero', 'limit', 'cursor')),
           (re.compile(r'/api/v1/sources/status'), 'status', ('period',)))
 MOCK_NOTICE = '가상 데이터입니다. 실제 유행 분석 결과가 아닙니다.'
@@ -71,12 +73,13 @@ def host_allowed(host):
 
 
 class AppApi:
-    def __init__(self, analytics, data_mode='database', public_supply=None, naver=None):
+    def __init__(self, analytics, data_mode='database', public_supply=None, naver=None, trends_explore=None):
         """public_supply: get(food_id) -> 식품안전나라 기록 또는 None (public_supply.FilePublicSupply). 없으면 모두 NOT_COLLECTED."""
         if data_mode not in ('database', 'mock'):
             raise ValueError('data_mode must be database or mock')
         self.analytics, self.data_mode, self.public_supply = analytics, data_mode, public_supply
         self.naver = naver  # naver_ondemand.NaverOnDemand: the only route that calls an external API, on a user's request
+        self.trends_explore = trends_explore  # trends_explore.FileTrendsExploreStore: operator-imported Google Trends CSV (read only)
 
     def meta(self):
         notice = None
@@ -245,19 +248,47 @@ class AppApi:
     def _search_interest(self, food_id, params):
         """One NAVER DataLab request for this food, made because the user asked (detail screen). Nothing is stored."""
         from .naver_datalab import NaverError
-        period = self._choice(params, 'period', ['7d', '30d', '90d'], '30d')
+        from .naver_ondemand import AGES, DEVICES, GENDERS, PERIODS as NAVER_PERIODS
+        period = self._choice(params, 'period', list(NAVER_PERIODS), '30d')
+        device = self._choice(params, 'device', list(DEVICES))
+        gender = self._choice(params, 'gender', list(GENDERS))
+        age = self._choice(params, 'age', list(AGES))
         detail_food = self.analytics.food(self._food_id(food_id))
         ref = {k: detail_food[k] for k in ('food_id', 'canonical_name', 'entity_kind')}
         if self.data_mode == 'mock':  # synthetic, marked origin=mock; the mock server never calls NAVER
             from .app_mock import mock_search_interest
-            return {'data': mock_search_interest(ref, period)}
+            return {'data': mock_search_interest(ref, period, device, gender, age)}
         if self.naver is None:
             raise AnalyticsUnavailable('naver_not_configured')
         try:
-            return {'data': self.naver.trend(ref, [a['text'] for a in detail_food['aliases']], period)}
+            return {'data': self.naver.trend(ref, [a['text'] for a in detail_food['aliases']], period, device, gender, age)}
         except NaverError as error:
             reasons = {'not_configured': 'naver_not_configured', 'budget': 'naver_daily_budget', 'duplicate': 'naver_debounced', 'authentication': 'naver_authentication', 'rate_limit': 'naver_rate_limited'}
             raise AnalyticsUnavailable(reasons.get(error.kind, 'naver_upstream')) from None
+
+    def _instagram_insights(self, food_id, params):
+        """Post types, posting time, food hashtags used together and foods sharing posts (confirmed links, 30-day window)."""
+        if self.data_mode == 'mock':  # synthetic, marked origin=mock
+            from .app_mock import mock_instagram_insights
+            detail_food = self.analytics.food(self._food_id(food_id))
+            return {'data': mock_instagram_insights({k: detail_food[k] for k in ('food_id', 'canonical_name', 'entity_kind')})}
+        return {'data': self.analytics.instagram_insights(self._food_id(food_id))}
+
+    def _trends_explore(self, food_id, params):
+        """Google Trends Explore CSV files an operator imported for this food. Each import stands alone (own 0-100 scale)."""
+        from .trends_explore import NOTES, api_item
+        food = self.analytics.food(self._food_id(food_id))  # a merged ID resolves to its target
+        ids = [food['food_id']] + list(food.get('merged_food_ids') or [])
+        store = self.trends_explore
+        if store is None and self.data_mode == 'mock':
+            from .app_mock import MockTrendsExplore
+            store = MockTrendsExplore()
+        records = store.for_food(ids) if store else []
+        ref = {k: food[k] for k in ('food_id', 'canonical_name', 'entity_kind')}
+        return {'data': {'food': ref, 'state': 'AVAILABLE' if records else 'NOT_COLLECTED',
+                         'provider': {'name': 'Google 트렌드 Explore (운영자가 내려받은 CSV)',
+                                      'origin': 'mock' if self.data_mode == 'mock' else 'manual_csv'},
+                         'items': [api_item(r) for r in records[:20]], 'total_imports': len(records), 'notes': list(NOTES)}}
 
     def _videos(self, food_id, params):
         limit = self._limit(params) if 'limit' in params else 10
@@ -411,6 +442,8 @@ def main(argv=None):
     parser.add_argument('--cors-origin', action='append', default=[], help='브라우저 웹앱 개발 Origin 허용 (여러 번 지정 가능)')
     parser.add_argument('--public-supply-dir', default=str(PUBLIC_SUPPLY_DIR),
                         help='식품안전나라 기록 폴더 (python -m food_trends.public_supply가 만든 파일, 읽기만 함)')
+    parser.add_argument('--trends-explore-dir', default=None,
+                        help='Google 트렌드 Explore CSV 가져오기 폴더 (관리자 화면이 쓴 파일, 읽기만 함). 기본 data/google_trends/explore')
     parser.add_argument('--naver-ondemand', action='store_true',
                         help='상세 화면의 NAVER 검색 관심도 조회 허용(사용자 요청 시 1회 외부 호출, 응답 저장 안 함, 일일 한도)')
     parser.add_argument('--naver-ledger', default=str(PUBLIC_SUPPLY_DIR.parents[1] / 'ops-prod' / 'run' / 'naver-ondemand.json'),
@@ -437,7 +470,9 @@ def main(argv=None):
             from .naver_ondemand import from_env
             load_env()  # NAVER_DATALAB_* from .env (process variables first); never printed
             naver = from_env(args.naver_ledger)
-        api = AppApi(FoodAnalytics(store, origin=args.observation_origin), public_supply=FilePublicSupply(args.public_supply_dir), naver=naver)
+        from .trends_explore import RECORD_DIR as TRENDS_EXPLORE_DIR, FileTrendsExploreStore
+        api = AppApi(FoodAnalytics(store, origin=args.observation_origin), public_supply=FilePublicSupply(args.public_supply_dir), naver=naver,
+                     trends_explore=FileTrendsExploreStore(args.trends_explore_dir or TRENDS_EXPLORE_DIR))
         server = make_app_server(api, port=args.port, cors_origins=args.cors_origin)
         print('App API (read-only, %s): http://127.0.0.1:%d/api/v1/health' % (args.store, server.server_port), flush=True)
         try:

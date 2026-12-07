@@ -1,0 +1,124 @@
+{
+  "summary": "Google 트렌드 Explore 가져오기 (가상 값)",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/foods/FOOD_MOCK_DUJJONKU/trends-explore",
+    "query": {},
+    "headers": {}
+  },
+  "status": 200,
+  "in_spec": true,
+  "response": {
+    "data": {
+      "food": {
+        "food_id": "FOOD_MOCK_DUJJONKU",
+        "canonical_name": "[MOCK] 두쫀쿠",
+        "entity_kind": "PRODUCT"
+      },
+      "state": "AVAILABLE",
+      "provider": {
+        "name": "Google 트렌드 Explore (운영자가 내려받은 CSV)",
+        "origin": "mock"
+      },
+      "items": [
+        {
+          "import_id": "GTX_00000000000000000000000000000000",
+          "kind": "TIME_SERIES",
+          "query": {
+            "terms": [
+              "두쫀쿠"
+            ],
+            "geo": "KR",
+            "period_label": "가상 데이터 (Mock)",
+            "category": "All categories",
+            "search_property": "web",
+            "retrieved_on": "2026-11-02"
+          },
+          "normalization": "RELATIVE_0_100_MAX_POINT_IN_FILE",
+          "imported_at": "2026-11-03T03:00:00Z",
+          "note": "가상 데이터입니다. Google 트렌드에서 내려받은 파일이 아닙니다.",
+          "time_series": {
+            "resolution": "month",
+            "start": "2026-01-01",
+            "end": "2026-10-01",
+            "max_value_in_file": 100,
+            "series": [
+              {
+                "term": "두쫀쿠",
+                "header_label": "South Korea",
+                "points": [
+                  {
+                    "at": "2026-01-01",
+                    "value": 3,
+                    "value_text": "3"
+                  },
+                  {
+                    "at": "2026-02-01",
+                    "value": 8,
+                    "value_text": "8"
+                  },
+                  {
+                    "at": "2026-03-01",
+                    "value": 21,
+                    "value_text": "21"
+                  },
+                  {
+                    "at": "2026-04-01",
+                    "value": 55,
+                    "value_text": "55"
+                  },
+                  {
+                    "at": "2026-05-01",
+                    "value": 100,
+                    "value_text": "100"
+                  },
+                  {
+                    "at": "2026-06-01",
+                    "value": 74,
+                    "value_text": "74"
+                  },
+                  {
+                    "at": "2026-07-01",
+                    "value": 40,
+                    "value_text": "40"
+                  },
+                  {
+                    "at": "2026-08-01",
+                    "value": 28,
+                    "value_text": "28"
+                  },
+                  {
+                    "at": "2026-09-01",
+                    "value": 19,
+                    "value_text": "19"
+                  },
+                  {
+                    "at": "2026-10-01",
+                    "value": 15,
+                    "value_text": "15"
+                  }
+                ]
+              }
+            ]
+          },
+          "geo": null,
+          "related": []
+        }
+      ],
+      "total_imports": 1,
+      "notes": [
+        "Google 트렌드 Explore 화면에서 운영자가 직접 내려받은 CSV입니다(자동 수집 아님).",
+        "값은 이 파일 안에서만 의미가 있는 상대값입니다(가장 높은 지점 또는 지역=100). 검색량이 아니며, 다른 가져오기와 이어 붙이거나 비교하지 않습니다.",
+        "\"<1\"은 0보다 크지만 1 미만이라는 뜻이고, 빈 칸은 데이터 부족입니다. 둘 다 숫자로 바꾸지 않았습니다."
+      ]
+    },
+    "meta": {
+      "api_version": "1.0.0",
+      "data_mode": "mock",
+      "observation_origin": "mock",
+      "generated_at": "2026-11-03T03:00:00Z",
+      "timezone": "Asia/Seoul",
+      "notice": "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+    }
+  }
+}

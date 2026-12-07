@@ -32,10 +32,18 @@ Windows 한 번에 켜기(`.venv` 필요): `powershell -ExecutionPolicy Bypass -
 | 홈 “지금 뜨는 음식” | `GET /api/v1/trends/rankings?source=instagram_graph&period=7d`. 순위가 비면(7일 연속 관측 없음) 음식별 `/timeline`의 최근 관측일 값으로 대체하고 그렇게 표시 |
 | 홈 메뉴 목록 | `GET /api/v1/foods?sort=-last_observed_at&limit=20` + 커서 “음식 더 보기” (사진 대신 이름 카드) |
 | 홈 출처별 수집 상태 | `GET /api/v1/sources/status` |
+| 홈 요약 카드 | `/sources/status`의 출처별 마지막 성공(서버 `generated_at` 기준 "N분 전")과 승인 음식 수. 값이 없으면 —, 꾸며낸 값 없음 |
+| 홈 순위 변화 | `/trends/rankings?source=instagram_graph&period=7d`를 지금과 `basis.previous_period.end_date`로 두 번 조회한 기울기 차트. 두 순위 모두에 있는 음식만 선으로 잇고, 이전 순위가 없으면 그리지 않음 |
+| 홈 관심과 제품화 (화면에 들어올 때 불러옴) | 7일 순위 음식별 `/public-supply` → 가로 7일 게시물·세로 신고 제품 사분면(중앙값 기준선). 공공데이터 조회 전 음식은 빼고 이름을 적음. 동시에 최대 4건만 요청 |
+| 홈 함께 확인되는 음식 (화면에 들어올 때 불러옴) | 음식별 `/instagram-insights`의 `co_foods`(30일 확인 게시물을 함께 쓴 승인 음식 쌍) → 네트워크 그래프. 동시에 최대 4건만 요청 |
 | 검색 | `GET /api/v1/foods?q=` (대표명·승인 별칭) |
-| 상세 `#/menus/{FOOD_ID}` | `/foods/{id}`(병합 ID는 대상으로 이동), `/timeline`(`end_date`=API 시계의 오늘), `/metrics`(`end_date` 생략 = 어제까지), `/public-supply` |
+| 상세 `#/menus/{FOOD_ID}` | 탭 **최근 동향 · 장기 추세 · 시장 제품화 · 연관 관계 · 확인할 것**. `/foods/{id}`(병합 ID는 대상으로 이동), `/timeline`(`end_date`=API 시계의 오늘), `/metrics`(`end_date` 생략 = 어제까지), `/public-supply` |
+| 상세 · 최근 동향 | 요약 카드(7일 게시물·변화, 마지막 관측, 신고 제품 수)와 출처별 관측 기록, `/foods/{id}/instagram-insights`(30일 확인 게시물의 게시물 유형 막대, 요일×시간 히트맵(KST), 최근 YouTube 영상) |
+| 상세 · 장기 추세 | NAVER 검색 관심도(아래), `/foods/{id}/trends-explore`(운영자가 가져온 Google 트렌드 Explore CSV, 가져오기마다 따로 그림) |
+| 상세 · 시장 제품화 | `/public-supply`의 `market`: 누적 신고 제품(월별, 48개월이 넘으면 연말 누계), 제조사 트리맵(상위 3곳 점유·HHI), 식품 유형 막대, 생산 여부 막대. 판매량·생산량이 아님 |
+| 상세 · 연관 관계 | `instagram-insights`의 함께 쓴 음식 해시태그(승인·알려진 음식만, 그 밖은 개수만), `/public-supply`의 원재료 쌍 네트워크·빈도·첫 원재료(함량 아님) |
 | 상세 · 최근 YouTube 영상 | `/foods/{id}/videos?limit=6` — 영상별 값 그대로(합산·순위 없음), YouTube 출처·약관·개인정보 링크. Mock은 두쫀쿠·약과만 가상 영상 5개(그 밖은 `NOT_COLLECTED`) |
-| 상세 · NAVER 검색 관심도 | `/foods/{id}/search-interest?period=` — **버튼을 눌렀을 때만** 외부 조회, 상대값(최댓값 100, 검색량 아님), 저장 안 함. Mock은 모든 음식에 가상 그래프(외부 호출 없음, `provider.origin: "mock"`) |
+| 상세 · NAVER 검색 관심도 | `/foods/{id}/search-interest?period=7d\|30d\|90d\|180d\|365d[&device=pc\|mo][&gender=f\|m][&age=10s\|20s\|30s\|40s\|50s\|60s]` — **버튼을 눌렀을 때만** 외부 조회, 상대값(그 요청의 최댓값 100, 검색량 아님), 저장 안 함. 180일·1년은 월요일 시작 주 단위(마지막 주는 진행 중 표시). 기기·성별·연령은 요청마다 따로 100으로 맞춰지므로 서로 비교하지 않음. Mock은 모든 음식에 가상 그래프(외부 호출 없음, `provider.origin: "mock"`) |
 | 제품 자료 `#/product-evidence` | 식품안전나라 JSON 파일 가져오기(제품별 원재료 비교). 파일은 서버로 보내지 않음 |
 | 내 검토 | 브라우저 localStorage `mz-maker:mobile-demo:v1`, 저장한 데이터 근거 `mz-maker:data-reviews:v1` |
 | 로그인·가입·메일 | **시안** — 실제 인증 아님(계정 생성·비밀번호 저장·전송 없음) |
@@ -49,8 +57,8 @@ Windows 한 번에 켜기(`.venv` 필요): `powershell -ExecutionPolicy Bypass -
 ## 검증
 
 ```powershell
-node --test frontend/tests/data-core.test.cjs     # 37개
-py -3.12 -B frontend/tests/test_server.py         # 17개
+node --test frontend/tests/data-core.test.cjs     # 40개
+py -3.12 -B frontend/tests/test_server.py         # 18개
 ```
 
 DOM·브라우저 검증은 jsdom·Playwright를 **저장소 밖**에 설치하고 `NODE_PATH`로 가리킵니다:
@@ -81,6 +89,8 @@ macOS: `export NODE_PATH=~/mz-test-tools/node_modules PYTHON=python3.12 CHROMIUM
 | n건 이상 | 수집 쪽수 상한에 걸려 실제보다 작을 수 있는 값 |
 | 진행 중 | 아직 끝나지 않은 오늘(또는 이번 주) 값 |
 | NAVER 검색어 트렌드 | 누를 때만 조회하는 상대값(기간 최댓값=100), 저장하지 않음. 검색량이 아님 |
+| Google 트렌드 Explore | 운영자가 Google 트렌드 화면에서 내려받아 가져온 CSV. 파일마다 따로 0~100으로 맞춰진 상대값이라 서로 잇거나 비교하지 않음. `<1`은 0이 아님 |
+| HHI | 제조사 집중도(점유율 제곱합, 0~1). 신고 제품 수 기준이며 매출 점유율이 아님 |
 
 ## 배포와 한계
 

@@ -248,8 +248,20 @@ def to_month(prms_dt):
     return f'{s[:4]}-{s[4:6]}' if len(s) >= 6 else None
 
 
-def build_report(food, aliases, product_rows, material_rows, fetched_at=None):
-    """조회 결과를 앱·발표에 쓸 요약으로 만든다. 같은 품목보고번호는 한 번만 센다."""
+def production_ended(value):
+    """I1250 PRODUCTION(생산종료여부) → True(생산 종료)/False(생산 중)/None(미기재·알 수 없는 값)."""
+    text = str(value or '').strip().upper()
+    if text in ('예', 'Y', 'YES'):
+        return True
+    if text in ('아니오', '아니요', 'N', 'NO'):
+        return False
+    return None
+
+
+def build_report(food, aliases, product_rows, material_rows, fetched_at=None, source_totals=None):
+    """조회 결과를 앱·발표에 쓸 요약으로 만든다. 같은 품목보고번호는 한 번만 센다.
+
+    source_totals: {검색어: {'I1250': 제공자 total_count, 'C002': ...}} (조회 상한에 걸렸는지 판단용, 없으면 None)."""
     all_names = [food] + [a for a in aliases if a != food]
     materials = {}
     for r in material_rows:
@@ -271,6 +283,12 @@ def build_report(food, aliases, product_rows, material_rows, fetched_at=None):
             'usage': r.get('USAGE') or None,
             'match': match_kind(r.get('PRDLST_NM'), all_names),
             'raw_materials': materials.get(no),
+            # 같은 I1250 응답에 이미 들어 있던 필드(추가 호출 없음). 미기재는 None.
+            'license_no': r.get('LCNS_NO') or None,
+            'industry': r.get('INDUTY_CD_NM') or None,
+            'production_ended': production_ended(r.get('PRODUCTION')),
+            'shelf_life': r.get('POG_DAYCNT') or None,
+            'last_updated': r.get('LAST_UPDT_DTM') or None,
         }
     # 원재료 데이터에만 있는 제품도 포함 (제품 정보는 최소한으로)
     for r in material_rows:
@@ -280,6 +298,8 @@ def build_report(food, aliases, product_rows, material_rows, fetched_at=None):
                 'report_no': no, 'name': r.get('PRDLST_NM'), 'maker': r.get('BSSH_NM'),
                 'food_type': r.get('PRDLST_DCNM'), 'permitted_on': r.get('PRMS_DT'), 'usage': None,
                 'match': match_kind(r.get('PRDLST_NM'), all_names), 'raw_materials': materials.get(no),
+                'license_no': r.get('LCNS_NO') or None, 'industry': None, 'production_ended': None, 'shelf_life': None,
+                'last_updated': None,
             }
 
     items = sorted(products.values(), key=lambda p: (p['permitted_on'] or ''), reverse=True)
@@ -321,6 +341,7 @@ def build_report(food, aliases, product_rows, material_rows, fetched_at=None):
         # 핵심 재료는 '그 음식 자체'로 보이는 제품 기준. 없으면 전체 기준.
         'top_ingredients': (core_rank if core_with else all_rank)[:15],
         'top_ingredients_basis': 'core' if core_with else 'all',
+        'source_totals': source_totals,
         'products': items,
         'notes': [
             '이름 포함 검색이라 다른 음식이 섞일 수 있음: match=derived로 구분(추정 규칙).',
@@ -516,13 +537,15 @@ def lookup(food, aliases=(), client=None, max_rows=DEFAULT_MAX_ROWS, refresh=Fal
         return json.loads(path.read_text(encoding='utf-8')), True
     client = client or FoodSafetyClient(load_keys())
     names = list(dict.fromkeys([food] + aliases))
-    product_rows, material_rows = [], []
+    product_rows, material_rows, totals = [], [], {}
     for name in names:
-        rows, _ = client.search(SERVICE_PRODUCTS, name, max_rows)
+        rows, total = client.search(SERVICE_PRODUCTS, name, max_rows)
         product_rows.extend(rows)
-        rows, _ = client.search(SERVICE_MATERIALS, name, max_rows)
+        totals[name] = {SERVICE_PRODUCTS: total}
+        rows, total = client.search(SERVICE_MATERIALS, name, max_rows)
         material_rows.extend(rows)
-    report = build_report(food, aliases, product_rows, material_rows)
+        totals[name][SERVICE_MATERIALS] = total
+    report = build_report(food, aliases, product_rows, material_rows, source_totals=totals)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
     return report, False

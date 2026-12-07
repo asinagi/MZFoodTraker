@@ -167,8 +167,10 @@ HTTP 상태 코드로 **큰 분류**(요청 문제인지 서버 문제인지, �
 | 주별 추이 그래프 | `GET /api/v1/foods/{food_id}/timeline?period=90d&granularity=week` | 주 단위 점 (`complete`) |
 | 플랫폼별 지표 | `GET /api/v1/foods/{food_id}/metrics?period=7d` | `sources[].metrics[].current/previous/change`, `provider_values` |
 | 데이터 갱신 상태 | `GET /api/v1/sources/status` | `data_through`, `sources[].last_successful_run_at`, `window_stats` |
-| 공공데이터 공급·원재료 (음식 상세 하위) | `GET /api/v1/foods/{food_id}/public-supply` | `state`, `counts`, `monthly_permits[]`, `top_ingredients[]`, `recent_products[]` |
-| NAVER 검색 관심도 (음식 상세, 사용자 요청 시) | `GET /api/v1/foods/{food_id}/search-interest?period=30d` | `points[]`(상대값 0~100), `queried_at`, `keywords`, `budget` |
+| 공공데이터 공급·원재료 (음식 상세 하위) | `GET /api/v1/foods/{food_id}/public-supply` | `state`, `counts`, `monthly_permits[]`, `top_ingredients[]`, `recent_products[]`, `market`(업소 집중도·식품유형·업종·생산종료·원재료 동시 기재·주원료, 갱신 전 기록은 null) |
+| NAVER 검색 관심도 (음식 상세, 사용자 요청 시) | `GET /api/v1/foods/{food_id}/search-interest?period=30d` | `points[]`(상대값 0~100), `queried_at`, `keywords`, `budget`, `time_unit`(180d·365d는 월요일 시작 주별), `filters`(`device`=pc·mo, `gender`=f·m, `age`=10s~60s; 조건마다 별도 기준이라 서로 비교 금지), `partial_last_point` |
+| Instagram 게시물 특성 (음식 상세 하위) | `GET /api/v1/foods/{food_id}/instagram-insights` | 최근 30일 근거 창의 확인 게시물: `media_types[]`, `posting_time`(요일×시간 KST), `co_tags`(음식 해시태그만), `co_foods[]`, `sampling`(LIMITED면 표본 비율) |
+| Google 트렌드 Explore 가져오기 (음식 상세 하위) | `GET /api/v1/foods/{food_id}/trends-explore` | 운영자가 직접 내려받아 가져온 CSV: `items[]`(`kind`, `query`(조회일·지역·기간·검색 유형), `normalization`, `time_series`·`geo`·`related`). 가져오기끼리 잇거나 비교하지 않음 |
 | 최근 YouTube 영상 (음식 상세 하위) | `GET /api/v1/foods/{food_id}/videos?limit=10` | `state`, `items[]`(제목·채널·게시일·썸네일·영상별 조회수·좋아요·링크), `provider`(출처·약관 링크), `notes` |
 
 ### NAVER 검색 관심도 (사용자 요청 시 조회)

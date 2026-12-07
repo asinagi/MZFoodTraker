@@ -48,6 +48,11 @@ class ServerTest(unittest.TestCase):
     def test_hidden_file(self):self.assertEqual(self.get('/.env')[0],404)
     def test_no_source(self):self.assertEqual(self.get('/../serve.py')[0],404)
     def test_rankings_path_is_allowed(self):self.assertEqual(self.get('/api/v1/trends/rankings?source=instagram_graph&period=7d')[0],503)
+    def test_new_detail_paths_are_allowed(self):
+        for path in ('/api/v1/foods/FOOD_A/instagram-insights', '/api/v1/foods/FOOD_A/trends-explore'):
+            self.assertEqual(self.get(path)[0], 503, path)  # allowed, the API is just not running in this test
+        for path in ('/api/trends-explore', '/api/v1/foods/FOOD_A/trends-explore/x'):
+            self.assertEqual(self.get(path)[0], 404, path)
     def test_public_supply_path_is_allowed(self):
         # 503 = passed the allow-list, only the B8 port is missing
         self.assertEqual(self.get('/api/v1/foods/FOOD_A/public-supply')[0],503)

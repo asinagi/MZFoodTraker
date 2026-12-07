@@ -16,7 +16,7 @@ TOKEN_HEADER = 'X-MZ-Admin-Token'
 TOKEN_META = b'<meta name="mz-admin-token" content="">'
 
 
-def make_server(service, host='127.0.0.1', port=8000, instagram=None, naver=None, youtube=None, foods=None, tracking=None, planner=None, execution=None, admin_token=None):
+def make_server(service, host='127.0.0.1', port=8000, instagram=None, naver=None, youtube=None, foods=None, tracking=None, planner=None, execution=None, admin_token=None, trends_explore=None):
     """Local single-operator server. Every state-changing POST needs this process's admin token.
 
     The token proves the request came from a page this server served (or from someone who can
@@ -41,6 +41,8 @@ def make_server(service, host='127.0.0.1', port=8000, instagram=None, naver=None
     from .execution_runtime import ExecutionController
     from . import execution_http
     execution = execution or ExecutionController(ExecutionService(service.storage,planner))
+    from . import trends_explore_http
+    trends_explore = trends_explore or trends_explore_http.default_store()  # manual Google Trends Explore CSV imports (files)
     class Handler(BaseHTTPRequestHandler):
         def send(self, status, data, mime='application/json; charset=utf-8', download=None):
             body = json.dumps(data, ensure_ascii=False).encode() if mime.startswith('application/json') else data
@@ -75,6 +77,8 @@ def make_server(service, host='127.0.0.1', port=8000, instagram=None, naver=None
                     return tracking_http.get(self, tracking, url.path, params)
                 if url.path.startswith(('/api/foods', '/api/food-candidates', '/api/food-events')):
                     return food_http.get(self, foods, url.path, params)
+                if url.path == '/api/trends-explore':
+                    return trends_explore_http.get(self, trends_explore, url.path, params)
                 if url.path == '/api/youtube':
                     return self.send(200, youtube.status()) if youtube else self.send(503, {'error': 'YouTube 서비스 미연결'})
                 if url.path == '/api/naver':
@@ -140,6 +144,8 @@ def make_server(service, host='127.0.0.1', port=8000, instagram=None, naver=None
                     return self.send(200, (STATIC / 'planner.js').read_bytes(), 'text/javascript; charset=utf-8')
                 if url.path == '/execution.js':
                     return self.send(200, (STATIC / 'execution.js').read_bytes(), 'text/javascript; charset=utf-8')
+                if url.path == '/trends_explore.js':
+                    return self.send(200, (STATIC / 'trends_explore.js').read_bytes(), 'text/javascript; charset=utf-8')
                 self.send(404, {'error': '경로 없음'})
             except Exception:
                 self.send(500, {'error': '저장 데이터 조회 실패. 서버 로그를 확인하세요.'})
@@ -156,7 +162,7 @@ def make_server(service, host='127.0.0.1', port=8000, instagram=None, naver=None
 
         def do_POST(self):
             self._read_body()
-            if self.path != '/api/collect' and not self.path.startswith(('/api/instagram/', '/api/naver/', '/api/youtube/', '/api/foods/', '/api/tracking/', '/api/planner/', '/api/execution/')):
+            if self.path != '/api/collect' and not self.path.startswith(('/api/instagram/', '/api/naver/', '/api/youtube/', '/api/foods/', '/api/tracking/', '/api/planner/', '/api/execution/', '/api/trends-explore/')):
                 return self.send(404, {'error': '경로 없음'})
             if not self.local_host():
                 return self.send(403, {'error': '로컬 주소에서 요청하세요'})
@@ -174,6 +180,8 @@ def make_server(service, host='127.0.0.1', port=8000, instagram=None, naver=None
                 return tracking_http.post(self, tracking)
             if self.path.startswith('/api/foods/'):
                 return food_http.post(self, foods)
+            if self.path.startswith('/api/trends-explore/'):
+                return trends_explore_http.post(self, trends_explore, foods)
             if self.path.startswith('/api/youtube/'):
                 if youtube is None:
                     return self.send(503, {'error': 'YouTube 서비스 미연결'})

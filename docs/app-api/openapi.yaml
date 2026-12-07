@@ -1685,6 +1685,7 @@ paths:
                       ingredient_basis: null
                       top_ingredients: []
                       recent_products: []
+                      market: null
                       notes:
                         - "품목제조보고 대상 제품만 포함합니다. 매장에서 직접 만들어 파는 메뉴(즉석판매)는 대부분 없습니다."
                         - "이름 포함 검색이라 다른 음식이 섞일 수 있어 derived(파생)로 구분합니다(이름 규칙 기반 추정)."
@@ -1780,6 +1781,69 @@ paths:
                           food_type: "당류가공품"
                           permitted_on: "2026-06-03"
                           match: "core"
+                      market:
+                        basis: "related_products"
+                        products: 24
+                        makers:
+                          distinct: 4
+                          top:
+                            - name: "[MOCK] 가상제과"
+                              products: 9
+                              share: 0.375
+                            - name: "[MOCK] 가상디저트"
+                              products: 5
+                              share: 0.208
+                            - name: "[MOCK] 가상베이커리"
+                              products: 5
+                              share: 0.208
+                            - name: "[MOCK] 가상식품"
+                              products: 5
+                              share: 0.208
+                          top3_share: 0.792
+                          hhi: 0.2708
+                        food_types:
+                          - name: "과자"
+                            products: 14
+                            share: 0.583
+                          - name: "당류가공품"
+                            products: 5
+                            share: 0.208
+                          - name: "빵류"
+                            products: 5
+                            share: 0.208
+                        industries:
+                          - name: "식품제조가공업"
+                            products: 24
+                            share: 1.0
+                        production:
+                          active: 23
+                          ended: 1
+                          unknown: 0
+                        ingredient_basis: "core"
+                        ingredient_products: 24
+                        ingredient_pairs:
+                          - a: "카카오"
+                            b: "캔디류(마시멜로 추정)"
+                            products: 7
+                            share: 0.292
+                          - a: "캔디류(마시멜로 추정)"
+                            b: "면류(카다이프 추정)"
+                            products: 6
+                            share: 0.25
+                          - a: "면류(카다이프 추정)"
+                            b: "버터"
+                            products: 5
+                            share: 0.208
+                          - a: "버터"
+                            b: "피스타치오"
+                            products: 4
+                            share: 0.167
+                        main_ingredients:
+                          - name: "카카오"
+                            products: 12
+                            share: 0.5
+                        source_totals: []
+                        truncated: false
                       food:
                         food_id: "FOOD_MOCK_DUJJONKU"
                         canonical_name: "[MOCK] 두쫀쿠"
@@ -1823,6 +1887,9 @@ paths:
       parameters:
         - $ref: "#/components/parameters/FoodId"
         - $ref: "#/components/parameters/InterestPeriod"
+        - $ref: "#/components/parameters/InterestDevice"
+        - $ref: "#/components/parameters/InterestGender"
+        - $ref: "#/components/parameters/InterestAge"
       responses:
         "200":
           description: "성공"
@@ -1831,6 +1898,158 @@ paths:
               schema:
                 $ref: "#/components/schemas/SearchInterestResponse"
               examples:
+                "food-search-interest-365d-filtered":
+                  summary: "NAVER 검색 관심도 1년·주별·조건 (가상 값)"
+                  value:
+                    data:
+                      food:
+                        food_id: "FOOD_MOCK_DUJJONKU"
+                        canonical_name: "[MOCK] 두쫀쿠"
+                        entity_kind: "PRODUCT"
+                      period:
+                        start_date: "2025-11-03"
+                        end_date: "2026-11-02"
+                        days: 365
+                        timezone: "Asia/Seoul"
+                      keywords:
+                        - "[MOCK] 두쫀쿠"
+                      queried_at: "2026-11-03T03:00:00Z"
+                      scale: "RELATIVE_0_100_WITHIN_REQUEST"
+                      time_unit: "week"
+                      filters:
+                        device: "mo"
+                        gender: "f"
+                        age: "20s"
+                        age_codes:
+                          - "3"
+                          - "4"
+                        label: "모바일 · 여성 · 19~29세"
+                      partial_last_point: true
+                      points:
+                        - date: "2025-11-03"
+                          ratio: 41.1
+                        - date: "2025-11-10"
+                          ratio: 42.3
+                        - date: "2025-11-17"
+                          ratio: 43.4
+                        - date: "2025-11-24"
+                          ratio: 44.5
+                        - date: "2025-12-01"
+                          ratio: 45.7
+                        - date: "2025-12-08"
+                          ratio: 46.8
+                        - date: "2025-12-15"
+                          ratio: 47.9
+                        - date: "2025-12-22"
+                          ratio: 49.1
+                        - date: "2025-12-29"
+                          ratio: 50.2
+                        - date: "2026-01-05"
+                          ratio: 51.3
+                        - date: "2026-01-12"
+                          ratio: 52.5
+                        - date: "2026-01-19"
+                          ratio: 53.6
+                        - date: "2026-01-26"
+                          ratio: 54.7
+                        - date: "2026-02-02"
+                          ratio: 55.8
+                        - date: "2026-02-09"
+                          ratio: 57.0
+                        - date: "2026-02-16"
+                          ratio: 58.1
+                        - date: "2026-02-23"
+                          ratio: 59.2
+                        - date: "2026-03-02"
+                          ratio: 60.4
+                        - date: "2026-03-09"
+                          ratio: 61.5
+                        - date: "2026-03-16"
+                          ratio: 62.6
+                        - date: "2026-03-23"
+                          ratio: 63.8
+                        - date: "2026-03-30"
+                          ratio: 64.9
+                        - date: "2026-04-06"
+                          ratio: 66.0
+                        - date: "2026-04-13"
+                          ratio: 67.2
+                        - date: "2026-04-20"
+                          ratio: 68.3
+                        - date: "2026-04-27"
+                          ratio: 69.4
+                        - date: "2026-05-04"
+                          ratio: 70.6
+                        - date: "2026-05-11"
+                          ratio: 71.7
+                        - date: "2026-05-18"
+                          ratio: 72.8
+                        - date: "2026-05-25"
+                          ratio: 74.0
+                        - date: "2026-06-01"
+                          ratio: 75.1
+                        - date: "2026-06-08"
+                          ratio: 76.2
+                        - date: "2026-06-15"
+                          ratio: 77.4
+                        - date: "2026-06-22"
+                          ratio: 78.5
+                        - date: "2026-06-29"
+                          ratio: 79.6
+                        - date: "2026-07-06"
+                          ratio: 80.8
+                        - date: "2026-07-13"
+                          ratio: 81.9
+                        - date: "2026-07-20"
+                          ratio: 83.0
+                        - date: "2026-07-27"
+                          ratio: 84.2
+                        - date: "2026-08-03"
+                          ratio: 85.3
+                        - date: "2026-08-10"
+                          ratio: 86.4
+                        - date: "2026-08-17"
+                          ratio: 87.5
+                        - date: "2026-08-24"
+                          ratio: 88.7
+                        - date: "2026-08-31"
+                          ratio: 89.8
+                        - date: "2026-09-07"
+                          ratio: 90.9
+                        - date: "2026-09-14"
+                          ratio: 92.1
+                        - date: "2026-09-21"
+                          ratio: 93.2
+                        - date: "2026-09-28"
+                          ratio: 94.3
+                        - date: "2026-10-05"
+                          ratio: 95.5
+                        - date: "2026-10-12"
+                          ratio: 96.6
+                        - date: "2026-10-19"
+                          ratio: 97.7
+                        - date: "2026-10-26"
+                          ratio: 98.9
+                        - date: "2026-11-02"
+                          ratio: 100.0
+                      budget:
+                        daily_limit: 100
+                        used_today: 0
+                      provider:
+                        name: "NAVER 데이터랩 (Mock)"
+                        stored: false
+                        origin: "mock"
+                      notes:
+                        - "가상 데이터입니다. NAVER에 조회하지 않았습니다."
+                        - "상대값(기간 최댓값=100)이며 검색량이 아닙니다."
+                        - "기기·성별·연령 조건은 그 조건만으로 따로 조회한 결과입니다. 기준(100)이 조회마다 다시 정해지므로 다른 조건·기간의 결과와 수치를 비교하지 마세요."
+                    meta:
+                      api_version: "1.0.0"
+                      data_mode: "mock"
+                      observation_origin: "mock"
+                      generated_at: "2026-11-03T03:00:00Z"
+                      timezone: "Asia/Seoul"
+                      notice: "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
                 "food-search-interest":
                   summary: "NAVER 검색 관심도 (가상 값, 외부 호출 없음)"
                   value:
@@ -1848,6 +2067,14 @@ paths:
                         - "[MOCK] 두쫀쿠"
                       queried_at: "2026-11-03T03:00:00Z"
                       scale: "RELATIVE_0_100_WITHIN_REQUEST"
+                      time_unit: "date"
+                      filters:
+                        device: null
+                        gender: null
+                        age: null
+                        age_codes: []
+                        label: null
+                      partial_last_point: false
                       points:
                         - date: "2026-10-27"
                           ratio: 48.6
@@ -1873,6 +2100,701 @@ paths:
                       notes:
                         - "가상 데이터입니다. NAVER에 조회하지 않았습니다."
                         - "상대값(기간 최댓값=100)이며 검색량이 아닙니다."
+                    meta:
+                      api_version: "1.0.0"
+                      data_mode: "mock"
+                      observation_origin: "mock"
+                      generated_at: "2026-11-03T03:00:00Z"
+                      timezone: "Asia/Seoul"
+                      notice: "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/FoodNotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  "/api/v1/foods/{food_id}/instagram-insights":
+    get:
+      operationId: "getFoodInstagramInsights"
+      tags:
+        - "Analytics"
+      summary: "음식별 Instagram 게시물 특성"
+      description: "확인된 게시물(정확 별칭, 최근 30일 근거 창)의 유형 분포, 작성 요일·시간대(KST), 함께 쓴 음식 해시태그, 같은 게시물에 나온 다른 음식. 요청 시 계산하며 저장하지 않습니다. 수집이 페이지 상한에 닿았으면 sampling.state=LIMITED(표본 비율)입니다."
+      parameters:
+        - $ref: "#/components/parameters/FoodId"
+      responses:
+        "200":
+          description: "성공"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/InstagramInsightsResponse"
+              examples:
+                "food-instagram-insights-not-collected":
+                  summary: "Instagram 확인 게시물 없음 (NOT_COLLECTED)"
+                  value:
+                    data:
+                      food:
+                        food_id: "FOOD_MOCK_MALATANG"
+                        canonical_name: "[MOCK] 마라탕"
+                        entity_kind: "DISH"
+                      provider:
+                        name: "Instagram (Mock)"
+                        origin: "mock"
+                      notes:
+                        - "가상 데이터입니다. 실제 Instagram 게시물이 아닙니다."
+                      state: "NOT_COLLECTED"
+                      window:
+                        evidence_days: 30
+                        posts: 0
+                        first_published_on: null
+                        last_published_on: null
+                        generated_at: "2026-11-03T03:00:00Z"
+                      sampling:
+                        state: "NONE"
+                        runs_complete: 0
+                        runs_limited: 0
+                        runs_failed: 0
+                      media_types: []
+                      posting_time:
+                        timezone: "Asia/Seoul"
+                        weekday_hour:
+                          - weekday: 0
+                            hours:
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                          - weekday: 1
+                            hours:
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                          - weekday: 2
+                            hours:
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                          - weekday: 3
+                            hours:
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                          - weekday: 4
+                            hours:
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                          - weekday: 5
+                            hours:
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                          - weekday: 6
+                            hours:
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                        by_weekday:
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                        by_hour:
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                        posts_with_time: 0
+                      co_tags:
+                        posts_with_tags: 0
+                        min_posts: 2
+                        items: []
+                        excluded_tags: 0
+                      co_foods: []
+                    meta:
+                      api_version: "1.0.0"
+                      data_mode: "mock"
+                      observation_origin: "mock"
+                      generated_at: "2026-11-03T03:00:00Z"
+                      timezone: "Asia/Seoul"
+                      notice: "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+                "food-instagram-insights":
+                  summary: "Instagram 게시물 특성 (가상 값)"
+                  value:
+                    data:
+                      food:
+                        food_id: "FOOD_MOCK_DUJJONKU"
+                        canonical_name: "[MOCK] 두쫀쿠"
+                        entity_kind: "PRODUCT"
+                      provider:
+                        name: "Instagram (Mock)"
+                        origin: "mock"
+                      notes:
+                        - "가상 데이터입니다. 실제 Instagram 게시물이 아닙니다."
+                      state: "AVAILABLE"
+                      window:
+                        evidence_days: 30
+                        posts: 630
+                        first_published_on: "2026-10-04"
+                        last_published_on: "2026-11-02"
+                        generated_at: "2026-11-03T03:00:00Z"
+                      sampling:
+                        state: "LIMITED"
+                        runs_complete: 10
+                        runs_limited: 20
+                        runs_failed: 0
+                      media_types:
+                        - media_type: "VIDEO"
+                          posts: 315
+                          share: 0.5
+                        - media_type: "CAROUSEL_ALBUM"
+                          posts: 210
+                          share: 0.333
+                        - media_type: "IMAGE"
+                          posts: 105
+                          share: 0.167
+                      posting_time:
+                        timezone: "Asia/Seoul"
+                        weekday_hour:
+                          - weekday: 0
+                            hours:
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 6
+                              - 0
+                              - 9
+                              - 3
+                              - 12
+                              - 6
+                              - 0
+                              - 9
+                              - 3
+                              - 12
+                              - 6
+                              - 0
+                              - 9
+                              - 3
+                              - 12
+                          - weekday: 1
+                            hours:
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 12
+                              - 6
+                              - 0
+                              - 9
+                              - 3
+                              - 12
+                              - 6
+                              - 0
+                              - 9
+                              - 3
+                              - 12
+                              - 6
+                              - 0
+                              - 9
+                              - 3
+                          - weekday: 2
+                            hours:
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 3
+                              - 12
+                              - 6
+                              - 0
+                              - 9
+                              - 3
+                              - 12
+                              - 6
+                              - 0
+                              - 9
+                              - 3
+                              - 12
+                              - 6
+                              - 0
+                              - 9
+                          - weekday: 3
+                            hours:
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 9
+                              - 3
+                              - 12
+                              - 6
+                              - 0
+                              - 9
+                              - 3
+                              - 12
+                              - 6
+                              - 0
+                              - 9
+                              - 3
+                              - 12
+                              - 6
+                              - 0
+                          - weekday: 4
+                            hours:
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 9
+                              - 3
+                              - 12
+                              - 6
+                              - 0
+                              - 9
+                              - 3
+                              - 12
+                              - 6
+                              - 0
+                              - 9
+                              - 3
+                              - 12
+                              - 6
+                          - weekday: 5
+                            hours:
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 6
+                              - 0
+                              - 9
+                              - 3
+                              - 12
+                              - 6
+                              - 0
+                              - 9
+                              - 3
+                              - 12
+                              - 6
+                              - 0
+                              - 9
+                              - 3
+                              - 12
+                          - weekday: 6
+                            hours:
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 0
+                              - 12
+                              - 6
+                              - 0
+                              - 9
+                              - 3
+                              - 12
+                              - 6
+                              - 0
+                              - 9
+                              - 3
+                              - 12
+                              - 6
+                              - 0
+                              - 9
+                              - 3
+                        by_weekday:
+                          - 90
+                          - 90
+                          - 90
+                          - 90
+                          - 90
+                          - 90
+                          - 90
+                        by_hour:
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 48
+                          - 36
+                          - 39
+                          - 42
+                          - 45
+                          - 48
+                          - 36
+                          - 39
+                          - 42
+                          - 45
+                          - 48
+                          - 36
+                          - 39
+                          - 42
+                          - 45
+                        posts_with_time: 630
+                      co_tags:
+                        posts_with_tags: 630
+                        min_posts: 2
+                        excluded_tags: 12
+                        items:
+                          - tag: "피스타치오"
+                            posts: 9
+                            share: 0.014
+                            food: null
+                          - tag: "카다이프"
+                            posts: 7
+                            share: 0.011
+                            food: null
+                          - tag: "쫀득쿠키"
+                            posts: 5
+                            share: 0.008
+                            food: null
+                      co_foods: []
+                    meta:
+                      api_version: "1.0.0"
+                      data_mode: "mock"
+                      observation_origin: "mock"
+                      generated_at: "2026-11-03T03:00:00Z"
+                      timezone: "Asia/Seoul"
+                      notice: "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/FoodNotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  "/api/v1/foods/{food_id}/trends-explore":
+    get:
+      operationId: "getFoodTrendsExplore"
+      tags:
+        - "PublicData"
+      summary: "음식별 Google 트렌드 Explore 가져오기"
+      description: "운영자가 trends.google.com Explore에서 직접 내려받아 관리자 화면으로 가져온 CSV(시간별·지역별·연관 검색어·연관 주제). 서버는 Google에 요청하지 않습니다. 가져오기마다 정규화 기준이 달라 이어 붙이거나 비교하지 않습니다."
+      parameters:
+        - $ref: "#/components/parameters/FoodId"
+      responses:
+        "200":
+          description: "성공"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/TrendsExploreResponse"
+              examples:
+                "food-trends-explore-not-collected":
+                  summary: "Explore 가져오기 없음 (NOT_COLLECTED)"
+                  value:
+                    data:
+                      food:
+                        food_id: "FOOD_MOCK_MALATANG"
+                        canonical_name: "[MOCK] 마라탕"
+                        entity_kind: "DISH"
+                      state: "NOT_COLLECTED"
+                      provider:
+                        name: "Google 트렌드 Explore (운영자가 내려받은 CSV)"
+                        origin: "mock"
+                      items: []
+                      total_imports: 0
+                      notes:
+                        - "Google 트렌드 Explore 화면에서 운영자가 직접 내려받은 CSV입니다(자동 수집 아님)."
+                        - "값은 이 파일 안에서만 의미가 있는 상대값입니다(가장 높은 지점 또는 지역=100). 검색량이 아니며, 다른 가져오기와 이어 붙이거나 비교하지 않습니다."
+                        - "\"<1\"은 0보다 크지만 1 미만이라는 뜻이고, 빈 칸은 데이터 부족입니다. 둘 다 숫자로 바꾸지 않았습니다."
+                    meta:
+                      api_version: "1.0.0"
+                      data_mode: "mock"
+                      observation_origin: "mock"
+                      generated_at: "2026-11-03T03:00:00Z"
+                      timezone: "Asia/Seoul"
+                      notice: "가상 데이터입니다. 실제 유행 분석 결과가 아닙니다."
+                "food-trends-explore":
+                  summary: "Google 트렌드 Explore 가져오기 (가상 값)"
+                  value:
+                    data:
+                      food:
+                        food_id: "FOOD_MOCK_DUJJONKU"
+                        canonical_name: "[MOCK] 두쫀쿠"
+                        entity_kind: "PRODUCT"
+                      state: "AVAILABLE"
+                      provider:
+                        name: "Google 트렌드 Explore (운영자가 내려받은 CSV)"
+                        origin: "mock"
+                      items:
+                        - import_id: "GTX_00000000000000000000000000000000"
+                          kind: "TIME_SERIES"
+                          query:
+                            terms:
+                              - "두쫀쿠"
+                            geo: "KR"
+                            period_label: "가상 데이터 (Mock)"
+                            category: "All categories"
+                            search_property: "web"
+                            retrieved_on: "2026-11-02"
+                          normalization: "RELATIVE_0_100_MAX_POINT_IN_FILE"
+                          imported_at: "2026-11-03T03:00:00Z"
+                          note: "가상 데이터입니다. Google 트렌드에서 내려받은 파일이 아닙니다."
+                          time_series:
+                            resolution: "month"
+                            start: "2026-01-01"
+                            end: "2026-10-01"
+                            max_value_in_file: 100
+                            series:
+                              - term: "두쫀쿠"
+                                header_label: "South Korea"
+                                points:
+                                  - at: "2026-01-01"
+                                    value: 3
+                                    value_text: "3"
+                                  - at: "2026-02-01"
+                                    value: 8
+                                    value_text: "8"
+                                  - at: "2026-03-01"
+                                    value: 21
+                                    value_text: "21"
+                                  - at: "2026-04-01"
+                                    value: 55
+                                    value_text: "55"
+                                  - at: "2026-05-01"
+                                    value: 100
+                                    value_text: "100"
+                                  - at: "2026-06-01"
+                                    value: 74
+                                    value_text: "74"
+                                  - at: "2026-07-01"
+                                    value: 40
+                                    value_text: "40"
+                                  - at: "2026-08-01"
+                                    value: 28
+                                    value_text: "28"
+                                  - at: "2026-09-01"
+                                    value: 19
+                                    value_text: "19"
+                                  - at: "2026-10-01"
+                                    value: 15
+                                    value_text: "15"
+                          geo: null
+                          related: []
+                      total_imports: 1
+                      notes:
+                        - "Google 트렌드 Explore 화면에서 운영자가 직접 내려받은 CSV입니다(자동 수집 아님)."
+                        - "값은 이 파일 안에서만 의미가 있는 상대값입니다(가장 높은 지점 또는 지역=100). 검색량이 아니며, 다른 가져오기와 이어 붙이거나 비교하지 않습니다."
+                        - "\"<1\"은 0보다 크지만 1 미만이라는 뜻이고, 빈 칸은 데이터 부족입니다. 둘 다 숫자로 바꾸지 않았습니다."
                     meta:
                       api_version: "1.0.0"
                       data_mode: "mock"
@@ -2727,6 +3649,29 @@ components:
             - "FOOD_CONCEPT"
           description: "음식 유형"
       description: "음식 요약 참조."
+    OptionalFoodRef:
+      type: "object"
+      required:
+        - "canonical_name"
+        - "entity_kind"
+        - "food_id"
+      properties:
+        food_id:
+          type: "string"
+          description: "안정적인 음식 ID. 병합되어도 이전 ID는 상세 조회에서 대상 음식으로 안내됩니다."
+        canonical_name:
+          type: "string"
+          description: "대표 음식명"
+        entity_kind:
+          type: "string"
+          enum:
+            - "DISH"
+            - "PRODUCT"
+            - "INGREDIENT"
+            - "FOOD_CONCEPT"
+          description: "음식 유형"
+      description: "음식 요약 참조. 해당 음식이 없으면 null."
+      nullable: true
     Period:
       type: "object"
       required:
@@ -3339,6 +4284,188 @@ components:
             - "other"
           description: "core=음식 자체·변형, derived=다른 제품(이름 규칙 기반 추정)"
       description: "최근 신고 제품."
+    PublicSupplyShare:
+      type: "object"
+      required:
+        - "name"
+        - "products"
+        - "share"
+      properties:
+        name:
+          type: "string"
+          description: "이름(업소명·식품유형·업종·재료)"
+        products:
+          type: "integer"
+          minimum: 0
+          description: "신고 제품 수"
+        share:
+          type: "number"
+          minimum: 0
+          maximum: 1
+          description: "비율(0~1). 기준 수가 0이면 null."
+          nullable: true
+      description: "분포 항목."
+    PublicSupplyPair:
+      type: "object"
+      required:
+        - "a"
+        - "b"
+        - "products"
+        - "share"
+      properties:
+        a:
+          type: "string"
+          description: "재료 1"
+        b:
+          type: "string"
+          description: "재료 2"
+        products:
+          type: "integer"
+          minimum: 0
+          description: "두 재료를 함께 기재한 제품 수"
+        share:
+          type: "number"
+          minimum: 0
+          maximum: 1
+          description: "비율(0~1). 기준 수가 0이면 null."
+          nullable: true
+      description: "원재료 동시 기재(관계망의 선)."
+    PublicSupplySourceTotal:
+      type: "object"
+      required:
+        - "materials_in_source"
+        - "name"
+        - "products_in_source"
+      properties:
+        name:
+          type: "string"
+          description: "검색에 쓴 이름"
+        products_in_source:
+          type: "integer"
+          minimum: 0
+          description: "제공자가 알려 준 I1250 전체 건수"
+          nullable: true
+        materials_in_source:
+          type: "integer"
+          minimum: 0
+          description: "제공자가 알려 준 C002 전체 건수"
+          nullable: true
+      description: "검색어별 제공자 전체 건수."
+    PublicSupplyMarket:
+      type: "object"
+      required:
+        - "basis"
+        - "food_types"
+        - "industries"
+        - "ingredient_basis"
+        - "ingredient_pairs"
+        - "ingredient_products"
+        - "main_ingredients"
+        - "makers"
+        - "production"
+        - "products"
+        - "source_totals"
+        - "truncated"
+      properties:
+        basis:
+          type: "string"
+          enum:
+            - "related_products"
+          description: "core·derived 신고 제품(이름이 같은 다른 음식 other 제외), 품목보고번호 기준 중복 제거"
+        products:
+          type: "integer"
+          minimum: 0
+          description: "기준 제품 수"
+        makers:
+          type: "object"
+          required:
+            - "distinct"
+            - "hhi"
+            - "top"
+            - "top3_share"
+          properties:
+            distinct:
+              type: "integer"
+              minimum: 0
+              description: "업소 수"
+            top:
+              type: "array"
+              items:
+                $ref: "#/components/schemas/PublicSupplyShare"
+              description: "신고 제품이 많은 업소 최대 10곳"
+            top3_share:
+              type: "number"
+              minimum: 0
+              maximum: 1
+              description: "비율(0~1). 기준 수가 0이면 null."
+              nullable: true
+            hhi:
+              type: "number"
+              minimum: 0
+              maximum: 1
+              description: "허핀달 지수(0~1). 1에 가까울수록 소수 업소에 집중"
+          description: "업소 집중도."
+        food_types:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/PublicSupplyShare"
+          description: "식품유형 분포(많은 순)"
+        industries:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/PublicSupplyShare"
+          description: "업종 분포. 이 필드를 보관하기 시작한 갱신 이후 채워집니다."
+        production:
+          type: "object"
+          required:
+            - "active"
+            - "ended"
+            - "unknown"
+          properties:
+            active:
+              type: "integer"
+              minimum: 0
+              description: "생산 중(생산종료여부=아니오)"
+            ended:
+              type: "integer"
+              minimum: 0
+              description: "생산 종료"
+            unknown:
+              type: "integer"
+              minimum: 0
+              description: "미기재·보관 전 기록"
+          description: "생산종료여부(I1250 PRODUCTION)."
+        ingredient_basis:
+          type: "string"
+          enum:
+            - "core"
+            - "all"
+          description: "재료 분석 대상(core=음식 자체 제품)"
+        ingredient_products:
+          type: "integer"
+          minimum: 0
+          description: "재료 분석에 쓴 원재료 기재 제품 수"
+        ingredient_pairs:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/PublicSupplyPair"
+          description: "상위 12개 재료 사이 동시 기재 최대 15쌍"
+        main_ingredients:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/PublicSupplyShare"
+          description: "표시 순서상 첫 재료(물·첨가물 제외) 최대 10개. 많이 쓴 순서로 적는 표시기준에 따른 해석"
+        source_totals:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/PublicSupplySourceTotal"
+          description: "검색어별 제공자 전체 건수(보관 전 기록은 빈 목록)"
+        truncated:
+          type: "boolean"
+          description: "true=제공자 전체 건수가 받은 행보다 많아 일부만 반영(조회 상한). null=확인 불가"
+          nullable: true
+      description: "신고 제품으로 본 시장 제품화 요약. 판매량·생산량이 아닙니다. 아직 갱신 전 기록이거나 NOT_COLLECTED이면 null."
+      nullable: true
     PublicSupplyProvider:
       type: "object"
       required:
@@ -3370,6 +4497,7 @@ components:
         - "food"
         - "ingredient_basis"
         - "latest_permitted_on"
+        - "market"
         - "monthly_permits"
         - "notes"
         - "provider"
@@ -3433,6 +4561,8 @@ components:
           items:
             $ref: "#/components/schemas/PublicSupplyProduct"
           description: "최근 신고 제품 최대 5개(음식 자체 우선)"
+        market:
+          $ref: "#/components/schemas/PublicSupplyMarket"
         notes:
           type: "array"
           items:
@@ -3603,14 +4733,17 @@ components:
       type: "object"
       required:
         - "budget"
+        - "filters"
         - "food"
         - "keywords"
         - "notes"
+        - "partial_last_point"
         - "period"
         - "points"
         - "provider"
         - "queried_at"
         - "scale"
+        - "time_unit"
       properties:
         food:
           $ref: "#/components/schemas/FoodRef"
@@ -3630,6 +4763,59 @@ components:
           enum:
             - "RELATIVE_0_100_WITHIN_REQUEST"
           description: "상대값 기준"
+        time_unit:
+          type: "string"
+          enum:
+            - "date"
+            - "week"
+          description: "date=일별(7·30·90일), week=월요일 시작 주별(180·365일)"
+        partial_last_point:
+          type: "boolean"
+          description: "week일 때 마지막 주가 아직 끝나지 않았으면 true"
+        filters:
+          type: "object"
+          required:
+            - "age"
+            - "age_codes"
+            - "device"
+            - "gender"
+            - "label"
+          properties:
+            device:
+              type: "string"
+              enum:
+                - "pc"
+                - "mo"
+                - null
+              nullable: true
+            gender:
+              type: "string"
+              enum:
+                - "f"
+                - "m"
+                - null
+              nullable: true
+            age:
+              type: "string"
+              enum:
+                - "10s"
+                - "20s"
+                - "30s"
+                - "40s"
+                - "50s"
+                - "60s"
+                - null
+              nullable: true
+            age_codes:
+              type: "array"
+              items:
+                type: "string"
+              description: "NAVER 연령 코드"
+            label:
+              type: "string"
+              description: "화면 표시"
+              nullable: true
+          description: "조회 조건. 조건마다 별도 요청이라 기준(100)이 다릅니다."
         points:
           type: "array"
           items:
@@ -3682,6 +4868,549 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/SearchInterest"
+        meta:
+          $ref: "#/components/schemas/Meta"
+    InsightShare:
+      type: "object"
+      required:
+        - "media_type"
+        - "posts"
+        - "share"
+      properties:
+        media_type:
+          type: "string"
+          enum:
+            - "IMAGE"
+            - "VIDEO"
+            - "CAROUSEL_ALBUM"
+            - "OTHER"
+          description: "게시물 유형"
+        posts:
+          type: "integer"
+          minimum: 0
+          description: "게시물 수"
+        share:
+          type: "number"
+          minimum: 0
+          maximum: 1
+          description: "비율(0~1)"
+      description: "게시물 유형 분포."
+    InsightTag:
+      type: "object"
+      required:
+        - "food"
+        - "posts"
+        - "share"
+        - "tag"
+      properties:
+        tag:
+          type: "string"
+          description: "해시태그(정규화)"
+        posts:
+          type: "integer"
+          minimum: 0
+          description: "이 태그를 함께 쓴 게시물 수"
+        share:
+          type: "number"
+          minimum: 0
+          maximum: 1
+          description: "태그가 남아 있는 게시물 중 비율"
+          nullable: true
+        food:
+          $ref: "#/components/schemas/OptionalFoodRef"
+      description: "함께 쓴 음식 해시태그."
+    InstagramInsights:
+      type: "object"
+      required:
+        - "co_foods"
+        - "co_tags"
+        - "food"
+        - "media_types"
+        - "notes"
+        - "posting_time"
+        - "provider"
+        - "sampling"
+        - "state"
+        - "window"
+      properties:
+        food:
+          $ref: "#/components/schemas/FoodRef"
+        state:
+          type: "string"
+          enum:
+            - "AVAILABLE"
+            - "NOT_COLLECTED"
+          description: "NOT_COLLECTED=근거 창 안의 확인된 게시물 없음"
+        provider:
+          type: "object"
+          required:
+            - "name"
+            - "origin"
+          properties:
+            name:
+              type: "string"
+              description: "출처"
+            origin:
+              type: "string"
+              enum:
+                - "live_api"
+                - "mock"
+        window:
+          type: "object"
+          required:
+            - "evidence_days"
+            - "first_published_on"
+            - "generated_at"
+            - "last_published_on"
+            - "posts"
+          properties:
+            evidence_days:
+              type: "integer"
+              minimum: 0
+              description: "근거 창(캡션 보관 일수)"
+            posts:
+              type: "integer"
+              minimum: 0
+              description: "확인된 게시물 수"
+            first_published_on:
+              type: "string"
+              format: "date"
+              description: "가장 이른 작성일(KST)"
+              nullable: true
+            last_published_on:
+              type: "string"
+              format: "date"
+              description: "가장 최근 작성일(KST)"
+              nullable: true
+            generated_at:
+              type: "string"
+              format: "date-time"
+              description: "계산 시각 UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
+        sampling:
+          type: "object"
+          required:
+            - "runs_complete"
+            - "runs_failed"
+            - "runs_limited"
+            - "state"
+          properties:
+            state:
+              type: "string"
+              enum:
+                - "COMPLETE"
+                - "LIMITED"
+                - "NONE"
+              description: "LIMITED=페이지 상한에 닿은 회차가 있어 표본 비율"
+            runs_complete:
+              type: "integer"
+              minimum: 0
+            runs_limited:
+              type: "integer"
+              minimum: 0
+            runs_failed:
+              type: "integer"
+              minimum: 0
+          description: "최근 30일 이 음식 수집 회차."
+        media_types:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/InsightShare"
+        posting_time:
+          type: "object"
+          required:
+            - "by_hour"
+            - "by_weekday"
+            - "posts_with_time"
+            - "timezone"
+            - "weekday_hour"
+          properties:
+            timezone:
+              type: "string"
+              enum:
+                - "Asia/Seoul"
+            weekday_hour:
+              type: "array"
+              items:
+                type: "object"
+                required:
+                  - "hours"
+                  - "weekday"
+                properties:
+                  weekday:
+                    type: "integer"
+                    minimum: 0
+                    maximum: 6
+                    description: "요일(월=0 … 일=6)"
+                  hours:
+                    type: "array"
+                    items:
+                      type: "integer"
+                      minimum: 0
+                    description: "0~23시 게시물 수"
+              description: "요일별 시간대 게시물 수(7행)"
+            by_weekday:
+              type: "array"
+              items:
+                type: "integer"
+                minimum: 0
+              description: "월~일"
+            by_hour:
+              type: "array"
+              items:
+                type: "integer"
+                minimum: 0
+              description: "0~23시"
+            posts_with_time:
+              type: "integer"
+              minimum: 0
+              description: "작성 시각이 있는 게시물 수"
+          description: "작성 시각(KST) 분포. 노출·조회 수가 아닙니다."
+        co_tags:
+          type: "object"
+          required:
+            - "excluded_tags"
+            - "items"
+            - "min_posts"
+            - "posts_with_tags"
+          properties:
+            posts_with_tags:
+              type: "integer"
+              minimum: 0
+              description: "캡션 해시태그가 남아 있는 게시물 수"
+            min_posts:
+              type: "integer"
+              minimum: 0
+              description: "표시 최소 게시물 수"
+            items:
+              type: "array"
+              items:
+                $ref: "#/components/schemas/InsightTag"
+              description: "최대 15개"
+            excluded_tags:
+              type: "integer"
+              minimum: 0
+              description: "음식 태그가 아니어서 뺀 태그 종류 수"
+        co_foods:
+          type: "array"
+          items:
+            type: "object"
+            required:
+              - "food"
+              - "shared_posts"
+            properties:
+              food:
+                $ref: "#/components/schemas/FoodRef"
+              shared_posts:
+                type: "integer"
+                minimum: 0
+                description: "같은 게시물에 함께 확인된 수"
+          description: "같은 게시물에 확인된 다른 승인 음식"
+        notes:
+          type: "array"
+          items:
+            type: "string"
+      description: "Instagram 확인 게시물(최근 30일 근거 창)의 유형·작성 시각·함께 쓴 음식 태그·함께 나온 음식. 요청 시 계산하며 저장하지 않습니다."
+    InstagramInsightsResponse:
+      type: "object"
+      required:
+        - "data"
+        - "meta"
+      properties:
+        data:
+          $ref: "#/components/schemas/InstagramInsights"
+        meta:
+          $ref: "#/components/schemas/Meta"
+    ExploreValue:
+      type: "object"
+      required:
+        - "value"
+        - "value_text"
+      properties:
+        value:
+          type: "integer"
+          minimum: 0
+          maximum: 100
+          description: "0~100. \"<1\"이나 빈 칸이면 null"
+          nullable: true
+        value_text:
+          type: "string"
+          description: "파일에 적힌 그대로(\"<1\" 등). 빈 칸이면 null"
+          nullable: true
+      description: "셀 값."
+    ExplorePoint:
+      type: "object"
+      required:
+        - "at"
+        - "value"
+        - "value_text"
+      properties:
+        at:
+          type: "string"
+          description: "기간 시작(YYYY-MM-DD 또는 YYYY-MM-DDTHH:00)"
+        value:
+          type: "integer"
+          minimum: 0
+          maximum: 100
+          nullable: true
+        value_text:
+          type: "string"
+          nullable: true
+      description: "시계열 한 점."
+    ExploreImport:
+      type: "object"
+      required:
+        - "geo"
+        - "import_id"
+        - "imported_at"
+        - "kind"
+        - "normalization"
+        - "note"
+        - "query"
+        - "related"
+        - "time_series"
+      properties:
+        import_id:
+          type: "string"
+          description: "가져오기 ID"
+        kind:
+          type: "string"
+          enum:
+            - "TIME_SERIES"
+            - "GEO"
+            - "RELATED_QUERIES"
+            - "RELATED_TOPICS"
+        query:
+          type: "object"
+          required:
+            - "category"
+            - "geo"
+            - "period_label"
+            - "retrieved_on"
+            - "search_property"
+            - "terms"
+          properties:
+            terms:
+              type: "array"
+              items:
+                type: "string"
+            geo:
+              type: "string"
+              description: "지역 코드"
+            period_label:
+              type: "string"
+              description: "Explore 기간 표시"
+            category:
+              type: "string"
+              description: "카테고리"
+              nullable: true
+            search_property:
+              type: "string"
+              enum:
+                - "web"
+                - "images"
+                - "news"
+                - "shopping"
+                - "youtube"
+            retrieved_on:
+              type: "string"
+              format: "date"
+              description: "운영자가 내려받은 날"
+          description: "조회 조건(운영자 입력 + 파일 머리글)."
+        normalization:
+          type: "string"
+          enum:
+            - "RELATIVE_0_100_MAX_POINT_IN_FILE"
+            - "RELATIVE_0_100_TOP_REGION_IN_FILE"
+            - "TOP_RELATIVE_0_100_RISING_GROWTH_TEXT"
+          description: "이 파일 안의 정규화 기준. 다른 가져오기와 비교하지 않습니다."
+        imported_at:
+          type: "string"
+          format: "date-time"
+          description: "가져온 시각 UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
+        note:
+          type: "string"
+          description: "메모"
+          nullable: true
+        time_series:
+          type: "object"
+          required:
+            - "end"
+            - "max_value_in_file"
+            - "resolution"
+            - "series"
+            - "start"
+          properties:
+            resolution:
+              type: "string"
+              enum:
+                - "day"
+                - "week"
+                - "month"
+                - "time"
+            start:
+              type: "string"
+              format: "date"
+              description: "시작"
+            end:
+              type: "string"
+              format: "date"
+              description: "끝"
+            max_value_in_file:
+              type: "integer"
+              nullable: true
+            series:
+              type: "array"
+              items:
+                type: "object"
+                required:
+                  - "header_label"
+                  - "points"
+                  - "term"
+                properties:
+                  term:
+                    type: "string"
+                  header_label:
+                    type: "string"
+                    nullable: true
+                  points:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/ExplorePoint"
+          description: "TIME_SERIES일 때만"
+          nullable: true
+        geo:
+          type: "object"
+          required:
+            - "geo_level"
+            - "regions"
+            - "terms"
+          properties:
+            geo_level:
+              type: "string"
+              description: "지역 단위 머리글"
+            terms:
+              type: "array"
+              items:
+                type: "object"
+                required:
+                  - "header_label"
+                  - "term"
+                properties:
+                  term:
+                    type: "string"
+                  header_label:
+                    type: "string"
+                    nullable: true
+            regions:
+              type: "array"
+              items:
+                type: "object"
+                required:
+                  - "region"
+                  - "values"
+                properties:
+                  region:
+                    type: "string"
+                  values:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/ExploreValue"
+                    description: "terms 순서"
+          description: "GEO일 때만"
+          nullable: true
+        related:
+          type: "array"
+          items:
+            type: "object"
+            required:
+              - "breakout"
+              - "label"
+              - "rank"
+              - "section"
+              - "topic_type"
+              - "value"
+              - "value_text"
+            properties:
+              section:
+                type: "string"
+                enum:
+                  - "TOP"
+                  - "RISING"
+              rank:
+                type: "integer"
+                minimum: 1
+              label:
+                type: "string"
+              value:
+                type: "integer"
+                minimum: 0
+                maximum: 100
+                description: "TOP의 상대값(0~100). RISING은 null"
+                nullable: true
+              value_text:
+                type: "string"
+                description: "파일 표기(+250%, Breakout 등)"
+                nullable: true
+              breakout:
+                type: "boolean"
+              topic_type:
+                type: "string"
+                description: "연관 주제의 유형"
+                nullable: true
+          description: "RELATED_*일 때만"
+      description: "Explore CSV 가져오기 1건."
+    TrendsExplore:
+      type: "object"
+      required:
+        - "food"
+        - "items"
+        - "notes"
+        - "provider"
+        - "state"
+        - "total_imports"
+      properties:
+        food:
+          $ref: "#/components/schemas/FoodRef"
+        state:
+          type: "string"
+          enum:
+            - "AVAILABLE"
+            - "NOT_COLLECTED"
+          description: "NOT_COLLECTED=이 음식에 연결된 가져오기 없음"
+        provider:
+          type: "object"
+          required:
+            - "name"
+            - "origin"
+          properties:
+            name:
+              type: "string"
+            origin:
+              type: "string"
+              enum:
+                - "manual_csv"
+                - "mock"
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/ExploreImport"
+          description: "조회일 최신순 최대 20건"
+        total_imports:
+          type: "integer"
+          minimum: 0
+        notes:
+          type: "array"
+          items:
+            type: "string"
+      description: "운영자가 Google 트렌드 Explore에서 내려받아 가져온 CSV. 가져오기마다 별도 0~100 기준이라 서로 잇거나 비교하지 않습니다."
+    TrendsExploreResponse:
+      type: "object"
+      required:
+        - "data"
+        - "meta"
+      properties:
+        data:
+          $ref: "#/components/schemas/TrendsExplore"
         meta:
           $ref: "#/components/schemas/Meta"
     RunCounts:
@@ -4495,14 +6224,50 @@ components:
       name: "period"
       in: "query"
       required: false
-      description: "조회 기간"
+      description: "조회 기간. 180d·365d는 주별(월요일 시작)"
       schema:
         type: "string"
         enum:
           - "7d"
           - "30d"
           - "90d"
+          - "180d"
+          - "365d"
         default: "30d"
+    InterestDevice:
+      name: "device"
+      in: "query"
+      required: false
+      description: "검색 기기(없으면 전체)"
+      schema:
+        type: "string"
+        enum:
+          - "pc"
+          - "mo"
+    InterestGender:
+      name: "gender"
+      in: "query"
+      required: false
+      description: "성별(없으면 전체)"
+      schema:
+        type: "string"
+        enum:
+          - "f"
+          - "m"
+    InterestAge:
+      name: "age"
+      in: "query"
+      required: false
+      description: "연령대(10s=13~18세, 20s=19~29세, 60s=60세 이상; 없으면 전체)"
+      schema:
+        type: "string"
+        enum:
+          - "10s"
+          - "20s"
+          - "30s"
+          - "40s"
+          - "50s"
+          - "60s"
     Limit:
       name: "limit"
       in: "query"

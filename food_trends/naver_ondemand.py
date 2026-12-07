@@ -11,13 +11,20 @@ import json
 import os
 import threading
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from .naver_datalab import NaverClient, NaverError, request_body
 
 KST = timezone(timedelta(hours=9))
-PERIODS = {'7d': 7, '30d': 30, '90d': 90}
+PERIODS = {'7d': 7, '30d': 30, '90d': 90, '180d': 180, '365d': 365}
+TIME_UNITS = {'7d': 'date', '30d': 'date', '90d': 'date', '180d': 'week', '365d': 'week'}  # long periods: weekly points
+DEVICES = {'pc': 'PC', 'mo': '모바일'}
+GENDERS = {'f': '여성', 'm': '남성'}
+# NAVER age codes (API HUB search-trend): 2=13~18, 3=19~24, 4=25~29, 5=30~34, ... 10=55~59, 11=60+. 1(0~12) is not offered.
+AGES = {'10s': (['2'], '13~18세'), '20s': (['3', '4'], '19~29세'), '30s': (['5', '6'], '30~39세'), '40s': (['7', '8'], '40~49세'),
+        '50s': (['9', '10'], '50~59세'), '60s': (['11'], '60세 이상')}
+FILTER_NOTE = '기기·성별·연령 조건은 그 조건만으로 따로 조회한 결과입니다. 기준(100)이 조회마다 다시 정해지므로 다른 조건·기간의 결과와 수치를 비교하지 마세요.'
 NOTES = ('NAVER 데이터랩 상대 검색 관심도입니다. 이 조회 기간의 가장 높은 날을 100으로 둔 상대값이며 검색량이 아닙니다.',
          '따로 조회한 음식끼리는 기준이 달라 수치를 비교할 수 없습니다.',
          '조회 결과는 저장하지 않습니다. 다시 보려면 다시 조회하세요.')
@@ -59,23 +66,46 @@ class NaverOnDemand:
             self.recent[key] = now
             return used + 1
 
-    def trend(self, food, aliases, period):
-        """food: FoodRef, aliases: approved alias texts. One request (no retry). Returns the screen's data; keeps nothing."""
-        if period not in PERIODS:
+    def trend(self, food, aliases, period, device=None, gender=None, age=None):
+        """food: FoodRef, aliases: approved alias texts. One request (no retry). Returns the screen's data; keeps nothing.
+        device/gender/age narrow the request (NAVER filters); the result is then its own scale, like any other request."""
+        if period not in PERIODS or device not in (None, *DEVICES) or gender not in (None, *GENDERS) or age not in (None, *AGES):
             raise NaverError('validation')
         if not self.configured:
             raise NaverError('not_configured')
         keywords = list(dict.fromkeys([food['canonical_name']] + [a for a in aliases if a]))[:5]
-        body = request_body([{'groupName': food['food_id'], 'keywords': keywords}], days=PERIODS[period])
-        used = self._reserve((food['food_id'], period))
+        filters = {k: v for k, v in (('device', device), ('gender', gender), ('ages', AGES[age][0] if age else None)) if v}
+        unit = TIME_UNITS[period]
+        groups = [{'groupName': food['food_id'], 'keywords': keywords}]
+        body = request_body(groups, days=PERIODS[period], time_unit=unit, filters=filters)
+        if unit == 'week':
+            # NAVER buckets weeks from Monday and answers with startDate moved back to that Monday (checked 2026-12-07), so
+            # the request starts on a Monday itself; the echo then matches and every point is a whole Monday-Sunday week
+            # except, possibly, the last one.
+            start, end = date.fromisoformat(body['startDate']), date.fromisoformat(body['endDate'])
+            body = request_body(groups, start=(start - timedelta(days=start.weekday())).isoformat(), end=end.isoformat(),
+                                time_unit=unit, filters=filters)
+        used = self._reserve((food['food_id'], period, device, gender, age))
         queried = datetime.fromtimestamp(self.clock(), timezone.utc).replace(microsecond=0).isoformat().replace('+00:00', 'Z')
         (result,) = self.client.search(body, single_attempt=True)
-        return {'food': food, 'period': {'start_date': body['startDate'], 'end_date': body['endDate'], 'days': PERIODS[period],
+        start, end = date.fromisoformat(body['startDate']), date.fromisoformat(body['endDate'])
+        points = [{'date': p['period'], 'ratio': p['ratio']} for p in result['data']]
+        partial_last = unit == 'week' and bool(points) and end.weekday() != 6 and points[-1]['date'] > (end - timedelta(days=7)).isoformat()
+        return {'food': food, 'period': {'start_date': body['startDate'], 'end_date': body['endDate'], 'days': (end - start).days + 1,
                                          'timezone': 'Asia/Seoul'},
                 'keywords': keywords, 'queried_at': queried, 'scale': 'RELATIVE_0_100_WITHIN_REQUEST',
-                'points': [{'date': p['period'], 'ratio': p['ratio']} for p in result['data']],
+                'time_unit': unit, 'filters': filters_view(device, gender, age), 'partial_last_point': partial_last,
+                'points': points,
                 'budget': {'daily_limit': self.daily_limit, 'used_today': used},
-                'provider': {'name': 'NAVER 데이터랩 (NAVER API HUB)', 'stored': False, 'origin': 'live_api'}, 'notes': list(NOTES)}
+                'provider': {'name': 'NAVER 데이터랩 (NAVER API HUB)', 'stored': False, 'origin': 'live_api'},
+                'notes': list(NOTES) + ([FILTER_NOTE] if filters else [])}
+
+
+def filters_view(device=None, gender=None, age=None):
+    """The filters as the screen shows them (None = all)."""
+    parts = [DEVICES[device] if device else None, GENDERS[gender] if gender else None, AGES[age][1] if age else None]
+    return {'device': device, 'gender': gender, 'age': age, 'age_codes': list(AGES[age][0]) if age else [],
+            'label': ' · '.join(p for p in parts if p) or None}
 
 
 def from_env(ledger_path):

@@ -57,7 +57,7 @@
     return "출처 확인 필요";
   }
   function validEndpoint(path) {
-    return /^\/api\/v1\/(health|foods(?:\/[A-Za-z0-9_-]{1,128}(?:\/(?:timeline|metrics|public-supply|videos|search-interest))?)?|sources\/status|trends\/rankings)(?:\?[^#]*)?$/.test(
+    return /^\/api\/v1\/(health|foods(?:\/[A-Za-z0-9_-]{1,128}(?:\/(?:timeline|metrics|public-supply|videos|search-interest|instagram-insights|trends-explore))?)?|sources\/status|trends\/rankings)(?:\?[^#]*)?$/.test(
       path,
     );
   }
@@ -232,7 +232,35 @@
         name: safeText(p.name), maker: safeText(p.maker), food_type: safeText(p.food_type),
         permitted_on: p.permitted_on || null, match: p.match,
       })),
+      market: data.market && typeof data.market === "object" ? data.market : null,  // null: record kept before the market summary
+      cumulative: cumulativePermits(data.monthly_permits || []),
     };
+  }
+  // 누적 제품화: months from the first to the last reported month (a month with no report adds 0, as in the fetched list);
+  // longer than 48 months -> one point per year (the running total at the year's last month). Only reported months come in.
+  function cumulativePermits(months, yearlyAfter = 48) {
+    const added = new Map();
+    for (const m of months) {
+      if (!m || !/^\d{4}-\d{2}$/.test(m.month) || typeof m.products !== "number" || m.products < 0) continue;
+      added.set(m.month, (added.get(m.month) || 0) + m.products);
+    }
+    const keys = [...added.keys()].sort();
+    if (!keys.length) return {unit: "month", points: [], total: 0};
+    const step = (ym) => { const [y, mo] = ym.split("-").map(Number); return mo === 12 ? (y + 1) + "-01" : y + "-" + String(mo + 1).padStart(2, "0"); };
+    const span = [];
+    for (let ym = keys[0]; ym <= keys[keys.length - 1]; ym = step(ym)) span.push(ym);
+    let total = 0;
+    const monthly = span.map((ym) => { const a = added.get(ym) || 0; total += a; return {key: ym, added: a, total}; });
+    if (monthly.length <= yearlyAfter) return {unit: "month", points: monthly, total};
+    const years = new Map();
+    for (const m of monthly) { const y = m.key.slice(0, 4), cur = years.get(y); years.set(y, {key: y, added: (cur?.added || 0) + m.added, total: m.total}); }
+    return {unit: "year", points: [...years.values()], total};
+  }
+  // Heatmap step for a count (0 stays apart: an observed zero, not a light shade of something)
+  function heatStep(value, max, steps = 5) {
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return null;
+    if (value === 0 || !(max > 0)) return 0;
+    return Math.min(steps, Math.max(1, Math.ceil((value / max) * steps)));
   }
   // "지금 뜨는 음식" without a 7-day ranking (FE-P1-10): NOT a ranking. Per food, the latest completed observed day of one source
   // (a page-capped value is a lower bound: "이상"); a still-running today is kept apart as inProgress and never used to order.
@@ -362,7 +390,7 @@
   const api = {
     reportChoices, reportOrigin, relationLabel, reportSummary, ingredientEvidence, snapshotEvidence,
     validateReport,
-    validFoodId, metricView, supplyView, apiError, latestObserved, kstToday, serverToday,
+    validFoodId, metricView, supplyView, cumulativePermits, heatStep, apiError, latestObserved, kstToday, serverToday,
     codeLabel, formatKst, searchQuery, networkError, chartLabels, chartHtml, bindCharts, SEARCH_MAX,
     modeLabel,
     validEndpoint,
