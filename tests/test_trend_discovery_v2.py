@@ -335,6 +335,30 @@ class ExploreCheck(unittest.TestCase):
         self.assertEqual(term['state'], 'PROVISIONAL_TRACKING')
         self.assertIn(('TERM', term['term_id'], ['두쫀쿠'], ['TS_90D', 'RELATED'], 8), calls)
 
+    @unittest.skipUnless(KIWI, 'kiwipiepy is not installed')
+    def test_the_real_gt_jobs_queue_gets_one_candidate_check(self):
+        try:
+            from food_trends.gt_store import GtStore
+        except ImportError:
+            self.skipTest('gt_* pipeline not merged')
+        w = World(environ={'GT_JOBS_ENABLED': 'true'}, verdicts={'두쫀쿠': DJ})
+        self.addCleanup(w.close)
+        GtStore(w.db, environ=w.env).migrate()
+        approve(w.backend.foods, '두바이 초콜릿')
+        press_runs(w.store, NOW, days=3)
+        headlines(w)
+        w.pipeline.run(NOW)
+        term = w.term('두쫀쿠')
+        self.assertEqual(term['state'], 'PROVISIONAL_TRACKING')
+        with w.store.tx() as t:
+            jobs = t.rows("SELECT job_type, subject_kind, subject_id FROM gt_jobs WHERE subject_id=:b_s", {'b_s': term['term_id']})
+        self.assertTrue(jobs)
+        self.assertEqual({(j['job_type'], j['subject_kind']) for j in jobs}, {('CANDIDATE_CHECK', 'TERM')})
+        w.pipeline.run(NOW + timedelta(hours=1))   # already provisional: no second request
+        with w.store.tx() as t:
+            again = t.scalar('SELECT count(*) n FROM gt_jobs WHERE subject_id=:b_s', {'b_s': term['term_id']})
+        self.assertEqual(again, len(jobs))
+
     def test_instagram_only_names_never_go_to_explore(self):
         from food_trends.trend_pipeline import TrendPipeline
         calls = self.fake()
