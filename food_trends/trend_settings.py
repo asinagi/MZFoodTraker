@@ -59,6 +59,13 @@ DEFAULTS = {
     # The semantic gates (LLM food confidence, primary model, trend context, ad risk, not approved) are the real ones, reused.
     'early_gates': {'min_early_score': 70, 'min_momentum': 65, 'min_docs_72h': 3, 'min_sources': 2, 'min_evidence_days': 2,
                     'min_provisional_hours': 24},
+    # EXPERIMENTAL gate set for candidates without search data (2026-12-08 round, request §3), recorded in SHADOW beside the
+    # real gates (trend_tracks.no_search_gates) and never applied: track B (mentions) persistence instead of a long-term
+    # baseline, plus the real semantic gates. Track C (product reports) is shown, never a pass.
+    'no_search_gates': {'min_docs_7d': 3, 'min_sources': 2, 'min_new_evidence_days': 2, 'max_top_source_share': 0.75, 'min_momentum': 50},
+    # EXPERIMENTAL early-v2 (trend_scoring.early_discovery_v2): newness is credited only after this many observed days of
+    # the term's source before it was first seen. Recorded beside early-v1, used by nothing.
+    'early_v2': {'prior_days': 14},
     # LLM queue (request §5): the high-recall filter keeps ambiguous names, so who is sent first is a priority order inside a
     # daily budget of first judgements (rechecks of judged terms are separate); the rest wait, nothing is dropped for budget.
     'llm_queue': {'high_recall': True, 'daily_new_terms': 300, 'per_cycle': 30, 'min_priority': 25, 'single_doc_priority': 45},
@@ -67,7 +74,8 @@ DEFAULTS = {
 }
 EDITABLE = ('trend_weights', 'discovery_weights', 'alpha', 'growth_scale', 'acceleration_scale', 'recency_half_hours', 'watchlist',
             'pending_approval', 'dormant_days', 'rank_entry', 'lifecycle', 'auto_track_on_approval', 'auto_approval', 'auto_approval_gates',
-            'llm', 'review_hours', 'early_weights', 'early', 'momentum', 'early_gates', 'llm_queue')
+            'llm', 'review_hours', 'early_weights', 'early', 'momentum', 'early_gates', 'llm_queue', 'no_search_gates',
+            'early_v2')
 MODES = ('OFF', 'SHADOW', 'LIMITED', 'ON')
 
 

@@ -32,6 +32,7 @@ from .llm_client import LlmClient, LlmConfig, LlmUnavailable, public_use_allowed
 from .term_extract import flat
 from .trend_settings import TrendSettings
 from .trend_store import digest, new_id
+from .trend_tracks import no_search_gates
 
 CANDIDATE_STATES = ('NLP_FILTERED', 'LLM_PENDING', 'PROVISIONAL_TRACKING', 'WATCHLIST', 'PENDING_APPROVAL')
 PRE_LLM = ('DISCOVERED', 'VALIDATING', 'NLP_FILTERED', 'REACTIVATED')
@@ -465,6 +466,19 @@ class TrendPipeline:
                                     "AND occurred_at>=:b_d", {'b_t': term['term_id'], 'b_d': now - timedelta(hours=24)}):
                         self.store.event(t, 'TERM', term['term_id'], 'EXPERIMENT_EARLY', 'experiment',
                                          '실험용 조기 후보 기준 충족(기록만, 승인·상태 변경 없음)', details=early)
+            # 2026-12-08 round (request §3): the gate set for candidates without search data, recorded the same way, never applied
+            try:
+                gates['experimental_no_search'] = ns = no_search_gates(term, checks, s)
+            except Exception as exc:   # an experiment never stops the real review
+                gates['experimental_no_search'] = ns = {'set': 'no-search-gates-v1', 'applied': False, 'passed': False,
+                                                        'error': type(exc).__name__}
+            if ns['passed']:
+                report['no_search_would_pass'] += 1
+                with self.store.tx() as t:
+                    if not t.scalar("SELECT count(*) n FROM tr_events WHERE subject_kind='TERM' AND subject_id=:b_t AND action='EXPERIMENT_NO_SEARCH' "
+                                    "AND occurred_at>=:b_d", {'b_t': term['term_id'], 'b_d': now - timedelta(hours=24)}):
+                        self.store.event(t, 'TERM', term['term_id'], 'EXPERIMENT_NO_SEARCH', 'experiment',
+                                         '실험용 검색 데이터 없는 후보 기준 충족(기록만, 승인·상태 변경 없음)', details=ns)
             if term['term_id'] in execution_failed:
                 failed.append('previous_execution_failed')
             if effective == 'LIMITED' and not failed:

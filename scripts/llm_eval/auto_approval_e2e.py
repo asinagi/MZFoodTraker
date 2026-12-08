@@ -97,7 +97,34 @@ def bridge_checks(a, d):
             'candidate_method': method, 'tracking_targets': [(x['status'], x['registration_method']) for x in targets],
             'backfill_jobs': sorted(j['job_kind'] for j in jobs), 'gates_failed': gates.get('failed'),
             'gates_checked': sorted((gates.get('checks') or {}).keys()), 'actor': d['actor_ref'],
-            'discovery_score': term['discovery_score'], 'llm_food_confidence': term['llm_food_confidence']}
+            'discovery_score': term['discovery_score'], 'llm_food_confidence': term['llm_food_confidence'],
+            # time to approval (request §10): first sighting / provisional start -> decision -> bridge execution, in hours
+            'hours_first_seen_to_decision': _hours(term['first_seen_at'], d['decided_at']),
+            'hours_provisional_to_decision': _hours(term['provisional_since'], d['decided_at']),
+            'hours_decision_to_executed': _hours(d['decided_at'], d['executed_at'])}
+
+
+def _hours(a, b):
+    return round((b - a).total_seconds() / 3600, 1) if a and b else None
+
+
+# request §10: why a real trend food was not approved, kept apart: waiting (time / daily caps), the semantic judgement
+# (LLM verdict, trend context, ad risk, an approved name), and the quantity side (scores, growth, documents, sources).
+WAIT_GATES = ('provisional_hours', 'limited_daily_cap', 'max_daily_approvals', 'limited_margin', 'previous_execution_failed')
+JUDGEMENT_GATES = ('llm_food_confidence', 'llm_primary_model', 'trend_context', 'advertisement_risk', 'not_existing_food')
+
+
+def miss_kind(item):
+    if not item['llm_judged']:
+        return 'NOT_JUDGED'
+    failed = set(item['gates_failed'] or ())
+    if not failed:
+        return 'NO_GATE_RECORD:' + str(item['final_state'])
+    if failed & set(JUDGEMENT_GATES):
+        return 'JUDGEMENT'
+    if failed - set(WAIT_GATES):
+        return 'QUANTITY'
+    return 'WAIT_OR_CAP'
 
 
 def run_mode(data, env, wanted, transport, deployment):
@@ -174,6 +201,9 @@ def run_mode(data, env, wanted, transport, deployment):
                 out['items'][arena + ':' + it['name']] = {
                     'category': it['category'], 'truth': it['approve'], 'approved': bool(approved), 'would_approve': bool(would),
                     'final_state': term and term['state'], 'gates_failed': g.get('failed'),
+                    'gates_passed': {k: v.get('passed') for k, v in (g.get('checks') or {}).items()} or None,
+                    'experimental_no_search_passed': (g.get('experimental_no_search') or {}).get('passed'),
+                    'experimental_early_passed': (g.get('experimental_early') or {}).get('passed'),
                     'llm_judged': bool(term and term['llm_judgement_id']), 'trend_context': term and term['trend_context'],
                     'bridge': checks.get(tid) if approved else None}
             out['arenas'][arena]['non_item_decisions'] = sum(1 for d in all_decisions if d['term_id'] not in ids)
@@ -206,6 +236,22 @@ def summarize(data, res):
     s['missed_reasons'] = dict(collections.Counter(
         'not judged' if not v['llm_judged'] else ','.join(sorted(v['gates_failed'] or [])) or (v['final_state'] or 'none')
         for v in items.values() if v['truth'] and not v['approved']))
+    # request §10 additions: per-gate pass rate over the judged items, registration success, time to approval, admin
+    # interventions (decisions a person must pick up), and the misses split by kind
+    judged = [v for v in items.values() if v.get('gates_passed')]
+    gates = sorted({k for v in judged for k in v['gates_passed']})
+    s['gate_pass_rate'] = {k: round(sum(1 for v in judged if v['gates_passed'].get(k)) / len(judged), 3) for k in gates} if judged else {}
+    s['gate_pass_rate_n'] = len(judged)
+    s['registration_success_rate'] = round(s['bridge']['complete'] / len(bridged), 3) if bridged else None
+    for key in ('hours_first_seen_to_decision', 'hours_provisional_to_decision', 'hours_decision_to_executed'):
+        vals = sorted(b[key] for b in bridged if b.get(key) is not None)
+        s['time_' + key] = {'n': len(vals), 'median': vals[len(vals) // 2] if vals else None, 'max': vals[-1] if vals else None}
+    s['admin_interventions'] = {'failed_executions': sum(1 for b in bridged if b['decision_status'] == 'FAILED'),
+                                'left_for_admin': sum(1 for v in items.values() if v['final_state'] == 'PENDING_APPROVAL' and not v['approved'])}
+    s['missed_by_kind'] = dict(collections.Counter(miss_kind(v) for v in items.values() if v['truth'] and not v['approved']))
+    s['experimental_sets_on_labelled'] = {
+        name: prf([(items[k]['truth'], bool(items[k].get(key))) for k in labelled])
+        for name, key in (('no_search', 'experimental_no_search_passed'), ('early', 'experimental_early_passed'))}
     s['idempotent'] = all(v['approve_terms_after_later_cycle'] == v['approve_terms_unique'] and v['bridge_second'] == {'executed': 0, 'failed': 0}
                           for v in res['arenas'].values())
     s['arenas'] = {a: {k: v[k] for k in ('pipeline_T', 'pipeline_T30h', 'pipeline_T37h', 'bridge_first', 'bridge_second', 'bridge_after_later_cycle',
@@ -245,7 +291,9 @@ def main(argv=None):
             res = run_mode(data, env, m, live, 'isolated-test')
         result['runs'][m] = {'summary': summarize(data, res), 'items': res['items']}
         print(json.dumps({m: {k: result['runs'][m]['summary'][k] for k in ('effective', 'approval', 'false_approvals', 'false_approval_rate',
-                                                                          'approved', 'would_approve', 'bridge', 'idempotent')}},
+                                                                          'approved', 'would_approve', 'bridge', 'idempotent',
+                                                                          'registration_success_rate', 'missed_by_kind', 'admin_interventions',
+                                                                          'time_hours_provisional_to_decision', 'experimental_sets_on_labelled')}},
                          ensure_ascii=False, default=str), flush=True)
     result['transport'] = {'live_requests': live.live_requests, 'cache_hits': live.hits + replay.hits, 'guard_refused_misses': replay.misses_refused}
     result['seconds'] = round(time.time() - t0)

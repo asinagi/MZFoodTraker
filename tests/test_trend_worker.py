@@ -88,12 +88,38 @@ class Press(unittest.TestCase):
         c = self.collector(FakeFeed())
         due = c.due(NOW)
         self.assertEqual(sorted(due), [('press_foodbank', 'all'), ('press_foodicon', 'all'), ('press_foodnews', 'all'), ('press_foodtoday', 'all'),
-                                       ('press_kfoodtimes', 'all'), ('press_thinkfood', 'all'), ('press_thinkfood', 'new_products')])
+                                       ('press_kfoodtimes', 'all'), ('press_smdnewsroom', 'all'), ('press_thinkfood', 'all'),
+                                       ('press_thinkfood', 'new_products')])
         c.collect('press_kfoodtimes', 'all', NOW)
         self.assertNotIn(('press_kfoodtimes', 'all'), c.due(NOW + timedelta(minutes=30)))   # interval honoured
         self.assertEqual(c.purge_titles(NOW + timedelta(days=29)), 0)
         self.assertEqual(c.purge_titles(NOW + timedelta(days=31)), 3)
         self.assertTrue(all(d['title'] is None and d['url'] for d in self.docs()))
+
+    def test_a_makers_newsroom_is_owned_media_and_a_trade_copy_still_counts(self):
+        # Backend round 2026-12-08 (request §6): a maker's own release names a product on launch day, so the name is found
+        # early, but it is never an independent mention or source. A trade paper printing the same release joins its
+        # cluster and still counts once, as itself.
+        headline = "파리바게뜨, 달콤 쫀득한 '초코 쫀득 츄러스' 출시"
+        feed = ('<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>t</title><item><title>%s</title>'
+                '<link>https://example.test/%s/1</link><pubDate>Mon, 07 Dec 2026 01:00:00 +0000</pubDate></item></channel></rss>')
+        self.collector(FakeFeed(body=(feed % (headline, 'owned')).encode())).collect('press_smdnewsroom', 'all', NOW)
+        self.collector(FakeFeed(body=(feed % (headline, 'trade')).encode())).collect('press_foodnews', 'all', NOW + timedelta(hours=1))
+        docs = {d['source_code']: d for d in self.docs()}
+        self.assertEqual((docs['press_smdnewsroom']['promo'], docs['press_foodnews']['promo']), (1, 0))
+        self.assertEqual(docs['press_foodnews']['cluster_id'], docs['press_smdnewsroom']['cluster_id'])
+        from food_trends.trend_pipeline import term_metrics
+        events = [(d['source_code'], d['published_at'], d['cluster_id'], bool(d['promo'])) for d in docs.values()]
+        metrics = term_metrics({'events': events}, NOW + timedelta(hours=2))
+        self.assertEqual((metrics['independent_docs'], metrics['sources_7d']), (1, ['press_foodnews']))
+        owned_only = term_metrics({'events': [e for e in events if e[0] == 'press_smdnewsroom']}, NOW + timedelta(hours=2))
+        self.assertEqual((owned_only['independent_docs'], owned_only['sources_7d'], owned_only['diffusion']), (0, [], 0.0))
+        from food_trends import source_policy
+        self.assertEqual(source_policy.llm_transfer('press_smdnewsroom', {}), 'TERM_AND_FEATURES')   # no title leaves the server
+        self.assertNotIn('count_mentions', source_policy.SOURCES['press_smdnewsroom']['operations'])
+        from food_trends.trend_scoring import DOC_SOURCES, GROWTH_SOURCES
+        self.assertIn('press_smdnewsroom', DOC_SOURCES)          # its read log still gives observed days
+        self.assertNotIn('press_smdnewsroom', GROWTH_SOURCES)    # never a basis of mention growth
 
 
 class Worker(unittest.TestCase):
@@ -136,13 +162,13 @@ class Worker(unittest.TestCase):
         worker.cycle(force=True)
         self.assertEqual(sorted(c[0] for c in feed.calls), sorted([      # the feeds not run in the last 2 h (press_runs seeds the two 'all' feeds)
             'https://www.thinkfood.co.kr/rss/S1N8.xml', 'https://www.foodnews.co.kr/rss/allArticle.xml', 'https://www.foodtoday.or.kr/data/rss/news.xml',
-            'https://www.foodicon.co.kr/rss/allArticle.xml', 'https://www.foodbank.co.kr/rss/allArticle.xml']))
+            'https://www.foodicon.co.kr/rss/allArticle.xml', 'https://www.foodbank.co.kr/rss/allArticle.xml', 'https://www.smdnewsroom.co.kr/feed/']))
         st = worker.status()['steps']
         self.assertEqual((st['pipeline']['errors'], st['pipeline']['last_error']), (1, 'RuntimeError: boom'))
         self.assertIsNone(st['scores']['last_error'])
         self.assertEqual({r['status'] for r in st['press']['last_result']['runs']}, {'SUCCEEDED'})
         worker.cycle()                          # nothing due again within the interval
-        self.assertEqual(len(feed.calls), 5)
+        self.assertEqual(len(feed.calls), 6)
 
 
 def row(food_id, name, **components):

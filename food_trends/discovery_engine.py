@@ -390,7 +390,7 @@ class DiscoveryEngine:
         return terms
 
     def run(self, now=None, ingest=True):
-        from .trend_scoring import discovery_score, early_discovery, short_momentum
+        from .trend_scoring import discovery_score, early_discovery, early_discovery_v2, short_momentum
         now = now or self.store.now()
         settings = self.settings.load()
         view = CoreView(self.store)
@@ -405,6 +405,9 @@ class DiscoveryEngine:
         observed = self._observed(now)
         coverage = self._coverage(now)
         aggregates = self.aggregate(now)
+        search = self._search_context(now)
+        report['tracks'] = {'search_terms_with_batch': len(search['ids']) if search['ids'] is not None else None,
+                            'search_reason': search['reason'], 'related_rows': len(search['related'] or ())}
         with self.store.tx() as t:
             terms = {r['term_id']: r for r in t.rows('SELECT * FROM tr_terms', table='tr_terms')}
         transitions = defaultdict(int)
@@ -423,6 +426,13 @@ class DiscoveryEngine:
                 parts.update(early_discovery_score=early, early=early_parts, short_term_momentum=momentum, momentum=momentum_parts,
                              long_term={'discovery_score': score, 'growth': parts.get('growth'),
                                         'missing': None if score is not None else 'NOT_ENOUGH_OBSERVED_DAYS'})
+                # 2026-12-08 round: experimental early-v2 beside v1 (used by nothing) and the three evidence tracks (request §3)
+                try:
+                    v2, v2_parts = early_discovery_v2(info, verdict, a, term, now, settings, observed)
+                    parts['early_v2'] = dict(v2_parts, score=v2)
+                except Exception as exc:   # an experiment never stops the real scores
+                    parts['early_v2'] = {'version': 'early-v2-experimental', 'error': type(exc).__name__}
+                parts['tracks'] = self._tracks(term, a, parts, now, settings, search)
             new_state, reason, extra = self._next_state(term, verdict, info, score, a, view, now, settings)
             if parts is not None or a:
                 parts = dict(parts or {}, clusters=info['clusters'], sources=info['sources'], outlets=info['outlets'])
@@ -445,6 +455,41 @@ class DiscoveryEngine:
                 t.update('tr_terms', {'term_id': term_id}, changes)
         report.update(terms=len(terms), transitions=dict(transitions))
         return report
+
+    def _search_context(self, now):
+        """Once per run: which TERM subjects have a stored gt_* time series, and the related-query rows of the last 30 days
+        (track A). The reason says why there is none (no gt schema, automatic collection off)."""
+        from . import trend_tracks
+        ids = trend_tracks.term_ids_with_search(self.store.db, self.environ)
+        related = None
+        reason = None
+        if ids is None:
+            reason = 'GT_SCHEMA_NOT_READY'
+        else:
+            try:
+                from .gt_store import GtStore
+                related = GtStore(self.store.db, environ=self.environ).related((now - timedelta(days=30)).date().isoformat())
+            except Exception as exc:
+                reason = 'RELATED_READ_FAILED:%s' % type(exc).__name__
+            if not ids:
+                env = os.environ if self.environ is None else self.environ
+                jobs = str(env.get('GT_JOBS_ENABLED') or '').strip().lower() == 'true'
+                reason = reason or ('NO_TERM_BATCH' if jobs else 'NO_TERM_BATCH:AUTOMATIC_COLLECTION_OFF')
+        return {'ids': ids, 'related': related, 'reason': reason}
+
+    def _tracks(self, term, a, parts, now, settings, search):
+        from . import trend_tracks
+        names = [term['surface_form']] + ([term['canonical_name']] if term.get('canonical_name') else [])
+        batches, reason = None, search['reason']
+        if search['ids'] is not None and term['term_id'] in search['ids']:
+            try:
+                batches, reason = trend_tracks.term_search_batches(self.store.db, term['term_id'], self.environ), None
+            except Exception as exc:
+                reason = 'SEARCH_READ_FAILED:%s' % type(exc).__name__
+        elif search['ids'] is not None and not reason:
+            reason = 'NO_TERM_BATCH'
+        return trend_tracks.tracks(a, parts, now, settings, search_batches=batches, names=names, related=search['related'],
+                                   search_reason=reason)
 
     def _next_state(self, term, verdict, info, score, a, view, now, s):
         """Rule-side transitions only (request 2 §8). The LLM step, the quantitative gates and the admin bridge own the rest."""

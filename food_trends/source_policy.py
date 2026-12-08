@@ -89,6 +89,23 @@ SOURCES = {
                     'UNREACHABLE 처리했음). robots.txt "/admin/"만 금지. 하단 "무단 전재와 복사, 배포 등을 금합니다" → 제목 내부 처리만. '
                     '외식·프랜차이즈 메뉴 위주. 서버에서 닿지 않으면 수집기가 FAILED로 기록하고 관측일에서 빠짐(0으로 채우지 않음).',
         'checked': '2026-12-07'},
+    # Added in the 2026-12-08 backend round (request §6): a food maker's own newsroom. Owned media: its releases name new
+    # products on launch day, so a name is found and timestamped early, but every item is stored promo=1 and never counts as an
+    # independent mention, source or outlet (a maker announcing its own product is not evidence that people talk about it).
+    'press_smdnewsroom': {
+        'name': '상미당(SPC) 뉴스룸 RSS', 'kind': 'discovery', 'status': 'ACTIVE', 'owned_media': True,
+        'feeds': {'all': 'https://www.smdnewsroom.co.kr/feed/'},
+        'interval_seconds': 21600, 'daily_requests': 6, 'min_gap_seconds': 10,
+        'stored_fields': ['title', 'link', 'pubDate'], 'not_stored': ['description (본문 앞부분)', '본문', '이미지'],
+        'title_retention_days': 30, 'public_display': 'link_only',
+        'operations': ['fetch', 'store_metadata', 'extract_terms'],
+        'evidence': 'robots.txt "User-agent: *"는 /wp-admin/, /wp-content/plugins/, /*?s= 등만 금지(/feed/ 허용). 운영정책 §2(https://www.'
+                    'smdnewsroom.co.kr/policy/) "상미당 뉴스룸이 직접 제작한 기사와 이미지는 누구나 자유롭게 사용할 수 있습니다", 조건은 출처·링크 '
+                    '표기, 임의 변경·가공 금지, 상업적 목적 사용 금지 → 제목은 내부 추출·관리자 근거로만 30일 보관, 사용자 화면은 매체명·날짜·원문 '
+                    '링크만, LLM에는 제목 미전송. 피드 10건(약 5일치), 월 약 54건, 대부분 파리바게뜨·삼립·던킨·배스킨라빈스 신제품. 2026-12-08 조사: '
+                    '놓친 유행 음식 가운데 초코쫀득츄러스의 출시 보도자료(2026-09-02)를 출시 당일 게시한 유일한 허용 출처. 자사 매체라 모든 항목을 '
+                    '홍보(promo=1)로 저장: 이름 발견과 첫 관측 시각에만 쓰고, 독립 언급·출처·매체 수, 언급 추세, 승인 관문에는 넣지 않음.',
+        'checked': '2026-12-08'},
     'google_news_rss': {
         'name': 'Google 뉴스 검색 RSS', 'kind': 'discovery', 'status': 'BLOCKED_POLICY', 'feeds': {},
         'operations': [],
@@ -188,6 +205,7 @@ LLM_TRANSFER = {
     'press_foodtoday': ('TERM_AND_FEATURES', '"무단복제 … 제재" → 제목 미전송, 추출 음식명·자체 집계만.'),
     'press_foodicon': ('TERM_AND_FEATURES', '"무단 전재와 복사, 배포 금지" → 제목 미전송, 추출 음식명·자체 집계만.'),
     'press_foodbank': ('TERM_AND_FEATURES', '"무단 전재와 복사, 배포 금지" → 제목 미전송, 추출 음식명·자체 집계만.'),
+    'press_smdnewsroom': ('TERM_AND_FEATURES', '운영정책 "임의 변경·가공 금지, 상업적 목적 사용 금지" → 제목 미전송, 추출 음식명·자체 집계만.'),
     'google_trends_rss': ('QUERY_STRINGS', 'Trends 도움말 "Google Trends 정보는 Google 서비스 약관에 따라 사용 가능, 출처 표기" → 급상승 검색어 '
                                            '문자열만. 피드 안의 언론사 뉴스 제목은 제3자 콘텐츠라 보내지 않음.'),
     'foodsafety_reports': ('TERM_AND_COUNTS', '식품안전나라 공공데이터(품목제조보고)의 제품명·건수·식품유형만.'),

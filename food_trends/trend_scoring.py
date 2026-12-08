@@ -25,12 +25,14 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from .source_policy import PRESS_PANEL, PRESS_SOURCES
+from .source_policy import PRESS_PANEL, PRESS_SOURCES, SOURCES
 from .trend_settings import ALGORITHM_VERSION
 from .trend_store import new_id
 
 KST = timezone(timedelta(hours=9))
 DOC_SOURCES = PRESS_SOURCES + ('google_trends_rss',)   # sources whose read log gives observed days
+# A maker's own newsroom (owned media, every item promo): it finds names, it is never a basis of mention growth.
+GROWTH_SOURCES = tuple(s for s in DOC_SOURCES if not SOURCES.get(s, {}).get('owned_media'))
 
 
 def kst_day(moment):
@@ -88,7 +90,7 @@ def discovery_score(info, verdict, agg, observed, term, now, s):
     w = s['discovery_weights']
     parts = {'food': verdict['food_confidence']}
     growths = {}
-    for source in DOC_SOURCES:
+    for source in GROWTH_SOURCES:
         days = set(observed.get(source, {}))
         counts = _per_day(agg['events'], lambda x, src=source: x == src, days)
         g, detail = observed_growth(counts, days, end, s, s['coverage']['discovery_baseline_min_days'], s['alpha']['documents'])
@@ -169,6 +171,56 @@ def early_discovery(info, verdict, agg, term, now, s):
     cues = (ctx.get('trend', 0) + 0.5 * ctx.get('product', 0) + 0.5 * agg.get('quoted_docs', 0))
     parts['context'] = clamp(100 * (1 - math.exp(-cues / e['context_scale'])))
     parts['weights'] = w
+    score = sum(w[k] * parts[k] for k in ('food', 'burst', 'spread', 'newness', 'context'))
+    return round(score, 1), parts
+
+
+def prior_observed_days(term, agg, observed):
+    """How long the term's sources were already being read, without the term, before it was first seen (left censoring of
+    newness): per source the term appears in, the observed days before the term's first sighting anywhere (40-day horizon of
+    DiscoveryEngine._observed). A name seen on a feed's first day of collection may be old: we cannot tell."""
+    first = term.get('first_seen_at')
+    if not first or not agg:
+        return {}
+    first_day = kst_day(first)
+    out = {}
+    for src in {e[0] for e in agg['events']}:
+        if src == 'instagram_cotag':
+            by_food = observed.get('instagram_by_food', {})
+            found = [set(by_food.get(f, ())) for f in agg.get('found_by') or ()]
+            days = set.intersection(*found) if found and all(found) else set()
+        else:
+            days = set((observed.get(src) or {}).keys())
+        out[src] = sum(1 for d in days if d < first_day)
+    return out
+
+
+def early_discovery_v2(info, verdict, agg, term, now, s, observed):
+    """EXPERIMENTAL 'early-v2' (2026-12-08 round, request §9), computed beside early-v1 and never used by the queue, the
+    lists or any gate; its discrimination on labelled real cases decides whether it may ever replace v1.
+
+    Two changes to v1, each aimed at a measured defect, same weights:
+      newness  x credibility = min(1, prior observed days / early_v2.prior_days): 98.9 % of production terms had newness >= 99
+               because every name is 'first seen' after collection began; a name first seen on a source's first days may be
+               old, so its newness is not credited (left censoring), and a name absent from a long-read source is.
+      context  trend cues and quoted coinages only: product-launch cues (출시, 신제품) made new advertised products score
+               high in v1 although a launch is not a trend.
+    """
+    v1, p1 = early_discovery(info, verdict, agg, term, now, s)
+    parts = {'version': 'early-v2-experimental', 'applied': False}
+    if v1 is None:
+        parts['missing'] = p1.get('missing')
+        return None, parts
+    e, w = s['early'], s['early_weights']
+    prior = prior_observed_days(term, agg, observed)
+    need = float((s.get('early_v2') or {}).get('prior_days', 14))
+    credibility = max((min(1.0, n / need) for n in prior.values()), default=0.0)
+    parts.update(prior_observed_days=prior, credibility=round(credibility, 3), newness_v1=p1['newness'], context_v1=p1['context'])
+    parts['newness'] = clamp(p1['newness'] * credibility)
+    ctx = agg.get('contexts') or {}
+    parts['context'] = clamp(100 * (1 - math.exp(-(ctx.get('trend', 0) + 0.5 * agg.get('quoted_docs', 0)) / e['context_scale'])))
+    for k in ('food', 'burst', 'spread'):
+        parts[k] = p1[k]
     score = sum(w[k] * parts[k] for k in ('food', 'burst', 'spread', 'newness', 'context'))
     return round(score, 1), parts
 
@@ -374,8 +426,9 @@ def search_series(batches, names):
 GT_METHOD_RANK = {'OFFICIAL_API': 2, 'MANUAL_CSV': 1}
 
 
-def gt_batches(db, food_id, environ=None):
-    """mz-cf's gt_* TIME_SERIES batches of one food in search_series' batch shape, or None when the gt schema is not
+def gt_batches(db, food_id, environ=None, subject_kind='FOOD'):
+    """mz-cf's gt_* TIME_SERIES batches of one food (or, with subject_kind='TERM', one candidate term: trend_tracks) in
+    search_series' batch shape, or None when the gt schema is not
     there (the caller then reads the shared CSV folder instead; once gt_* is migrated every folder CSV is also in gt_*,
     so a food uses one of the two, never both). GtStore.scorer_batches keeps STORED batches of policy-ACTIVE methods and
     only that food's term. Values follow gt_model.analysis_value ("<1" = 0.5, no data = no value, never 0); partial
@@ -386,7 +439,7 @@ def gt_batches(db, food_id, environ=None):
         store = GtStore(db, environ=environ)
         if not store.ready():
             return None
-        rows = store.scorer_batches('FOOD', food_id)
+        rows = store.scorer_batches(subject_kind, food_id)
     except Exception:
         return None
     out = []
@@ -714,11 +767,21 @@ def food_missing(c, info):
     return out
 
 
+# Candidate terms whose score history is kept (2026-12-08 round, request §11). Every 6 h one row per foodish term
+# (~12,700 in production, mostly NLP_FILTERED names never sent to the LLM) wrote ~51,000 rows / ~130 MB a day into
+# tr_scores although nothing reads TERM rows (the lists use the in-memory rows, the public pages FOOD rows only). A term
+# under review keeps its history; the rest are still scored and ranked every cycle, only not written.
+TERM_SCORE_HISTORY_STATES = ('LLM_PENDING', 'LLM_VALIDATED', 'PROVISIONAL_TRACKING', 'WATCHLIST', 'PENDING_APPROVAL', 'REACTIVATED',
+                             'AUTO_APPROVED', 'MANUALLY_APPROVED')
+
+
 def save_scores(store, rows, term_rows, now, settings):
-    """One tr_scores row per subject and a lifecycle transition when the state changes."""
+    """One tr_scores row per food, and per candidate term under review (TERM_SCORE_HISTORY_STATES); a lifecycle
+    transition when the state changes. Returns the rows written."""
     saved = 0
+    kept_terms = [r for r in term_rows if (r.get('info') or {}).get('state') in TERM_SCORE_HISTORY_STATES]
     with store.tx() as t:
-        for r in rows + term_rows:
+        for r in rows + kept_terms:
             c = r['components']
             t.insert('tr_scores', dict(score_id=new_id('TRSC'), calculated_at=now, subject_kind=r['subject_kind'], subject_id=r['subject_id'],
                                        subject_name=r['subject_name'][:1000], algorithm_version=ALGORITHM_VERSION,

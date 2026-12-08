@@ -215,7 +215,8 @@ class PressCollector:
                            title_hash=title_hash, cluster_id=cluster or doc_id, outlet=(item['author'] or entry['name'])[:1000],
                            published_at=published, collected_at=now, last_seen_at=now, query_group=None,
                            policy_version=source_policy.POLICY_VERSION, title_expires_at=now + retention, title_purged_at=None,
-                           status='DUPLICATE' if cluster else 'ACTIVE', promo=1 if is_promo(item['title'], item['author']) else 0,
+                           status='DUPLICATE' if cluster else 'ACTIVE',
+                           promo=1 if entry.get('owned_media') or is_promo(item['title'], item['author']) else 0,
                            extraction_version=None, extracted_at=None)
                 if t.insert_ignore('tr_documents', row):
                     new += 1
