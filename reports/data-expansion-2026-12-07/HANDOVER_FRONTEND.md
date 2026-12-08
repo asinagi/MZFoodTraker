@@ -187,7 +187,7 @@
 | Google 트렌드 RSS | 30분마다 1회 | `COLLECT_INTERVAL_SECONDS=1800` (`deploy/app/supervisor.py` 승인 예산) |
 | Instagram | 음식 해시태그마다 1시간, 최대 3쪽 | `INSTAGRAM_MAX_PAGES=3`. 3쪽을 넘으면 LIMITED(하한값). 7일 동안 고유 해시태그 28개(제공자 한도 30) |
 | YouTube | 6시간마다, 하루 검색 40회, 1쪽 | `YOUTUBE_INTERVAL_SECONDS=21600`, `YOUTUBE_DAILY_SEARCH_LIMIT=40` |
-| 식품안전나라 | 하루 1회 자동, 요청 원장 하루 50회 | 앱 재시작 시각에 따라 실행 시각이 바뀝니다(mz-16 인계서 §11) |
+| 식품안전나라 | 하루 1회 자동: 00:00 KST(15:00Z) 뒤 첫 매시 실행. 앱 재시작 위상에 따라 0~61분 뒤 | 하루 50회는 수집과 보고서 검색이 함께 쓰는 요청 상한입니다(12-08 사용 14회). mz-16 인계서 §11 |
 | NAVER 검색 관심도 | 사용자가 누를 때만 실시간, 하루 100회 | 저장 없음 |
 | 유행 점수·순위 | 6시간마다 계산, 후보 파이프라인 30분 | `TREND_SCORE_HOURS=6`, `TREND_PIPELINE_MINUTES=30` |
 | Google 트렌드 Explore | 운영자가 CSV를 올릴 때 즉시 `gt_*`에 적재(자동 수집 없음) | 13장 |
@@ -253,13 +253,13 @@
 | **KPI 카드·스파크라인** | `/sources/status`(`last_successful_run_at`, `window_stats`), `/metrics?period=7d`(`current`, `change`), `/trend`(`components`), `/public-supply`(`counts`, `market.makers.top3_share`) | 홈 수집 KPI :254, 상세 출처별 7일 :439, 시장 제품화 :589~592, 유행 점수 :1028 | 가능 | `null`은 "—", 하한값은 "이상" |
 | **영역 차트(시계열)** | `/timeline`(`series[].points`), `/public-data/foods/{id}/analysis`(`monthly`, 누적), `/search-trends`(`long_term[].points`, `estimate.points`, `comparisons`), `/trends-explore`(`items[].time_series`), `/search-interest`(NAVER, 누를 때만) | 누적 제품화 :577, Explore 가져오기 :699, Explore 기간 패널 :773, 추정 :788 | 관측 추이는 7~8일만(나머지는 끊어 그리기). 누적 제품화 가능. Explore는 12개월 주별 비교(5개 음식) 1건만 | 서로 다른 조회는 같은 축에 그리지 않기. 진행 중 점 구분 |
 | **히트맵** | `/instagram-insights` `posting_time.weekday_hour`(7×24, KST) | :658 | 가능(5개 음식, 50~414개 게시물) | LIMITED면 표본 기준 |
-| **트리맵** | `/public-supply` `market.makers`(`top[]`, `share`, `hhi`) 또는 `/public-data/makers?food_id=`, `/search-trends` `comparisons[].members[].share_pct` | 제조사 :596, Explore 비중 :836 | 둘 다 가능 | 제조사는 신고 건수 기준. Explore 비중은 한 조회 안의 상대 관심 비중이며 시장 점유율이 아님 |
+| **트리맵** | `/public-supply` `market.makers`(`top[]`, `share`, `hhi`) 또는 `/public-data/makers?food_id=`, `/search-trends` `comparisons[].members[].share_pct` | 제조사 :596, Explore 비중 :836 | 둘 다 가능 | 제조사는 신고 건수 기준. `market.makers.top[]`은 상위 10곳뿐이라 비율 합이 1이 아닙니다(운영 0.33~0.72). "기타 = 1 − Σshare" 칸을 더하거나 `/public-data/makers?food_id=`(전체 제조사, 페이지)를 쓰세요. `distinct`, `hhi`, `top3_share`는 연결 제품 전체(core+derived) 기준이고, `analysis.monthly[].cumulative_makers`는 core만 셉니다(약과 258곳 vs 168곳). 기준을 화면에 적으세요. Explore 비중은 한 조회 안의 상대 관심 비중이며 시장 점유율이 아닙니다 |
 | **순위 변화(기울기)** | `/trends/rankings` 현재 기간과 `end_date = basis.previous_period.end_date`의 이전 순위, `/trends/lists`(`previous_rank`, `rank_change`, `movement`), `/search-trends` `comparisons[]`(`rank`, `previous_rank`, `rank_change`) | Instagram 7일 :176, Explore 비교 :842 | 출처별 순위 변화는 **아직 없음**(이전 7일 미관측). 점수 목록 이동(6시간 스냅숏)과 Explore 비교 순위는 가능 | 두 기간에 모두 순위가 있는 음식만 잇기 |
-| **사분면(버블)** | x = `/trends/rankings?source=instagram_graph&period=7d` `current.value`, y = `/public-supply` `counts.products`(현재 구현). Explore는 x = `mean_recent`, y = `growth_pct` | 관심×제품화 :211, Explore :840 | 가능(5개 음식) | 기준선은 중앙값. 두 축을 합산하지 않기. 라벨 겹침 처리는 `quadrantLabels` |
+| **사분면(버블)** | x = `/trends/rankings?source=instagram_graph&period=7d` `current.value`, y = `/public-supply` `counts.products`(현재 구현). Explore는 x = `mean_recent`, y = `growth_pct` | 관심×제품화 :211, Explore :840 | 가능(5개 음식) | 기준선은 중앙값. 두 축을 합산하지 않기. 라벨 겹침 처리는 `quadrantLabels`. y의 `counts.products`는 core+derived입니다. "이 음식 자체의 제품화"를 뜻하려면 `counts.core_products`를 쓰세요 |
 | **네트워크** | `/instagram-insights` `co_foods[]`(음식–음식, `shared_posts`), `/public-supply` `market.ingredient_pairs`(원재료 동시 기재), `/search-trends` `network[]`(관련 검색어로 이어진 음식) | 홈 음식 연결 :236, 원재료 :620, Explore :818 | 음식 연결 가능(예: 두쫀쿠–버터떡 27건), 원재료 가능, Explore 연결은 없음(관련 검색어 미확보) | 선 굵기 = 게시물·제품 수. 함량이 아님 |
-| **도넛** | `/instagram-insights` `media_types[].share`, `/public-supply` `market.food_types`·`industries`·생산 상태, `/search-trends` `share_pct` | 현재 화면은 막대(:600, :655) | 데이터 가능 | 합이 100%인 소수 항목일 때만(상위 N + 기타). 비교가 목적이면 막대가 낫습니다 |
+| **도넛** | `/instagram-insights` `media_types[].share`, `/public-supply` `market.food_types`·`industries`, `/search-trends` `share_pct` | 현재 화면은 막대(:600, :655) | 데이터 가능 | 합이 100%인 소수 항목일 때만(상위 N + 기타). 비교가 목적이면 막대가 낫습니다. 생산 상태(`market.production`)는 쓰지 마세요: 운영에서 모두 active이고(1,703 / 종료 0 / 미기재 0, 등록부 `PRODUCTION` 값이 모두 '아니오'), 판매 상태도 아니라서 조각 하나짜리 도넛이 없는 사실을 암시합니다 |
 | 생애주기 | `/trend` `lifecycle`, `/trends/lists` `lifecycle_state`, `/search-trends` `long_term[].analysis.lifecycle` | :768 | 모두 `INSUFFICIENT_DATA` / 패널 없음 | 관측 상태이며 예측이 아님 |
-| 막대(원재료, 유형, 지역, 관련 검색어) | `/public-supply` `top_ingredients`, `main_ingredients`, `/search-trends` `regions[]`·`related` | :600~631, :798, :850 | 원재료·유형·지역 가능, 관련 검색어 없음 | 원재료 비율은 사용 제품 비율 |
+| 막대(원재료, 유형, 지역, 관련 검색어) | `/public-supply` `top_ingredients`, `main_ingredients`, `/search-trends` `regions[]`·`related` | :600~631, :798, :850 | 원재료·유형·지역 가능, 관련 검색어 없음 | 두 원재료 지표는 질문이 다르니 섞지 마세요. `top_ingredients[].share`는 그 원재료(규칙 그룹)를 적은 core 제품의 비율(사용 비율)입니다. `market.main_ingredients[].share`는 첫 원재료(물·첨가물 제외)가 그것인 제품의 비율입니다. 예: 약과 밀가루 903 vs 344, 기준별 비교는 mz-16 인계서 §7.3. 둘 다 함량이 아닙니다 |
 
 ## 10. 지금 그릴 수 있는 것과 데이터가 더 필요한 것
 
@@ -333,7 +333,7 @@ py -3.12 -m food_trends.app_mock --write-examples docs/app-api/examples   # 예�
 6. **테스트**를 추가합니다: `tests/test_gt_pipeline.py`, `tests/test_gt_oracle.py`.
    - 합성 응답으로 파서, 회로, 예산, 작업 상태를 검사합니다. 테스트는 실제 요청을 보내지 않습니다.
    - 오프라인 회귀와 MZ_TEST Oracle 회귀를 돌립니다.
-7. **배포**는 mz-6b, mz-16과 합의한 순서를 지킵니다. 일일 지표·식품안전나라 자동 실행 시간대(14:50~16:30 UTC)는 피하고, `deploy/vm/update.sh`로 배포합니다(배포 전 `/api/execution/status`를 기록해 둡니다. 재시작하면 메모리 상태가 지워집니다).
+7. **배포**는 mz-6b, mz-16과 합의한 순서를 지킵니다. `deploy/vm/update.sh`로 배포합니다. 일일 지표(14:55Z)와 식품안전나라 자동 실행 시간대(14:50~16:30 UTC)는 피하는 것을 권장합니다. 이것은 보수적인 선택일 뿐 필수는 아닙니다: 식품안전나라는 재시작하면 바로 한 번 실행되고, 중단된 회차도 복구됩니다(배포 전 `/api/execution/status`를 기록해 둡니다. 재시작하면 메모리 상태가 지워집니다).
 8. **운영 스위치**를 켭니다(`app.env`):
 
    | 변수 | 값 | 기본값 |
