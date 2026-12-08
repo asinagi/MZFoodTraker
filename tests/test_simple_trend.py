@@ -214,6 +214,21 @@ class Lists(unittest.TestCase):
         self.assertEqual((list_version('new_candidates', settings()), list_version('new_candidates', settings(public_lists=False)),
                           list_version('popular', settings())), ('simple-v1', 'trend-score-v2', 'trend-score-v2'))
 
+    def test_a_food_store_stays_off_the_public_list_unless_switched_on(self):
+        from food_trends.trend_ranking import _entries
+        store = {'version': 'simple-v1', 'tier': 'RANK', 'score': 70.0, 'type': 'STORE'}
+        rows = [self.row('CAFE', store, cls='RESTAURANT', simple_only=True),
+                self.row('BRAND', dict(store, type='BRAND'), cls='BRAND', simple_only=True)]
+        self.assertEqual([r['subject_id'] for r, _ in _entries([], rows, settings(), {}, set())['new_candidates']], ['BRAND'])
+        self.assertEqual(sorted(r['subject_id'] for r, _ in _entries([], rows, settings(public_stores=True), {}, set())['new_candidates']),
+                         ['BRAND', 'CAFE'])
+
+    def test_press_links_name_the_paper_not_the_byline(self):
+        from food_trends.trend_public import press_outlet
+        self.assertEqual(press_outlet('press_thinkfood', '홍길동 기자'), '식품음료신문')
+        self.assertEqual(press_outlet('press_kfoodtimes', None), '한국외식신문')
+        self.assertEqual(press_outlet('google_trends_rss', 'Google 트렌드'), 'Google 트렌드')   # not a paper: as stored
+
     def test_the_llm_tier_acts_only_where_public_use_is_allowed(self):
         from food_trends.trend_ranking import _entries
         rows = [self.row('X', {'version': 'simple-v1', 'tier': 'RANK', 'score': 80.0, 'internal': {'tier': 'EXCLUDED'}})]

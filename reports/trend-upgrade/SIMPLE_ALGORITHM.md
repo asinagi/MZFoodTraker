@@ -112,7 +112,7 @@ score = 0.5 · popularity + 0.5 · momentum        (둘 중 하나라도 없으�
 | SEEN | 30일 독립 언급 1건 | 없음 |
 | LOW_FREQUENCY | 관련 있음, 7일 언급 0 | 보관만 함(30일 넘게 조용하면 기존 규칙대로 DORMANT) |
 | OBSERVE | 관련 있음, 30일 언급 ≥2 | 관찰 목록(자동) |
-| RANK | OBSERVE이면서 7일 언급 ≥3이고 모멘텀 >50 | **공개 `new_candidates`**(점수순) |
+| RANK | OBSERVE이면서 7일 언급 ≥3이고 모멘텀 >50 | **공개 `new_candidates`**(점수순). 음식점·카페(STORE)는 기본으로 제외(§6.2) |
 
 - `track_recommended`는 RANK가 24시간 넘게 이어지고 출처가 2곳 이상일 때 켜집니다. 관리자 화면에 보이는 힌트일 뿐입니다.
 - 단계가 바뀐 시각(`tier_since`)과 처음 RANK가 된 시각(`rank_since`)을 남깁니다.
@@ -126,6 +126,7 @@ score = 0.5 · popularity + 0.5 · momentum        (둘 중 하나라도 없으�
 | `simple.rank_min_docs` | 3 | 공개 문턱(7일) |
 | `simple.rank_min_momentum` | 50 | 모멘텀 하한(0이면 모멘텀이 있기만 하면 순위에 오름) |
 | `simple.popularity_reference_docs` | 100 | 인기도 100에 해당하는 7일 언급 수 |
+| `simple.public_stores` | false | 음식점·카페(STORE)도 공개 목록에 올림. 배포 후 검토로 추가(§6.2) |
 | `simple_weights` | 0.5 / 0.5 | 인기도 / 모멘텀 |
 
 ### 2.5 30일 성장(부가 분석)
@@ -306,19 +307,22 @@ score = 0.5 · popularity + 0.5 · momentum        (둘 중 하나라도 없으�
 
 | 위치 | 변경 |
 |---|---|
-| `GET /api/v1/trends/lists?type=new_candidates` | 내용이 바뀌었습니다. 이전에는 늘 빈 목록이었습니다. 이제 언급이 늘고 있는 음식 관련 이름(승인 전)이 `candidate_score` 순으로 나옵니다. `algorithm_version`은 `simple-v1`이고, `basis`는 새 설명입니다. 일상 음식명, 재료, 식품 브랜드, 음식점·카페가 들어올 수 있습니다 |
+| `GET /api/v1/trends/lists?type=new_candidates` | 내용이 바뀌었습니다. 이전에는 늘 빈 목록이었습니다. 이제 언급이 늘고 있는 음식 관련 이름(승인 전)이 `candidate_score` 순으로 나옵니다. `algorithm_version`은 `simple-v1`이고, `basis`는 새 설명입니다. 일상 음식명, 재료, 식품 브랜드가 들어올 수 있습니다. 음식점·카페(STORE)는 기본으로 빠집니다(§6.2) |
 | 항목 `candidate_type`(새 필드, nullable) | DISH, GENERIC_DISH(일상 음식명), FOOD_PRODUCT, INGREDIENT, BRAND(식품 브랜드), STORE(음식점·카페), FOOD_RELATED. 후보 항목이면 `early_candidates`에도 나옵니다. 음식 항목, 규칙이 음식 관련으로 판정하지 않은 이름, 배포 전에 계산된 스냅숏에서는 null입니다 |
 | `components`(새 키 3개) | `candidate_score`(정렬 기준, = 항목 `score`), `mention_popularity`, `mention_momentum`. 후보에만 값이 있고 음식은 null(`missing_reasons`에 `CANDIDATE_ONLY`) |
 | `missing_reasons` | 새 구성값에도 기존 코드를 씁니다: `TOO_FEW_EVENTS`, `WINDOW_NOT_OBSERVED`, `NO_RECENT_EVIDENCE`. `new_candidates` 항목은 늘 값이 있으므로, 이 코드는 주로 `early_candidates`에서 보입니다 |
 | `/api/v1/foods/{id}/trend` | 구성값 키 3개가 추가되었고 값은 null입니다(음식) |
+| `links[].outlet`, `press_links[].outlet` | 계약대로 매체명입니다(예: 식품음료신문). 이전에는 일부 매체에서 기자 이름이 나왔습니다(§6.2) |
 | 바뀌지 않은 것 | `early_candidates`, 승인 음식 6개 목록, 다른 필드의 이름·타입·뜻 |
 
 화면에서 권하는 것은 다음과 같습니다(강제 아님).
 - 이 목록을 "유행 확정"이 아니라 "언급이 늘고 있는 후보"로 표시합니다. `basis` 문구를 그대로 쓸 수 있습니다.
-- `candidate_type`이 GENERIC_DISH나 STORE이면 작은 표시를 붙이면 좋습니다.
+- `candidate_type`이 GENERIC_DISH(일상 음식명)나 BRAND(식품 브랜드)이면 작은 표시를 붙이면 좋습니다. 지금 화면 제목 "새로 발견된 음식명" 아래에 브랜드가 나옵니다.
 - 첫 스냅숏에서는 모든 항목의 `movement`가 NEW입니다. 이전 목록이 비어 있었기 때문입니다.
 
 ## 6. 운영 반영과 확인
+
+### 6.1 1차 배포(e9ff0df)
 
 **배포.**
 - 2026-12-08 12:35Z에 `e9ff0df`를 `deploy/vm/update.sh`로 배포했습니다. 결과는 healthy입니다.
@@ -343,6 +347,21 @@ score = 0.5 · popularity + 0.5 · momentum        (둘 중 하나라도 없으�
 공개 점검 스크립트(`check_public.py`)는 실행하지 않았습니다. NAVER 요청을 1회 보내기 때문입니다.
 
 **주의.** trend 워커의 첫 주기 메모리가 한도의 83%까지 올라갔습니다. 근거가 늘면 한도(1 GiB)에 닿을 수 있습니다. 첫 주기 최고값이 900 MiB를 넘기 시작하면 compose의 trend 메모리 한도를 1.5 GiB로 올리기를 권합니다. VM 여유 메모리는 약 4.2 GB이며, 이번에는 바꾸지 않았습니다.
+
+### 6.2 배포 후 검토와 수정(2차 배포)
+
+mz-cf 세션이 배포 뒤 화면 점검을 했습니다(GET만, NAVER 요청 없음). browser-check real 44/44, responsive-check real 26/26으로 통과했고, 두 가지를 지적했습니다.
+
+| 지적 | 원인 | 조치 |
+|---|---|---|
+| 언론 링크의 `outlet`에 매체명 대신 기자 이름이 나옴(식품음료신문 2건) | 수집기가 피드의 `author`(이 매체에서는 기자 이름)를 문서의 `outlet` 칸에 저장하고, 공개 링크가 그 값을 그대로 냈습니다. 오늘 이전부터 있던 문제이며, `new_candidates`에 항목이 생기면서 화면에 드러났습니다 | 공개 링크(목록의 `links`, 음식 상세의 `press_links`)는 출처 등록부에서 매체명을 냅니다. 저장된 값과 출처 다양성 계산은 그대로 두었습니다. 관리자 화면에는 지금처럼 기자 이름이 보이며, LLM에는 이 값을 보내지 않습니다 |
+| 화면 제목 "새로 발견된 음식명" 아래에 음식점·카페(STORE) 3개와 식품 브랜드(BRAND) 2개가 나옴 | simple-v1은 음식점과 식품 브랜드를 음식 관련으로 봄(§2.1) | **BRAND는 둡니다.** 요청 §2가 브랜드를 음식 관련 대상으로 정의하며, 이 둘은 패스트푸드 체인입니다. **STORE는 공개 목록에서 기본으로 뺍니다**(`simple.public_stores=false`, 배포 없이 되돌릴 수 있음). 지금의 STORE 3개는 지역 이름에 카페·떡집이 붙은 해시태그로, 음식 이름이 아닌 장소입니다. 관리자 화면에서는 OBSERVE·RANK로 계속 보입니다 |
+
+STORE 제외는 같은 목록을 본 뒤에 내린 정의상 결정입니다. 측정으로 얻은 개선이 아닙니다.
+- 외부 라벨 유행 중 STORE로 분류된 것은 없어 §3의 재현율은 바뀌지 않습니다.
+- 지금 공개 목록은 21개에서 18개가 되고, 음식 관련 비율은 18/18입니다.
+
+(2차 배포 결과는 배포 뒤 기록)
 
 ## 7. 한계
 
@@ -373,6 +392,7 @@ score = 0.5 · popularity + 0.5 · momentum        (둘 중 하나라도 없으�
 | 오프라인 전체 | 889개 실행, 실패 0, 건너뜀 230(Oracle·외부 연결 필요) |
 | 계약·API(마지막 문구 수정 뒤 다시 실행) | `test_app_contract` 12, `test_app_api` 9, `test_simple_trend` 21, `test_trend_worker` 15, 모두 통과 |
 | Oracle 전체(격리 테스트 스키마 MZ_TEST) | 1,118개 실행, 실패 0, 건너뜀 1. 운영 DB 접근 차단, 외부 요청 시도 0 |
+| 2차 배포 수정(§6.2) | 새 테스트 2개(STORE 제외와 설정 전환, 매체명 변환)와 공개 API 테스트의 기자 이름 검사. 오프라인 전체 891개 실행, 실패 0, 건너뜀 230. Oracle은 trend 모듈만 다시 돌림(`--pattern test_trend*.py`, 115개 실행, 실패 0). SQL은 바뀌지 않았고 바뀐 것은 Python 후처리뿐입니다 |
 
 ## 10. 재현 방법
 

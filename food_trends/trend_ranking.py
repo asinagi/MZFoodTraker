@@ -53,7 +53,7 @@ def _entries(food_rows, term_rows, s, environ, revoked):
     for r in term_rows:
         info = r['info']
         parts = info.get('discovery_parts') or {}
-        entry_simple = simple_trend.public_entry(parts, use_llm=public_llm)
+        entry_simple = simple_trend.public_entry(parts, use_llm=public_llm, s=s)
         if entry_simple is not None:
             simple.append((r, entry_simple['score']))
         if info.get('simple_only'):

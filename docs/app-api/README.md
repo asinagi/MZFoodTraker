@@ -86,7 +86,7 @@ python3.12 -m food_trends.app_mock
 - 앱에서 출처별 순위를 직접 합쳐 점수를 만들지 말고, 이 경로의 값과 `components`·`basis`를 그대로 보여 주세요.
 - `new_candidates`는 아직 승인되지 않은 이름 후보입니다(`subject: CANDIDATE`, `food_id: null`). 확정된 음식으로 표시하지 마세요. 언론 근거는 매체명·날짜·링크만 있습니다(제목 없음).
   - `algorithm_version`이 `simple-v1`(2026-12-08부터)이면 이 목록은 언급이 늘고 있는 음식 관련 이름을 `candidate_score` 순으로 정렬한 것입니다. 유행 판정이 아닙니다.
-  - 항목의 `candidate_type`은 이름의 종류입니다(규칙 판정, 일상 음식명·재료·식품 브랜드·음식점 포함). 정의는 `reports/trend-upgrade/SIMPLE_ALGORITHM.md`에 있습니다.
+  - 항목의 `candidate_type`은 이름의 종류입니다(규칙 판정, 일상 음식명·재료·식품 브랜드 포함; 음식점·카페는 기본으로 목록에서 빠짐). 정의는 `reports/trend-upgrade/SIMPLE_ALGORITHM.md`에 있습니다.
 - 트렌드 스키마가 아직 없거나 DB를 읽을 수 없으면 `503`입니다. Mock 서버(`app_mock`)는 이 경로에 예시 데이터를 만들지 않습니다.
 - 기간 값이 `OBSERVED`가 아닌 음식은 순위에서 빠지고 `data.excluded`에 사유별 수(`insufficient_coverage`, `not_observed`, `zero_value`)로 나옵니다. 값이 0인 음식은 기본으로 빠지며 `include_zero=true`로 포함할 수 있습니다.
 

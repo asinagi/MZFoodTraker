@@ -414,8 +414,9 @@ class PublicApi(unittest.TestCase):
         self.food_id = approve(self.w.backend.foods, '두바이 초콜릿')
         press_runs(self.w.store, NOW)
         doc(self.w.store, 'press_kfoodtimes', '두쫀쿠 인기에 디저트 카페 매출 증가', NOW - timedelta(hours=10))
-        doc(self.w.store, 'press_thinkfood', '편의점 업계, 두쫀쿠 디저트 잇따라 선보여', NOW - timedelta(days=1))
-        doc(self.w.store, 'press_thinkfood', "두쫀쿠 품절 행렬… '두바이 쫀득 쿠키' 열풍", NOW - timedelta(days=2))
+        # the feed's author field is a reporter's byline for this paper: the public link must name the paper instead
+        doc(self.w.store, 'press_thinkfood', '편의점 업계, 두쫀쿠 디저트 잇따라 선보여', NOW - timedelta(days=1), outlet='홍길동 기자')
+        doc(self.w.store, 'press_thinkfood', "두쫀쿠 품절 행렬… '두바이 쫀득 쿠키' 열풍", NOW - timedelta(days=2), outlet='홍길동 기자')
         doc(self.w.store, 'press_kfoodtimes', '두바이 초콜릿 디저트 인기 계속', NOW - timedelta(hours=5))
         self.w.pipeline.run(NOW)
         s = TrendSettings(self.w.store).load()
@@ -452,6 +453,7 @@ class PublicApi(unittest.TestCase):
         self.assertEqual(data['basis']['diffusion_sources'], ['instagram_graph', 'press'])
         self.assertEqual(len(data['history']), 1)
         self.assertNotIn('인기 계속', json.dumps(body, ensure_ascii=False))
+        self.assertNotIn('홍길동', json.dumps(body, ensure_ascii=False))   # press links name the paper, not the byline
 
     @unittest.skipUnless(KIWI, 'kiwipiepy is not installed')  # the rule tokenizer alone does not find 두쫀쿠 in these headlines
     def test_new_candidates_carry_links_not_headlines(self):
@@ -462,6 +464,9 @@ class PublicApi(unittest.TestCase):
         self.assertNotIn('매출 증가', json.dumps(body, ensure_ascii=False))   # links only, never a headline
         cand = body['data']['items'][names.index('두쫀쿠')]
         self.assertTrue(cand['links'] and all(l['url'].startswith('https://') for l in cand['links']))
+        # outlet = the publication, never the stored byline (contract: outlet, date and link only)
+        self.assertNotIn('홍길동', json.dumps(body, ensure_ascii=False))
+        self.assertTrue({l['outlet'] for l in cand['links']} <= {'한국외식신문', '식품음료신문'}, cand['links'])
         # simple-v1 (default): three mentions in 72 h against none before, ranked by candidate_score, no approval needed
         self.assertEqual(body['data']['algorithm_version'], 'simple-v1')
         self.assertIn('규칙 판정만', body['data']['basis'])

@@ -75,9 +75,10 @@ DEFAULTS = {
     # above rank_min_momentum (50: rising; 0: any known momentum). strict_relevance: only the name's own evidence makes it
     # food-related (the production replay of 2026-12-08 rejected context words, a low-confidence rule class and the rule's
     # catch-all BRAND class: 90 % of that list was not food). public_lists: new_candidates is built from RANK (False: the
-    # legacy discovery_score list).
+    # legacy discovery_score list). public_stores: food stores (type STORE, place + 카페 / 떡집 names) on the public list too
+    # (off since the post-deploy review of 2026-12-08: a place is not a food name; they stay OBSERVE / RANK for the admin).
     'simple': {'public_lists': True, 'strict_relevance': True, 'observe_min_docs': 2, 'rank_min_docs': 3, 'rank_min_momentum': 50,
-               'popularity_reference_docs': 100},
+               'popularity_reference_docs': 100, 'public_stores': False},
     'simple_weights': {'popularity': 0.5, 'momentum': 0.5},
     'backfill': {'enabled_kinds': ['TS_90D', 'TS_12M', 'TS_5Y', 'RELATED', 'REGION'], 'refresh_days': {'TS_90D': 1, 'TS_12M': 7, 'TS_5Y': 30,
                  'RELATED': 7, 'REGION': 7}, 'max_concurrency': 1, 'stop_hours_after_block': 24},

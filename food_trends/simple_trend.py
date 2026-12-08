@@ -243,9 +243,18 @@ def _hours_since(iso, now):
     return (now - at).total_seconds() / 3600
 
 
-def public_entry(parts, use_llm=False):
+def public_entry(parts, use_llm=False, s=None):
     """The simple parts when the term belongs on the public candidate list (tier RANK with a score), else None. The rule
-    path's tier; the internal (LLM) tier only where the provider's terms allow public use (llm_output_public)."""
+    path's tier; the internal (LLM) tier only where the provider's terms allow public use (llm_output_public).
+
+    A food store (type STORE: a restaurant-class name with a store word, mostly place + 카페 / 떡집 hashtags) is a place, not
+    a food name (request §2 lists dishes, products, brands, menus and recipes): it stays OBSERVE / RANK for the admin and
+    is on the public list only with simple.public_stores (post-deploy review 2026-12-08)."""
     simple = (parts or {}).get('simple') or {}
-    tier = ((simple.get('internal') or {}).get('tier') or simple.get('tier')) if use_llm else simple.get('tier')
+    if use_llm and (simple.get('internal') or {}).get('tier'):
+        tier, kind = simple['internal']['tier'], simple['internal'].get('type')
+    else:
+        tier, kind = simple.get('tier'), simple.get('type')
+    if kind == 'STORE' and not settings_of(s or {})['public_stores']:
+        return None
     return simple if tier == 'RANK' and simple.get('score') is not None else None

@@ -31,7 +31,18 @@ COMPONENTS = ('trend_score', 'popularity', 'growth', 'acceleration', 'diffusion'
 CANDIDATE_ONLY = ('discovery_score', 'early_discovery_score', 'short_term_momentum', 'candidate_score', 'mention_popularity', 'mention_momentum')
 CANDIDATE_TYPES = ('DISH', 'GENERIC_DISH', 'FOOD_PRODUCT', 'INGREDIENT', 'BRAND', 'STORE', 'FOOD_RELATED')
 MOVEMENTS = ('NEW', 'UP', 'DOWN', 'SAME', 'RETURNING')
-from .source_policy import PRESS_SOURCES  # noqa: E402  (links: outlet, date and link of every press feed)
+from .source_policy import PRESS_SOURCES, SOURCES  # noqa: E402  (links: outlet, date and link of every press feed)
+
+
+def press_outlet(source_code, stored=None):
+    """The publication a press link came from. Each press_* source is one paper (source_policy.SOURCES name without its
+    ' RSS' suffix); the document's stored outlet is the feed's author field, often a reporter's byline, which the public
+    contract (outlet, date and link only) never shows (post-deploy review 2026-12-08)."""
+    entry = SOURCES.get(source_code or '')
+    if entry and str(source_code).startswith('press_'):
+        name = entry.get('outlet') or entry['name']
+        return name[:-4] if name.endswith(' RSS') else name
+    return stored
 BASIS = {
     'popular': '승인 음식의 인기도(Instagram 최근 7일 일평균 게시물, 모든 음식 같은 기준, 로그 정규화 0~100)',
     'rising': '승인 음식의 성장률(최근 7일 대 그 앞 23일; 검색어 트렌드 → Instagram → 언론 언급 순으로 관측된 기준 하나)',
@@ -96,8 +107,8 @@ class TrendPublic:
                       "JOIN tr_terms m ON m.term_id=e.term_id WHERE " + where + " AND e.status='ACTIVE' AND d.status='ACTIVE' AND d.promo=0 "
                       "AND e.source_code LIKE 'press%' ORDER BY d.published_at DESC" + t.limit(limit),
                       binds, 'tr_documents')
-        return [{'outlet': r['outlet'], 'published_at': stamp(r['published_at']), 'url': r['url']} for r in rows
-                if str(r['url'] or '').startswith('https://')]
+        return [{'outlet': press_outlet(r['source_code'], r['outlet']), 'published_at': stamp(r['published_at']), 'url': r['url']}
+                for r in rows if str(r['url'] or '').startswith('https://')]
 
     def lists(self, rank_type, limit):
         with self._read() as t:
