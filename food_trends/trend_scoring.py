@@ -834,6 +834,13 @@ def save_scores(store, rows, term_rows, now, settings):
     return saved
 
 
+# The discovery parts a row outside the score history carries (2026-12-09, worker memory): what trend_ranking._entries reads
+# (the simple tier, generic, lexicon, clusters, the filter's high_recall). The full parts were about 19 KB a row in memory
+# and 12,588 rows qualified on 2026-12-08 (most extracted names have an early discovery score). A row the score history
+# keeps (TERM_SCORE_HISTORY_STATES) keeps all of them, so what save_scores writes is unchanged. None keeps everything.
+LIST_PARTS = ('simple', 'generic', 'lexicon', 'clusters', 'filter')
+
+
 def term_row_used(term, parts):
     """Whether a candidate term's score row is read by anything: the score history (TERM_SCORE_HISTORY_STATES, save_scores)
     or a list (trend_ranking._entries: new_candidates needs the simple tier RANK, public or internal, or the long-term
@@ -858,7 +865,8 @@ def term_rows(store, now, environ=None):
     candidate_score, mention_popularity, mention_momentum and candidate_type come from parts['simple'] (rule path only).
 
     Only the rows something reads are built (2026-12-09, worker memory): a row a list can take or the score history keeps
-    (term_row_used); the terms are read a batch at a time (TrendStore.term_batches)."""
+    (term_row_used), and a row outside the score history carries only the parts the lists read (LIST_PARTS); the terms are
+    read a batch at a time (TrendStore.term_batches)."""
     from .llm_client import llm_output_public
     public_llm = llm_output_public(environ)
     last = {}
@@ -911,6 +919,8 @@ def term_rows(store, now, environ=None):
                 'TOO_FEW_EVENTS' if 'TOO_FEW_EVENTS' in why else 'WINDOW_NOT_OBSERVED' if why else 'NO_RECENT_EVIDENCE')
         c['missing'] = missing
         age = (now - term['first_seen_at']).days
+        if term['state'] not in TERM_SCORE_HISTORY_STATES and LIST_PARTS is not None:
+            parts = {k: parts[k] for k in LIST_PARTS if k in parts}   # only what the lists read; history rows keep everything
         out.append({'subject_kind': 'TERM', 'subject_id': term['term_id'], 'subject_name': term['surface_form'], 'components': c,
                     'info': {'discovery_parts': parts, 'state': term['state'], 'term_class': term['term_class'], 'llm_hidden': hidden,
                              'simple_only': simple_only,

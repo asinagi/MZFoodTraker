@@ -88,8 +88,8 @@ class BoundedTermWalks(unittest.TestCase):
         with w.store.tx() as t:
             t.update('tr_terms', {'term_id': bare}, {'discovery_score': None, 'discovery_parts_json': {'simple': {'tier': 'EXCLUDED'}}})
         kept = trend_scoring.term_rows(w.store, now, {})
-        with mock.patch.object(trend_scoring, 'term_row_used', return_value=True):
-            every = trend_scoring.term_rows(w.store, now, {})
+        with mock.patch.object(trend_scoring, 'term_row_used', return_value=True), mock.patch.object(trend_scoring, 'LIST_PARTS', None):
+            every = trend_scoring.term_rows(w.store, now, {})     # the rows as before: every row, with every part
         self.assertEqual({r['subject_id'] for r in every} - {r['subject_id'] for r in kept}, {bare})   # only that row is not built
         s = TrendSettings(w.store).load()
         legacy = copy.deepcopy(s)
@@ -101,10 +101,17 @@ class BoundedTermWalks(unittest.TestCase):
             self.assertEqual(lists(kept, settings), lists(every, settings))
         self.assertTrue(lists(kept, s)['new_candidates'] and lists(kept, s)['early_candidates'])   # the comparison is not empty
 
-        def history(rows):
-            return sorted(r['subject_id'] for r in rows if r['info']['state'] in trend_scoring.TERM_SCORE_HISTORY_STATES)
+        def history(rows):   # what save_scores writes for terms: the same rows with the same info, parts included
+            return sorted((r['subject_id'], repr(r['info']), repr(r['components'])) for r in rows
+                          if r['info']['state'] in trend_scoring.TERM_SCORE_HISTORY_STATES)
         self.assertEqual(history(kept), history(every))
         self.assertTrue(history(kept))
+        slim = [r for r in kept if r['info']['state'] not in trend_scoring.TERM_SCORE_HISTORY_STATES]
+        self.assertTrue(slim)
+        self.assertTrue(all(set(r['info']['discovery_parts']) <= set(trend_scoring.LIST_PARTS) for r in slim))
+        full = {r['subject_id']: r for r in every}
+        self.assertTrue(any(set(full[r['subject_id']]['info']['discovery_parts']) - set(trend_scoring.LIST_PARTS) for r in slim))
+        self.assertEqual({r['subject_id']: r['components'] for r in slim}, {r['subject_id']: full[r['subject_id']]['components'] for r in slim})
 
     def test_a_term_nothing_reads_is_left_out_and_one_a_list_reads_stays(self):
         from food_trends.trend_scoring import term_row_used
