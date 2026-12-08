@@ -374,6 +374,7 @@ STORE 제외는 같은 목록을 본 뒤에 내린 정의상 결정입니다. �
 | 21개에서 17개가 된 이유 | STORE 3개가 빠졌고, 일상 음식명 1개는 새 데이터로 모멘텀이 내려가 빠졌습니다 |
 | 언론 링크 | `new_candidates`·`early_candidates`의 `links`와 승인 음식 5개의 `press_links` 합계 15개. 매체명은 식품음료신문 11, 푸드투데이 4이고, 기자 이름은 0 |
 | `popular` / `early_candidates` | 5 / 30, 그대로 |
+| 화면(mz-cf, GET만, NAVER 요청 없음) | browser-check real 44/44, responsive-check real 26/26, 페이지·콘솔 오류 0. 홈 "새로 발견된 음식명"(390px)은 5행이 모두 "승인 전 후보"이고, 언론 줄은 "식품음료신문 · 날짜" 형식으로 기자 이름이 없습니다 |
 
 ## 7. 한계
 
