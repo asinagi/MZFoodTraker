@@ -197,7 +197,8 @@ main은 매번 빨리 감기만 썼고, 다른 세션이 배포한 SHA 위에 �
 - mz-6b(유행 판별): `GtStore.scorer_batches`로 gt 시계열을 읽는 어댑터를 `trend_scoring`에 넣어 배포했습니다. 규칙은 한 배치 안에서만 성장 계산, 최신 배치 하나, 진행 중 구간 제외, `"<1"`=0.5, 추정치 미사용, gt가 준비되면 CSV 폴더 대신 gt 하나만 읽기입니다. 후보 검색어 조회 요청은 `gt_jobs.enqueue()`로 넘기며, 지금은 꺼져 있어 아무 일도 하지 않습니다.
 - 운영자: 음식마다 "이 음식만" 조회(지난 90일·12개월)와 관련 검색어 파일을 Explore 화면에서 내려받아 관리 화면에 올리면 장기 추세·연관 검색어 탭이 채워집니다. 조회 계획과 내려받기 도우미(`deploy/vm/trends_explore_guide.py`)가 이미 있습니다.
 - 자동 수집을 켜려면 먼저 아래 소유자 신청이 승인되어야 하고, 그 뒤 요청 구현과 정책 변경을 별도 검토로 진행합니다.
+- 2026-12-08 최종 인계: 화면(UI/UX·시각화)은 별도 담당자가 맡습니다. 분석 API·데이터 인계서와 미완료 사항의 재개 절차(파일, 함수, 활성 조건, 환경변수)는 [HANDOVER_FRONTEND.md](../data-expansion-2026-12-07/HANDOVER_FRONTEND.md) 13장에 있습니다. 공식 API 승인 전에는 인프라를 더 개발하지 않습니다.
 
 ## 소유자가 할 일
 
-1. Google Trends API 알파 테스터 신청: `https://developers.google.com/search/apis/trends`. 승인되면 키를 서버 `app.env`에만 넣고, 이용 조건과 한도를 알려 주세요. 그 뒤 요청 구현과 정책 변경을 별도로 검토합니다. 자세한 내용은 [COLLECTION_POLICY.md](COLLECTION_POLICY.md) 5절에 있습니다.
+1. Google Trends API 알파 테스터 신청: `https://developers.google.com/search/apis/trends`. **2026-12-08 기준 신청 완료, 승인 대기.** 승인되면 키를 서버 `app.env`에만 넣고, 이용 조건과 한도를 알려 주세요. 그 뒤 요청 구현과 정책 변경을 별도로 검토합니다. 자세한 내용은 [COLLECTION_POLICY.md](COLLECTION_POLICY.md) 5절에 있습니다.
