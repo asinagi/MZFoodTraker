@@ -1,0 +1,1436 @@
+{
+ "generated_at": "2026-12-08T11:21:02.958152+00:00",
+ "policy": "numbers, external label names (DEV/HOLDOUT) and the request case names only",
+ "export": {
+  "terms_total": 14891,
+  "evidence_rows": 24283,
+  "total_seconds": 35.1,
+  "simple_parts_bytes_mean": 736.7,
+  "now_rows": 3284,
+  "llm_calls_by_day": {
+   "2026-12-07": 172,
+   "2026-12-08": 160
+  },
+  "settings_simple": {
+   "public_lists": true,
+   "strict_relevance": true,
+   "observe_min_docs": 2,
+   "rank_min_docs": 3,
+   "rank_min_momentum": 50,
+   "popularity_reference_docs": 100,
+   "weights": {
+    "popularity": 0.5,
+    "momentum": 0.5
+   }
+  }
+ },
+ "replay": {
+  "points": 57,
+  "step_hours": 6,
+  "days": 14
+ },
+ "recall": {
+  "DEV": {
+   "positives": 12,
+   "approved_excluded": 0,
+   "with_evidence": 10,
+   "A_early": {
+    "ever": 2,
+    "ever_of_collected": "2/10"
+   },
+   "A_public": {
+    "ever": 0,
+    "ever_of_collected": "0/10"
+   },
+   "B": {
+    "ever": 3,
+    "ever_of_collected": "3/10"
+   },
+   "C": {
+    "ever": 2,
+    "ever_of_collected": "2/10"
+   },
+   "D": {
+    "ever": 2,
+    "ever_of_collected": "2/10"
+   },
+   "D_nofloor": {
+    "ever": 3,
+    "ever_of_collected": "3/10"
+   },
+   "D_pre": {
+    "ever": 5,
+    "ever_of_collected": "5/10"
+   },
+   "E": {
+    "ever": 2,
+    "ever_of_collected": "2/10"
+   },
+   "F": {
+    "ever": 2,
+    "ever_of_collected": "2/10"
+   },
+   "OBSERVE": {
+    "ever": 3,
+    "ever_of_collected": "3/10"
+   },
+   "OBSERVE_llm": {
+    "ever": 6,
+    "ever_of_collected": "6/10"
+   },
+   "A_track": {
+    "ever": 5,
+    "ever_of_collected": "5/10"
+   }
+  },
+  "HOLDOUT": {
+   "positives": 4,
+   "approved_excluded": 1,
+   "with_evidence": 3,
+   "A_early": {
+    "ever": 1,
+    "ever_of_collected": "1/3"
+   },
+   "A_public": {
+    "ever": 0,
+    "ever_of_collected": "0/3"
+   },
+   "B": {
+    "ever": 1,
+    "ever_of_collected": "1/3"
+   },
+   "C": {
+    "ever": 0,
+    "ever_of_collected": "0/3"
+   },
+   "D": {
+    "ever": 0,
+    "ever_of_collected": "0/3"
+   },
+   "D_nofloor": {
+    "ever": 0,
+    "ever_of_collected": "0/3"
+   },
+   "D_pre": {
+    "ever": 0,
+    "ever_of_collected": "0/3"
+   },
+   "E": {
+    "ever": 0,
+    "ever_of_collected": "0/3"
+   },
+   "F": {
+    "ever": 0,
+    "ever_of_collected": "0/3"
+   },
+   "OBSERVE": {
+    "ever": 1,
+    "ever_of_collected": "1/3"
+   },
+   "OBSERVE_llm": {
+    "ever": 1,
+    "ever_of_collected": "1/3"
+   },
+   "A_track": {
+    "ever": 0,
+    "ever_of_collected": "0/3"
+   }
+  }
+ },
+ "first_detection": {
+  "DEV": {
+   "과일 찹쌀떡": {
+    "A_early": "2026-12-08T05:21:02.958152+00:00",
+    "A_public": null,
+    "B": "2026-12-08T05:21:02.958152+00:00",
+    "C": null,
+    "D": null,
+    "D_nofloor": "2026-12-08T05:21:02.958152+00:00",
+    "D_pre": "2026-12-03T11:21:02.958152+00:00",
+    "E": null,
+    "F": null,
+    "OBSERVE": "2026-12-08T05:21:02.958152+00:00",
+    "OBSERVE_llm": "2026-12-08T05:21:02.958152+00:00",
+    "A_track": "2026-12-08T09:19:41.902124+00:00"
+   },
+   "리센느빵": {
+    "A_early": null,
+    "A_public": null,
+    "B": null,
+    "C": null,
+    "D": null,
+    "D_nofloor": null,
+    "D_pre": null,
+    "E": null,
+    "F": null,
+    "OBSERVE": null,
+    "OBSERVE_llm": null,
+    "A_track": null
+   },
+   "고디바 모찌": {
+    "A_early": null,
+    "A_public": null,
+    "B": null,
+    "C": null,
+    "D": null,
+    "D_nofloor": null,
+    "D_pre": null,
+    "E": null,
+    "F": null,
+    "OBSERVE": null,
+    "OBSERVE_llm": null,
+    "A_track": null
+   },
+   "볶음너구리": {
+    "A_early": null,
+    "A_public": null,
+    "B": null,
+    "C": null,
+    "D": null,
+    "D_nofloor": null,
+    "D_pre": null,
+    "E": null,
+    "F": null,
+    "OBSERVE": null,
+    "OBSERVE_llm": "2026-12-08T11:21:02.958152+00:00",
+    "A_track": "2026-12-08T11:20:10.526938+00:00"
+   },
+   "머랭롤": {
+    "A_early": null,
+    "A_public": null,
+    "B": null,
+    "C": null,
+    "D": null,
+    "D_nofloor": null,
+    "D_pre": "2026-12-03T17:21:02.958152+00:00",
+    "E": null,
+    "F": null,
+    "OBSERVE": null,
+    "OBSERVE_llm": "2026-12-07T17:21:02.958152+00:00",
+    "A_track": "2026-12-07T16:45:50.814251+00:00"
+   },
+   "과일모찌": {
+    "A_early": "2026-12-03T05:21:02.958152+00:00",
+    "A_public": null,
+    "B": "2026-12-04T05:21:02.958152+00:00",
+    "C": "2026-12-04T05:21:02.958152+00:00",
+    "D": "2026-12-04T05:21:02.958152+00:00",
+    "D_nofloor": "2026-12-04T05:21:02.958152+00:00",
+    "D_pre": "2026-12-03T11:21:02.958152+00:00",
+    "E": "2026-12-04T05:21:02.958152+00:00",
+    "F": "2026-12-04T05:21:02.958152+00:00",
+    "OBSERVE": "2026-12-03T05:21:02.958152+00:00",
+    "OBSERVE_llm": "2026-12-03T05:21:02.958152+00:00",
+    "A_track": "2026-12-08T09:19:41.902124+00:00"
+   },
+   "호박인절미": {
+    "A_early": null,
+    "A_public": null,
+    "B": null,
+    "C": null,
+    "D": null,
+    "D_nofloor": null,
+    "D_pre": null,
+    "E": null,
+    "F": null,
+    "OBSERVE": null,
+    "OBSERVE_llm": null,
+    "A_track": null
+   },
+   "파블로바": {
+    "A_early": null,
+    "A_public": null,
+    "B": "2026-11-30T11:21:02.958152+00:00",
+    "C": "2026-12-03T11:21:02.958152+00:00",
+    "D": "2026-12-03T11:21:02.958152+00:00",
+    "D_nofloor": "2026-12-03T11:21:02.958152+00:00",
+    "D_pre": "2026-12-03T11:21:02.958152+00:00",
+    "E": "2026-12-03T11:21:02.958152+00:00",
+    "F": "2026-12-03T11:21:02.958152+00:00",
+    "OBSERVE": "2026-11-30T11:21:02.958152+00:00",
+    "OBSERVE_llm": "2026-11-30T11:21:02.958152+00:00",
+    "A_track": null
+   },
+   "창억떡": {
+    "A_early": null,
+    "A_public": null,
+    "B": null,
+    "C": null,
+    "D": null,
+    "D_nofloor": null,
+    "D_pre": null,
+    "E": null,
+    "F": null,
+    "OBSERVE": null,
+    "OBSERVE_llm": null,
+    "A_track": null
+   },
+   "초코쫀득츄러스": {
+    "A_early": null,
+    "A_public": null,
+    "B": null,
+    "C": null,
+    "D": null,
+    "D_nofloor": null,
+    "D_pre": null,
+    "E": null,
+    "F": null,
+    "OBSERVE": null,
+    "OBSERVE_llm": null,
+    "A_track": null
+   },
+   "너구리 볶음라면": {
+    "A_early": null,
+    "A_public": null,
+    "B": null,
+    "C": null,
+    "D": null,
+    "D_nofloor": null,
+    "D_pre": null,
+    "E": null,
+    "F": null,
+    "OBSERVE": null,
+    "OBSERVE_llm": "2026-12-08T11:21:02.958152+00:00",
+    "A_track": "2026-12-08T11:20:10.526938+00:00"
+   },
+   "한정선": {
+    "A_early": null,
+    "A_public": null,
+    "B": null,
+    "C": null,
+    "D": null,
+    "D_nofloor": null,
+    "D_pre": "2026-12-08T05:21:02.958152+00:00",
+    "E": null,
+    "F": null,
+    "OBSERVE": null,
+    "OBSERVE_llm": null,
+    "A_track": null
+   }
+  },
+  "HOLDOUT": {
+   "초콜릿 와퍼": {
+    "A_early": null,
+    "A_public": null,
+    "B": null,
+    "C": null,
+    "D": null,
+    "D_nofloor": null,
+    "D_pre": null,
+    "E": null,
+    "F": null,
+    "OBSERVE": null,
+    "OBSERVE_llm": null,
+    "A_track": null
+   },
+   "생초코 모찌": {
+    "A_early": "2026-12-02T11:21:02.958152+00:00",
+    "A_public": null,
+    "B": "2026-12-06T05:21:02.958152+00:00",
+    "C": null,
+    "D": null,
+    "D_nofloor": null,
+    "D_pre": null,
+    "E": null,
+    "F": null,
+    "OBSERVE": "2026-12-02T11:21:02.958152+00:00",
+    "OBSERVE_llm": "2026-12-02T11:21:02.958152+00:00",
+    "A_track": null
+   },
+   "티롤초코 모찌": {
+    "A_early": null,
+    "A_public": null,
+    "B": null,
+    "C": null,
+    "D": null,
+    "D_nofloor": null,
+    "D_pre": null,
+    "E": null,
+    "F": null,
+    "OBSERVE": null,
+    "OBSERVE_llm": null,
+    "A_track": null
+   },
+   "떡 디저트": {
+    "A_early": null,
+    "A_public": null,
+    "B": null,
+    "C": null,
+    "D": null,
+    "D_nofloor": null,
+    "D_pre": null,
+    "E": null,
+    "F": null,
+    "OBSERVE": null,
+    "OBSERVE_llm": null,
+    "A_track": null
+   }
+  }
+ },
+ "precision_now": {
+  "A_early": {
+   "n_total_now": 46,
+   "listed": 30,
+   "food_precision": 0.867,
+   "non_food_rate": 0.133,
+   "p10_food": 0.9,
+   "replay_union": 46,
+   "replay_food_precision": 0.913,
+   "trend_labelled": 5,
+   "trend_yes": 2,
+   "label_source": {
+    "labels": 13,
+    "pool": 17
+   }
+  },
+  "A_public": {
+   "n_total_now": 0,
+   "listed": 0,
+   "food_precision": null,
+   "non_food_rate": null,
+   "p10_food": null,
+   "replay_union": 0,
+   "replay_food_precision": null,
+   "trend_labelled": 0,
+   "trend_yes": 0,
+   "label_source": {}
+  },
+  "B": {
+   "n_total_now": 111,
+   "listed": 30,
+   "food_precision": 0.867,
+   "non_food_rate": 0.133,
+   "p10_food": 0.9,
+   "replay_union": 51,
+   "replay_food_precision": 0.902,
+   "trend_labelled": 7,
+   "trend_yes": 2,
+   "label_source": {
+    "labels": 12,
+    "pool": 18
+   }
+  },
+  "C": {
+   "n_total_now": 21,
+   "listed": 21,
+   "food_precision": 1.0,
+   "non_food_rate": 0.0,
+   "p10_food": 1.0,
+   "replay_union": 73,
+   "replay_food_precision": 0.932,
+   "trend_labelled": 4,
+   "trend_yes": 0,
+   "label_source": {
+    "pool": 14,
+    "labels": 7
+   }
+  },
+  "D": {
+   "n_total_now": 21,
+   "listed": 21,
+   "food_precision": 1.0,
+   "non_food_rate": 0.0,
+   "p10_food": 1.0,
+   "replay_union": 73,
+   "replay_food_precision": 0.932,
+   "trend_labelled": 4,
+   "trend_yes": 0,
+   "label_source": {
+    "labels": 7,
+    "pool": 14
+   }
+  },
+  "D_nofloor": {
+   "n_total_now": 86,
+   "listed": 30,
+   "food_precision": 0.933,
+   "non_food_rate": 0.067,
+   "p10_food": 1.0,
+   "replay_union": 77,
+   "replay_food_precision": 0.909,
+   "trend_labelled": 5,
+   "trend_yes": 0,
+   "label_source": {
+    "labels": 11,
+    "pool": 19
+   }
+  },
+  "D_pre": {
+   "n_total_now": 103,
+   "listed": 30,
+   "food_precision": 0.1,
+   "non_food_rate": 0.9,
+   "p10_food": 0.0,
+   "replay_union": 152,
+   "replay_food_precision": 0.395,
+   "trend_labelled": 2,
+   "trend_yes": 1,
+   "label_source": {
+    "pool": 16,
+    "labels": 14
+   }
+  },
+  "E": {
+   "n_total_now": 21,
+   "listed": 21,
+   "food_precision": 1.0,
+   "non_food_rate": 0.0,
+   "p10_food": 1.0,
+   "replay_union": 73,
+   "replay_food_precision": 0.932,
+   "trend_labelled": 4,
+   "trend_yes": 0,
+   "label_source": {
+    "labels": 7,
+    "pool": 14
+   }
+  },
+  "F": {
+   "n_total_now": 24,
+   "listed": 24,
+   "food_precision": 0.958,
+   "non_food_rate": 0.042,
+   "p10_food": 0.9,
+   "replay_union": 76,
+   "replay_food_precision": 0.921,
+   "trend_labelled": 4,
+   "trend_yes": 0,
+   "label_source": {
+    "labels": 10,
+    "pool": 14
+   }
+  }
+ },
+ "list_sizes": {
+  "A_early": {
+   "now": 46,
+   "median": 9,
+   "max": 46
+  },
+  "A_public": {
+   "now": 0,
+   "median": 0,
+   "max": 0
+  },
+  "B": {
+   "now": 111,
+   "median": 5,
+   "max": 111
+  },
+  "C": {
+   "now": 21,
+   "median": 0,
+   "max": 23
+  },
+  "D": {
+   "now": 21,
+   "median": 0,
+   "max": 23
+  },
+  "D_nofloor": {
+   "now": 86,
+   "median": 0,
+   "max": 86
+  },
+  "D_pre": {
+   "now": 103,
+   "median": 0,
+   "max": 105
+  },
+  "E": {
+   "now": 21,
+   "median": 0,
+   "max": 23
+  },
+  "F": {
+   "now": 24,
+   "median": 0,
+   "max": 26
+  },
+  "OBSERVE": {
+   "now": 179,
+   "median": 26,
+   "max": 179
+  },
+  "OBSERVE_llm": {
+   "now": 197,
+   "median": 26,
+   "max": 197
+  }
+ },
+ "distinct_over_replay": {
+  "A_early": 48,
+  "A_public": 0,
+  "B": 113,
+  "C": 73,
+  "D": 73,
+  "D_nofloor": 90,
+  "D_pre": 224,
+  "E": 73,
+  "F": 76,
+  "OBSERVE": 181,
+  "OBSERVE_llm": 202,
+  "A_track": 65
+ },
+ "tiers_now": {
+  "EXCLUDED": 1588,
+  "UNKNOWN": 1515,
+  "OBSERVE": 153,
+  "LOW_FREQUENCY": 5,
+  "RANK": 21,
+  "APPROVED": 2
+ },
+ "rank_with_long_growth_now": {
+  "with_growth": 0,
+  "foodish_rank": 16
+ },
+ "seconds": {
+  "simple_total": 9.1,
+  "legacy_total": 1.2,
+  "simple_now": 0.58,
+  "legacy_now": 0.61,
+  "points": 57
+ },
+ "cases": {
+  "머랭롤": [
+   {
+    "state": "PROVISIONAL_TRACKING",
+    "rule_class": "FOOD",
+    "rule_confidence": 35.0,
+    "generic": false,
+    "strict_relevance": "RULE_CONFIDENCE_BELOW_60",
+    "mentions_30d": 90,
+    "mentions_7d": 75,
+    "popularity": 93.8,
+    "momentum": 31.6,
+    "momentum_basis": "72h",
+    "score": 62.7,
+    "tier": "UNKNOWN",
+    "legacy_rule_ok": false,
+    "legacy_discovery_score": null,
+    "legacy_early": 59.4,
+    "long_term_growth_known": false,
+    "first": {
+     "D_pre": "2026-12-03T17:21:02.958152+00:00",
+     "OBSERVE_llm": "2026-12-07T17:21:02.958152+00:00",
+     "A_track": "2026-12-07T16:45:50.814251+00:00"
+    }
+   }
+  ],
+  "과일 찹쌀떡": [
+   {
+    "state": "PROVISIONAL_TRACKING",
+    "rule_class": "FOOD_PRODUCT",
+    "rule_confidence": 67.0,
+    "generic": false,
+    "strict_relevance": "FOOD_PRODUCT",
+    "mentions_30d": 7,
+    "mentions_7d": 5,
+    "popularity": 38.8,
+    "momentum": 23.9,
+    "momentum_basis": "72h",
+    "score": 31.3,
+    "tier": "OBSERVE",
+    "legacy_rule_ok": true,
+    "legacy_discovery_score": null,
+    "legacy_early": 61.9,
+    "long_term_growth_known": false,
+    "first": {
+     "D_pre": "2026-12-03T11:21:02.958152+00:00",
+     "B": "2026-12-08T05:21:02.958152+00:00",
+     "D_nofloor": "2026-12-08T05:21:02.958152+00:00",
+     "OBSERVE": "2026-12-08T05:21:02.958152+00:00",
+     "OBSERVE_llm": "2026-12-08T05:21:02.958152+00:00",
+     "A_early": "2026-12-08T05:21:02.958152+00:00",
+     "A_track": "2026-12-08T09:19:41.902124+00:00"
+    }
+   },
+   {
+    "state": "WATCHLIST",
+    "rule_class": "FOOD",
+    "rule_confidence": 55.0,
+    "generic": false,
+    "strict_relevance": "RULE_CONFIDENCE_BELOW_60",
+    "mentions_30d": 10,
+    "mentions_7d": 8,
+    "popularity": 47.6,
+    "momentum": 8.2,
+    "momentum_basis": "72h",
+    "score": 27.9,
+    "tier": "UNKNOWN",
+    "legacy_rule_ok": false,
+    "legacy_discovery_score": null,
+    "legacy_early": 47.1,
+    "long_term_growth_known": false,
+    "first": {
+     "D_pre": "2026-12-04T05:21:02.958152+00:00"
+    }
+   }
+  ],
+  "삼계탕라면": [
+   {
+    "state": "PROVISIONAL_TRACKING",
+    "rule_class": "FOOD_PRODUCT",
+    "rule_confidence": 74.0,
+    "generic": false,
+    "strict_relevance": "FOOD_PRODUCT",
+    "mentions_30d": 2,
+    "mentions_7d": 2,
+    "popularity": 23.8,
+    "momentum": null,
+    "momentum_basis": null,
+    "score": null,
+    "tier": "OBSERVE",
+    "legacy_rule_ok": true,
+    "legacy_discovery_score": null,
+    "legacy_early": 61.5,
+    "long_term_growth_known": false,
+    "first": {
+     "OBSERVE": "2026-12-07T17:21:02.958152+00:00",
+     "OBSERVE_llm": "2026-12-07T17:21:02.958152+00:00",
+     "A_early": "2026-12-07T17:21:02.958152+00:00",
+     "A_track": "2026-12-07T16:46:10.567000+00:00"
+    }
+   }
+  ],
+  "볶음너구리": [
+   {
+    "state": "PROVISIONAL_TRACKING",
+    "rule_class": "UNCERTAIN",
+    "rule_confidence": 20.0,
+    "generic": false,
+    "strict_relevance": "NO_FOOD_SIGNAL",
+    "mentions_30d": 2,
+    "mentions_7d": 1,
+    "popularity": 15.0,
+    "momentum": null,
+    "momentum_basis": null,
+    "score": null,
+    "tier": "UNKNOWN",
+    "legacy_rule_ok": false,
+    "legacy_discovery_score": null,
+    "legacy_early": 33.3,
+    "long_term_growth_known": false,
+    "first": {
+     "OBSERVE_llm": "2026-12-08T11:21:02.958152+00:00",
+     "A_track": "2026-12-08T11:20:10.526938+00:00"
+    }
+   }
+  ],
+  "요아정": [
+   {
+    "state": "NLP_FILTERED",
+    "rule_class": null,
+    "rule_confidence": null,
+    "generic": null,
+    "strict_relevance": null,
+    "mentions_30d": null,
+    "mentions_7d": null,
+    "popularity": null,
+    "momentum": null,
+    "momentum_basis": null,
+    "score": null,
+    "tier": null,
+    "legacy_rule_ok": null,
+    "legacy_discovery_score": null,
+    "legacy_early": null,
+    "long_term_growth_known": null,
+    "first": {}
+   }
+  ],
+  "두쫀쿠": [
+   {
+    "state": "MERGED",
+    "rule_class": "FOOD",
+    "rule_confidence": 95,
+    "generic": false,
+    "strict_relevance": "APPROVED_FOOD",
+    "mentions_30d": 2,
+    "mentions_7d": 2,
+    "popularity": 23.8,
+    "momentum": null,
+    "momentum_basis": null,
+    "score": null,
+    "tier": "APPROVED",
+    "legacy_rule_ok": null,
+    "legacy_discovery_score": null,
+    "legacy_early": null,
+    "long_term_growth_known": null,
+    "first": {}
+   },
+   {
+    "state": "MERGED",
+    "rule_class": "FOOD",
+    "rule_confidence": 95,
+    "generic": false,
+    "strict_relevance": "APPROVED_FOOD",
+    "mentions_30d": 57,
+    "mentions_7d": 47,
+    "popularity": 83.9,
+    "momentum": 29.0,
+    "momentum_basis": "72h",
+    "score": 56.5,
+    "tier": "APPROVED",
+    "legacy_rule_ok": null,
+    "legacy_discovery_score": null,
+    "legacy_early": null,
+    "long_term_growth_known": null,
+    "first": {}
+   }
+  ],
+  "김밥": [
+   {
+    "state": "PROVISIONAL_TRACKING",
+    "rule_class": "FOOD",
+    "rule_confidence": 87.0,
+    "generic": true,
+    "strict_relevance": "GENERIC_DISH",
+    "mentions_30d": 2,
+    "mentions_7d": 1,
+    "popularity": 15.0,
+    "momentum": null,
+    "momentum_basis": null,
+    "score": null,
+    "tier": "OBSERVE",
+    "legacy_rule_ok": false,
+    "legacy_discovery_score": null,
+    "legacy_early": 32.7,
+    "long_term_growth_known": false,
+    "first": {
+     "OBSERVE": "2026-12-03T05:21:02.958152+00:00",
+     "OBSERVE_llm": "2026-12-03T05:21:02.958152+00:00",
+     "A_track": "2026-12-07T08:49:21.722247+00:00"
+    }
+   }
+  ],
+  "라면": [
+   {
+    "state": "PROVISIONAL_TRACKING",
+    "rule_class": "FOOD",
+    "rule_confidence": 100.0,
+    "generic": true,
+    "strict_relevance": "GENERIC_DISH",
+    "mentions_30d": 5,
+    "mentions_7d": 4,
+    "popularity": 34.9,
+    "momentum": null,
+    "momentum_basis": null,
+    "score": null,
+    "tier": "OBSERVE",
+    "legacy_rule_ok": false,
+    "legacy_discovery_score": null,
+    "legacy_early": 64.5,
+    "long_term_growth_known": false,
+    "first": {
+     "OBSERVE": "2026-12-07T05:21:02.958152+00:00",
+     "OBSERVE_llm": "2026-12-07T05:21:02.958152+00:00",
+     "B": "2026-12-07T11:21:02.958152+00:00",
+     "A_track": "2026-12-07T10:22:27.972485+00:00"
+    }
+   }
+  ],
+  "쫀득쿠키": [
+   {
+    "state": "WATCHLIST",
+    "rule_class": "FOOD",
+    "rule_confidence": 55.0,
+    "generic": false,
+    "strict_relevance": "RULE_CONFIDENCE_BELOW_60",
+    "mentions_30d": 9,
+    "mentions_7d": 8,
+    "popularity": 47.6,
+    "momentum": 50.0,
+    "momentum_basis": "72h",
+    "score": 48.8,
+    "tier": "UNKNOWN",
+    "legacy_rule_ok": false,
+    "legacy_discovery_score": null,
+    "legacy_early": 50.8,
+    "long_term_growth_known": false,
+    "first": {
+     "D_pre": "2026-12-06T11:21:02.958152+00:00"
+    }
+   }
+  ],
+  "카다이프": [
+   {
+    "state": "WATCHLIST",
+    "rule_class": "INGREDIENT",
+    "rule_confidence": 70.0,
+    "generic": false,
+    "strict_relevance": "INGREDIENT",
+    "mentions_30d": 10,
+    "mentions_7d": 8,
+    "popularity": 47.6,
+    "momentum": 95.8,
+    "momentum_basis": "72h",
+    "score": 71.7,
+    "tier": "RANK",
+    "legacy_rule_ok": false,
+    "legacy_discovery_score": null,
+    "legacy_early": 59.0,
+    "long_term_growth_known": false,
+    "first": {
+     "OBSERVE": "2026-12-01T05:21:02.958152+00:00",
+     "OBSERVE_llm": "2026-12-01T05:21:02.958152+00:00",
+     "B": "2026-12-01T17:21:02.958152+00:00",
+     "D_pre": "2026-12-05T23:21:02.958152+00:00",
+     "D_nofloor": "2026-12-05T23:21:02.958152+00:00",
+     "C": "2026-12-05T23:21:02.958152+00:00",
+     "D": "2026-12-05T23:21:02.958152+00:00",
+     "E": "2026-12-05T23:21:02.958152+00:00",
+     "F": "2026-12-05T23:21:02.958152+00:00"
+    }
+   }
+  ],
+  "두바이 초콜릿": [
+   {
+    "state": "WATCHLIST",
+    "rule_class": "FOOD",
+    "rule_confidence": 65.0,
+    "generic": false,
+    "strict_relevance": "DISH",
+    "mentions_30d": 8,
+    "mentions_7d": 7,
+    "popularity": 45.1,
+    "momentum": 34.6,
+    "momentum_basis": "72h",
+    "score": 39.9,
+    "tier": "OBSERVE",
+    "legacy_rule_ok": true,
+    "legacy_discovery_score": null,
+    "legacy_early": 53.3,
+    "long_term_growth_known": false,
+    "first": {
+     "OBSERVE": "2026-11-24T11:21:02.958152+00:00",
+     "OBSERVE_llm": "2026-11-24T11:21:02.958152+00:00",
+     "A_early": "2026-12-01T05:21:02.958152+00:00",
+     "B": "2026-12-04T05:21:02.958152+00:00",
+     "D_nofloor": "2026-12-04T17:21:02.958152+00:00",
+     "D_pre": "2026-12-04T17:21:02.958152+00:00",
+     "C": "2026-12-04T17:21:02.958152+00:00",
+     "D": "2026-12-04T17:21:02.958152+00:00",
+     "E": "2026-12-04T17:21:02.958152+00:00",
+     "F": "2026-12-04T17:21:02.958152+00:00"
+    }
+   }
+  ],
+  "탕후루": [],
+  "소금빵": [
+   {
+    "state": "WATCHLIST",
+    "rule_class": "FOOD",
+    "rule_confidence": 80.0,
+    "generic": true,
+    "strict_relevance": "GENERIC_DISH",
+    "mentions_30d": 10,
+    "mentions_7d": 8,
+    "popularity": 47.6,
+    "momentum": 18.9,
+    "momentum_basis": "72h",
+    "score": 33.2,
+    "tier": "OBSERVE",
+    "legacy_rule_ok": false,
+    "legacy_discovery_score": null,
+    "legacy_early": 43.2,
+    "long_term_growth_known": false,
+    "first": {
+     "OBSERVE": "2026-11-30T11:21:02.958152+00:00",
+     "OBSERVE_llm": "2026-11-30T11:21:02.958152+00:00",
+     "B": "2026-12-01T17:21:02.958152+00:00",
+     "D_nofloor": "2026-12-03T11:21:02.958152+00:00",
+     "D_pre": "2026-12-05T05:21:02.958152+00:00",
+     "C": "2026-12-05T05:21:02.958152+00:00",
+     "D": "2026-12-05T05:21:02.958152+00:00",
+     "E": "2026-12-05T05:21:02.958152+00:00",
+     "F": "2026-12-05T05:21:02.958152+00:00"
+    }
+   }
+  ],
+  "마카롱": [
+   {
+    "state": "WATCHLIST",
+    "rule_class": "FOOD",
+    "rule_confidence": 80.0,
+    "generic": true,
+    "strict_relevance": "GENERIC_DISH",
+    "mentions_30d": 14,
+    "mentions_7d": 12,
+    "popularity": 55.6,
+    "momentum": 39.2,
+    "momentum_basis": "72h",
+    "score": 47.4,
+    "tier": "OBSERVE",
+    "legacy_rule_ok": false,
+    "legacy_discovery_score": null,
+    "legacy_early": 51.3,
+    "long_term_growth_known": false,
+    "first": {
+     "OBSERVE": "2026-11-24T11:21:02.958152+00:00",
+     "OBSERVE_llm": "2026-11-24T11:21:02.958152+00:00",
+     "B": "2026-12-02T05:21:02.958152+00:00",
+     "D_nofloor": "2026-12-04T05:21:02.958152+00:00",
+     "D_pre": "2026-12-04T05:21:02.958152+00:00",
+     "C": "2026-12-04T05:21:02.958152+00:00",
+     "D": "2026-12-04T05:21:02.958152+00:00",
+     "E": "2026-12-04T05:21:02.958152+00:00",
+     "F": "2026-12-04T05:21:02.958152+00:00"
+    }
+   }
+  ],
+  "마라탕": [
+   {
+    "state": "WATCHLIST",
+    "rule_class": "FOOD",
+    "rule_confidence": 80.0,
+    "generic": true,
+    "strict_relevance": "GENERIC_DISH",
+    "mentions_30d": 6,
+    "mentions_7d": 6,
+    "popularity": 42.2,
+    "momentum": 81.1,
+    "momentum_basis": "72h",
+    "score": 61.6,
+    "tier": "RANK",
+    "legacy_rule_ok": false,
+    "legacy_discovery_score": null,
+    "legacy_early": 49.4,
+    "long_term_growth_known": false,
+    "first": {
+     "OBSERVE": "2026-12-04T05:21:02.958152+00:00",
+     "OBSERVE_llm": "2026-12-04T05:21:02.958152+00:00",
+     "B": "2026-12-06T11:21:02.958152+00:00",
+     "D_nofloor": "2026-12-07T11:21:02.958152+00:00",
+     "D_pre": "2026-12-07T17:21:02.958152+00:00",
+     "C": "2026-12-07T17:21:02.958152+00:00",
+     "D": "2026-12-07T17:21:02.958152+00:00",
+     "E": "2026-12-07T17:21:02.958152+00:00",
+     "F": "2026-12-07T17:21:02.958152+00:00"
+    }
+   }
+  ],
+  "까눌레": [
+   {
+    "state": "NLP_FILTERED",
+    "rule_class": "FOOD",
+    "rule_confidence": 50.0,
+    "generic": false,
+    "strict_relevance": "DISH",
+    "mentions_30d": 3,
+    "mentions_7d": 3,
+    "popularity": 30.0,
+    "momentum": 76.1,
+    "momentum_basis": "72h",
+    "score": 53.0,
+    "tier": "RANK",
+    "legacy_rule_ok": false,
+    "legacy_discovery_score": null,
+    "legacy_early": 38.6,
+    "long_term_growth_known": false,
+    "first": {
+     "OBSERVE": "2026-12-06T05:21:02.958152+00:00",
+     "OBSERVE_llm": "2026-12-06T05:21:02.958152+00:00",
+     "B": "2026-12-07T05:21:02.958152+00:00",
+     "D_pre": "2026-12-07T11:21:02.958152+00:00",
+     "D_nofloor": "2026-12-07T11:21:02.958152+00:00",
+     "C": "2026-12-07T11:21:02.958152+00:00",
+     "D": "2026-12-07T11:21:02.958152+00:00",
+     "E": "2026-12-07T11:21:02.958152+00:00",
+     "F": "2026-12-07T11:21:02.958152+00:00"
+    }
+   }
+  ],
+  "고고카레": [
+   {
+    "state": "PROVISIONAL_TRACKING",
+    "rule_class": "FOOD",
+    "rule_confidence": 50.0,
+    "generic": false,
+    "strict_relevance": "RULE_CONFIDENCE_BELOW_60",
+    "mentions_30d": 2,
+    "mentions_7d": 2,
+    "popularity": 23.8,
+    "momentum": null,
+    "momentum_basis": null,
+    "score": null,
+    "tier": "UNKNOWN",
+    "legacy_rule_ok": false,
+    "legacy_discovery_score": null,
+    "legacy_early": 48.7,
+    "long_term_growth_known": false,
+    "first": {
+     "OBSERVE_llm": "2026-12-08T11:21:02.958152+00:00",
+     "A_track": "2026-12-08T10:49:24.072339+00:00"
+    }
+   }
+  ],
+  "리센느빵": [
+   {
+    "state": "NLP_FILTERED",
+    "rule_class": null,
+    "rule_confidence": null,
+    "generic": null,
+    "strict_relevance": null,
+    "mentions_30d": null,
+    "mentions_7d": null,
+    "popularity": null,
+    "momentum": null,
+    "momentum_basis": null,
+    "score": null,
+    "tier": null,
+    "legacy_rule_ok": null,
+    "legacy_discovery_score": null,
+    "legacy_early": null,
+    "long_term_growth_known": null,
+    "first": {}
+   }
+  ],
+  "고디바 모찌": [
+   {
+    "state": "NLP_FILTERED",
+    "rule_class": null,
+    "rule_confidence": null,
+    "generic": null,
+    "strict_relevance": null,
+    "mentions_30d": null,
+    "mentions_7d": null,
+    "popularity": null,
+    "momentum": null,
+    "momentum_basis": null,
+    "score": null,
+    "tier": null,
+    "legacy_rule_ok": null,
+    "legacy_discovery_score": null,
+    "legacy_early": null,
+    "long_term_growth_known": null,
+    "first": {}
+   }
+  ],
+  "과일모찌": [
+   {
+    "state": "WATCHLIST",
+    "rule_class": "FOOD",
+    "rule_confidence": 50.0,
+    "generic": false,
+    "strict_relevance": "RULE_CONFIDENCE_BELOW_60",
+    "mentions_30d": 2,
+    "mentions_7d": 2,
+    "popularity": 23.8,
+    "momentum": null,
+    "momentum_basis": null,
+    "score": null,
+    "tier": "UNKNOWN",
+    "legacy_rule_ok": false,
+    "legacy_discovery_score": null,
+    "legacy_early": 45.9,
+    "long_term_growth_known": false,
+    "first": {}
+   },
+   {
+    "state": "PROVISIONAL_TRACKING",
+    "rule_class": "FOOD_PRODUCT",
+    "rule_confidence": 67.0,
+    "generic": false,
+    "strict_relevance": "FOOD_PRODUCT",
+    "mentions_30d": 7,
+    "mentions_7d": 5,
+    "popularity": 38.8,
+    "momentum": 23.9,
+    "momentum_basis": "72h",
+    "score": 31.3,
+    "tier": "OBSERVE",
+    "legacy_rule_ok": true,
+    "legacy_discovery_score": null,
+    "legacy_early": 61.9,
+    "long_term_growth_known": false,
+    "first": {
+     "D_pre": "2026-12-03T11:21:02.958152+00:00",
+     "B": "2026-12-08T05:21:02.958152+00:00",
+     "D_nofloor": "2026-12-08T05:21:02.958152+00:00",
+     "OBSERVE": "2026-12-08T05:21:02.958152+00:00",
+     "OBSERVE_llm": "2026-12-08T05:21:02.958152+00:00",
+     "A_early": "2026-12-08T05:21:02.958152+00:00",
+     "A_track": "2026-12-08T09:19:41.902124+00:00"
+    }
+   },
+   {
+    "state": "WATCHLIST",
+    "rule_class": "FOOD",
+    "rule_confidence": 65.0,
+    "generic": false,
+    "strict_relevance": "DISH",
+    "mentions_30d": 9,
+    "mentions_7d": 9,
+    "popularity": 49.9,
+    "momentum": 23.9,
+    "momentum_basis": "72h",
+    "score": 36.9,
+    "tier": "OBSERVE",
+    "legacy_rule_ok": true,
+    "legacy_discovery_score": null,
+    "legacy_early": 53.3,
+    "long_term_growth_known": false,
+    "first": {
+     "OBSERVE": "2026-12-03T05:21:02.958152+00:00",
+     "OBSERVE_llm": "2026-12-03T05:21:02.958152+00:00",
+     "A_early": "2026-12-03T05:21:02.958152+00:00",
+     "B": "2026-12-04T05:21:02.958152+00:00",
+     "D_nofloor": "2026-12-04T05:21:02.958152+00:00",
+     "D_pre": "2026-12-04T05:21:02.958152+00:00",
+     "C": "2026-12-04T05:21:02.958152+00:00",
+     "D": "2026-12-04T05:21:02.958152+00:00",
+     "E": "2026-12-04T05:21:02.958152+00:00",
+     "F": "2026-12-04T05:21:02.958152+00:00"
+    }
+   },
+   {
+    "state": "WATCHLIST",
+    "rule_class": "FOOD",
+    "rule_confidence": 55.0,
+    "generic": false,
+    "strict_relevance": "RULE_CONFIDENCE_BELOW_60",
+    "mentions_30d": 10,
+    "mentions_7d": 8,
+    "popularity": 47.6,
+    "momentum": 8.2,
+    "momentum_basis": "72h",
+    "score": 27.9,
+    "tier": "UNKNOWN",
+    "legacy_rule_ok": false,
+    "legacy_discovery_score": null,
+    "legacy_early": 47.1,
+    "long_term_growth_known": false,
+    "first": {
+     "D_pre": "2026-12-04T05:21:02.958152+00:00"
+    }
+   }
+  ],
+  "호박인절미": [
+   {
+    "state": "WATCHLIST",
+    "rule_class": "FOOD",
+    "rule_confidence": 55.0,
+    "generic": false,
+    "strict_relevance": "RULE_CONFIDENCE_BELOW_60",
+    "mentions_30d": 3,
+    "mentions_7d": 3,
+    "popularity": 30.0,
+    "momentum": 23.9,
+    "momentum_basis": "72h",
+    "score": 26.9,
+    "tier": "UNKNOWN",
+    "legacy_rule_ok": false,
+    "legacy_discovery_score": null,
+    "legacy_early": 42.0,
+    "long_term_growth_known": false,
+    "first": {}
+   }
+  ],
+  "파블로바": [
+   {
+    "state": "NLP_FILTERED",
+    "rule_class": null,
+    "rule_confidence": null,
+    "generic": null,
+    "strict_relevance": null,
+    "mentions_30d": null,
+    "mentions_7d": null,
+    "popularity": null,
+    "momentum": null,
+    "momentum_basis": null,
+    "score": null,
+    "tier": null,
+    "legacy_rule_ok": null,
+    "legacy_discovery_score": null,
+    "legacy_early": null,
+    "long_term_growth_known": null,
+    "first": {}
+   },
+   {
+    "state": "WATCHLIST",
+    "rule_class": "FOOD",
+    "rule_confidence": 80.0,
+    "generic": true,
+    "strict_relevance": "GENERIC_DISH",
+    "mentions_30d": 34,
+    "mentions_7d": 27,
+    "popularity": 72.2,
+    "momentum": 14.0,
+    "momentum_basis": "72h",
+    "score": 43.1,
+    "tier": "OBSERVE",
+    "legacy_rule_ok": false,
+    "legacy_discovery_score": null,
+    "legacy_early": 53.6,
+    "long_term_growth_known": false,
+    "first": {
+     "OBSERVE": "2026-11-30T11:21:02.958152+00:00",
+     "OBSERVE_llm": "2026-11-30T11:21:02.958152+00:00",
+     "B": "2026-11-30T11:21:02.958152+00:00",
+     "D_pre": "2026-12-03T11:21:02.958152+00:00",
+     "C": "2026-12-03T11:21:02.958152+00:00",
+     "D": "2026-12-03T11:21:02.958152+00:00",
+     "E": "2026-12-03T11:21:02.958152+00:00",
+     "F": "2026-12-03T11:21:02.958152+00:00",
+     "D_nofloor": "2026-12-03T11:21:02.958152+00:00"
+    }
+   }
+  ],
+  "창억떡": [],
+  "초코쫀득츄러스": [],
+  "너구리 볶음라면": [
+   {
+    "state": "PROVISIONAL_TRACKING",
+    "rule_class": "UNCERTAIN",
+    "rule_confidence": 20.0,
+    "generic": false,
+    "strict_relevance": "NO_FOOD_SIGNAL",
+    "mentions_30d": 2,
+    "mentions_7d": 1,
+    "popularity": 15.0,
+    "momentum": null,
+    "momentum_basis": null,
+    "score": null,
+    "tier": "UNKNOWN",
+    "legacy_rule_ok": false,
+    "legacy_discovery_score": null,
+    "legacy_early": 33.3,
+    "long_term_growth_known": false,
+    "first": {
+     "OBSERVE_llm": "2026-12-08T11:21:02.958152+00:00",
+     "A_track": "2026-12-08T11:20:10.526938+00:00"
+    }
+   }
+  ],
+  "한정선": [
+   {
+    "state": "DORMANT",
+    "rule_class": null,
+    "rule_confidence": null,
+    "generic": null,
+    "strict_relevance": null,
+    "mentions_30d": null,
+    "mentions_7d": null,
+    "popularity": null,
+    "momentum": null,
+    "momentum_basis": null,
+    "score": null,
+    "tier": null,
+    "legacy_rule_ok": null,
+    "legacy_discovery_score": null,
+    "legacy_early": null,
+    "long_term_growth_known": null,
+    "first": {}
+   },
+   {
+    "state": "REJECTED",
+    "rule_class": "UNCERTAIN",
+    "rule_confidence": 32.0,
+    "generic": false,
+    "strict_relevance": "NO_FOOD_SIGNAL",
+    "mentions_30d": 17,
+    "mentions_7d": 17,
+    "popularity": 62.6,
+    "momentum": 76.1,
+    "momentum_basis": "72h",
+    "score": 69.3,
+    "tier": "UNKNOWN",
+    "legacy_rule_ok": false,
+    "legacy_discovery_score": null,
+    "legacy_early": 57.4,
+    "long_term_growth_known": false,
+    "first": {
+     "D_pre": "2026-12-08T05:21:02.958152+00:00"
+    }
+   }
+  ],
+  "초콜릿 와퍼": [
+   {
+    "state": "NLP_FILTERED",
+    "rule_class": null,
+    "rule_confidence": null,
+    "generic": null,
+    "strict_relevance": null,
+    "mentions_30d": null,
+    "mentions_7d": null,
+    "popularity": null,
+    "momentum": null,
+    "momentum_basis": null,
+    "score": null,
+    "tier": null,
+    "legacy_rule_ok": null,
+    "legacy_discovery_score": null,
+    "legacy_early": null,
+    "long_term_growth_known": null,
+    "first": {}
+   }
+  ],
+  "생초코 모찌": [
+   {
+    "state": "WATCHLIST",
+    "rule_class": "FOOD",
+    "rule_confidence": 65.0,
+    "generic": false,
+    "strict_relevance": "DISH",
+    "mentions_30d": 3,
+    "mentions_7d": 2,
+    "popularity": 23.8,
+    "momentum": null,
+    "momentum_basis": null,
+    "score": null,
+    "tier": "OBSERVE",
+    "legacy_rule_ok": true,
+    "legacy_discovery_score": null,
+    "legacy_early": 44.5,
+    "long_term_growth_known": false,
+    "first": {
+     "OBSERVE": "2026-12-02T11:21:02.958152+00:00",
+     "OBSERVE_llm": "2026-12-02T11:21:02.958152+00:00",
+     "A_early": "2026-12-02T11:21:02.958152+00:00",
+     "B": "2026-12-06T05:21:02.958152+00:00"
+    }
+   }
+  ],
+  "티롤초코 모찌": [],
+  "떡 디저트": [
+   {
+    "state": "NLP_FILTERED",
+    "rule_class": null,
+    "rule_confidence": null,
+    "generic": null,
+    "strict_relevance": null,
+    "mentions_30d": null,
+    "mentions_7d": null,
+    "popularity": null,
+    "momentum": null,
+    "momentum_basis": null,
+    "score": null,
+    "tier": null,
+    "legacy_rule_ok": null,
+    "legacy_discovery_score": null,
+    "legacy_early": null,
+    "long_term_growth_known": null,
+    "first": {}
+   },
+   {
+    "state": "NLP_FILTERED",
+    "rule_class": "UNCERTAIN",
+    "rule_confidence": 5.0,
+    "generic": false,
+    "strict_relevance": "NO_FOOD_SIGNAL",
+    "mentions_30d": 2,
+    "mentions_7d": 1,
+    "popularity": 15.0,
+    "momentum": null,
+    "momentum_basis": null,
+    "score": null,
+    "tier": "UNKNOWN",
+    "legacy_rule_ok": false,
+    "legacy_discovery_score": null,
+    "legacy_early": 29.5,
+    "long_term_growth_known": false,
+    "first": {}
+   }
+  ]
+ }
+}

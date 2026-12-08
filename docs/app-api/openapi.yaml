@@ -10256,11 +10256,14 @@ components:
       type: "object"
       required:
         - "acceleration"
+        - "candidate_score"
         - "diffusion"
         - "discovery_score"
         - "early_discovery_score"
         - "growth"
         - "market_expansion"
+        - "mention_momentum"
+        - "mention_popularity"
         - "persistence"
         - "popularity"
         - "recency"
@@ -10333,6 +10336,24 @@ components:
           maximum: 100
           description: "새 후보의 단기 모멘텀(후보만, v2): 72시간 대 직전 72시간(없으면 3일 대 3일, 24시간 대 24시간), 두 창이 모두 빠짐없이 관측된 출처만. 50=변화 없음"
           nullable: true
+        candidate_score:
+          type: "number"
+          minimum: 0
+          maximum: 100
+          description: "후보 점수(후보만, simple-v1): 0.5×언급 인기도 + 0.5×언급 모멘텀. 모멘텀이 없으면 null. algorithm_version=simple-v1인 new_candidates의 정렬 기준"
+          nullable: true
+        mention_popularity:
+          type: "number"
+          minimum: 0
+          maximum: 100
+          description: "언급 인기도(후보만, simple-v1): 최근 7일 독립 언급 수(광고성 제외)의 로그 정규화, 100건이면 100"
+          nullable: true
+        mention_momentum:
+          type: "number"
+          minimum: 0
+          maximum: 100
+          description: "언급 모멘텀(후보만, simple-v1): 72시간 대 직전 72시간(없으면 7일 대 7일, 24시간 대 24시간), 두 창이 모두 관측된 출처만, 근거 3건 미만이면 null. 50=변화 없음"
+          nullable: true
       description: "점수 구성값(0~100). null=계산하지 않음(0이 아님, 이유는 missing_reasons)."
     TrendMissingReasons:
       type: "object"
@@ -10371,6 +10392,15 @@ components:
         short_term_momentum:
           type: "string"
           description: "미계산 이유 코드"
+        candidate_score:
+          type: "string"
+          description: "미계산 이유 코드"
+        mention_popularity:
+          type: "string"
+          description: "미계산 이유 코드"
+        mention_momentum:
+          type: "string"
+          description: "미계산 이유 코드"
       description: "null인 구성값만 이유 코드와 함께 나옵니다(v2, 0과 다름). 예: NOT_ENOUGH_OBSERVED_DAYS(장기 7일 대 23일 관측 부족), WINDOW_NOT_OBSERVED(단기 창 미관측), TOO_FEW_EVENTS(단기 창 근거 3건 미만), NO_RECENT_EVIDENCE, NO_SHARED_BASIS, MISSING_COMPONENTS:..., CANDIDATE_ONLY(음식에는 없는 후보 전용 항목), NOT_COMPUTED. 점수 전이면 빈 객체."
     TrendPressLink:
       type: "object"
@@ -10394,6 +10424,7 @@ components:
     TrendListEntry:
       type: "object"
       required:
+        - "candidate_type"
         - "components"
         - "evidence_confidence"
         - "food_id"
@@ -10479,6 +10510,19 @@ components:
         verified:
           type: "boolean"
           description: "근거 충분성이 HIGH·MEDIUM이면 true"
+        candidate_type:
+          type: "string"
+          enum:
+            - "DISH"
+            - "GENERIC_DISH"
+            - "FOOD_PRODUCT"
+            - "INGREDIENT"
+            - "BRAND"
+            - "STORE"
+            - "FOOD_RELATED"
+            - null
+          description: "후보 이름의 종류(규칙 판정, simple-v1): DISH 요리·디저트, GENERIC_DISH 일상 음식명, FOOD_PRODUCT 식품 제품, INGREDIENT 재료, BRAND 식품 브랜드, STORE 음식점·카페, FOOD_RELATED 음식 관련(유형 미상). 후보 항목이면 어느 후보 목록에서나 나옴. 음식 항목, 규칙이 음식 관련으로 판정하지 않은 이름, simple-v1 배포 전에 계산된 스냅숏이면 null"
+          nullable: true
         links:
           type: "array"
           items:

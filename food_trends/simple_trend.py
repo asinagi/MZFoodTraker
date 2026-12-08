@@ -1,0 +1,251 @@
+"""simple-v1 (2026-12-08 simplification round): two questions instead of a stack of scores and gates.
+
+  1. Is the name about food?   Food Relevance: a yes / no / unknown gate with the entity type as metadata. Dishes, compound
+                               names, everyday dishes (김밥, 라면), food products, food brands and food stores count; what is
+                               clearly not food is out (people, places and events, news and commerce words, distribution
+                               channels such as convenience stores and delivery apps). Relevance never raises a score: a sure
+                               food is not a more trending food.
+  2. Is interest in it growing now?
+       Popularity   independent non-promotional mentions of the last 7 days (document clusters, posts, trending entries),
+                    on a log scale: 100 * ln(1+n) / ln(1+popularity_reference_docs).
+       Momentum     the last window against the one before, 24 h / 72 h / 7 d (momentum-v1's window rule: a source counts only
+                    when both of its windows were read without a gap; an unread window is unknown, never zero; fewer than
+                    momentum.min_events mentions in the pair is unknown; a source not read for longer than its gap is not
+                    observing now). Headline 72 h, else 7 d, else 24 h.
+       Score        simple_weights.popularity * Popularity + simple_weights.momentum * Momentum, only when both exist.
+
+Tiers of a food-related name (request §5, three separate questions):
+  OBSERVE        worth watching: relevant and >= observe_min_docs independent mentions in 30 days. Automatic, no LLM, no
+                 admin, no external request; the worker re-scores it every cycle.
+  RANK           worth showing: OBSERVE, >= rank_min_docs mentions in 7 days and momentum > rank_min_momentum (50: rising;
+                 0: any known momentum). The public candidate list (new_candidates) is this tier by score.
+  LOW_FREQUENCY  relevant but nothing in the last 7 days: kept, not ranked (DORMANT after dormant_days, the existing rule).
+  track_recommended  RANK for >= auto_approval_gates.min_provisional_hours with >= rank_entry.min_sources sources: a hint only.
+                 Tracking that spends a collection budget (Instagram hashtags, search batches) stays an admin decision.
+  Also: EXCLUDED (not food), UNKNOWN (the rule cannot tell: the internal path or an admin decides), SEEN (one mention),
+  APPROVED (an approved food or the rule's abbreviation of one: it is in the food lists).
+
+Two paths (request §6):
+  public    rule judgement and admin decisions only (food_judge, candidate_filter, the public lexicon, override_json); no
+            LLM output is read. The public lists use this tier.
+  internal  the same, but the LLM's entity type stands in for the rule where it judged the name (NVIDIA trial terms:
+            evaluation and Shadow only; admin pages, never the public lists while llm_output_public is false).
+
+What the production replay of 2026-12-08 changed (reports/trend-upgrade/SIMPLE_ALGORITHM.md; post hoc, stated as such):
+  - The pre-registered relevance (any rule BRAND, any food word beside the name, any rule food class) put mostly non-food
+    names on the list (food precision of the top 30: 0.10): the rule judge's BRAND class also holds every short Latin token,
+    food words beside a name come with the all-topic trending feed, and words ending in a dish syllable (도전, 출전) get a
+    low-confidence food class. strict_relevance keeps only the name's own evidence: a food class at the rule's own bar
+    (watchlist.min_food_confidence) or a food entry of the public lexicon, a listed food brand, a food store; an ingredient
+    word only the all-topic feed carries (a homonym) and the lexicon's business-name entries are unknown, not food.
+  - The pre-registered momentum floor (> 50, rising only) is kept: without it the list grew from 21 to 86 names at the last
+    replay point, but neither top 30 held a labelled trend (all past their peak by then) and over the replay it found 3
+    of them against 2 -- no clear gain. simple.rank_min_momentum = 0 ranks every name with a known momentum instead.
+"""
+import math
+from datetime import datetime, timedelta
+
+from . import food_lexicon as lex
+from .trend_scoring import momentum_events, window_change
+from .trend_settings import DEFAULTS as SETTINGS
+
+VERSION = 'simple-v1'
+# Members of food_lexicon.BRANDS that sell or deliver everything (retail, delivery apps, department stores, a railway):
+# a channel, not a food brand. Food makers, cafe, bakery and restaurant chains stay food brands.
+CHANNELS = {lex._flat(x) for x in (
+    'cu', 'gs25', '세븐일레븐', '이마트24', '이마트', '홈플러스', '롯데마트', '코스트코', '쿠팡', '마켓컬리', '컬리', '신세계', '현대백화점', '갤러리아',
+    '다이소', '올리브영', '배민', '배달의민족', '요기요', '쿠팡이츠', 'gs', 'bgf', '코레일', '미니스톱')}
+FOOD_STORE_WORDS = ('카페', '식당', '레스토랑', '베이커리', '빵집', '떡집')   # a RESTAURANT-class name that is a food store, not a place
+NOT_FOOD_CLASSES = ('PERSON', 'GENERAL_KEYWORD', 'NON_FOOD')
+RULE_TYPES = {'FOOD': 'DISH', 'FOOD_PRODUCT': 'FOOD_PRODUCT', 'INGREDIENT': 'INGREDIENT'}
+LLM_FOOD_TYPES = ('FOOD', 'FOOD_PRODUCT', 'INGREDIENT')
+WINDOWS = (('24h', 24), ('72h', 72), ('7d', 168))
+HEADLINE = ('72h', '7d', '24h')
+TIERS = ('APPROVED', 'EXCLUDED', 'UNKNOWN', 'SEEN', 'LOW_FREQUENCY', 'OBSERVE', 'RANK')
+
+
+def settings_of(s):
+    """trend_settings 'simple' and 'simple_weights' (defaults there)."""
+    out = dict(SETTINGS['simple'], **(s.get('simple') or {}))
+    out['weights'] = dict(SETTINGS['simple_weights'], **(s.get('simple_weights') or {}))
+    return out
+
+
+# ---------------------------------------------------------------- 1. food relevance
+
+FOOD_BRANDS = {b for b in lex.BRAND_SET if b not in CHANNELS}
+
+
+def rule_relevance(norm, verdict, filt, lexicon_category=None, override=None, strict=False, min_confidence=60):
+    """{'relevant': True | False | None, 'type', 'reason'} from the rule side and admin decisions only (no LLM output).
+    An admin's entity type or rejection is a human decision and wins over the rule.
+
+    strict (the public path since the replay of 2026-12-08, see the module notes): only the name's own evidence says
+    "food" -- a food class at the rule's own food bar (watchlist.min_food_confidence) or a food entry of the public lexicon
+    (an everyday dish and a lexicon name count: request §2), a listed food brand, a food store. A low-confidence rule class,
+    a short Latin token the judge calls BRAND and food words merely beside the name are UNKNOWN: the internal path (LLM) or
+    an admin decides those."""
+    cls = verdict['term_class']
+    rel = verdict.get('relation')
+    if rel and rel[0] in ('EXISTING', 'ALIAS'):   # an approved food or the rule's abbreviation of one: not a new name
+        return {'relevant': True, 'type': 'APPROVED_FOOD', 'reason': 'APPROVED_NAME' if rel[0] == 'EXISTING' else 'ALIAS_OF_APPROVED'}
+    override = override or {}
+    if override.get('manual') == 'REJECT':
+        return {'relevant': False, 'type': 'ADMIN_REJECTED', 'reason': 'ADMIN_REJECT'}
+    if override.get('entity_type'):
+        kind = override['entity_type']
+        food = kind in LLM_FOOD_TYPES or (kind in ('BRAND', 'RESTAURANT') and norm not in CHANNELS)
+        return {'relevant': food, 'type': RULE_TYPES.get(kind, kind), 'reason': 'ADMIN_' + kind}
+    if norm in CHANNELS:
+        return {'relevant': False, 'type': 'CHANNEL', 'reason': 'DISTRIBUTION_CHANNEL'}
+    if cls in NOT_FOOD_CLASSES:
+        return {'relevant': False, 'type': cls, 'reason': 'RULE_CLASS_' + cls}
+    lex_food = bool(lexicon_category) and bool(lex.LEXICON_CLASS.get(lexicon_category, (None,))[0])
+    if cls == 'BRAND':
+        if strict and norm not in FOOD_BRANDS:
+            return {'relevant': None, 'type': 'UNKNOWN', 'reason': 'BRAND_CLASS_NOT_A_KNOWN_FOOD_BRAND'}
+        return {'relevant': True, 'type': 'BRAND', 'reason': 'FOOD_BRAND'}
+    if cls == 'RESTAURANT':
+        if any(norm.endswith(w) for w in FOOD_STORE_WORDS):
+            return {'relevant': True, 'type': 'STORE', 'reason': 'FOOD_STORE'}
+        return {'relevant': False, 'type': 'PLACE', 'reason': 'PLACE_OR_NON_FOOD_STORE'}
+    noise = (filt or {}).get('noise')
+    if noise:
+        return {'relevant': False, 'type': 'NOISE', 'reason': noise}
+    if strict and cls == 'INGREDIENT' and (filt or {}).get('general_only'):
+        # one ingredient word seen only in the all-topic trending feed is usually a homonym (은행 bank, 사과 apology)
+        return {'relevant': None, 'type': 'UNKNOWN', 'reason': 'INGREDIENT_WORD_FROM_GENERAL_FEED_ONLY'}
+    if cls in RULE_TYPES and (not strict or verdict['food_confidence'] >= min_confidence or lex_food):
+        return {'relevant': True, 'type': 'GENERIC_DISH' if verdict.get('generic') else RULE_TYPES[cls], 'reason': 'RULE_CLASS_' + cls}
+    if strict and lex_food:
+        return {'relevant': True, 'type': 'FOOD_RELATED', 'reason': 'LEXICON_FOOD'}
+    if not strict and lexicon_category == 'BRAND':
+        # strict: the public lexicon's BRAND entries are business names, many of them everyday words (no food signal)
+        return {'relevant': True, 'type': 'BRAND', 'reason': 'LEXICON_BUSINESS'}
+    if cls in RULE_TYPES:
+        return {'relevant': None, 'type': 'UNKNOWN', 'reason': 'RULE_CONFIDENCE_BELOW_%d' % min_confidence}
+    if not strict and (filt or {}).get('food_signal'):
+        return {'relevant': True, 'type': 'FOOD_RELATED', 'reason': 'FOOD_SIGNAL'}
+    return {'relevant': None, 'type': 'UNKNOWN', 'reason': 'NO_FOOD_SIGNAL'}
+
+
+def llm_relevance(rule, entity_type, food_confidence, min_confidence=80):
+    """Internal path: the LLM's entity type where it judged the name, the rule elsewhere. A food type needs the existing
+    entry confidence (auto_approval_gates.min_llm_food_confidence); a BRAND or RESTAURANT answer keeps the rule's view of
+    whether it is a food business; an unsure answer falls back to the rule. An admin decision is never replaced."""
+    if not entity_type or rule.get('type') == 'APPROVED_FOOD' or str(rule.get('reason', '')).startswith('ADMIN_'):
+        return dict(rule, by='rule')
+    if entity_type in LLM_FOOD_TYPES and (food_confidence or 0) >= min_confidence:
+        return {'relevant': True, 'type': entity_type, 'reason': 'LLM_FOOD', 'by': 'llm'}
+    if entity_type in ('GENERAL_KEYWORD', 'PERSON', 'NON_FOOD'):
+        return {'relevant': False, 'type': entity_type, 'reason': 'LLM_' + entity_type, 'by': 'llm'}
+    if entity_type in ('BRAND', 'RESTAURANT'):
+        return {'relevant': rule.get('relevant') is True, 'type': entity_type, 'reason': 'LLM_%s_RULE_%s' % (entity_type, rule.get('reason')),
+                'by': 'llm+rule'}
+    return dict(rule, by='rule')
+
+
+# ---------------------------------------------------------------- 2. popularity and momentum
+
+def mention_keys(events, now, hours):
+    """Independent non-promotional mention keys of the last `hours` (product reports are a supply signal, not a mention)."""
+    return {key for src, at, key in events if 0 <= (now - at).total_seconds() < hours * 3600}
+
+
+def popularity(events, now, ss):
+    n7 = len(mention_keys(events, now, 24 * 7))
+    ref = max(1.0, float(ss['popularity_reference_docs']))
+    return round(min(100.0, 100.0 * math.log1p(n7) / math.log1p(ref)), 1), n7
+
+
+def fresh_coverage(coverage, now, s):
+    """The reads of the sources that are being read now: a source (an Instagram food) whose latest successful read is older
+    than its momentum gap (momentum.max_gap_hours, instagram_max_gap_hours) is not observing the present, so its windows
+    are unknown rather than windows that ended days ago."""
+    m = s['momentum']
+    out = {}
+    for src, runs in coverage.items():
+        if src == 'instagram_by_food':
+            gap = timedelta(hours=m['instagram_max_gap_hours'])
+            out[src] = {f: r for f, r in (runs or {}).items() if r and now - r[-1][0] <= gap}
+        elif runs and now - runs[-1][0] <= timedelta(hours=m['max_gap_hours']):
+            out[src] = runs
+    return out
+
+
+def momentum(events, coverage, found_by, s, memo=None):
+    windows = {label: window_change(events, coverage, found_by, hours, s, memo) for label, hours in WINDOWS}
+    for label in HEADLINE:
+        if windows[label]['value'] is not None:
+            return windows[label]['value'], label, windows
+    return None, None, windows
+
+
+# ---------------------------------------------------------------- 3. tiers
+
+def tier_of(rel, n30, n7, mom, ss):
+    if rel.get('type') == 'APPROVED_FOOD':
+        return 'APPROVED'
+    if rel.get('relevant') is False:
+        return 'EXCLUDED'
+    if rel.get('relevant') is None:
+        return 'UNKNOWN'
+    if n30 < ss['observe_min_docs']:
+        return 'SEEN'
+    if n7 == 0:
+        return 'LOW_FREQUENCY'
+    if n7 >= ss['rank_min_docs'] and mom is not None and mom > ss['rank_min_momentum']:
+        return 'RANK'
+    return 'OBSERVE'
+
+
+def evaluate(norm, verdict, filt, agg, coverage, now, s, lexicon_category=None, previous=None, llm=None, override=None, memo=None):
+    """parts['simple'] of one term: relevance (public = rule and admin only; internal = the LLM where it judged), popularity,
+    momentum with every window, the score and the tier of each path. coverage: fresh_coverage() of DiscoveryEngine._coverage
+    over >= 15 days (7 d vs 7 d), made once per run; memo: a dict kept for that run; `previous` is the term's simple parts of
+    the last cycle (tier history); `llm` = {'entity_type', 'food_confidence'} for the internal path, or None; `override` =
+    the admin's override_json."""
+    ss = settings_of(s)
+    events = momentum_events(agg) if agg else []
+    found_by = sorted((agg or {}).get('found_by') or ())
+    n30 = len({key for _, _, key in events})
+    pop, n7 = popularity(events, now, ss)
+    mom, basis, windows = momentum(events, coverage, found_by, s, memo) if events else (None, None, {})
+    score = None
+    if mom is not None:
+        w = ss['weights']
+        score = round(w['popularity'] * pop + w['momentum'] * mom, 1)
+    sources_7d = sorted({src for src, at, key in events if 0 <= (now - at).total_seconds() < 7 * 86400})
+    rel = rule_relevance(norm, verdict, filt, lexicon_category, override, strict=ss['strict_relevance'],
+                         min_confidence=(s.get('watchlist') or {}).get('min_food_confidence', 60))
+    tier = tier_of(rel, n30, n7, mom, ss)
+    previous = previous or {}
+    out = {'version': VERSION, 'relevant': rel['relevant'], 'type': rel['type'], 'reason': rel['reason'], 'mentions_30d': n30,
+           'mentions_7d': n7, 'sources_7d': sources_7d, 'popularity': pop, 'momentum': mom, 'momentum_basis': basis,
+           'windows': {k: {x: v.get(x) for x in ('value', 'reason', 'recent', 'previous', 'sources')} for k, v in windows.items()},
+           'score': score, 'rising': mom is not None and mom > 50, 'tier': tier,
+           'tier_since': previous.get('tier_since') if previous.get('tier') == tier and previous.get('tier_since') else now.isoformat()}
+    out['rank_since'] = (previous.get('rank_since') or now.isoformat()) if tier == 'RANK' else None
+    gates = s.get('auto_approval_gates') or {}
+    out['track_recommended'] = bool(tier == 'RANK' and len(sources_7d) >= (s.get('rank_entry') or {}).get('min_sources', 2)
+                                    and _hours_since(out['rank_since'], now) >= gates.get('min_provisional_hours', 24))
+    if llm is not None:
+        irel = llm_relevance(rel, llm.get('entity_type'), llm.get('food_confidence'), gates.get('min_llm_food_confidence', 80))
+        out['internal'] = {'relevant': irel['relevant'], 'type': irel['type'], 'reason': irel['reason'], 'by': irel['by'],
+                           'tier': tier_of(irel, n30, n7, mom, ss)}
+    return out
+
+
+def _hours_since(iso, now):
+    if not iso:
+        return 0.0
+    at = datetime.fromisoformat(str(iso).replace('Z', '+00:00'))
+    return (now - at).total_seconds() / 3600
+
+
+def public_entry(parts, use_llm=False):
+    """The simple parts when the term belongs on the public candidate list (tier RANK with a score), else None. The rule
+    path's tier; the internal (LLM) tier only where the provider's terms allow public use (llm_output_public)."""
+    simple = (parts or {}).get('simple') or {}
+    tier = ((simple.get('internal') or {}).get('tier') or simple.get('tier')) if use_llm else simple.get('tier')
+    return simple if tier == 'RANK' and simple.get('score') is not None else None

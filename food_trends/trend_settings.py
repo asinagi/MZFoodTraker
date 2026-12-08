@@ -69,13 +69,23 @@ DEFAULTS = {
     # LLM queue (request §5): the high-recall filter keeps ambiguous names, so who is sent first is a priority order inside a
     # daily budget of first judgements (rechecks of judged terms are separate); the rest wait, nothing is dropped for budget.
     'llm_queue': {'high_recall': True, 'daily_new_terms': 300, 'per_cycle': 30, 'min_priority': 25, 'single_doc_priority': 45},
+    # simple-v1 (2026-12-08 simplification round, simple_trend.py): food relevance as a gate, then popularity (independent
+    # mentions of 7 days, log scale to popularity_reference_docs) and momentum (24 h / 72 h / 7 d window pairs). OBSERVE:
+    # >= observe_min_docs mentions in 30 days; RANK (the public candidate list): >= rank_min_docs in 7 days and momentum
+    # above rank_min_momentum (50: rising; 0: any known momentum). strict_relevance: only the name's own evidence makes it
+    # food-related (the production replay of 2026-12-08 rejected context words, a low-confidence rule class and the rule's
+    # catch-all BRAND class: 90 % of that list was not food). public_lists: new_candidates is built from RANK (False: the
+    # legacy discovery_score list).
+    'simple': {'public_lists': True, 'strict_relevance': True, 'observe_min_docs': 2, 'rank_min_docs': 3, 'rank_min_momentum': 50,
+               'popularity_reference_docs': 100},
+    'simple_weights': {'popularity': 0.5, 'momentum': 0.5},
     'backfill': {'enabled_kinds': ['TS_90D', 'TS_12M', 'TS_5Y', 'RELATED', 'REGION'], 'refresh_days': {'TS_90D': 1, 'TS_12M': 7, 'TS_5Y': 30,
                  'RELATED': 7, 'REGION': 7}, 'max_concurrency': 1, 'stop_hours_after_block': 24},
 }
 EDITABLE = ('trend_weights', 'discovery_weights', 'alpha', 'growth_scale', 'acceleration_scale', 'recency_half_hours', 'watchlist',
             'pending_approval', 'dormant_days', 'rank_entry', 'lifecycle', 'auto_track_on_approval', 'auto_approval', 'auto_approval_gates',
             'llm', 'review_hours', 'early_weights', 'early', 'momentum', 'early_gates', 'llm_queue', 'no_search_gates',
-            'early_v2')
+            'early_v2', 'simple', 'simple_weights')
 MODES = ('OFF', 'SHADOW', 'LIMITED', 'ON')
 
 

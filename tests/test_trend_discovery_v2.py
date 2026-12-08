@@ -398,9 +398,13 @@ class Contract(unittest.TestCase):
         self.assertNotIn('early_discovery_score', reasons)
 
     def test_known_names_are_not_rule_only_public_candidates(self):
-        """Request §8: common is not trending. A lexicon food name or an everyday dish needs the LLM or admin path."""
+        """Request §8 (legacy list, simple.public_lists off): common is not trending. A lexicon food name or an everyday dish
+        needs the LLM or admin path. simple-v1 (tests/test_simple_trend.py) lets a rising everyday dish in."""
+        import copy
         from food_trends.trend_ranking import _entries
         from food_trends.trend_settings import DEFAULTS
+        DEFAULTS = copy.deepcopy(DEFAULTS)
+        DEFAULTS['simple']['public_lists'] = False
 
         def row(tid, **parts):
             return {'subject_kind': 'TERM', 'subject_id': tid, 'subject_name': tid, 'confidence': 'LOW', 'lifecycle': 'NEW',

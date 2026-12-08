@@ -237,17 +237,20 @@ def window_covered(runs, start, end, max_gap_hours):
     return all(b[0] - a[0] <= gap for a, b in zip(inside, inside[1:]))
 
 
-def short_momentum(agg, coverage, observed, now, s):
-    """(score or None, parts): request §4 B. Windows 24h/24h and 72h/72h end at each source's latest successful read (so
-    both are complete); 3d/3d uses complete KST days. Sources are summed only where both of their windows were read
-    without a gap; an unread window is unknown (never zero). A window pair with fewer than momentum.min_events events in
-    total is unknown too (TOO_FEW_EVENTS): one post against none is not a 88-point momentum. Headline = 72h, else 3d, else 24h."""
+def momentum_events(agg):
+    """(source, at, key) of the independent non-promotional mentions short-term momentum counts (product reports left out)."""
+    return [(src, at, key) for src, at, key, promo in agg['events'] if not promo and src != 'foodsafety_reports']
+
+
+def window_change(events, coverage, found_by, hours, s, memo=None):
+    """One momentum window pair: the last `hours` vs the `hours` before, each ending at a source's latest successful read.
+    A source counts only when both of its windows were read without a gap (Instagram: every food whose search found the
+    post); an unread window is unknown, never zero, and fewer than momentum.min_events events in the pair is unknown too.
+    Returns the window dict short_momentum (momentum-v1) and simple_trend (simple-v1) both store. memo: an optional dict
+    kept for one run over one coverage, so the window reads of a source are checked once rather than once per term."""
     m = s['momentum']
     min_events = int(m.get('min_events', 3))
     alpha = s['alpha']['documents']
-    parts = {'version': 'momentum-v1', 'windows': {}}
-    events = [(src, at, key) for src, at, key, promo in agg['events'] if not promo and src != 'foodsafety_reports']
-    found_by = sorted(agg.get('found_by') or ())
 
     def runs_of(src):
         if src == 'instagram_cotag':
@@ -261,36 +264,58 @@ def short_momentum(agg, coverage, observed, now, s):
         r = coverage.get(src)
         return ([r], r[-1][0]) if r else None
 
+    def windows_of(src):
+        got = runs_of(src)
+        if got is None:
+            return None
+        lists, end = got
+        gap_h = m['instagram_max_gap_hours'] if src == 'instagram_cotag' else m['max_gap_hours']
+        mid, start = end - timedelta(hours=hours), end - timedelta(hours=2 * hours)
+        if not all(window_covered(runs, start, end, gap_h) for runs in lists):
+            return None
+        return start, mid, end
+
+    recent = previous = 0
+    used, unread = [], []
+    for src in sorted({e[0] for e in events} | {k for k in DOC_SOURCES if k in coverage}):
+        if memo is None:
+            got = windows_of(src)
+        else:
+            key = (src, hours, tuple(found_by) if src == 'instagram_cotag' else None)
+            if key not in memo:
+                memo[key] = windows_of(src)
+            got = memo[key]
+        if got is None:
+            unread.append(src)
+            continue
+        start, mid, end = got
+        keys_r = {k for x, at, k in events if x == src and mid <= at < end}
+        keys_p = {k for x, at, k in events if x == src and start <= at < mid}
+        recent += len(keys_r)
+        previous += len(keys_p)
+        used.append(src)
+    evidence_sources = {e[0] for e in events}
+    if not used or not (evidence_sources & set(used)):
+        return {'value': None, 'reason': 'WINDOW_NOT_OBSERVED', 'unread_sources': unread}
+    if recent + previous < min_events:
+        return {'value': None, 'reason': 'TOO_FEW_EVENTS', 'recent': recent, 'previous': previous, 'sources': used, 'unread_sources': unread}
+    g = growth_value(recent, previous, alpha)
+    return {'value': tanh_score(g, m['scale']), 'recent': recent, 'previous': previous, 'sources': used, 'unread_sources': unread}
+
+
+def short_momentum(agg, coverage, observed, now, s):
+    """(score or None, parts): request §4 B. Windows 24h/24h and 72h/72h end at each source's latest successful read (so
+    both are complete); 3d/3d uses complete KST days. Sources are summed only where both of their windows were read
+    without a gap; an unread window is unknown (never zero). A window pair with fewer than momentum.min_events events in
+    total is unknown too (TOO_FEW_EVENTS): one post against none is not a 88-point momentum. Headline = 72h, else 3d, else 24h."""
+    m = s['momentum']
+    min_events = int(m.get('min_events', 3))
+    alpha = s['alpha']['documents']
+    parts = {'version': 'momentum-v1', 'windows': {}}
+    events = momentum_events(agg)
+    found_by = sorted(agg.get('found_by') or ())
     for label, hours in (('24h', 24), ('72h', 72)):
-        recent = previous = 0
-        used, unread = [], []
-        for src in sorted({e[0] for e in events} | {k for k in DOC_SOURCES if k in coverage}):
-            got = runs_of(src)
-            if got is None:
-                unread.append(src)
-                continue
-            lists, end = got
-            gap_h = m['instagram_max_gap_hours'] if src == 'instagram_cotag' else m['max_gap_hours']
-            mid, start = end - timedelta(hours=hours), end - timedelta(hours=2 * hours)
-            if not all(window_covered(runs, start, end, gap_h) for runs in lists):
-                unread.append(src)
-                continue
-            keys_r = {k for x, at, k in events if x == src and mid <= at < end}
-            keys_p = {k for x, at, k in events if x == src and start <= at < mid}
-            recent += len(keys_r)
-            previous += len(keys_p)
-            used.append(src)
-        evidence_sources = {e[0] for e in events}
-        if not used or not (evidence_sources & set(used)):
-            parts['windows'][label] = {'value': None, 'reason': 'WINDOW_NOT_OBSERVED', 'unread_sources': unread}
-            continue
-        if recent + previous < min_events:
-            parts['windows'][label] = {'value': None, 'reason': 'TOO_FEW_EVENTS', 'recent': recent, 'previous': previous, 'sources': used,
-                                       'unread_sources': unread}
-            continue
-        g = growth_value(recent, previous, alpha)
-        parts['windows'][label] = {'value': tanh_score(g, m['scale']), 'recent': recent, 'previous': previous, 'sources': used,
-                                   'unread_sources': unread}
+        parts['windows'][label] = window_change(events, coverage, found_by, hours, s)
     # 3 complete KST days vs the 3 before (the long-term machinery's observed days, COMPLETE only)
     end_day = kst_day(now) - timedelta(days=1)
     n = s['windows']['short_days']
@@ -815,12 +840,17 @@ def term_rows(store, now, environ=None):
 
     While the LLM output is not public (TREND_LLM_OUTPUT_PUBLIC, see trend_ranking), a term the LLM alone rejected or merged
     stays in the rows exactly as the rule judgement left it (info['llm_hidden']=True), so the public lists are the same as
-    without the LLM. Admin and rule decisions still remove a term."""
+    without the LLM. Admin and rule decisions still remove a term.
+
+    simple-v1 (2026-12-08): a food brand or food store the rule judge classed BRAND / RESTAURANT (and so rejected) is kept
+    when simple-v1 finds it food-related, marked info['simple_only'] so only the simple list reads it. Components
+    candidate_score, mention_popularity, mention_momentum and candidate_type come from parts['simple'] (rule path only)."""
     from .llm_client import llm_output_public
     public_llm = llm_output_public(environ)
     with store.tx() as t:
         terms = t.rows("SELECT * FROM tr_terms WHERE state IN ('NLP_FILTERED','LLM_PENDING','PROVISIONAL_TRACKING','WATCHLIST','PENDING_APPROVAL',"
-                       "'REACTIVATED','REJECTED','MERGED') AND term_class IN ('FOOD','FOOD_PRODUCT','INGREDIENT','UNCERTAIN')", table='tr_terms')
+                       "'REACTIVATED','REJECTED','MERGED') AND (term_class IN ('FOOD','FOOD_PRODUCT','INGREDIENT','UNCERTAIN') "
+                       "OR (state='REJECTED' AND term_class IN ('BRAND','RESTAURANT')))", table='tr_terms')
         last = {}
         if not public_llm:
             for e in t.rows("SELECT e.subject_id, e.actor_ref, e.to_state FROM tr_events e JOIN tr_terms m ON m.term_id=e.subject_id "
@@ -829,14 +859,18 @@ def term_rows(store, now, environ=None):
                 last[e['subject_id']] = e
     out = []
     for term in terms:
-        hidden = False
-        if term['state'] in ('REJECTED', 'MERGED'):
+        hidden = simple_only = False
+        parts = term['discovery_parts_json'] or {}
+        if term['term_class'] in ('BRAND', 'RESTAURANT'):
+            simple_only = True
+            if term['override_json'] or (parts.get('simple') or {}).get('relevant') is not True:
+                continue
+        elif term['state'] in ('REJECTED', 'MERGED'):
             e = last.get(term['term_id'])
             hidden = (not public_llm and not term['override_json'] and e is not None and e['actor_ref'] == 'llm'
                       and e['to_state'] == term['state'])
             if not hidden:
                 continue
-        parts = term['discovery_parts_json'] or {}
         # v2: three separate scores (request §4). discovery_score/growth = long-term (7 d vs 23 d), early_discovery_score needs
         # no baseline, momentum = short-term momentum (it was a copy of the long-term growth in v1).
         c = {'discovery_score': term['discovery_score'], 'food_confidence': term['food_confidence'], 'rule_confidence': term['food_confidence'],
@@ -851,10 +885,18 @@ def term_rows(store, now, environ=None):
             missing['early_discovery_score'] = ((parts.get('early') or {}).get('missing') or {}).get('early_discovery_score', 'NOT_COMPUTED')
         if c['short_term_momentum'] is None:
             missing['short_term_momentum'] = ((parts.get('momentum') or {}).get('missing') or {}).get('short_term_momentum', 'NOT_COMPUTED')
+        simple = parts.get('simple') or {}
+        c.update(candidate_score=simple.get('score'), mention_popularity=simple.get('popularity'), mention_momentum=simple.get('momentum'),
+                 candidate_type=simple.get('type'))
+        if simple.get('version') and simple.get('momentum') is None:
+            why = sorted({w.get('reason') for w in (simple.get('windows') or {}).values() if w.get('reason')})
+            missing['mention_momentum'] = missing['candidate_score'] = (
+                'TOO_FEW_EVENTS' if 'TOO_FEW_EVENTS' in why else 'WINDOW_NOT_OBSERVED' if why else 'NO_RECENT_EVIDENCE')
         c['missing'] = missing
         age = (now - term['first_seen_at']).days
         out.append({'subject_kind': 'TERM', 'subject_id': term['term_id'], 'subject_name': term['surface_form'], 'components': c,
                     'info': {'discovery_parts': parts, 'state': term['state'], 'term_class': term['term_class'], 'llm_hidden': hidden,
+                             'simple_only': simple_only,
                              'llm': {'entity_type': term['llm_entity_type'], 'food_confidence': term['llm_food_confidence']}},
                     'lifecycle': 'NEW' if age <= 14 else 'EMERGING' if (c['growth'] or 0) >= 65 else 'INSUFFICIENT_DATA',
                     'confidence': term['evidence_confidence'] or 'INSUFFICIENT'})

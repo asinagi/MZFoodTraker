@@ -18,7 +18,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import food_judge, source_policy
+from . import food_judge, simple_trend, source_policy
 from .candidate_filter import prefilter, queue_priority
 from . import food_lexicon as lex
 from .term_extract import EXTRACTOR_VERSION, Extractor, flat, hashtag_terms
@@ -47,6 +47,15 @@ def _aware(v):
     if isinstance(v, str):
         v = datetime.fromisoformat(v.replace('Z', '+00:00'))
     return v if v.tzinfo else v.replace(tzinfo=timezone.utc)
+
+
+def since_coverage(coverage, since):
+    """The reads of a _coverage() result at or after `since` (what _coverage(now, days) returns for a shorter span)."""
+    out = {src: [r for r in runs if r[0] >= since] for src, runs in coverage.items() if src != 'instagram_by_food'}
+    out = {src: runs for src, runs in out.items() if runs}
+    out['instagram_by_food'] = {f: kept for f, kept in ((f, [r for r in runs if r[0] >= since])
+                                                        for f, runs in coverage.get('instagram_by_food', {}).items()) if kept}
+    return out
 
 
 def term_info(term, a, extractor=None):
@@ -403,7 +412,10 @@ class DiscoveryEngine:
             report['reports'] = self.ingest_reports(view, now)
         report['extractor'] = self.extractor.engine if self.extractor else None
         observed = self._observed(now)
-        coverage = self._coverage(now)
+        # 15 days of reads: simple-v1 compares 7 d with the 7 d before; momentum-v1 keeps its 7 days (the same rows)
+        coverage_15 = self._coverage(now, days=15)
+        coverage = since_coverage(coverage_15, now - timedelta(days=7))
+        simple_cov, simple_memo = simple_trend.fresh_coverage(coverage_15, now, settings), {}
         aggregates = self.aggregate(now)
         search = self._search_context(now)
         report['tracks'] = {'search_terms_with_batch': len(search['ids']) if search['ids'] is not None else None,
@@ -441,6 +453,17 @@ class DiscoveryEngine:
                 # an everyday dish name or a lexicon food name is a known name: never a rule-only public "new" candidate (§8)
                 parts['generic'] = bool(verdict.get('generic'))
                 parts['lexicon'] = view.lexicon.get(term['normalized_form'])
+                # simple-v1 (2026-12-08 simplification round): every name with evidence, whatever its class (a food brand,
+                # a food store); the public tier reads no LLM output, 'internal' (admin only) uses the LLM's entity type.
+                try:
+                    llm = {'entity_type': term.get('llm_entity_type'), 'food_confidence': term.get('llm_food_confidence')} \
+                        if term.get('llm_entity_type') else None
+                    parts['simple'] = simple_trend.evaluate(
+                        term['normalized_form'], verdict, parts['filter'], a, simple_cov, now, settings, parts['lexicon'],
+                        previous=(_json(term.get('discovery_parts_json')) or {}).get('simple'), llm=llm,
+                        override=_json(term.get('override_json')), memo=simple_memo)
+                except Exception as exc:   # never stops the legacy scores
+                    parts['simple'] = {'version': simple_trend.VERSION, 'error': type(exc).__name__}
             changes = {'term_class': verdict['term_class'], 'food_confidence': verdict['food_confidence'],
                        'class_reasons_json': verdict['reasons'][:30], 'discovery_score': score, 'discovery_parts_json': parts,
                        'evidence_confidence': info['evidence_confidence'], 'classifier_version': food_judge.JUDGE_VERSION, 'updated_at': now}

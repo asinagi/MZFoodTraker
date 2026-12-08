@@ -21,10 +21,15 @@ from .trend_store import Tx
 
 TYPES = ('popular', 'rising', 'trend', 'sustained', 'resurgent', 'market', 'new_candidates', 'early_candidates')
 COMPONENTS = ('trend_score', 'popularity', 'growth', 'acceleration', 'diffusion', 'recency', 'persistence', 'market_expansion',
-              'discovery_score', 'early_discovery_score', 'short_term_momentum')
+              'discovery_score', 'early_discovery_score', 'short_term_momentum', 'candidate_score', 'mention_popularity', 'mention_momentum')
 # Contract v2 (2026-12-07, decision 7): additive only. v1 fields keep their names, types and meaning; growth and
 # discovery_score stay the long-term (7 d vs 23 d) values; early_discovery_score and short_term_momentum are new and
 # candidate-only; missing_reasons says why a component is null (never a zero).
+# 2026-12-08 simplification round (simple-v1), additive again: candidate_score, mention_popularity, mention_momentum
+# (candidate-only components) and the item field candidate_type; new_candidates is ranked by candidate_score when the
+# list's algorithm_version is simple-v1.
+CANDIDATE_ONLY = ('discovery_score', 'early_discovery_score', 'short_term_momentum', 'candidate_score', 'mention_popularity', 'mention_momentum')
+CANDIDATE_TYPES = ('DISH', 'GENERIC_DISH', 'FOOD_PRODUCT', 'INGREDIENT', 'BRAND', 'STORE', 'FOOD_RELATED')
 MOVEMENTS = ('NEW', 'UP', 'DOWN', 'SAME', 'RETURNING')
 from .source_policy import PRESS_SOURCES  # noqa: E402  (links: outlet, date and link of every press feed)
 BASIS = {
@@ -37,6 +42,12 @@ BASIS = {
     'new_candidates': '아직 승인되지 않은 새 음식명 후보의 발견 점수(독립 기사 수·출처 다양성·최근성·증가). 확정된 음식이 아닙니다.',
     'early_candidates': '최근 처음 나타난 새 음식명 후보의 조기 발견 점수(최근 72시간 독립 기사·출처 확산·새로움·유행 문맥; 장기 이력 불필요). '
                         '유행 순위나 승인이 아니며 확정된 음식이 아닙니다.',
+}
+# basis of a list ranked by another algorithm than the default above (by tr_rank_history.algorithm_version)
+BASIS_BY_VERSION = {
+    ('new_candidates', 'simple-v1'): '언급이 늘고 있는 음식 관련 이름(승인 전): 최근 7일 독립 언급 3건 이상이고 언급 모멘텀(최근 72시간 대 직전 72시간, '
+                                     '없으면 7일 대 7일·24시간 대 24시간)이 50 초과인 이름을 후보 점수(언급 인기도 0.5 + 언급 모멘텀 0.5)로 '
+                                     '정렬. 규칙 판정만 쓰며(LLM 판정 미사용) 확정된 음식이나 유행 판정이 아닙니다.',
 }
 NOTES = ('점수는 서버가 저장한 계산 결과이며 algorithm_version이 바뀌면 같은 값도 다르게 계산될 수 있습니다.',
          '값이 null인 항목은 관측이 부족해 계산하지 않은 것으로 0과 다릅니다.',
@@ -99,15 +110,18 @@ class TrendPublic:
             items = []
             for r in rows:
                 food = r['subject_kind'] == 'FOOD'
+                kind = (r.get('components_json') or {}).get('candidate_type')
                 items.append({'rank': r['rank_no'], 'previous_rank': r['previous_rank'], 'rank_change': r['rank_change'],
                               'movement': r['movement'], 'subject': 'FOOD' if food else 'CANDIDATE',
                               'food_id': r['subject_id'] if food else None, 'name': r['subject_name'], 'score': _num(r['score']),
                               'components': self._components(r), 'missing_reasons': self._missing(r),
                               'evidence_confidence': r['evidence_confidence'],
                               'lifecycle_state': r['lifecycle_state'], 'verified': bool(r['verified']),
+                              'candidate_type': kind if not food and kind in CANDIDATE_TYPES else None,
                               'links': [] if food else self._links(t, 'm.term_id=:b_t', {'b_t': r['subject_id']}, 3)})
+        version = rows[0]['algorithm_version'] if rows else None
         return {'type': rank_type, 'calculated_at': stamp(last['calculated_at']) if last else None,
-                'algorithm_version': rows[0]['algorithm_version'] if rows else None, 'basis': BASIS[rank_type],
+                'algorithm_version': version, 'basis': BASIS_BY_VERSION.get((rank_type, version), BASIS[rank_type]),
                 'notes': list(NOTES), 'items': items}
 
     def food(self, food_ref):
@@ -129,8 +143,8 @@ class TrendPublic:
         components = {k: _num(score.get(k)) for k in COMPONENTS} if score else {k: None for k in COMPONENTS}
         components['discovery_score'] = None
         given = ((score or {}).get('components_json') or {}).get('missing') or {}
-        missing = {k: str(given.get(k) or ('CANDIDATE_ONLY' if k in ('discovery_score', 'early_discovery_score', 'short_term_momentum')
-                                           else 'NOT_COMPUTED')) for k, v in components.items() if v is None} if score else {}
+        missing = {k: str(given.get(k) or ('CANDIDATE_ONLY' if k in CANDIDATE_ONLY else 'NOT_COMPUTED'))
+                   for k, v in components.items() if v is None} if score else {}
         return {'food': food_ref, 'state': 'SCORED' if score else 'NOT_SCORED',
                 'calculated_at': stamp(score['calculated_at']) if score else None,
                 'algorithm_version': score['algorithm_version'] if score else None, 'components': components, 'missing_reasons': missing,
@@ -167,7 +181,12 @@ def contract_parts():
         'early_discovery_score': score('새 후보의 조기 발견 점수(후보만, v2): 최근 72시간 독립 기사·7일 확산·새로움·유행 문맥·음식다움. '
                                        '장기 이력 없이 계산되며 유행 점수·승인과 다름'),
         'short_term_momentum': score('새 후보의 단기 모멘텀(후보만, v2): 72시간 대 직전 72시간(없으면 3일 대 3일, 24시간 대 24시간), '
-                                     '두 창이 모두 빠짐없이 관측된 출처만. 50=변화 없음')},
+                                     '두 창이 모두 빠짐없이 관측된 출처만. 50=변화 없음'),
+        'candidate_score': score('후보 점수(후보만, simple-v1): 0.5×언급 인기도 + 0.5×언급 모멘텀. 모멘텀이 없으면 null. '
+                                 'algorithm_version=simple-v1인 new_candidates의 정렬 기준'),
+        'mention_popularity': score('언급 인기도(후보만, simple-v1): 최근 7일 독립 언급 수(광고성 제외)의 로그 정규화, 100건이면 100'),
+        'mention_momentum': score('언급 모멘텀(후보만, simple-v1): 72시간 대 직전 72시간(없으면 7일 대 7일, 24시간 대 24시간), '
+                                  '두 창이 모두 관측된 출처만, 근거 3건 미만이면 null. 50=변화 없음')},
         '점수 구성값(0~100). null=계산하지 않음(0이 아님, 이유는 missing_reasons).')
     missing = {'type': 'object', 'required': [], 'properties': {k: c.text('미계산 이유 코드') for k in COMPONENTS},
                'description': 'null인 구성값만 이유 코드와 함께 나옵니다(v2, 0과 다름). 예: NOT_ENOUGH_OBSERVED_DAYS(장기 7일 대 23일 관측 부족), '
@@ -185,6 +204,10 @@ def contract_parts():
         'missing_reasons': c.ref('TrendMissingReasons'),
         'evidence_confidence': c.enum(CONFIDENCE, '근거 충분성'), 'lifecycle_state': c.enum(LIFECYCLE, '관측 기반 생애주기(예측 아님)'),
         'verified': c.scalar('boolean', '근거 충분성이 HIGH·MEDIUM이면 true'),
+        'candidate_type': c.enum(CANDIDATE_TYPES, '후보 이름의 종류(규칙 판정, simple-v1): DISH 요리·디저트, GENERIC_DISH 일상 음식명, '
+                                 'FOOD_PRODUCT 식품 제품, INGREDIENT 재료, BRAND 식품 브랜드, STORE 음식점·카페, FOOD_RELATED 음식 관련(유형 미상). '
+                                 '후보 항목이면 어느 후보 목록에서나 나옴. 음식 항목, 규칙이 음식 관련으로 판정하지 않은 이름, '
+                                 'simple-v1 배포 전에 계산된 스냅숏이면 null', nullable=True),
         'links': c.array(c.ref('TrendPressLink'), '후보의 언론 근거(최대 3). 음식은 빈 목록')}, '유행 목록 항목.')
     trend_list = c.obj({'type': c.enum(TYPES, '목록 종류'), 'calculated_at': c.moment('스냅숏 계산 시각. 아직 없으면 null.', nullable=True),
                         'algorithm_version': c.text('점수 알고리즘 버전', True), 'basis': c.text('정렬 기준 설명'),

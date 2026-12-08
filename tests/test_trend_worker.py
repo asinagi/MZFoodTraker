@@ -187,6 +187,7 @@ class Ranking(unittest.TestCase):
         from food_trends.trend_ranking import latest, snapshot
         from food_trends.trend_settings import TrendSettings
         s = TrendSettings(self.w.store).load()
+        s['simple']['public_lists'] = False   # the legacy candidate list (simple-v1: tests/test_simple_trend.py)
         llm_only = {'subject_kind': 'TERM', 'subject_id': 'T1', 'subject_name': '두쫀쿠', 'confidence': 'LOW', 'lifecycle': 'NEW',
                     'components': {'discovery_score': 80, 'rule_confidence': 10},
                     'info': {'term_class': 'UNCERTAIN', 'state': 'PROVISIONAL_TRACKING', 'discovery_parts': {'clusters': 3}}}
@@ -224,6 +225,7 @@ class Ranking(unittest.TestCase):
         w.pipeline.run(NOW)
         self.assertEqual(w.term('두쫀쿠')['state'], 'REJECTED')
         s = TrendSettings(w.store).load()
+        s['simple']['public_lists'] = False   # the legacy candidate list (simple-v1: tests/test_simple_trend.py)
         rows = term_rows(w.store, NOW, {})
         self.assertEqual([(r['subject_name'], r['info']['llm_hidden']) for r in rows], [('두쫀쿠', True)])
         snapshot(w.store, [], rows, NOW, s, {})
@@ -413,6 +415,7 @@ class PublicApi(unittest.TestCase):
         press_runs(self.w.store, NOW)
         doc(self.w.store, 'press_kfoodtimes', '두쫀쿠 인기에 디저트 카페 매출 증가', NOW - timedelta(hours=10))
         doc(self.w.store, 'press_thinkfood', '편의점 업계, 두쫀쿠 디저트 잇따라 선보여', NOW - timedelta(days=1))
+        doc(self.w.store, 'press_thinkfood', "두쫀쿠 품절 행렬… '두바이 쫀득 쿠키' 열풍", NOW - timedelta(days=2))
         doc(self.w.store, 'press_kfoodtimes', '두바이 초콜릿 디저트 인기 계속', NOW - timedelta(hours=5))
         self.w.pipeline.run(NOW)
         s = TrendSettings(self.w.store).load()
@@ -459,6 +462,16 @@ class PublicApi(unittest.TestCase):
         self.assertNotIn('매출 증가', json.dumps(body, ensure_ascii=False))   # links only, never a headline
         cand = body['data']['items'][names.index('두쫀쿠')]
         self.assertTrue(cand['links'] and all(l['url'].startswith('https://') for l in cand['links']))
+        # simple-v1 (default): three mentions in 72 h against none before, ranked by candidate_score, no approval needed
+        self.assertEqual(body['data']['algorithm_version'], 'simple-v1')
+        self.assertIn('규칙 판정만', body['data']['basis'])
+        self.assertEqual(cand['subject'], 'CANDIDATE')
+        self.assertIn(cand['candidate_type'], ('DISH', 'FOOD_PRODUCT'))      # the rule judge's class (a launch cue makes a product)
+        self.assertEqual(cand['score'], cand['components']['candidate_score'])
+        self.assertGreater(cand['components']['mention_momentum'], 90)       # 3 in the last 72 h against none before
+        status, body = self.get('/api/v1/trends/lists?type=popular')
+        self.assertIsNone(body['data']['items'][0]['candidate_type'])
+        self.assertEqual(body['data']['algorithm_version'], 'trend-score-v2')
 
     def test_parameters_and_unavailable_states(self):
         self.assertEqual(self.get('/api/v1/trends/lists')[0], 400)

@@ -57,7 +57,7 @@
 | 11 | `/foods/{id}/videos` | `limit` | `items[]`(영상별 조회수·좋아요, `video_url`), `total_held`, `retention_days`, `provider` | 없음 | 있음 | `food-videos`, `-not-collected` |
 | 12 | `/foods/{id}/trend` | – | `state`(SCORED·NOT_SCORED), `components`, `missing_reasons`, `evidence_confidence`, `lifecycle`, `basis`, `history[]`, `search_backfill[]`, `press_links[]` | 없음 | **503** | (없음, 아래 8장 발췌) |
 | 13 | `/trends/rankings` | `source`*, `metric`, `period`, `end_date`, `kind`, `include_zero`, `limit`, `cursor` | `items[]`(`rank`, `food`, `current`, `change`), `basis`(`period`, `previous_period`), `excluded` | 없음 | 있음 | `rankings-instagram-7d`, `rankings-rss-7d`, `rankings-rss-30d-zero` |
-| 14 | `/trends/lists` | `type`*(popular·rising·trend·sustained·resurgent·market·new_candidates·early_candidates), `limit`(1~30) | `items[]`(`rank`, `previous_rank`, `rank_change`, `movement`, `subject`, `score`, `components`, `missing_reasons`, `lifecycle_state`, `links`), `basis`, `calculated_at`, `algorithm_version` | 없음 | **503** | (없음) |
+| 14 | `/trends/lists` | `type`*(popular·rising·trend·sustained·resurgent·market·new_candidates·early_candidates), `limit`(1~30) | `items[]`(`rank`, `previous_rank`, `rank_change`, `movement`, `subject`, `score`, `components`, `missing_reasons`, `lifecycle_state`, `candidate_type`, `links`), `basis`, `calculated_at`, `algorithm_version` | 없음 | **503** | (없음) |
 | 15 | `/sources/status` | `period` | `data_through`, `window`, `sources[]`(`last_successful_run_at`, `window_stats`, `availability`), `aggregation` | 없음 | 있음 | `sources-status` |
 | 16 | `/public-data/products` | `q`, `food_id`, `match`, `food_type_id`, `maker_id`, `ingredient_id`, `reported_from`, `reported_to`, `production`, `sort`, `limit`, `cursor` | `items[]`(`report_no`, `name`, `maker`, `food_type`, `reported_on`, `production`), `provider` | 없음 | 있음 | `public-data-products`, `-products-search` |
 | 17 | `/public-data/products/{report_no}` | – | `ingredients[]`, `foods[]`, `provenance[]`, `raw_materials_text` | 없음 | 있음 | `public-data-product`, `-product-without-c002` |
@@ -177,6 +177,7 @@
 - **유행 점수**(`/trends/lists`, 계산 2026-12-07 22:59Z, `trend-score-v2`):
   - `popular`와 `market`에 5개 음식이 있습니다. `early_candidates`에는 승인 전 후보(`subject: CANDIDATE`) 30개가 있습니다.
   - `rising`, `trend`, `sustained`, `resurgent`, `new_candidates`는 0건입니다.
+  - **2026-12-08 변경(mz-6b, simple-v1):** `new_candidates`가 이제 채워집니다. 언급이 늘고 있는 음식 관련 이름(승인 전)이 `candidate_score` 순으로 나오고, `algorithm_version`은 `simple-v1`입니다. 일상 음식명, 재료, 식품 브랜드, 음식점·카페가 들어올 수 있습니다. 응답은 필드를 추가만 했습니다: 항목 `candidate_type`, 구성값 `candidate_score`·`mention_popularity`·`mention_momentum`. 화면 표시 권고와 필드 설명은 [SIMPLE_ALGORITHM.md §5](../trend-upgrade/SIMPLE_ALGORITHM.md#5-api-변경과-프론트엔드-인계)에 있습니다.
   - 5개 음식 모두 `trend_score: null`이고, `growth`·`acceleration`·`persistence`의 이유는 `NOT_ENOUGH_OBSERVED_DAYS`입니다. 생애주기는 `INSUFFICIENT_DATA`, 근거 신뢰도는 LOW입니다.
 - **NAVER**: 저장 0건(정책).
 

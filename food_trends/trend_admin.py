@@ -73,12 +73,18 @@ class TrendAdmin:
         with self.store.tx() as t:
             rows = t.rows('SELECT term_id, surface_form, canonical_name, category, term_class, food_confidence, llm_entity_type, llm_food_confidence, '
                           'trend_context, ad_risk, state, state_changed_at, discovery_score, evidence_confidence, next_review_at, provisional_since, '
-                          'gates_json, override_json, food_id, alias_of_food_id, last_seen_at, llm_judgement_id FROM tr_terms WHERE ' + where +
+                          'gates_json, override_json, food_id, alias_of_food_id, last_seen_at, llm_judgement_id, discovery_parts_json FROM tr_terms WHERE ' + where +
                           ' ORDER BY discovery_score DESC, last_seen_at DESC' + t.limit(limit), binds, 'tr_terms')
         for r in rows:
             g = r.pop('gates_json') or {}
             r['gates_failed'] = g.get('failed')
             r['gates_checked_at'] = g.get('checked_at')
+            # simple-v1: the public (rule) tier and score, and the internal tier with the LLM's entity type (admin only)
+            simple = (r.pop('discovery_parts_json') or {}).get('simple') or {}
+            r['simple'] = {k: simple.get(k) for k in ('tier', 'score', 'popularity', 'momentum', 'momentum_basis', 'mentions_7d', 'type',
+                                                       'reason', 'track_recommended', 'tier_since')} if simple.get('version') else None
+            if r['simple'] is not None:
+                r['simple']['internal_tier'] = (simple.get('internal') or {}).get('tier')
         return rows
 
     def term(self, term_id):
