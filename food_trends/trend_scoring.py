@@ -838,7 +838,7 @@ def save_scores(store, rows, term_rows, now, settings):
 # (the simple tier, generic, lexicon, clusters, the filter's high_recall). The full parts were about 19 KB a row in memory
 # and 12,588 rows qualified on 2026-12-08 (most extracted names have an early discovery score). A row the score history
 # keeps (TERM_SCORE_HISTORY_STATES) keeps all of them, so what save_scores writes is unchanged. None keeps everything.
-LIST_PARTS = ('simple', 'generic', 'lexicon', 'clusters', 'filter')
+LIST_PARTS = ('simple', 'semantic', 'generic', 'lexicon', 'clusters', 'filter')
 
 
 def term_row_used(term, parts):
@@ -849,7 +849,8 @@ def term_row_used(term, parts):
     simple = parts.get('simple') or {}
     return (term['state'] in TERM_SCORE_HISTORY_STATES or term['discovery_score'] is not None
             or parts.get('early_discovery_score') is not None
-            or 'RANK' in (simple.get('tier'), (simple.get('internal') or {}).get('tier')))
+            or 'RANK' in (simple.get('tier'), (simple.get('internal') or {}).get('tier'))
+            or (parts.get('semantic') or {}).get('decision') == 'KEEP')
 
 
 def term_rows(store, now, environ=None):
@@ -913,6 +914,11 @@ def term_rows(store, now, environ=None):
         simple = parts.get('simple') or {}
         c.update(candidate_score=simple.get('score'), mention_popularity=simple.get('popularity'), mention_momentum=simple.get('momentum'),
                  candidate_type=simple.get('type'))
+        sem = parts.get('semantic') or {}
+        if sem.get('decision'):   # rule-only semantic refinement (2026-12-09): kept with the rank row, not a score component
+            c['semantic'] = {k: sem.get(k) for k in ('version', 'decision', 'canonical_name', 'entity_type', 'parent_entity', 'related_brand',
+                                                     'specificity', 'reason')}
+            c['semantic']['own_mentions_7d'] = (sem.get('context_relevance') or {}).get('own_7d')
         if simple.get('version') and simple.get('momentum') is None:
             why = sorted({w.get('reason') for w in (simple.get('windows') or {}).values() if w.get('reason')})
             missing['mention_momentum'] = missing['candidate_score'] = (

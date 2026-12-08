@@ -6,7 +6,13 @@
   sustained      lifecycle SUSTAINED by persistence
   resurgent      lifecycle RESURGENT by growth
   market         식품안전나라 market expansion (product reports; not consumer interest)
-  new_candidates simple-v1 (2026-12-08, settings simple.public_lists, default on): food-related names whose mentions are rising
+  new_candidates semantic-rules-v1 (2026-12-09, settings simple.semantic_public, default OFF: its pre-registered selection rule did
+                 not pass on HOLDOUT, so it is computed for the admin and forward measurement only): specific new food entities -- the rule-only
+                 semantic refinement (semantic_refine) keeps the name as a subject of its own (KEEP: not an everyday name, a
+                 part of a longer name, a brand beside its product, a homonym or a place) -- with >= 3 of their own
+                 independent mentions in 7 days and a known momentum, by the simple-v1 score. No momentum floor and no
+                 long-term growth: a new specific name is a discovery while it is mentioned (request §7).
+                 simple-v1 (2026-12-08, the public list while simple.semantic_public is off): food-related names whose mentions are rising
                  now (simple_trend tier RANK: strict rule relevance, >= 3 independent mentions in 7 days, mention momentum
                  above 50), by 0.5 mention popularity + 0.5 mention momentum. Rule judgement and admin decisions only, no
                  LLM output, no long-term baseline and no approval needed; an everyday dish, a food brand or a food store
@@ -28,6 +34,8 @@ from .llm_client import llm_output_public
 from .trend_settings import ALGORITHM_VERSION
 from .trend_store import new_id
 
+SEMANTIC_VERSION = 'semantic-rules-v1'   # new_candidates by simple_trend.semantic_entry (semantic_refine.VERSION)
+
 TYPES = ('popular', 'rising', 'trend', 'sustained', 'resurgent', 'market', 'new_candidates', 'early_candidates')
 LIMIT = 30
 
@@ -41,7 +49,10 @@ def _entries(food_rows, term_rows, s, environ, revoked):
     c = lambda r, k: r['components'].get(k)  # noqa: E731
     lists = {
         'popular': [(r, c(r, 'popularity')) for r in foods if c(r, 'popularity') is not None],
-        'rising': [(r, c(r, 'growth')) for r in foods if c(r, 'growth') is not None and (r['info'].get('growth') or {}).get('bound') in ('EXACT', 'LOWER')],
+        # rising = an increase was observed (growth above 50 = no change; 2026-12-09, request §7): a falling food is on
+        # popular, never on rising
+        'rising': [(r, c(r, 'growth')) for r in foods if c(r, 'growth') is not None and c(r, 'growth') > 50
+                   and (r['info'].get('growth') or {}).get('bound') in ('EXACT', 'LOWER')],
         'trend': [(r, c(r, 'trend_score')) for r in foods if c(r, 'trend_score') is not None],
         'sustained': [(r, c(r, 'persistence')) for r in foods if r['lifecycle'] == 'SUSTAINED' and c(r, 'persistence') is not None],
         'resurgent': [(r, c(r, 'growth')) for r in foods if r['lifecycle'] == 'RESURGENT' and c(r, 'growth') is not None],
@@ -78,7 +89,8 @@ def _entries(food_rows, term_rows, s, environ, revoked):
 def list_version(rank_type, s):
     """The algorithm a list's rows were ranked by (tr_rank_history.algorithm_version)."""
     if rank_type == 'new_candidates' and simple_trend.settings_of(s)['public_lists']:
-        return simple_trend.VERSION
+        ss = simple_trend.settings_of(s)
+        return SEMANTIC_VERSION if ss['semantic'] and ss['semantic_public'] else simple_trend.VERSION
     return ALGORITHM_VERSION
 
 

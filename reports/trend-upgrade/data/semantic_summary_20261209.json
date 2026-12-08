@@ -1,0 +1,697 @@
+{
+ "generated": "2026-12-09",
+ "labels_sha256": "d774125c770ebff61d1c31510486c0d789a552d30277bab5977d34086c4b28bf",
+ "note": "numbers, external trend label names (DEV/HOLDOUT) and request case names only; no production candidate names, no LLM inputs or outputs",
+ "export": "2026-12-08T19:30Z read-only",
+ "replay": {
+  "generated_at": "2026-12-08T20:57:20.161914+00:00",
+  "days": 14,
+  "step_hours": 6,
+  "points": 57
+ },
+ "label_sample": {
+  "DEV": 167,
+  "HOLDOUT": 143
+ },
+ "DEV": {
+  "split": "DEV",
+  "n": 167,
+  "simple-v1": {
+   "exclude_precision": 1.0,
+   "exclude_recall": 0.27058823529411763,
+   "keep_precision": 0.20833333333333334,
+   "keep_recall": 0.8,
+   "keep_retained_incl_merge": 0.8,
+   "generic_removal": 0.07142857142857142,
+   "component_dedup": 0.0,
+   "component_n": 2,
+   "brand_product_type": 0.6666666666666666,
+   "brand_product_n": 18,
+   "confusion": {
+    "EXCLUDE->KEEP": 24,
+    "GENERIC->KEEP": 52,
+    "KEEP->KEEP": 20,
+    "EXCLUDE->UNCERTAIN": 38,
+    "KEEP->UNCERTAIN": 5,
+    "GENERIC->UNCERTAIN": 4,
+    "EXCLUDE->EXCLUDE": 23,
+    "MERGE->UNCERTAIN": 1
+   }
+  },
+  "A": {
+   "exclude_precision": 1.0,
+   "exclude_recall": 0.6823529411764706,
+   "keep_precision": 0.9130434782608695,
+   "keep_recall": 0.84,
+   "keep_retained_incl_merge": 0.88,
+   "generic_removal": 0.9642857142857143,
+   "component_dedup": 1.0,
+   "component_n": 2,
+   "brand_product_type": 0.7222222222222222,
+   "brand_product_n": 18,
+   "merge_recall": 1.0,
+   "merges_made_not_gold": 1,
+   "confusion": {
+    "EXCLUDE->EXCLUDE": 58,
+    "GENERIC->GENERIC": 50,
+    "KEEP->KEEP": 21,
+    "KEEP->MERGE": 1,
+    "EXCLUDE->GENERIC": 2,
+    "GENERIC->KEEP": 2,
+    "EXCLUDE->UNCERTAIN": 25,
+    "KEEP->UNCERTAIN": 3,
+    "GENERIC->UNCERTAIN": 4,
+    "MERGE->MERGE": 1
+   }
+  },
+  "B_calls": [
+   {
+    "requests": 18,
+    "names_sent": 90,
+    "valid": 90,
+    "statuses": {
+     "SUCCEEDED": 18
+    },
+    "models": {
+     "z-ai/glm-5.3-flash": 18
+    },
+    "prompt_tokens": 67948,
+    "completion_tokens": 11924,
+    "latency_ms_median": 8336,
+    "errors": {}
+   }
+  ],
+  "B_coverage": {
+   "labelled": 167,
+   "sent": 90,
+   "valid": 90
+  },
+  "B_pure": {
+   "exclude_precision": 0.9636363636363636,
+   "exclude_recall": 0.6235294117647059,
+   "keep_precision": 0.6666666666666666,
+   "keep_recall": 0.24,
+   "keep_retained_incl_merge": 0.24,
+   "generic_removal": 0.9464285714285714,
+   "component_dedup": 1.0,
+   "component_n": 2,
+   "brand_product_type": 0.8333333333333334,
+   "brand_product_n": 18,
+   "merge_recall": 0.0,
+   "merges_made_not_gold": 0,
+   "confusion": {
+    "EXCLUDE->UNCERTAIN": 30,
+    "GENERIC->UNCERTAIN": 28,
+    "GENERIC->KEEP": 3,
+    "GENERIC->GENERIC": 23,
+    "EXCLUDE->EXCLUDE": 53,
+    "KEEP->UNCERTAIN": 19,
+    "KEEP->KEEP": 6,
+    "GENERIC->EXCLUDE": 2,
+    "EXCLUDE->GENERIC": 2,
+    "MERGE->UNCERTAIN": 1
+   }
+  },
+  "B_hybrid": {
+   "exclude_precision": 0.9733333333333334,
+   "exclude_recall": 0.8588235294117647,
+   "keep_precision": 0.84,
+   "keep_recall": 0.84,
+   "keep_retained_incl_merge": 0.88,
+   "generic_removal": 0.9285714285714286,
+   "component_dedup": 1.0,
+   "component_n": 2,
+   "brand_product_type": 0.8333333333333334,
+   "brand_product_n": 18,
+   "merge_recall": 1.0,
+   "merges_made_not_gold": 1,
+   "confusion": {
+    "EXCLUDE->EXCLUDE": 73,
+    "GENERIC->GENERIC": 47,
+    "GENERIC->KEEP": 4,
+    "KEEP->KEEP": 21,
+    "KEEP->MERGE": 1,
+    "GENERIC->EXCLUDE": 2,
+    "EXCLUDE->UNCERTAIN": 10,
+    "KEEP->UNCERTAIN": 3,
+    "GENERIC->UNCERTAIN": 3,
+    "EXCLUDE->GENERIC": 2,
+    "MERGE->MERGE": 1
+   }
+  },
+  "A_on_sent": {
+   "exclude_precision": 1.0,
+   "exclude_recall": 0.6909090909090909,
+   "keep_precision": 0.8571428571428571,
+   "keep_recall": 1.0,
+   "keep_retained_incl_merge": 1.0,
+   "generic_removal": 0.9655172413793104,
+   "component_dedup": 1.0,
+   "component_n": 1,
+   "confusion": {
+    "GENERIC->GENERIC": 26,
+    "EXCLUDE->EXCLUDE": 38,
+    "EXCLUDE->GENERIC": 2,
+    "KEEP->KEEP": 6,
+    "GENERIC->KEEP": 1,
+    "EXCLUDE->UNCERTAIN": 15,
+    "GENERIC->UNCERTAIN": 2
+   }
+  },
+  "B_on_sent": {
+   "exclude_precision": 0.9636363636363636,
+   "exclude_recall": 0.9636363636363636,
+   "keep_precision": 0.6666666666666666,
+   "keep_recall": 1.0,
+   "keep_retained_incl_merge": 1.0,
+   "generic_removal": 0.896551724137931,
+   "component_dedup": 1.0,
+   "component_n": 1,
+   "confusion": {
+    "GENERIC->KEEP": 3,
+    "GENERIC->GENERIC": 23,
+    "EXCLUDE->EXCLUDE": 53,
+    "KEEP->KEEP": 6,
+    "GENERIC->EXCLUDE": 2,
+    "GENERIC->UNCERTAIN": 1,
+    "EXCLUDE->GENERIC": 2
+   }
+  },
+  "lists": {
+   "simple-v1": {
+    "size": 16,
+    "labelled": 16,
+    "keep_precision": 0.1875,
+    "p_at_10": 0.2,
+    "top_labelled": 10,
+    "decisions": {
+     "GENERIC": 12,
+     "EXCLUDE": 1,
+     "KEEP": 3
+    }
+   },
+   "A_rank": {
+    "size": 3,
+    "labelled": 3,
+    "keep_precision": 0.6666666666666666,
+    "p_at_10": 0.6666666666666666,
+    "top_labelled": 3,
+    "decisions": {
+     "GENERIC": 1,
+     "KEEP": 2
+    }
+   },
+   "A_core": {
+    "size": 3,
+    "labelled": 3,
+    "keep_precision": 0.6666666666666666,
+    "p_at_10": 0.6666666666666666,
+    "top_labelled": 3,
+    "decisions": {
+     "GENERIC": 1,
+     "KEEP": 2
+    }
+   },
+   "A_new": {
+    "size": 23,
+    "labelled": 9,
+    "keep_precision": 1.0,
+    "p_at_10": 1.0,
+    "top_labelled": 6,
+    "decisions": {
+     "KEEP": 9
+    }
+   },
+   "B_pure": {
+    "size": 3,
+    "labelled": 3,
+    "keep_precision": 0.6666666666666666,
+    "p_at_10": 0.6666666666666666,
+    "top_labelled": 3,
+    "decisions": {
+     "GENERIC": 1,
+     "KEEP": 2
+    }
+   },
+   "B_hybrid": {
+    "size": 24,
+    "labelled": 10,
+    "keep_precision": 0.9,
+    "p_at_10": 0.8333333333333334,
+    "top_labelled": 6,
+    "decisions": {
+     "GENERIC": 1,
+     "KEEP": 9
+    }
+   }
+  }
+ },
+ "HOLDOUT": {
+  "split": "HOLDOUT",
+  "n": 143,
+  "simple-v1": {
+   "exclude_precision": 0.8823529411764706,
+   "exclude_recall": 0.19480519480519481,
+   "keep_precision": 0.25,
+   "keep_recall": 0.9523809523809523,
+   "keep_retained_incl_merge": 0.9523809523809523,
+   "generic_removal": 0.11627906976744186,
+   "component_dedup": 1.0,
+   "component_n": 1,
+   "brand_product_type": 0.5882352941176471,
+   "brand_product_n": 17,
+   "confusion": {
+    "GENERIC->KEEP": 38,
+    "KEEP->KEEP": 20,
+    "EXCLUDE->KEEP": 21,
+    "MERGE->KEEP": 1,
+    "EXCLUDE->UNCERTAIN": 41,
+    "UNCERTAIN->UNCERTAIN": 1,
+    "KEEP->UNCERTAIN": 1,
+    "GENERIC->UNCERTAIN": 3,
+    "EXCLUDE->EXCLUDE": 15,
+    "GENERIC->EXCLUDE": 2
+   }
+  },
+  "A": {
+   "exclude_precision": 0.9361702127659575,
+   "exclude_recall": 0.5714285714285714,
+   "keep_precision": 0.72,
+   "keep_recall": 0.8571428571428571,
+   "keep_retained_incl_merge": 0.9523809523809523,
+   "generic_removal": 0.9069767441860465,
+   "component_dedup": 1.0,
+   "component_n": 1,
+   "brand_product_type": 0.6470588235294118,
+   "brand_product_n": 17,
+   "merge_recall": 0.0,
+   "merges_made_not_gold": 2,
+   "confusion": {
+    "GENERIC->GENERIC": 34,
+    "KEEP->KEEP": 18,
+    "EXCLUDE->EXCLUDE": 44,
+    "EXCLUDE->GENERIC": 5,
+    "GENERIC->KEEP": 4,
+    "KEEP->MERGE": 2,
+    "MERGE->KEEP": 1,
+    "EXCLUDE->KEEP": 2,
+    "EXCLUDE->UNCERTAIN": 26,
+    "UNCERTAIN->UNCERTAIN": 1,
+    "KEEP->UNCERTAIN": 1,
+    "GENERIC->UNCERTAIN": 2,
+    "GENERIC->EXCLUDE": 3
+   }
+  },
+  "B_calls": [
+   {
+    "requests": 16,
+    "names_sent": 77,
+    "valid": 77,
+    "statuses": {
+     "SUCCEEDED": 16
+    },
+    "models": {
+     "z-ai/glm-5.3-flash": 16
+    },
+    "prompt_tokens": 62165,
+    "completion_tokens": 10661,
+    "latency_ms_median": 10386,
+    "errors": {}
+   }
+  ],
+  "B_coverage": {
+   "labelled": 143,
+   "sent": 77,
+   "valid": 77
+  },
+  "B_pure": {
+   "exclude_precision": 0.9245283018867925,
+   "exclude_recall": 0.6363636363636364,
+   "keep_precision": 0.5,
+   "keep_recall": 0.09523809523809523,
+   "keep_retained_incl_merge": 0.09523809523809523,
+   "generic_removal": 0.9534883720930233,
+   "component_dedup": 1.0,
+   "component_n": 1,
+   "brand_product_type": 0.9411764705882353,
+   "brand_product_n": 17,
+   "merge_recall": 0.0,
+   "merges_made_not_gold": 0,
+   "confusion": {
+    "GENERIC->GENERIC": 19,
+    "GENERIC->UNCERTAIN": 18,
+    "GENERIC->EXCLUDE": 4,
+    "KEEP->UNCERTAIN": 19,
+    "EXCLUDE->UNCERTAIN": 27,
+    "EXCLUDE->EXCLUDE": 49,
+    "MERGE->UNCERTAIN": 1,
+    "GENERIC->KEEP": 2,
+    "KEEP->KEEP": 2,
+    "EXCLUDE->GENERIC": 1,
+    "UNCERTAIN->UNCERTAIN": 1
+   }
+  },
+  "B_hybrid": {
+   "exclude_precision": 0.9242424242424242,
+   "exclude_recall": 0.7922077922077922,
+   "keep_precision": 0.75,
+   "keep_recall": 0.8571428571428571,
+   "keep_retained_incl_merge": 0.9523809523809523,
+   "generic_removal": 0.9069767441860465,
+   "component_dedup": 1.0,
+   "component_n": 1,
+   "brand_product_type": 0.9411764705882353,
+   "brand_product_n": 17,
+   "merge_recall": 0.0,
+   "merges_made_not_gold": 2,
+   "confusion": {
+    "GENERIC->GENERIC": 34,
+    "GENERIC->EXCLUDE": 5,
+    "KEEP->KEEP": 18,
+    "EXCLUDE->EXCLUDE": 61,
+    "KEEP->MERGE": 2,
+    "MERGE->KEEP": 1,
+    "GENERIC->KEEP": 4,
+    "EXCLUDE->GENERIC": 2,
+    "EXCLUDE->KEEP": 1,
+    "EXCLUDE->UNCERTAIN": 13,
+    "UNCERTAIN->UNCERTAIN": 1,
+    "KEEP->UNCERTAIN": 1
+   }
+  },
+  "A_on_sent": {
+   "exclude_precision": 0.9411764705882353,
+   "exclude_recall": 0.64,
+   "keep_precision": 0.4,
+   "keep_recall": 1.0,
+   "keep_retained_incl_merge": 1.0,
+   "generic_removal": 0.92,
+   "component_dedup": 1.0,
+   "component_n": 1,
+   "confusion": {
+    "GENERIC->GENERIC": 19,
+    "EXCLUDE->EXCLUDE": 32,
+    "EXCLUDE->GENERIC": 4,
+    "GENERIC->KEEP": 2,
+    "KEEP->KEEP": 2,
+    "EXCLUDE->UNCERTAIN": 13,
+    "EXCLUDE->KEEP": 1,
+    "GENERIC->UNCERTAIN": 2,
+    "GENERIC->EXCLUDE": 2
+   }
+  },
+  "B_on_sent": {
+   "exclude_precision": 0.9245283018867925,
+   "exclude_recall": 0.98,
+   "keep_precision": 0.5,
+   "keep_recall": 1.0,
+   "keep_retained_incl_merge": 1.0,
+   "generic_removal": 0.92,
+   "component_dedup": 1.0,
+   "component_n": 1,
+   "confusion": {
+    "GENERIC->GENERIC": 19,
+    "GENERIC->EXCLUDE": 4,
+    "EXCLUDE->EXCLUDE": 49,
+    "GENERIC->KEEP": 2,
+    "KEEP->KEEP": 2,
+    "EXCLUDE->GENERIC": 1
+   }
+  },
+  "lists": {
+   "simple-v1": {
+    "size": 16,
+    "labelled": 0,
+    "keep_precision": null,
+    "p_at_10": null,
+    "top_labelled": 0,
+    "decisions": {}
+   },
+   "A_rank": {
+    "size": 3,
+    "labelled": 0,
+    "keep_precision": null,
+    "p_at_10": null,
+    "top_labelled": 0,
+    "decisions": {}
+   },
+   "A_core": {
+    "size": 3,
+    "labelled": 0,
+    "keep_precision": null,
+    "p_at_10": null,
+    "top_labelled": 0,
+    "decisions": {}
+   },
+   "A_new": {
+    "size": 23,
+    "labelled": 13,
+    "keep_precision": 0.8461538461538461,
+    "p_at_10": 0.6666666666666666,
+    "top_labelled": 3,
+    "decisions": {
+     "KEEP": 11,
+     "GENERIC": 1,
+     "EXCLUDE": 1
+    }
+   },
+   "B_pure": {
+    "size": 0,
+    "labelled": 0,
+    "keep_precision": null,
+    "p_at_10": null,
+    "top_labelled": 0,
+    "decisions": {}
+   },
+   "B_hybrid": {
+    "size": 21,
+    "labelled": 11,
+    "keep_precision": 1.0,
+    "p_at_10": 1.0,
+    "top_labelled": 2,
+    "decisions": {
+     "KEEP": 11
+    }
+   }
+  }
+ },
+ "llm_calls": {
+  "llm_dev_v1": {
+   "prompt_version": "semantic-refine-v1",
+   "model": [
+    "z-ai/glm-5.3-flash"
+   ],
+   "requests": 18,
+   "statuses": [
+    "SUCCEEDED"
+   ],
+   "prompt_tokens": 66058,
+   "completion_tokens": 11693,
+   "latency_ms_median": 8987,
+   "latency_ms_max": 34038,
+   "errors": 0
+  },
+  "llm_dev_v2": {
+   "prompt_version": "semantic-refine-v2",
+   "model": [
+    "z-ai/glm-5.3-flash"
+   ],
+   "requests": 18,
+   "statuses": [
+    "SUCCEEDED"
+   ],
+   "prompt_tokens": 67948,
+   "completion_tokens": 11924,
+   "latency_ms_median": 8336,
+   "latency_ms_max": 16340,
+   "errors": 0
+  },
+  "llm_holdout_v2": {
+   "prompt_version": "semantic-refine-v2",
+   "model": [
+    "z-ai/glm-5.3-flash"
+   ],
+   "requests": 16,
+   "statuses": [
+    "SUCCEEDED"
+   ],
+   "prompt_tokens": 62165,
+   "completion_tokens": 10661,
+   "latency_ms_median": 10386,
+   "latency_ms_max": 28945,
+   "errors": 0
+  }
+ },
+ "replay_trend_recall": {
+  "DEV": {
+   "E": "2/10",
+   "S_new": "4/10",
+   "S_floor": "2/10",
+   "S_rank": "1/10",
+   "A_early": "2/10"
+  },
+  "HOLDOUT": {
+   "E": "0/3",
+   "S_new": "0/3",
+   "S_floor": "0/3",
+   "S_rank": "0/3",
+   "A_early": "1/3"
+  }
+ },
+ "replay_trend_recall_first_listed": {
+  "DEV": {
+   "과일 찹쌀떡": {
+    "E": null,
+    "S_new": "2026-12-08T02:57:20.161914+00:00",
+    "S_floor": null
+   },
+   "리센느빵": {
+    "E": null,
+    "S_new": null,
+    "S_floor": null
+   },
+   "고디바 모찌": {
+    "E": null,
+    "S_new": null,
+    "S_floor": null
+   },
+   "볶음너구리": {
+    "E": null,
+    "S_new": null,
+    "S_floor": null
+   },
+   "머랭롤": {
+    "E": null,
+    "S_new": "2026-12-03T08:57:20.161914+00:00",
+    "S_floor": "2026-12-03T14:57:20.161914+00:00"
+   },
+   "과일모찌": {
+    "E": "2026-12-04T08:57:20.161914+00:00",
+    "S_new": "2026-12-08T02:57:20.161914+00:00",
+    "S_floor": null
+   },
+   "호박인절미": {
+    "E": null,
+    "S_new": null,
+    "S_floor": null
+   },
+   "파블로바": {
+    "E": "2026-12-03T08:57:20.161914+00:00",
+    "S_new": "2026-12-03T08:57:20.161914+00:00",
+    "S_floor": "2026-12-03T08:57:20.161914+00:00"
+   },
+   "창억떡": {
+    "E": null,
+    "S_new": null,
+    "S_floor": null
+   },
+   "초코쫀득츄러스": {
+    "E": null,
+    "S_new": null,
+    "S_floor": null
+   },
+   "너구리 볶음라면": {
+    "E": null,
+    "S_new": null,
+    "S_floor": null
+   },
+   "한정선": {
+    "E": null,
+    "S_new": null,
+    "S_floor": null
+   }
+  },
+  "HOLDOUT": {
+   "초콜릿 와퍼": {
+    "E": null,
+    "S_new": null,
+    "S_floor": null
+   },
+   "생초코 모찌": {
+    "E": null,
+    "S_new": null,
+    "S_floor": null
+   },
+   "티롤초코 모찌": {
+    "E": null,
+    "S_new": null,
+    "S_floor": null
+   },
+   "떡 디저트": {
+    "E": null,
+    "S_new": null,
+    "S_floor": null
+   }
+  }
+ },
+ "replay_list_union_keep_share": {
+  "DEV": {
+   "E": [
+    8,
+    48
+   ],
+   "S_new": [
+    9,
+    9
+   ]
+  },
+  "HOLDOUT": {
+   "E": [
+    11,
+    27
+   ],
+   "S_new": [
+    11,
+    15
+   ]
+  }
+ },
+ "replay_list_union_gold_keep_covered": {
+  "DEV": {
+   "E": 8,
+   "S_new": 9,
+   "E_only": 1,
+   "S_new_only": 2
+  },
+  "HOLDOUT": {
+   "E": 11,
+   "S_new": 11,
+   "E_only": 1,
+   "S_new_only": 1
+  }
+ },
+ "replay_list_sizes": {
+  "E": {
+   "now": 19,
+   "median": 0,
+   "max": 25
+  },
+  "S_new": {
+   "now": 23,
+   "median": 0,
+   "max": 24
+  },
+  "S_floor": {
+   "now": 3,
+   "median": 0,
+   "max": 9
+  },
+  "S_rank": {
+   "now": 3,
+   "median": 0,
+   "max": 8
+  }
+ },
+ "replay_seconds": {
+  "simple_total": 12.1,
+  "legacy_total": 1.5,
+  "simple_now": 0.63,
+  "legacy_now": 0.66,
+  "points": 57
+ },
+ "admin_load_n30_ge_3": {
+  "names": 1738,
+  "simple_v1_unknown": 802,
+  "A_uncertain": 427
+ }
+}

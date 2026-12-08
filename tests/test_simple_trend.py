@@ -211,8 +211,9 @@ class Lists(unittest.TestCase):
         self.assertEqual(sorted(r['subject_id'] for r, _ in lists['early_candidates']), ['A', 'B', 'OLD'])   # legacy: unchanged
         legacy = _entries([], rows, settings(public_lists=False), {}, set())
         self.assertEqual(sorted(r['subject_id'] for r, _ in legacy['new_candidates']), ['A', 'B', 'OLD'])
-        self.assertEqual((list_version('new_candidates', settings()), list_version('new_candidates', settings(public_lists=False)),
-                          list_version('popular', settings())), ('simple-v1', 'trend-score-v2', 'trend-score-v2'))
+        self.assertEqual((list_version('new_candidates', settings()), list_version('new_candidates', settings(semantic_public=True)),
+                          list_version('new_candidates', settings(public_lists=False)), list_version('popular', settings())),
+                         ('simple-v1', 'semantic-rules-v1', 'trend-score-v2', 'trend-score-v2'))
 
     def test_a_food_store_stays_off_the_public_list_unless_switched_on(self):
         from food_trends.trend_ranking import _entries
@@ -299,11 +300,18 @@ class Engine(unittest.TestCase):
         got = latest(w.store, 'new_candidates')
         self.assertEqual(got['algorithm_version'], 'simple-v1')
         self.assertEqual(sorted(i['subject_name'] for i in got['items']), ['머랭롤', '스타벅스'])
+        # the semantic record is computed (admin, shadow): a known brand on its own is a broad name, not a new discovery
+        self.assertEqual(rows['스타벅스']['components']['semantic']['decision'], 'GENERIC')
+        s_on = dict(s, simple=dict(s['simple'], semantic_public=True))
+        snapshot(w.store, [], list(rows.values()), NOW + timedelta(minutes=1), s_on, {})
+        got = latest(w.store, 'new_candidates')
+        self.assertEqual((got['algorithm_version'], [i['subject_name'] for i in got['items']]), ('semantic-rules-v1', ['머랭롤']))
         self.assertNotIn('스타벅스', [i['subject_name'] for i in latest(w.store, 'early_candidates')['items']])
         admin = trend_admin.TrendAdmin(w.store, clock=w.clock, environ=w.env)
         listed = {c['surface_form']: c for c in admin.candidates('REJECTED')}
         self.assertEqual(listed['머랭롤']['simple']['tier'], 'RANK')
         self.assertEqual(listed['머랭롤']['simple']['internal_tier'], 'EXCLUDED')     # the LLM's view, admin only
+        self.assertEqual(listed['머랭롤']['semantic']['decision'], 'KEEP')            # the rule-only semantic record, admin too
         # an admin rejection does act publicly
         admin.act('reject', {'term_id': w.term('스타벅스')['term_id'], 'actor_ref': 'reviewer', 'reason': '유통 채널로 봄'})
         w.engine.run(NOW + timedelta(minutes=30), ingest=False)

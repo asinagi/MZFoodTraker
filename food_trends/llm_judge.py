@@ -174,7 +174,6 @@ def _similar_foods(view, name, co_names=(), limit=5):
 
 def build_inputs(store, view, terms, settings, environ=None):
     """[(CandidateInput or None, reason)] in order. None when nothing about the term may be sent."""
-    max_evidence = settings['llm']['max_evidence']
     ids = [t['term_id'] for t in terms]
     by_term = defaultdict(list)
     doc_names = defaultdict(set)
@@ -193,6 +192,14 @@ def build_inputs(store, view, terms, settings, environ=None):
             for r in t.rows('SELECT e.doc_id, m.surface_form FROM tr_evidence e JOIN tr_terms m ON m.term_id=e.term_id '
                             'WHERE e.doc_id IN (%s)' % ','.join(':' + k for k in binds), binds):
                 doc_names[r['doc_id']].add(r['surface_form'])
+    return inputs_from_rows(view, terms, by_term, doc_names, settings, environ)
+
+
+def inputs_from_rows(view, terms, by_term, doc_names, settings, environ=None):
+    """build_inputs without the database: by_term {term_id: evidence rows joined to their document (observed_at aware)},
+    doc_names {doc_id: surface forms of every name in it}. The transfer policy is applied here (an evaluation that builds
+    payloads from an export goes through the same code)."""
+    max_evidence = settings['llm']['max_evidence']
     out = []
     for n, term in enumerate(terms):
         items = []

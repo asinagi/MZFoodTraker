@@ -243,9 +243,26 @@ def _hours_since(iso, now):
     return (now - at).total_seconds() / 3600
 
 
+def semantic_entry(parts, s=None):
+    """New discovery (semantic refinement round, 2026-12-09, request §7): the name is a specific entity of its own
+    (semantic_refine decision KEEP) with >= simple.rank_min_docs of its own independent mentions in 7 days (documents
+    where it is the subject or, for a specific name, part of a longer variant of it) and a known momentum. Neither long-term
+    growth nor a momentum floor is required: a specific new name is a discovery while it is mentioned, and the score orders
+    the list. True / False, or None when the term has no semantic record or simple.semantic_public is off (the RANK rule
+    applies)."""
+    sem = (parts or {}).get('semantic')
+    ss = settings_of(s or {})
+    if not sem or sem.get('error') or not (ss['semantic'] and ss['semantic_public']):
+        return None
+    simple = (parts or {}).get('simple') or {}
+    own = (sem.get('context_relevance') or {}).get('own_7d') or 0
+    return bool(sem.get('decision') == 'KEEP' and own >= settings_of(s or {})['rank_min_docs'] and simple.get('score') is not None)
+
+
 def public_entry(parts, use_llm=False, s=None):
-    """The simple parts when the term belongs on the public candidate list (tier RANK with a score), else None. The rule
-    path's tier; the internal (LLM) tier only where the provider's terms allow public use (llm_output_public).
+    """The simple parts when the term belongs on the public candidate list, else None. The rule path's tier RANK with a
+    score, or semantic_entry when simple.semantic_public is on (2026-12-09, off by default); the internal (LLM) tier only
+    where the provider's terms allow public use (llm_output_public).
 
     A food store (type STORE: a restaurant-class name with a store word, mostly place + 카페 / 떡집 hashtags) is a place, not
     a food name (request §2 lists dishes, products, brands, menus and recipes): it stays OBSERVE / RANK for the admin and
@@ -253,6 +270,8 @@ def public_entry(parts, use_llm=False, s=None):
     simple = (parts or {}).get('simple') or {}
     if use_llm and (simple.get('internal') or {}).get('tier'):
         tier, kind = simple['internal']['tier'], simple['internal'].get('type')
+    elif semantic_entry(parts, s) is not None:
+        return simple if semantic_entry(parts, s) else None
     else:
         tier, kind = simple.get('tier'), simple.get('type')
     if kind == 'STORE' and not settings_of(s or {})['public_stores']:

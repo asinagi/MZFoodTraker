@@ -80,7 +80,14 @@ class TrendAdmin:
             r['gates_failed'] = g.get('failed')
             r['gates_checked_at'] = g.get('checked_at')
             # simple-v1: the public (rule) tier and score, and the internal tier with the LLM's entity type (admin only)
-            simple = (r.pop('discovery_parts_json') or {}).get('simple') or {}
+            parts = r.pop('discovery_parts_json') or {}
+            simple = parts.get('simple') or {}
+            # semantic-rules-v1 (2026-12-09): the rule-only semantic record (decision, canonical name, parent, brand, specificity)
+            sem = parts.get('semantic') or {}
+            r['semantic'] = {k: sem.get(k) for k in ('decision', 'reason', 'canonical_name', 'entity_type', 'parent_entity', 'aliases',
+                                                     'related_brand', 'specificity', 'interest')} if sem.get('decision') else None
+            if r['semantic'] is not None:
+                r['semantic']['own_mentions_7d'] = (sem.get('context_relevance') or {}).get('own_7d')
             r['simple'] = {k: simple.get(k) for k in ('tier', 'score', 'popularity', 'momentum', 'momentum_basis', 'mentions_7d', 'type',
                                                        'reason', 'track_recommended', 'tier_since')} if simple.get('version') else None
             if r['simple'] is not None:

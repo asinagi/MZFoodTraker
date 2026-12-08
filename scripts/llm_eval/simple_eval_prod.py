@@ -26,6 +26,13 @@ Methods at T (all over the same terms):
   D_pre      the pre-registered simple-v1: broad relevance (any rule BRAND, food words beside the name) + the same tiers
   D_nofloor  D without the momentum floor (every name with a known momentum, by the score)
   OBSERVE    strict relevance and >= 2 mentions in 30 days (worth observing); OBSERVE_llm with the LLM's type
+  Semantic refinement round (2026-12-09, when the evaluated tree has food_trends.semantic_refine): the document index is
+  rebuilt at T from the evidence available by T (titles read here only for their context cues; trending queries by their
+  stored news titles; the co-occurring names' classes as stored now, a small look-ahead):
+  S_new      semantic-rules-v1 new discovery as deployed: decision KEEP, >= 3 own mentions in 7 days, a known momentum
+             (simple_trend.semantic_entry), approved foods left out, by the score
+  S_floor    S_new with the momentum floor (> 50) kept
+  S_rank     E (simple-v1 RANK) kept only when the semantic record allows a list (KEEP, or GENERIC with interest)
 
 Input  /io/names.json  [{name, variants, canonical}] evaluation names (git-ignored data/eval)
 Output /io/out.json    (server audit folder and the PC's git-ignored data/eval only: production candidate names)
@@ -43,6 +50,10 @@ sys.path.insert(1, '/app')
 sys.path.insert(2, os.path.dirname(os.path.abspath(__file__)))
 
 from food_trends import candidate_filter, food_judge, simple_trend  # noqa: E402
+try:
+    from food_trends import semantic_refine  # noqa: E402  (the evaluated tree of the semantic round)
+except ImportError:   # an older tree: the simple methods only
+    semantic_refine = None
 from food_trends.discovery_engine import FOODISH, CoreView, DiscoveryEngine, _aware, _json, since_coverage, term_info  # noqa: E402
 from food_trends.runtime_storage import select  # noqa: E402
 from food_trends.term_extract import Extractor, flat  # noqa: E402
@@ -145,10 +156,12 @@ def export(store, t, now, names, env):
     start = now - timedelta(days=DAYS)
     horizon = start - timedelta(days=32)
     terms = {r['term_id']: r for r in t.rows('SELECT * FROM tr_terms', table='tr_terms')}
+    forms = {tid: r['normalized_form'] for tid, r in terms.items()}
+    classes = {tid: r['term_class'] for tid, r in terms.items()}
 
     # evidence that was active at some time of the replay (an expired co-tag counts until it expired)
     rows = t.rows("SELECT e.term_id, e.source_code, e.evidence_kind, e.doc_id, e.cluster_id, e.signal_key, e.observed_at, e.collected_at, "
-                  "e.outlet, e.context_json, e.status, e.expires_at, d.promo, d.collected_at doc_collected FROM tr_evidence e "
+                  "e.outlet, e.context_json, e.status, e.expires_at, d.promo, d.collected_at doc_collected, d.title FROM tr_evidence e "
                   "LEFT JOIN tr_documents d ON d.doc_id=e.doc_id "
                   "WHERE e.status IN ('ACTIVE','EXPIRED') AND e.observed_at>=:b_h", {'b_h': horizon})
     by_term = defaultdict(list)
@@ -197,6 +210,8 @@ def export(store, t, now, names, env):
             ok = True
         return ov if ok else None
 
+    kw_cues = engine._keyword_cues(now, days=DAYS + 32) if semantic_refine else {}
+    sem_settings = dict(settings, simple=dict(settings.get('simple') or {}, semantic=True, semantic_public=True))   # S_new as if public
     cov_all = engine._coverage(now, days=DAYS + 16)
     points = [now - timedelta(hours=h) for h in range(DAYS * 24, -1, -STEP_HOURS)]
     if points[-1] != now:
@@ -219,6 +234,10 @@ def export(store, t, now, names, env):
         lists = defaultdict(list)
         counts = Counter()
         simple_s = legacy_s = 0.0
+        index = semantic_refine.DocIndex() if semantic_refine else None
+        if index is not None:
+            index.kw_cues = kw_cues
+        aggs = {}
         for tid, lst in by_term.items():
             ats = keys_at[tid]
             lo, hi = bisect.bisect_left(ats, T - timedelta(days=31)), bisect.bisect_right(ats, T)
@@ -230,9 +249,18 @@ def export(store, t, now, names, env):
                     continue
                 if a is None:
                     a = new_agg()
+                    a['srows'] = []
                 add_row(a, r)
-            if a is None:
-                continue
+                if index is not None and r['evidence_kind'] != 'PRODUCT_REPORT':
+                    row = {'term_id': tid, 'source_code': r['source_code'], 'evidence_kind': r['evidence_kind'], 'doc_id': r['doc_id'],
+                           'signal_key': r['signal_key'], 'cluster_id': r['cluster_id'], 'observed_at': r['at'], 'context': r['ctx'],
+                           'promo': r['promo']}
+                    index.add(row, title=r.get('title'), cues=kw_cues.get(r['doc_id']) if r['doc_id'] else None)
+                    a['srows'].append(semantic_refine.agg_row(row))
+            if a is not None:
+                aggs[tid] = a
+        sem_names = semantic_refine.Names(forms, classes, view.lexicon) if index is not None else None
+        for tid, a in aggs.items():
             term = terms.get(tid)
             if term is None:
                 continue
@@ -275,6 +303,22 @@ def export(store, t, now, names, env):
                 lists['D_pre'].append((tid, sc))                           # the pre-registered simple-v1 (broad relevance)
             if ok['strict'] and enough and sc is not None:
                 lists['D_nofloor'].append((tid, sc))                       # D without the momentum floor (popularity + momentum)
+            sem = None
+            if sem_names is not None:
+                rel_rec = {'relevant': simple['relevant'], 'type': simple['type'], 'reason': simple['reason']}   # what the engine passes
+                relation = verdict.get('relation') or (None, None)
+                sem = semantic_refine.refine(term, verdict, rel_rec, a['srows'], index, sem_names, T, lexicon_category=lexicon,
+                                             rare=bool(info.get('rare_word')),
+                                             approved_name=view.names.get(relation[1]) if len(relation) > 1 else None,
+                                             alias_rows={x: aggs[x]['srows'] for x in sem_names.aliases_of(tid) if x in aggs})
+                counts['sem_' + sem['decision']] += 1
+                sparts = {'simple': simple, 'semantic': sem}
+                if simple_trend.semantic_entry(sparts, sem_settings) and not approved_T:
+                    lists['S_new'].append((tid, sc))
+                    if rising:
+                        lists['S_floor'].append((tid, sc))
+                if ok['strict'] and enough and rising and not approved_T and semantic_refine.list_ok(sem):
+                    lists['S_rank'].append((tid, sc))
             if ok['strict'] and simple['mentions_30d'] >= ss['observe_min_docs']:
                 lists['OBSERVE'].append((tid, sc if sc is not None else -1))
             if ok['llm'] and simple['mentions_30d'] >= ss['observe_min_docs']:
@@ -301,6 +345,7 @@ def export(store, t, now, names, env):
             legacy_s += time.time() - tl
             if T == now:
                 now_rows[tid] = {'simple': simple, 'legacy': legacy, 'class': verdict['term_class'], 'conf': verdict['food_confidence'],
+                                 'semantic': sem,
                                  'strict': rels['strict'], 'broad': rels['broad'], 'internal_strict': rels['llm'],
                                  'generic': bool(verdict.get('generic')), 'lexicon': lexicon, 'noise': filt.get('noise'),
                                  'food_signal': filt.get('food_signal'), 'relation': verdict.get('relation')}

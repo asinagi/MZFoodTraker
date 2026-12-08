@@ -18,7 +18,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import food_judge, simple_trend, source_policy
+from . import food_judge, semantic_refine, simple_trend, source_policy
 from .candidate_filter import prefilter, queue_priority
 from . import food_lexicon as lex
 from .term_extract import EXTRACTOR_VERSION, Extractor, flat, hashtag_terms
@@ -357,15 +357,21 @@ class DiscoveryEngine:
         out['instagram_by_food'] = dict(by_food)
         return out
 
-    def aggregate(self, now):
+    def aggregate(self, now, index=None):
+        """{term_id: aggregate} of the active evidence of the last 31 days. With `index` (a semantic_refine.DocIndex, the
+        semantic refinement round of 2026-12-09) the same rows also fill the document index: which names share a document
+        and the document's own context cues, read from its title here and dropped (titles stay on this server); each
+        aggregate then carries the compact rows semantic_refine.refine reads ('srows')."""
         horizon = now - timedelta(days=31)
+        title = ', d.title' if index is not None else ''
         with self.store.tx() as t:
             rows = t.rows("SELECT e.term_id, e.source_code, e.evidence_kind, e.doc_id, e.cluster_id, e.signal_key, e.observed_at, e.outlet, "
-                          "e.context_json, d.promo, d.status doc_status FROM tr_evidence e LEFT JOIN tr_documents d ON d.doc_id=e.doc_id "
-                          "WHERE e.status='ACTIVE' AND e.observed_at>=:b_h", {'b_h': horizon})
+                          "e.context_json, d.promo, d.status doc_status" + title + " FROM tr_evidence e LEFT JOIN tr_documents d "
+                          "ON d.doc_id=e.doc_id WHERE e.status='ACTIVE' AND e.observed_at>=:b_h", {'b_h': horizon})
         terms = defaultdict(lambda: {'events': [], 'sources': set(), 'clusters': set(), 'docs': set(), 'outlets': set(), 'quoted_docs': 0,
                                      'contexts': defaultdict(int), 'brands': set(), 'promo_docs': 0, 'parts': 0, 'mentions': 0,
-                                     'proper_noun': False, 'reports': 0, 'makers': 0, 'last': None, 'found_by': set(), 'outlet_events': []})
+                                     'proper_noun': False, 'reports': 0, 'makers': 0, 'last': None, 'found_by': set(), 'outlet_events': [],
+                                     'srows': []})
         for r in rows:
             a = terms[r['term_id']]
             ctx = _json(r['context_json'])
@@ -379,6 +385,11 @@ class DiscoveryEngine:
                 continue
             a['mentions'] += 1
             a['sources'].add(r['source_code'])
+            if index is not None:
+                row = {'term_id': r['term_id'], 'source_code': r['source_code'], 'evidence_kind': r['evidence_kind'], 'doc_id': r['doc_id'],
+                       'signal_key': r['signal_key'], 'cluster_id': r['cluster_id'], 'observed_at': at, 'context': ctx, 'promo': r['promo']}
+                index.add(row, title=r.get('title'), cues=index.kw_cues.get(r['doc_id']) if r['doc_id'] else None)
+                a['srows'].append(semantic_refine.agg_row(row))
             key = r['cluster_id'] or r['signal_key']
             a['clusters'].add(key)
             a['docs'].add(r['doc_id'] or r['signal_key'])
@@ -398,6 +409,40 @@ class DiscoveryEngine:
             a['found_by'].update(ctx.get('found_by_foods') or [])
         return terms
 
+    def _keyword_cues(self, now, days=31):
+        """{trending-keyword document id: semantic_refine cues}: a trending query is read by its own news titles, from the RSS
+        items the existing collector stored (the ids ingest_google_trends_rss gives the keyword documents; local only)."""
+        out = {}
+        if not source_policy.allowed('google_trends_rss', 'extract_terms', self.environ):
+            return out
+        with self.store.tx() as t:
+            rows = t.rows("SELECT c.content_json, c.captured_at, s.published_at FROM source_contents c JOIN source_items s "
+                          "ON s.item_key=c.item_key WHERE c.source_code='google_trends_rss' AND c.captured_at>=:b_c",
+                          {'b_c': now - timedelta(days=days)})
+        for r in rows:
+            body = _json(r['content_json'])
+            keyword = (body.get('keyword') or body.get('title') or '').strip()
+            if not keyword:
+                continue
+            published = _aware(r['published_at']) or _aware(r['captured_at'])
+            doc_id = digest('google_trends_rss', 'kw:' + flat(keyword) + ':' + kst_day(published).isoformat())
+            cues = semantic_refine.keyword_cues(keyword, [n.get('title') for n in body.get('news') or [] if n.get('title')])
+            out[doc_id] = semantic_refine.merge_cues([out[doc_id], cues]) if doc_id in out else cues
+        return out
+
+    def _semantic_names(self, index, view):
+        """The form and stored class of every name in the document index (what the document roles read about co-occurring
+        names), a chunk of ids at a time."""
+        ids = sorted(set().union(*index.members.values())) if index.members else []
+        forms, classes = {}, {}
+        with self.store.tx() as t:
+            for start in range(0, len(ids), 500):
+                marks = {'b_s%d' % n: v for n, v in enumerate(ids[start:start + 500])}
+                for r in t.rows('SELECT term_id, normalized_form, term_class FROM tr_terms WHERE term_id IN (%s)' % ','.join(':' + k for k in marks),
+                                marks):
+                    forms[r['term_id']], classes[r['term_id']] = r['normalized_form'], r['term_class']
+        return semantic_refine.Names(forms, classes, view.lexicon)
+
     def run(self, now=None, ingest=True):
         from .trend_scoring import discovery_score, early_discovery, early_discovery_v2, short_momentum
         now = now or self.store.now()
@@ -416,7 +461,15 @@ class DiscoveryEngine:
         coverage_15 = self._coverage(now, days=15)
         coverage = since_coverage(coverage_15, now - timedelta(days=7))
         simple_cov, simple_memo = simple_trend.fresh_coverage(coverage_15, now, settings), {}
-        aggregates = self.aggregate(now)
+        # semantic refinement (2026-12-09): document roles and specificity of every name, rule-only (simple.semantic)
+        index = semantic_refine.DocIndex() if simple_trend.settings_of(settings)['semantic'] else None
+        if index is not None:
+            index.kw_cues = self._keyword_cues(now)
+        aggregates = self.aggregate(now, index=index)
+        names = self._semantic_names(index, view) if index is not None else None
+        if index is not None:
+            index.kw_cues = {}
+        semantic_counts = defaultdict(int)
         search = self._search_context(now)
         report['tracks'] = {'search_terms_with_batch': len(search['ids']) if search['ids'] is not None else None,
                             'search_reason': search['reason'], 'related_rows': len(search['related'] or ())}
@@ -466,6 +519,17 @@ class DiscoveryEngine:
                         override=_json(term.get('override_json')), memo=simple_memo)
                 except Exception as exc:   # never stops the legacy scores
                     parts['simple'] = {'version': simple_trend.VERSION, 'error': type(exc).__name__}
+                if names is not None:
+                    try:
+                        relation = verdict.get('relation') or (None, None)
+                        aliases = {x: aggregates[x]['srows'] for x in names.aliases_of(term_id) if x in aggregates}
+                        parts['semantic'] = semantic_refine.refine(
+                            term, verdict, parts['simple'], a['srows'] if a else [], index, names, now, lexicon_category=parts['lexicon'],
+                            rare=bool(info.get('rare_word')), approved_name=view.names.get(relation[1]) if len(relation) > 1 else None,
+                            alias_rows=aliases)
+                        semantic_counts[parts['semantic']['decision']] += 1
+                    except Exception as exc:   # never stops the scores
+                        parts['semantic'] = {'version': semantic_refine.VERSION, 'error': type(exc).__name__}
             changes = {'term_class': verdict['term_class'], 'food_confidence': verdict['food_confidence'],
                        'class_reasons_json': verdict['reasons'][:30], 'discovery_score': score, 'discovery_parts_json': parts,
                        'evidence_confidence': info['evidence_confidence'], 'classifier_version': food_judge.JUDGE_VERSION, 'updated_at': now}
@@ -479,6 +543,8 @@ class DiscoveryEngine:
                 changes['revision'] = term['revision'] + 1
                 t.update('tr_terms', {'term_id': term_id}, changes)
         report.update(terms=walked, transitions=dict(transitions))
+        if names is not None:
+            report['semantic'] = dict(semantic_counts, version=semantic_refine.VERSION, documents=len(index.members))
         return report
 
     def _search_context(self, now):

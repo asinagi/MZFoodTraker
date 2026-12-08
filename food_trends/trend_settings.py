@@ -77,8 +77,12 @@ DEFAULTS = {
     # catch-all BRAND class: 90 % of that list was not food). public_lists: new_candidates is built from RANK (False: the
     # legacy discovery_score list). public_stores: food stores (type STORE, place + 카페 / 떡집 names) on the public list too
     # (off since the post-deploy review of 2026-12-08: a place is not a food name; they stay OBSERVE / RANK for the admin).
+    # semantic (2026-12-09): compute the rule-only semantic record of every name (parts['semantic'], admin and shadow);
+    # semantic_public: new_candidates from it (simple_trend.semantic_entry). Off: the semantic round's pre-registered
+    # selection rule did not pass on HOLDOUT (reports/trend-upgrade/SEMANTIC_REFINEMENT.md); the RANK rule stays public.
     'simple': {'public_lists': True, 'strict_relevance': True, 'observe_min_docs': 2, 'rank_min_docs': 3, 'rank_min_momentum': 50,
-               'popularity_reference_docs': 100, 'public_stores': False},
+               'popularity_reference_docs': 100, 'public_stores': False, 'semantic': True,
+               'semantic_public': False},
     'simple_weights': {'popularity': 0.5, 'momentum': 0.5},
     'backfill': {'enabled_kinds': ['TS_90D', 'TS_12M', 'TS_5Y', 'RELATED', 'REGION'], 'refresh_days': {'TS_90D': 1, 'TS_12M': 7, 'TS_5Y': 30,
                  'RELATED': 7, 'REGION': 7}, 'max_concurrency': 1, 'stop_hours_after_block': 24},
