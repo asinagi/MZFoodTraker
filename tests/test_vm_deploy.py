@@ -49,7 +49,7 @@ class ComposeTests(unittest.TestCase):
         self.assertIn('condition: service_healthy', trend)
         self.assertIn('image: mzfoodtraker-app:local', trend)
         self.assertIn('pull_policy: never', trend)
-        self.assertRegex(trend, r'mem_limit: \$\{MZ_TREND_MEMORY:-1g\}')
+        self.assertRegex(trend, r'mem_limit: \$\{MZ_TREND_MEMORY:-1536m\}')   # 1.5 GiB since 2026-12-09 (worker memory)
         self.assertIn('name: ${MZ_ORACLE_VOLUME:-mzfoodtraker_oracle-data}', self.text)
 
     def test_database_network_is_internal_and_every_service_restarts_with_capped_logs(self):

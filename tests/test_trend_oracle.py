@@ -72,6 +72,27 @@ class TrendOnOracle(unittest.TestCase):
         self.assertIn(term['term_id'], [c['term_id'] for c in admin.candidates()])
         self.assertEqual(admin.term(term['term_id'])['state'], 'PENDING_APPROVAL')
 
+    def test_term_walks_in_batches(self):
+        """2026-12-09 worker memory: the IN-list batch read with named binds, the condition checked again, on Oracle."""
+        from unittest import mock
+        w = self.world(verdicts={'두쫀쿠': DJ})
+        w.pipeline.run(NOW)
+        with w.store.tx() as t:
+            ids = [r['term_id'] for r in t.rows('SELECT term_id FROM tr_terms ORDER BY term_id')]
+            full = {r['term_id']: r for r in t.rows('SELECT * FROM tr_terms', table='tr_terms')}
+        self.assertGreater(len(ids), 3)
+        batches = list(w.store.term_batches(size=2))
+        self.assertEqual([r['term_id'] for b in batches for r in b], ids)
+        self.assertEqual({r['term_id']: r for b in batches for r in b}, full)
+        state = w.term('두쫀쿠')['state']
+        same = [i for i in ids if full[i]['state'] == state]
+        walk = w.store.term_batches('state=:b_s', {'b_s': state}, size=1)
+        self.assertEqual([r['term_id'] for r in next(walk)], same[:1])
+        with mock.patch('food_trends.trend_store.TERM_BATCH', 2):
+            report = w.engine.run(w.clock(), ingest=False)
+        self.assertEqual(report['terms'], len(ids))
+        self.assertEqual([r['term_id'] for b in walk for r in b], [i for i in same[1:] if w.term(full[i]['surface_form'])['state'] == state])
+
     def test_automatic_approval_scores_rankings_and_public_reads(self):
         from food_trends.analytics_reader import TargetAnalyticsStore
         from food_trends.analytics_service import FoodAnalytics

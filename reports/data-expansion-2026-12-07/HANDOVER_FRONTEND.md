@@ -178,6 +178,13 @@
   - `popular`와 `market`에 5개 음식이 있습니다. `early_candidates`에는 승인 전 후보(`subject: CANDIDATE`) 30개가 있습니다.
   - `rising`, `trend`, `sustained`, `resurgent`, `new_candidates`는 0건입니다.
   - **2026-12-08 변경(mz-6b, simple-v1):** `new_candidates`가 이제 채워집니다. 언급이 늘고 있는 음식 관련 이름(승인 전)이 `candidate_score` 순으로 나오고, `algorithm_version`은 `simple-v1`입니다. 일상 음식명, 재료, 식품 브랜드가 들어올 수 있습니다(음식점·카페는 기본으로 빠짐). 응답은 필드를 추가만 했습니다: 항목 `candidate_type`, 구성값 `candidate_score`·`mention_popularity`·`mention_momentum`. 화면 표시 권고와 필드 설명은 [SIMPLE_ALGORITHM.md §5](../trend-upgrade/SIMPLE_ALGORITHM.md#5-api-변경과-프론트엔드-인계)에 있습니다.
+  - **2026-12-09 연동 확인(mz-6b).** 백엔드 쪽에서 프론트엔드 코드는 바꾸지 않았습니다. 12-09의 메모리 수정은 API 응답을 바꾸지 않습니다. 화면 담당이 확인할 것은 다음과 같습니다([SIMPLE_ALGORITHM.md §11.7](../trend-upgrade/SIMPLE_ALGORITHM.md#117-프론트엔드-인계)).
+    1. `new_candidates`의 항목은 `subject: CANDIDATE`이고 `food_id`가 null입니다. 음식 상세 화면(`/foods/{id}`)으로 연결하지 않습니다.
+    2. 목록의 뜻은 "언급이 늘고 있는 음식 관련 이름(승인 전)"입니다. 유행 판정도, 새 음식이라는 판정도 아닙니다. 12-08 13:20Z 목록 17개는 일상 음식명 7, 재료 4, 요리 4, 식품 브랜드 2입니다. 제목 "새로 발견된 음식명"보다 `basis` 문구나 "언급이 늘고 있는 후보"가 맞습니다. `candidate_type`이 GENERIC_DISH, INGREDIENT, BRAND이면 작은 표시를 붙이기를 권합니다.
+    3. 6시간마다 바뀝니다(`calculated_at`). 항목 수는 0~30개 사이에서 바뀌고, 이름이 빠졌다 다시 들어오면 `movement`가 RETURNING입니다. 0개일 때의 빈 상태 문구가 필요합니다.
+    4. 승인 음식 목록 6종은 관리자 승인 음식만 담습니다(지금 5개). `rising`, `trend`, `sustained`, `resurgent`는 관측일이 쌓이기 전까지 0건입니다. 승인 음식의 성장값은 12-14~22 무렵부터 생깁니다. 빈 상태 문구가 필요합니다.
+    5. 12-15 무렵부터 7일 창이 계산됩니다. 그러면 72시간 창의 언급이 적은 이름도 7일 창 기준으로 모멘텀을 얻어, 목록이 늘거나 순서가 바뀔 수 있습니다. 필드는 그대로입니다.
+    6. 언론 링크의 `outlet`은 매체명입니다(12-08 수정).
   - 5개 음식 모두 `trend_score: null`이고, `growth`·`acceleration`·`persistence`의 이유는 `NOT_ENOUGH_OBSERVED_DAYS`입니다. 생애주기는 `INSUFFICIENT_DATA`, 근거 신뢰도는 LOW입니다.
 - **NAVER**: 저장 0건(정책).
 

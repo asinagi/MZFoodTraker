@@ -68,7 +68,9 @@ services:
     depends_on:
       oracle:
         condition: service_healthy
-    mem_limit: ${MZ_TREND_MEMORY:-1g}
+    # 1.5 GiB since 2026-12-09 (was 1 GiB): every 30-minute cycle peaked at 887-896 MiB on 2026-12-08 while the VM kept
+    # about 4 GiB available; the term walks are now read in batches (TrendStore.term_batches), so this is headroom.
+    mem_limit: ${MZ_TREND_MEMORY:-1536m}
     cpus: ${MZ_TREND_CPUS:-0.75}
     stop_grace_period: 30s
     networks: [internal, edge]

@@ -834,6 +834,17 @@ def save_scores(store, rows, term_rows, now, settings):
     return saved
 
 
+def term_row_used(term, parts):
+    """Whether a candidate term's score row is read by anything: the score history (TERM_SCORE_HISTORY_STATES, save_scores)
+    or a list (trend_ranking._entries: new_candidates needs the simple tier RANK, public or internal, or the long-term
+    discovery score; early_candidates needs the early discovery score). Every other row was built and dropped every 6 hours,
+    13,833 rows on 2026-12-08 (about 20 KB each in memory)."""
+    simple = parts.get('simple') or {}
+    return (term['state'] in TERM_SCORE_HISTORY_STATES or term['discovery_score'] is not None
+            or parts.get('early_discovery_score') is not None
+            or 'RANK' in (simple.get('tier'), (simple.get('internal') or {}).get('tier')))
+
+
 def term_rows(store, now, environ=None):
     """Candidate terms as score rows (discovery side only). Rule judgement and the service's own scores; the LLM verdict is
     kept in info for the admin and is not a component.
@@ -844,23 +855,29 @@ def term_rows(store, now, environ=None):
 
     simple-v1 (2026-12-08): a food brand or food store the rule judge classed BRAND / RESTAURANT (and so rejected) is kept
     when simple-v1 finds it food-related, marked info['simple_only'] so only the simple list reads it. Components
-    candidate_score, mention_popularity, mention_momentum and candidate_type come from parts['simple'] (rule path only)."""
+    candidate_score, mention_popularity, mention_momentum and candidate_type come from parts['simple'] (rule path only).
+
+    Only the rows something reads are built (2026-12-09, worker memory): a row a list can take or the score history keeps
+    (term_row_used); the terms are read a batch at a time (TrendStore.term_batches)."""
     from .llm_client import llm_output_public
     public_llm = llm_output_public(environ)
-    with store.tx() as t:
-        terms = t.rows("SELECT * FROM tr_terms WHERE state IN ('NLP_FILTERED','LLM_PENDING','PROVISIONAL_TRACKING','WATCHLIST','PENDING_APPROVAL',"
-                       "'REACTIVATED','REJECTED','MERGED') AND (term_class IN ('FOOD','FOOD_PRODUCT','INGREDIENT','UNCERTAIN') "
-                       "OR (state='REJECTED' AND term_class IN ('BRAND','RESTAURANT')))", table='tr_terms')
-        last = {}
-        if not public_llm:
+    last = {}
+    if not public_llm:
+        with store.tx() as t:
             for e in t.rows("SELECT e.subject_id, e.actor_ref, e.to_state FROM tr_events e JOIN tr_terms m ON m.term_id=e.subject_id "
                             "WHERE e.subject_kind='TERM' AND e.action='STATE' AND m.state IN ('REJECTED','MERGED') ORDER BY e.occurred_at",
                             table='tr_events'):
                 last[e['subject_id']] = e
+    terms = (term for batch in store.term_batches(
+        "state IN ('NLP_FILTERED','LLM_PENDING','PROVISIONAL_TRACKING','WATCHLIST','PENDING_APPROVAL','REACTIVATED','REJECTED','MERGED') "
+        "AND (term_class IN ('FOOD','FOOD_PRODUCT','INGREDIENT','UNCERTAIN') OR (state='REJECTED' AND term_class IN ('BRAND','RESTAURANT')))")
+        for term in batch)
     out = []
     for term in terms:
         hidden = simple_only = False
         parts = term['discovery_parts_json'] or {}
+        if not term_row_used(term, parts):
+            continue
         if term['term_class'] in ('BRAND', 'RESTAURANT'):
             simple_only = True
             if term['override_json'] or (parts.get('simple') or {}).get('relevant') is not True:

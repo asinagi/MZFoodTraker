@@ -15,6 +15,8 @@ from .target_db import ConversionError, IntegrityViolation, canonical_json, conv
 from .trend_schema import BY_NAME, MIGRATIONS_TABLE, TABLES, TREND_SCHEMA_VERSION, checksum, ddl
 from .target_schema import add_column
 
+TERM_BATCH = 500   # tr_terms rows a term walk holds at once (TrendStore.term_batches); under Oracle's 1,000-item IN list
+
 
 def new_id(prefix):
     return '%s_%s' % (prefix, uuid.uuid4().hex)
@@ -170,6 +172,25 @@ class TrendStore:
     def tx(self):
         with self.db.transaction() as cur:
             yield Tx(cur, self.db.dialect)
+
+    def term_batches(self, where=None, binds=None, size=None):
+        """tr_terms rows (parsed, `SELECT *`) in term_id order, `size` at a time, each batch read in its own transaction that
+        is closed before the batch is yielded (the caller may write in between).
+
+        For the steps that walk every term: one full read holds the whole table as Python objects, about 21 KB a term with
+        the parsed discovery_parts_json (read-only profile 2026-12-08: 15,326 terms, +321 MiB), and tr_terms only grows, so
+        the trend worker's peak grew with it. A batch keeps that bounded. `where` (with its `binds`) is checked again on
+        every batch, so a row that left the condition after the id list was read is skipped."""
+        size = size or TERM_BATCH
+        cond = ' WHERE ' + where if where else ''
+        with self.tx() as t:
+            ids = [r['term_id'] for r in t.rows('SELECT term_id FROM tr_terms' + cond + ' ORDER BY term_id', binds)]
+        for start in range(0, len(ids), size):
+            marks = {'b_tb%d' % n: v for n, v in enumerate(ids[start:start + size])}
+            sql = 'SELECT * FROM tr_terms WHERE term_id IN (%s)' % ','.join(':' + k for k in marks)
+            with self.tx() as t:
+                rows = t.rows(sql + (' AND (%s)' % where if where else '') + ' ORDER BY term_id', dict(binds or {}, **marks), 'tr_terms')
+            yield rows
 
     # schema
 

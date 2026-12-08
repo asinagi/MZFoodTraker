@@ -420,10 +420,12 @@ class DiscoveryEngine:
         search = self._search_context(now)
         report['tracks'] = {'search_terms_with_batch': len(search['ids']) if search['ids'] is not None else None,
                             'search_reason': search['reason'], 'related_rows': len(search['related'] or ())}
-        with self.store.tx() as t:
-            terms = {r['term_id']: r for r in t.rows('SELECT * FROM tr_terms', table='tr_terms')}
+        # Every term, a batch at a time (2026-12-09): holding the whole table grew the worker's peak with tr_terms.
         transitions = defaultdict(int)
-        for term_id, term in terms.items():
+        walked = 0
+        for term in (row for batch in self.store.term_batches() for row in batch):
+            walked += 1
+            term_id = term['term_id']
             a = aggregates.get(term_id)
             info = term_info(term, a, self.extractor)
             verdict = food_judge.judge(info, view.known, view.rejected, view.lexicon)
@@ -476,7 +478,7 @@ class DiscoveryEngine:
                     transitions[new_state] += 1
                 changes['revision'] = term['revision'] + 1
                 t.update('tr_terms', {'term_id': term_id}, changes)
-        report.update(terms=len(terms), transitions=dict(transitions))
+        report.update(terms=walked, transitions=dict(transitions))
         return report
 
     def _search_context(self, now):
