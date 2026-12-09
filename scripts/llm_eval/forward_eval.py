@@ -14,7 +14,9 @@ the evidence of the same export it counts, per list:
   admin                  manual term decisions in the export window (MANUAL_APPROVE / REJECT, OVERRIDE, ...)
   external lead          with --external FILE ([{"name", "first_public_at", "service"}], times read by a person from
                          the public screen of the service; never scraped): their first time minus ours, matched by name
-Semantic precision needs labels (semantic_v2_eval.py); this script counts only what the data says.
+The ledger began with the deploy of 2026-12-09 08:02Z: every name already on a list then got its row in that first
+snapshot. Those rows (within an hour of the ledger's first row) are counted apart as 'at_ledger_start', never as new
+discoveries. Semantic precision needs labels (semantic_v2_eval.py); this script counts only what the data says.
 
     python scripts/llm_eval/forward_eval.py EXPORT.json.gz [--external FILE] [--json OUT]
 """
@@ -70,6 +72,13 @@ def main(argv=None):
         else:
             out['admin_decisions'][x['action']] += 1
     detail = {}
+    starts = [_at(x['at']) for x in ledger if x['action'] == 'DISCOVERY']
+    ledger_start = min(starts) if starts else None
+    out['ledger_start'] = ledger_start.isoformat() if ledger_start else None
+    for name, items in list(rows.items()):
+        early = [x for x in items if _at(x['at']) <= ledger_start + timedelta(hours=1)]
+        rows[name] = [x for x in items if _at(x['at']) > ledger_start + timedelta(hours=1)]
+        out.setdefault('at_ledger_start', {})[name] = len(early)
     for name, items in rows.items():
         per_day, paths, kinds, lag = Counter(), Counter(), Counter(), []
         follow = {'24h': [], '72h': [], '7d': []}
