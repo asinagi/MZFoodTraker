@@ -199,14 +199,37 @@ def tier_of(rel, n30, n7, mom, ss):
     return 'OBSERVE'
 
 
-def evaluate(norm, verdict, filt, agg, coverage, now, s, lexicon_category=None, previous=None, llm=None, override=None, memo=None):
+def momentum_settings(s, ss=None):
+    """The settings the momentum windows read, with simple.momentum_alpha / momentum_min_events in place of the shared
+    alpha.documents / momentum.min_events when set (small-sample correction, 2026-12-09; None = the shared values)."""
+    ss = ss or settings_of(s)
+    if ss.get('momentum_alpha') is None and ss.get('momentum_min_events') is None:
+        return s
+    out = dict(s)
+    if ss.get('momentum_alpha') is not None:
+        out['alpha'] = dict(s.get('alpha') or {}, documents=float(ss['momentum_alpha']))
+    if ss.get('momentum_min_events') is not None:
+        out['momentum'] = dict(s.get('momentum') or {}, min_events=int(ss['momentum_min_events']))
+    return out
+
+
+def evaluate(norm, verdict, filt, agg, coverage, now, s, lexicon_category=None, previous=None, llm=None, override=None, memo=None,
+             exclude=None, only=None, relevance=None):
     """parts['simple'] of one term: relevance (public = rule and admin only; internal = the LLM where it judged), popularity,
     momentum with every window, the score and the tier of each path. coverage: fresh_coverage() of DiscoveryEngine._coverage
     over >= 15 days (7 d vs 7 d), made once per run; memo: a dict kept for that run; `previous` is the term's simple parts of
     the last cycle (tier history); `llm` = {'entity_type', 'food_confidence'} for the internal path, or None; `override` =
-    the admin's override_json."""
+    the admin's override_json. `exclude`: mention keys that are no evidence of this name (documents about another domain,
+    simple.context_filter); `only`: count only these mention keys (the semantic record's own documents); `relevance`: a
+    rule_relevance() to use instead of the name's own (an entity's representative: its strongest member's)."""
     ss = settings_of(s)
     events = momentum_events(agg) if agg else []
+    if only is not None:
+        events = [e for e in events if e[2] in only]
+    unfiltered = events
+    if exclude:
+        events = [e for e in events if e[2] not in exclude]
+    s = momentum_settings(s, ss)
     found_by = sorted((agg or {}).get('found_by') or ())
     n30 = len({key for _, _, key in events})
     pop, n7 = popularity(events, now, ss)
@@ -216,11 +239,20 @@ def evaluate(norm, verdict, filt, agg, coverage, now, s, lexicon_category=None, 
         w = ss['weights']
         score = round(w['popularity'] * pop + w['momentum'] * mom, 1)
     sources_7d = sorted({src for src, at, key in events if 0 <= (now - at).total_seconds() < 7 * 86400})
-    rel = rule_relevance(norm, verdict, filt, lexicon_category, override, strict=ss['strict_relevance'],
-                         min_confidence=(s.get('watchlist') or {}).get('min_food_confidence', 60))
+    rel = relevance or rule_relevance(norm, verdict, filt, lexicon_category, override, strict=ss['strict_relevance'],
+                                      min_confidence=(s.get('watchlist') or {}).get('min_food_confidence', 60))
     tier = tier_of(rel, n30, n7, mom, ss)
+    held = False
+    if tier == 'RANK' and len(unfiltered) != len(events):
+        # a document left out never lifts a name onto the list (the filter only takes evidence away): leaving out the
+        # older off-topic documents raises the momentum of what remains, which is no new interest in the name
+        u_pop, u_n7 = popularity(unfiltered, now, ss)
+        u_mom = momentum(unfiltered, coverage, found_by, s, memo)[0]
+        if tier_of(rel, len({k for _, _, k in unfiltered}), u_n7, u_mom, ss) != 'RANK':
+            tier, held = 'OBSERVE', True
     previous = previous or {}
     out = {'version': VERSION, 'relevant': rel['relevant'], 'type': rel['type'], 'reason': rel['reason'], 'mentions_30d': n30,
+           'excluded_mentions': len(unfiltered) - len(events), 'held_by_filter': held,
            'mentions_7d': n7, 'sources_7d': sources_7d, 'popularity': pop, 'momentum': mom, 'momentum_basis': basis,
            'windows': {k: {x: v.get(x) for x in ('value', 'reason', 'recent', 'previous', 'sources')} for k, v in windows.items()},
            'score': score, 'rising': mom is not None and mom > 50, 'tier': tier,
@@ -243,20 +275,55 @@ def _hours_since(iso, now):
     return (now - at).total_seconds() / 3600
 
 
-def semantic_entry(parts, s=None):
-    """New discovery (semantic refinement round, 2026-12-09, request §7): the name is a specific entity of its own
-    (semantic_refine decision KEEP) with >= simple.rank_min_docs of its own independent mentions in 7 days (documents
-    where it is the subject or, for a specific name, part of a longer variant of it) and a known momentum. Neither long-term
-    growth nor a momentum floor is required: a specific new name is a discovery while it is mentioned, and the score orders
-    the list. True / False, or None when the term has no semantic record or simple.semantic_public is off (the RANK rule
-    applies)."""
+def _semantic_on(parts, s):
     sem = (parts or {}).get('semantic')
     ss = settings_of(s or {})
     if not sem or sem.get('error') or not (ss['semantic'] and ss['semantic_public']):
+        return None, ss
+    return sem, ss
+
+
+def semantic_entry(parts, s=None):
+    """New discovery (semantic refinement, request §7; v2 2026-12-09): the name is a specific entity of its own (decision
+    KEEP; for an entity with several names, its representative) with >= simple.rank_min_docs of its OWN independent mentions
+    in 7 days (documents where it is the subject or, for a specific name, part of a longer variant of it, over all names of
+    the entity) and a known own momentum. Neither long-term growth nor a momentum floor is required: a specific new name is a
+    discovery while it is mentioned, and its own score orders the list. True / False, or None when the term has no semantic
+    record or simple.semantic_public is off (the RANK rule applies)."""
+    sem, ss = _semantic_on(parts, s)
+    if sem is None:
         return None
-    simple = (parts or {}).get('simple') or {}
-    own = (sem.get('context_relevance') or {}).get('own_7d') or 0
-    return bool(sem.get('decision') == 'KEEP' and own >= settings_of(s or {})['rank_min_docs'] and simple.get('score') is not None)
+    own = sem.get('own') or {}
+    if 'own' not in sem:   # a v1 record: its own count, the name's score
+        own = {'mentions_7d': (sem.get('context_relevance') or {}).get('own_7d') or 0, 'score': ((parts or {}).get('simple') or {}).get('score')}
+    return bool(sem.get('decision') == 'KEEP' and (own.get('mentions_7d') or 0) >= ss['rank_min_docs'] and own.get('score') is not None)
+
+
+def candidate_value(parts, kind, s=None):
+    """Candidate lists of names that are not approved foods (v2, 2026-12-09; public only with simple.semantic_public).
+    Read from the name's OWN evidence (semantic record 'own': documents where it is the subject), never from documents
+    where it is a component, a brand beside a product or a homonym; for an everyday name (GENERIC) only its mentions that
+    do not come through the approved foods' own Instagram searches (a co-tag there is background, not interest in it):
+      rising   KEEP or GENERIC (an everyday dish, an ingredient or a brand may trend again: being common never excludes a
+               name, request §2 of the defect round) with >= rank_min_docs own mentions in 7 days and own momentum > 50
+               (an increase was observed); ranked by own momentum
+      popular  KEEP, or GENERIC with interest of its own (own momentum > 50, a trending query with food news, a quoted
+               trend article), with >= rank_min_docs own mentions in 7 days; ranked by own popularity
+    Returns the value to rank by, or None."""
+    sem, ss = _semantic_on(parts, s)
+    if sem is None or sem.get('decision') not in ('KEEP', 'GENERIC'):
+        return None
+    if sem['decision'] == 'GENERIC' and not sem.get('interest'):   # an everyday name needs interest of its own
+        return None
+    own = sem.get('own') or {}
+    if (own.get('mentions_7d') or 0) < ss['rank_min_docs']:
+        return None
+    if kind == 'rising':
+        m = own.get('momentum')
+        return m if m is not None and m > 50 else None
+    if kind == 'popular':
+        return own.get('popularity')
+    raise ValueError(kind)
 
 
 def public_entry(parts, use_llm=False, s=None):
@@ -268,6 +335,8 @@ def public_entry(parts, use_llm=False, s=None):
     a food name (request §2 lists dishes, products, brands, menus and recipes): it stays OBSERVE / RANK for the admin and
     is on the public list only with simple.public_stores (post-deploy review 2026-12-08)."""
     simple = (parts or {}).get('simple') or {}
+    if simple.get('merged_into'):   # another name of the same entity carries it (semantic-rules-v2, simple.entity_merge)
+        return None
     if use_llm and (simple.get('internal') or {}).get('tier'):
         tier, kind = simple['internal']['tier'], simple['internal'].get('type')
     elif semantic_entry(parts, s) is not None:

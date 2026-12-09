@@ -61,6 +61,15 @@ class Roles(unittest.TestCase):
         self.assertEqual((rec['decision'], rec['reason']), ('EXCLUDE', 'CONTEXT_NOT_FOOD'))
         self.assertEqual(rec['context_relevance']['unrelated'], 3)
 
+    def test_documents_about_another_domain_are_no_mention_on_the_public_path(self):
+        d = Docs()
+        for n in range(3):
+            d.add('s%d' % n, '커리 3점슛 %d개 폭발, 워리어스 경기 승리' % (n + 5), [('T1', '커리', None)], source='google_trends_rss')
+        d.add('f1', '일본식 커리 맛집 신메뉴 출시', [('T1', '커리', None)])
+        d.add('f2', '커리 경기 직관 후 먹은 맛집', [('T1', '커리', None)])            # food words in it: about eating too
+        names = sr.Names(d.forms, {}, {})
+        self.assertEqual(sr.unrelated_signals('T1', d.rows['T1'], d.index, names), {'s0', 's1', 's2'})
+
     def test_the_same_word_in_food_news_stays_food(self):
         d = Docs()
         for n in range(3):
@@ -138,23 +147,56 @@ class Decisions(unittest.TestCase):
                        {'term_class': 'FOOD', 'food_confidence': 80, 'generic': True}, rare=True)
         self.assertEqual((rec['decision'], rec['reason']), ('KEEP', 'UNCOMMON_DISH'))
 
-    def test_another_name_of_the_same_dish_merges_into_the_one_that_exists(self):
-        d = Docs().add('k1', '과일모찌 과일찹쌀떡', [('A', '과일모찌', None), ('B', '과일찹쌀떡', None)])
-        rec = d.refine('A', FOOD)
-        self.assertEqual((rec['decision'], rec['canonical_name'], rec['aliases']), ('MERGE', '과일찹쌀떡', ['과일모찌']))
-        self.assertEqual(d.refine('B', FOOD)['decision'], 'KEEP')
-
-    def test_the_canonical_name_counts_the_mentions_of_its_aliases(self):
+    def test_a_spelling_variant_is_one_entity_led_by_the_name_with_more_mentions(self):
         d = Docs()
-        d.add('k1', '과일찹쌀떡 출시', [('B', '과일찹쌀떡', None)])
-        for n in range(3):
-            d.add('m%d' % n, '#과일모찌', [('A', '과일모찌', None)], source='instagram_cotag')
+        d.add('k1', '가나다케익 출시', [('A', '가나다케익', None)])
+        for n in range(2):
+            d.add('m%d' % n, '가나다케이크 인기 %d' % n, [('B', '가나다케이크', None)])
         names = sr.Names(d.forms, {}, {})
-        self.assertEqual(list(names.aliases_of('B')), ['A'])
-        term = {'term_id': 'B', 'normalized_form': '과일찹쌀떡', 'surface_form': '과일찹쌀떡'}
-        rec = sr.refine(term, {'term_class': 'FOOD', 'food_confidence': 80, 'generic': False}, FOOD, d.rows['B'], d.index, names, NOW,
-                        alias_rows={'A': d.rows['A']})
-        self.assertEqual((rec['decision'], rec['context_relevance']['own_7d'], rec['aliases']), ('KEEP', 4, ['과일모찌']))
+        groups = sr.entity_groups(d.rows, names)
+        self.assertEqual((groups['A']['rep'], groups['B']['rep']), ('B', 'B'))
+        self.assertEqual(groups['A']['links'][0]['why'], 'SPELLING')
+        alias = d.refine('A', FOOD, entity=groups['A'])
+        self.assertEqual((alias['decision'], alias['reason'], alias['canonical_name']), ('MERGE', 'SAME_ENTITY:SPELLING', '가나다케이크'))
+
+    def test_a_head_synonym_is_one_entity_only_when_documents_name_it_both_ways(self):
+        d = Docs()
+        d.add('k1', '과일모찌 과일찹쌀떡 인기', [('A', '과일모찌', None), ('B', '과일찹쌀떡', None)])
+        for n in range(3):
+            d.add('m%d' % n, '#과일모찌 %d' % n, [('A', '과일모찌', None)], source='instagram_cotag')
+        d.add('s1', '가나다모찌 후기', [('C', '가나다모찌', None)]).add('s2', '가나다찹쌀떡 맛집', [('D', '가나다찹쌀떡', None)])
+        groups = sr.entity_groups(d.rows, sr.Names(d.forms, {}, {}))
+        self.assertEqual(groups['B']['rep'], 'A')                          # the name with more mentions leads
+        self.assertEqual(groups['A']['links'][0]['why'], 'CO_NAMED')
+        self.assertNotIn('C', groups)                                     # never named both ways: two entities
+        self.assertNotIn('D', groups)
+        self.assertEqual(d.refine('C', FOOD)['decision'], 'KEEP')
+        self.assertEqual(d.refine('D', FOOD)['decision'], 'KEEP')
+
+    def test_an_admin_decision_keeps_a_name_out_of_any_group(self):
+        d = Docs().add('k1', '과일모찌 과일찹쌀떡', [('A', '과일모찌', None), ('B', '과일찹쌀떡', None)])
+        self.assertEqual(sr.entity_groups(d.rows, sr.Names(d.forms, {}, {}), blocked={'B'}), {})
+
+    def test_the_representative_counts_the_own_mentions_of_every_name_of_the_entity(self):
+        d = Docs()
+        d.add('k1', '과일찹쌀떡 과일모찌 출시', [('B', '과일찹쌀떡', None), ('A', '과일모찌', None)])
+        for n in range(3):
+            d.add('m%d' % n, '#과일모찌', [('A', '과일모찌', None)], source='instagram_cotag', hours=10 + n)
+        names = sr.Names(d.forms, {}, {})
+        group = sr.entity_groups(d.rows, names)['A']
+        term = {'term_id': 'A', 'normalized_form': '과일모찌', 'surface_form': '과일모찌'}
+        rec = sr.refine(term, {'term_class': 'FOOD', 'food_confidence': 80, 'generic': False}, FOOD, d.rows['A'], d.index, names, NOW,
+                        members={'B': d.rows['B']}, entity=group)
+        self.assertEqual((rec['decision'], rec['aliases'], rec['entity']['representative']), ('KEEP', ['과일찹쌀떡'], '과일모찌'))
+        self.assertEqual(rec['context_relevance']['own_7d'], 4)      # one shared document counted once
+        self.assertEqual(len(rec['_own']), 4)
+
+    def test_a_brand_is_related_only_where_a_document_states_a_relation(self):
+        d = Docs()
+        d.add('k1', '농심 삼계탕라면 출시', [('P', '삼계탕라면', {'brands': ['농심']})])
+        d.add('k2', '농심 주가 삼계탕라면', [('Q', '파블로바라면', {'brands': ['농심']})])
+        self.assertEqual(d.refine('P', FOOD)['related_brand'], '농심')
+        self.assertIsNone(d.refine('Q', FOOD)['related_brand'])
 
     def test_an_approved_name_merges_into_the_approved_food(self):
         d = Docs().add('k1', '두바이쫀득쿠키 인기', [('A', '두바이쫀득쿠키', None)])
@@ -225,6 +267,32 @@ class Engine(unittest.TestCase):
         self.assertIn(parts['semantic']['decision'], sr.DECISIONS)
         self.assertNotIn('디저트 인기', json.dumps(parts['semantic'], ensure_ascii=False))
         self.assertEqual(report['semantic']['version'], sr.VERSION)
+
+    def test_an_entity_split_over_two_names_is_found_now_not_days_later(self):
+        # the 과일모찌 case of the semantic round: its mentions were split between 과일모찌 and 과일찹쌀떡, neither name alone
+        # reached rank_min_docs, and the dessert reached the list about 90 hours after the first article naming it both ways
+        from food_trends.simple_trend import public_entry
+        from food_trends.trend_settings import TrendSettings
+        w = self.world()
+        doc(w.store, 'press_kfoodtimes', "'과일모찌' '과일찹쌀떡' 신메뉴 출시", NOW - timedelta(hours=40))
+        doc(w.store, 'press_thinkfood', "'과일모찌' 디저트 인기", NOW - timedelta(hours=20))
+        doc(w.store, 'press_kfoodtimes', "'과일찹쌀떡' 디저트 맛집", NOW - timedelta(hours=10))
+        TrendSettings(w.store).update('simple', dict(settings()['simple'], entity_merge=False), 'test', 'the split names')
+        w.engine.run(NOW)
+        split = {n: w.term(n)['discovery_parts_json'] for n in ('과일모찌', '과일찹쌀떡')}
+        self.assertEqual([p['simple']['mentions_7d'] for p in split.values()], [2, 2])
+        self.assertEqual([public_entry(p, s=settings()) for p in split.values()], [None, None])
+        TrendSettings(w.store).update('simple', settings()['simple'], 'test', 'one entity')
+        w.engine.run(NOW, ingest=False)
+        rep, alias = (w.term(n)['discovery_parts_json'] for n in ('과일모찌', '과일찹쌀떡'))
+        self.assertEqual((rep['simple']['mentions_7d'], rep['simple']['tier']), (3, 'RANK'))
+        self.assertIsNotNone(public_entry(rep, s=settings()))
+        self.assertEqual(alias['simple']['merged_into'], '과일모찌')
+        self.assertIsNone(public_entry(alias, s=settings()))
+        self.assertEqual((alias['semantic']['decision'], alias['semantic']['canonical_name']), ('MERGE', '과일모찌'))
+        self.assertEqual(rep['semantic']['aliases'], ['과일찹쌀떡'])
+        self.assertNotIn('_own', rep['semantic'])
+        self.assertEqual(rep['semantic']['own']['mentions_7d'], 3)
 
     def test_the_switch_turns_the_record_off(self):
         from food_trends.trend_settings import TrendSettings

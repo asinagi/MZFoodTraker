@@ -24,6 +24,18 @@
   early_candidates (v2) the same candidates by the Early Discovery Score, which needs no baseline: names that appeared in
                  the last days with independent documents. Not a trend ranking and not an approval; the same rule-only
                  eligibility as new_candidates plus the high-recall noise filter.
+  candidate_rising   (semantic-rules-v2, 2026-12-09, with simple.semantic_public only) names that are not approved foods whose
+                 own mentions are rising: a specific name (KEEP), or an everyday name, ingredient or brand (GENERIC) with
+                 interest of its own (its mentions outside the approved foods' Instagram searches), >= 3 own mentions in 7
+                 days and own momentum > 50; by own momentum (simple_trend.candidate_value)
+  candidate_popular  the same names by own popularity (a specific name without a rise is on it too)
+  With simple.semantic_public off these two are empty and new_candidates is simple-v1: the semantic lists are then
+  computed as a shadow, and only their first entries are recorded (discovery ledger, below).
+
+Discovery ledger (2026-12-09, forward validation): the first time a candidate enters a candidate list (public, or the
+shadow semantic lists) within 90 days, one tr_events row (subject TERM, action DISCOVERY, reason = the list, details =
+rank, score, own and total mentions, sources, momentum, the path: independent sources or only the approved foods'
+Instagram searches, and whether the list is public). The rows are what the 12-15 / 12-22 measurement reads.
 Foods whose automatic or manual approval was revoked are left out of every list.
 """
 import os
@@ -34,9 +46,12 @@ from .llm_client import llm_output_public
 from .trend_settings import ALGORITHM_VERSION
 from .trend_store import new_id
 
-SEMANTIC_VERSION = 'semantic-rules-v1'   # new_candidates by simple_trend.semantic_entry (semantic_refine.VERSION)
+SEMANTIC_VERSION = 'semantic-rules-v2'   # new_candidates by simple_trend.semantic_entry (semantic_refine.VERSION)
 
-TYPES = ('popular', 'rising', 'trend', 'sustained', 'resurgent', 'market', 'new_candidates', 'early_candidates')
+TYPES = ('popular', 'rising', 'trend', 'sustained', 'resurgent', 'market', 'new_candidates', 'early_candidates',
+         'candidate_rising', 'candidate_popular')
+CANDIDATE_LISTS = ('new_candidates', 'early_candidates', 'candidate_rising', 'candidate_popular')
+SEMANTIC_LISTS = ('new_candidates', 'candidate_rising', 'candidate_popular')
 LIMIT = 30
 
 
@@ -60,13 +75,22 @@ def _entries(food_rows, term_rows, s, environ, revoked):
     }
     public_llm = llm_output_public(environ or os.environ)   # the switch, and only where the provider's terms allow public use
     entry = s['rank_entry']
+    ss = simple_trend.settings_of(s)
+    semantic_public = ss['semantic'] and ss['semantic_public']
     cands, early, simple = [], [], []
+    rising, popular = [], []
     for r in term_rows:
         info = r['info']
         parts = info.get('discovery_parts') or {}
         entry_simple = simple_trend.public_entry(parts, use_llm=public_llm, s=s)
         if entry_simple is not None:
-            simple.append((r, entry_simple['score']))
+            own = ((parts.get('semantic') or {}).get('own') or {}).get('score')
+            simple.append((r, own if semantic_public and own is not None and not public_llm else entry_simple['score']))
+        if semantic_public and _candidate_ok(parts):
+            for kind, out in (('rising', rising), ('popular', popular)):
+                v = simple_trend.candidate_value(parts, kind, s)
+                if v is not None:
+                    out.append((r, v))
         if info.get('simple_only'):
             continue   # a food brand or store row: the simple list only
         # Rule-only path: a known name (an everyday dish by itself, or a name the public food lexicon lists as a food) is common,
@@ -81,17 +105,77 @@ def _entries(food_rows, term_rows, s, environ, revoked):
         if (rule_ok or llm_ok) and r['components'].get('early_discovery_score') is not None and enough and \
                 (parts.get('filter') or {}).get('high_recall', True):
             early.append((r, r['components']['early_discovery_score']))
-    lists['new_candidates'] = simple if simple_trend.settings_of(s)['public_lists'] else cands
+    lists['new_candidates'] = simple if ss['public_lists'] else cands
     lists['early_candidates'] = early
+    lists['candidate_rising'] = rising
+    lists['candidate_popular'] = popular
     return lists
+
+
+def _candidate_ok(parts):
+    """A candidate list row: not merged into another name of its entity, not a food store or an approved name."""
+    simple = parts.get('simple') or {}
+    return not simple.get('merged_into') and simple.get('type') not in ('STORE', 'APPROVED_FOOD', 'ADMIN_REJECTED')
 
 
 def list_version(rank_type, s):
     """The algorithm a list's rows were ranked by (tr_rank_history.algorithm_version)."""
-    if rank_type == 'new_candidates' and simple_trend.settings_of(s)['public_lists']:
-        ss = simple_trend.settings_of(s)
+    ss = simple_trend.settings_of(s)
+    if rank_type in ('candidate_rising', 'candidate_popular'):
+        return SEMANTIC_VERSION
+    if rank_type == 'new_candidates' and ss['public_lists']:
         return SEMANTIC_VERSION if ss['semantic'] and ss['semantic_public'] else simple_trend.VERSION
     return ALGORITHM_VERSION
+
+
+def shadow_lists(term_rows, s, environ=None):
+    """The semantic lists as they would be with simple.semantic_public on (forward validation of the switch); {} when it is
+    already on or the semantic records are off."""
+    ss = simple_trend.settings_of(s)
+    if not ss['semantic'] or ss['semantic_public'] or not ss['public_lists']:
+        return {}
+    on = dict(s, simple=dict(s.get('simple') or {}, semantic_public=True))
+    got = _entries([], term_rows, on, environ, set())
+    return {k: got[k] for k in SEMANTIC_LISTS}
+
+
+def _path(parts):
+    """How a candidate was found: INDEPENDENT (press or the trending feed named it in 7 days) or APPROVED_FOOD_INSTAGRAM
+    (only the approved foods' own Instagram searches found it: discovery that depends on the approved foods)."""
+    sources = (parts.get('simple') or {}).get('sources_7d') or parts.get('sources') or []
+    if any(str(x).startswith('press_') or x == 'google_trends_rss' for x in sources):
+        return 'INDEPENDENT'
+    return 'APPROVED_FOOD_INSTAGRAM' if 'instagram_cotag' in sources else 'OTHER'
+
+
+def ledger(store, lists, shadow, now, s):
+    """The discovery ledger: one DISCOVERY event the first time (in 90 days) a term enters a candidate list, public or shadow
+    (reason 'new_candidates' or 'shadow:new_candidates'). Returns {list: new entries}."""
+    wanted = [(k, False, lists.get(k) or []) for k in CANDIDATE_LISTS] + [('shadow:' + k, True, v) for k, v in shadow.items()]
+    if not any(items for _, _, items in wanted):
+        return {}
+    out = {}
+    with store.tx() as t:
+        seen = {(r['subject_id'], r['reason']) for r in t.rows(
+            "SELECT subject_id, reason FROM tr_events WHERE subject_kind='TERM' AND action='DISCOVERY' AND occurred_at>=:b_c",
+            {'b_c': now - timedelta(days=90)}, 'tr_events')}
+        for name, is_shadow, items in wanted:
+            items = sorted(items, key=lambda x: (-x[1], x[0]['subject_name']))[:LIMIT]
+            for n, (r, score) in enumerate(items, start=1):
+                if r['subject_kind'] != 'TERM' or (r['subject_id'], name) in seen:
+                    continue
+                parts = (r['info'] or {}).get('discovery_parts') or {}
+                simple, sem = parts.get('simple') or {}, parts.get('semantic') or {}
+                store.event(t, 'TERM', r['subject_id'], 'DISCOVERY', 'trend-ranking', name, details={
+                    'list': name.split(':')[-1], 'public': not is_shadow, 'rank': n, 'score': round(score, 1),
+                    'algorithm_version': SEMANTIC_VERSION if is_shadow else list_version(name, s),
+                    'mentions_7d': simple.get('mentions_7d'), 'momentum': simple.get('momentum'), 'sources_7d': simple.get('sources_7d'),
+                    'own': sem.get('own') and {k: sem['own'].get(k) for k in ('mentions_7d', 'momentum', 'score')},
+                    'decision': sem.get('decision'), 'reason': sem.get('reason') or simple.get('reason'), 'type': simple.get('type'),
+                    'path': _path(parts), 'state': (r['info'] or {}).get('state')})
+                seen.add((r['subject_id'], name))
+                out[name] = out.get(name, 0) + 1
+    return out
 
 
 def snapshot(store, food_rows, term_rows, now, s, environ=None):
@@ -100,6 +184,7 @@ def snapshot(store, food_rows, term_rows, now, s, environ=None):
         revoked = {r['food_id'] for r in t.rows("SELECT food_id, override_json FROM tr_terms WHERE food_id IS NOT NULL AND state='REJECTED'",
                                                  table='tr_terms') if (r['override_json'] or {}).get('revoked')}
     lists = _entries(food_rows, term_rows, s, environ, revoked)
+    shadow = shadow_lists(term_rows, s, environ)
     snap = new_id('SNAP')
     out = {}
     with store.tx() as t:
@@ -126,6 +211,16 @@ def snapshot(store, food_rows, term_rows, now, s, environ=None):
                                                  evidence_confidence=r['confidence'], lifecycle_state=r['lifecycle'],
                                                  verified=1 if r['confidence'] in ('HIGH', 'MEDIUM') else 0, algorithm_version=version))
             out[rank_type] = len(items)
+    out['shadow'] = {k: len(v) for k, v in shadow.items()}
+    try:
+        out['discoveries'] = ledger(store, lists, shadow, now, s)
+    except Exception as exc:   # the ledger never stops the lists
+        out['discoveries'] = {'error': type(exc).__name__}
+    try:
+        from .candidate_probe import plan
+        out['probe_plan'] = plan(store, lists, shadow, now, s)
+    except Exception as exc:
+        out['probe_plan'] = {'error': type(exc).__name__}
     return dict(out, snapshot_id=snap)
 
 

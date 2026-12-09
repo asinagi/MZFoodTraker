@@ -15,6 +15,7 @@ round's evaluation is done):
   view       approved names and aliases, rejected names, the lexicon category of every exported name
   coverage   the reads simple-v1's momentum windows use (DiscoveryEngine._coverage over 15 days)
   judgements the latest valid LLM judgement per term (food-llm-v3; internal path only)
+  ledger     DISCOVERY / PROBE_* events and admin term decisions of 31 days (forward measurement, 2026-12-09)
 """
 import json
 import os
@@ -95,6 +96,17 @@ def export(store, t, now):
         gt_items.append({'keyword': keyword, 'day': day, 'kw_doc_id': digest('google_trends_rss', 'kw:' + flat(keyword) + ':' + day),
                          'news': [n.get('title') for n in body.get('news') or [] if n.get('title')],
                          'published_at': iso(published)})
+    # the discovery ledger and the probe plan (trend_ranking.ledger, candidate_probe; 2026-12-09) and the admin's term
+    # decisions (manual interventions), for the forward measurement
+    ledger = []
+    for r in t.rows("SELECT subject_id, action, actor_ref, reason, occurred_at, from_state, to_state, details_json FROM tr_events "
+                    "WHERE subject_kind='TERM' AND occurred_at>=:b_c AND (action IN ('DISCOVERY','PROBE_SELECTED','PROBE_RELEASED') "
+                    "OR action IN ('MANUAL_APPROVE','MANUAL_REJECT','OVERRIDE','REQUEUE','UNDO_MERGE','REVOKE_REQUESTED'))",
+                    {'b_c': horizon}, 'tr_events'):
+        auto = r['action'] in ('DISCOVERY', 'PROBE_SELECTED', 'PROBE_RELEASED')
+        ledger.append({'term_id': r['subject_id'], 'action': r['action'], 'actor': r['actor_ref'] if auto else 'admin',
+                       'reason': r['reason'] if auto else None, 'at': iso(_aware(r['occurred_at'])), 'to_state': r['to_state'],
+                       'details': _json(r['details_json']) if auto else None})
     judgements = {}
     for r in t.rows('SELECT term_id, created_at, prompt_version, decision, entity_type, food_confidence, canonical_name, aliases_json, '
                     'trend_context, existing_food_id, reason FROM tr_llm_judgements WHERE valid=1 ORDER BY created_at', table='tr_llm_judgements'):
@@ -112,7 +124,7 @@ def export(store, t, now):
     out_view = {'known': view.known, 'names': view.names, 'rejected': sorted(view.rejected), 'lexicon': lexicon,
                 'candidate_status': {k: sorted({r['status'] for r in rows_}) for k, rows_ in view.candidates.items() if k in names}}
     return {'read_only': True, 'generated_at': now.isoformat(), 'days': DAYS, 'settings': settings, 'terms': terms, 'evidence': evidence,
-            'docs': docs, 'gt_items': gt_items, 'judgements': judgements, 'coverage': cov, 'view': out_view,
+            'docs': docs, 'gt_items': gt_items, 'judgements': judgements, 'coverage': cov, 'view': out_view, 'ledger': ledger,
             'meta': {'evidence_rows': len(evidence), 'terms': len(terms), 'docs': len(docs), 'gt_items': len(gt_items),
                      'seconds': round(time.time() - t0, 1)}}
 

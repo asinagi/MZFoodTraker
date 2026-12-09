@@ -19,7 +19,9 @@ from .analytics_service import stamp
 from .trend_schema import CONFIDENCE, LIFECYCLE, MIGRATIONS_TABLE, TREND_SCHEMA_VERSION
 from .trend_store import Tx
 
-TYPES = ('popular', 'rising', 'trend', 'sustained', 'resurgent', 'market', 'new_candidates', 'early_candidates')
+TYPES = ('popular', 'rising', 'trend', 'sustained', 'resurgent', 'market', 'new_candidates', 'early_candidates',
+         'candidate_rising', 'candidate_popular')
+SEMANTIC_VERSIONS = ('semantic-rules-v2',)   # lists whose items carry the semantic fields (canonical_name, entity_type, ...)
 COMPONENTS = ('trend_score', 'popularity', 'growth', 'acceleration', 'diffusion', 'recency', 'persistence', 'market_expansion',
               'discovery_score', 'early_discovery_score', 'short_term_momentum', 'candidate_score', 'mention_popularity', 'mention_momentum')
 # Contract v2 (2026-12-07, decision 7): additive only. v1 fields keep their names, types and meaning; growth and
@@ -54,6 +56,11 @@ BASIS = {
     'new_candidates': '아직 승인되지 않은 새 음식명 후보의 발견 점수(독립 기사 수·출처 다양성·최근성·증가). 확정된 음식이 아닙니다.',
     'early_candidates': '최근 처음 나타난 새 음식명 후보의 조기 발견 점수(최근 72시간 독립 기사·출처 확산·새로움·유행 문맥; 장기 이력 불필요). '
                         '유행 순위나 승인이 아니며 확정된 음식이 아닙니다.',
+    'candidate_rising': '승인 전 이름 가운데 자기 언급이 늘고 있는 이름: 구체적인 새 음식 이름, 또는 승인 음식의 Instagram 검색 밖에서 관심이 '
+                        '늘어난 일상 음식명·재료·브랜드. 그 이름이 주제인 최근 7일 독립 언급 3건 이상, 자기 언급 모멘텀 50 초과, 모멘텀 순. '
+                        '규칙 판정만 쓰며(LLM 판정 미사용) 확정된 음식이나 유행 판정이 아닙니다.',
+    'candidate_popular': '승인 전 이름 가운데 지금 많이 언급되는 이름: 구체적인 새 음식 이름, 또는 자기 관심이 늘어난 일상 음식명·재료·브랜드. '
+                         '그 이름이 주제인 최근 7일 독립 언급 3건 이상, 자기 언급 인기도 순. 규칙 판정만 쓰며 확정된 음식이 아닙니다.',
 }
 # basis of a list ranked by another algorithm than the default above (by tr_rank_history.algorithm_version)
 BASIS_BY_VERSION = {
@@ -61,6 +68,11 @@ BASIS_BY_VERSION = {
                                              '다른 분야 동음이의어가 아닌지) 규칙으로 가려, 일상 음식명·흔한 재료·대형 브랜드처럼 포괄적인 이름을 '
                                              '빼고 그 이름 자체의 최근 7일 독립 언급이 3건 이상인 이름을 후보 점수(언급 인기도 0.5 + 언급 모멘텀 '
                                              '0.5)로 정렬. 규칙 판정만 쓰며(LLM 판정 미사용) 확정된 음식이나 유행 판정이 아닙니다.',
+    ('new_candidates', 'semantic-rules-v2'): '새로 발견된 구체적인 음식 이름(승인 전): 문서마다 그 이름이 주제인지(더 긴 이름의 일부·제품 옆 브랜드·'
+                                             '다른 분야 동음이의어가 아닌지) 규칙으로 가려, 일상 음식명·흔한 재료·대형 브랜드처럼 포괄적인 이름을 '
+                                             '빼고, 같은 음식의 다른 표기(표기 변형, 한 기사에서 함께 부른 이름)를 하나로 묶어 그 음식 자체의 '
+                                             '최근 7일 독립 언급이 3건 이상인 이름을 자기 언급 점수(인기도 0.5 + 모멘텀 0.5)로 정렬. 규칙 판정만 '
+                                             '쓰며(LLM 판정 미사용) 확정된 음식이나 유행 판정이 아닙니다.',
     ('new_candidates', 'simple-v1'): '언급이 늘고 있는 음식 관련 이름(승인 전): 최근 7일 독립 언급 3건 이상이고 언급 모멘텀(최근 72시간 대 직전 72시간, '
                                      '없으면 7일 대 7일·24시간 대 24시간)이 50 초과인 이름을 후보 점수(언급 인기도 0.5 + 언급 모멘텀 0.5)로 '
                                      '정렬. 규칙 판정만 쓰며(LLM 판정 미사용) 확정된 음식이나 유행 판정이 아닙니다.',
@@ -115,6 +127,16 @@ class TrendPublic:
         return [{'outlet': press_outlet(r['source_code'], r['outlet']), 'published_at': stamp(r['published_at']), 'url': r['url']}
                 for r in rows if str(r['url'] or '').startswith('https://')]
 
+    @staticmethod
+    def _semantic(row, food):
+        """canonical_name, entity_type, related_brand, aliases of a candidate on a list ranked by the rule-only semantic
+        refinement (algorithm_version semantic-rules-v2); null on every other list, so a shadow record never shows."""
+        sem = (row.get('components_json') or {}).get('semantic') or {}
+        if food or row.get('algorithm_version') not in SEMANTIC_VERSIONS or not sem.get('decision'):
+            return {'canonical_name': None, 'entity_type': None, 'related_brand': None, 'aliases': []}
+        return {'canonical_name': sem.get('canonical_name'), 'entity_type': sem.get('entity_type'), 'related_brand': sem.get('related_brand'),
+                'aliases': [str(a) for a in sem.get('aliases') or []][:10]}
+
     def lists(self, rank_type, limit):
         with self._read() as t:
             last = t.one('SELECT snapshot_id, calculated_at FROM tr_rank_history WHERE rank_type=:b_r ORDER BY calculated_at DESC' + t.limit(1),
@@ -134,6 +156,7 @@ class TrendPublic:
                               'evidence_confidence': r['evidence_confidence'],
                               'lifecycle_state': r['lifecycle_state'], 'verified': bool(r['verified']),
                               'candidate_type': kind if not food and kind in CANDIDATE_TYPES else None,
+                              **self._semantic(r, food),
                               'links': [] if food else self._links(t, 'm.term_id=:b_t', {'b_t': r['subject_id']}, 3)})
         version = rows[0]['algorithm_version'] if rows else None
         return {'type': rank_type, 'calculated_at': stamp(last['calculated_at']) if last else None,
@@ -224,6 +247,12 @@ def contract_parts():
                                  'FOOD_PRODUCT 식품 제품, INGREDIENT 재료, BRAND 식품 브랜드, STORE 음식점·카페, FOOD_RELATED 음식 관련(유형 미상). '
                                  '후보 항목이면 어느 후보 목록에서나 나옴. 음식 항목, 규칙이 음식 관련으로 판정하지 않은 이름, '
                                  'simple-v1 배포 전에 계산된 스냅숏이면 null', nullable=True),
+        'canonical_name': c.text('후보의 대표 이름(규칙 기반 의미 정제, semantic-rules-v2 목록만). 같은 음식의 다른 표기를 묶은 대표 표기. '
+                                 '다른 목록·음식 항목이면 null', True),
+        'entity_type': c.text('후보의 개체 유형(semantic-rules-v2 목록만): FOOD, FOOD_PRODUCT, INGREDIENT, BRAND 등. 다른 목록이면 null', True),
+        'related_brand': c.text('후보와 관계가 확인된 브랜드(출시·판매·제조·메뉴 문맥이 있는 기사에서만, semantic-rules-v2 목록만). '
+                                '확인되지 않으면 null', True),
+        'aliases': c.array(c.text(), '같은 음식으로 묶인 다른 표기(semantic-rules-v2 목록만, 최대 10). 없으면 빈 목록'),
         'links': c.array(c.ref('TrendPressLink'), '후보의 언론 근거(최대 3). 음식은 빈 목록')}, '유행 목록 항목.')
     trend_list = c.obj({'type': c.enum(TYPES, '목록 종류'), 'calculated_at': c.moment('스냅숏 계산 시각. 아직 없으면 null.', nullable=True),
                         'algorithm_version': c.text('점수 알고리즘 버전', True), 'basis': c.text('정렬 기준 설명'),

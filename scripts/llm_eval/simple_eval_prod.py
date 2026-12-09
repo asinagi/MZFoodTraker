@@ -29,7 +29,7 @@ Methods at T (all over the same terms):
   Semantic refinement round (2026-12-09, when the evaluated tree has food_trends.semantic_refine): the document index is
   rebuilt at T from the evidence available by T (titles read here only for their context cues; trending queries by their
   stored news titles; the co-occurring names' classes as stored now, a small look-ahead):
-  S_new      semantic-rules-v1 new discovery as deployed: decision KEEP, >= 3 own mentions in 7 days, a known momentum
+  S_new      semantic new discovery (semantic_refine as checked out; v1 at deploy 9eb31ea): decision KEEP, >= 3 own mentions in 7 days, a known momentum
              (simple_trend.semantic_entry), approved foods left out, by the score
   S_floor    S_new with the momentum floor (> 50) kept
   S_rank     E (simple-v1 RANK) kept only when the semantic record allows a list (KEEP, or GENERIC with interest)
@@ -260,6 +260,7 @@ def export(store, t, now, names, env):
             if a is not None:
                 aggs[tid] = a
         sem_names = semantic_refine.Names(forms, classes, view.lexicon) if index is not None else None
+        sem_groups = semantic_refine.entity_groups({t: a['srows'] for t, a in aggs.items() if a['srows']}, sem_names) if sem_names else {}
         for tid, a in aggs.items():
             term = terms.get(tid)
             if term is None:
@@ -310,7 +311,11 @@ def export(store, t, now, names, env):
                 sem = semantic_refine.refine(term, verdict, rel_rec, a['srows'], index, sem_names, T, lexicon_category=lexicon,
                                              rare=bool(info.get('rare_word')),
                                              approved_name=view.names.get(relation[1]) if len(relation) > 1 else None,
-                                             alias_rows={x: aggs[x]['srows'] for x in sem_names.aliases_of(tid) if x in aggs})
+                                             members={m: aggs[m]['srows'] for m in sem_groups[tid]['members'] if m != tid and m in aggs}
+                                             if tid in sem_groups and sem_groups[tid]['rep'] == tid else None,
+                                             entity=sem_groups.get(tid))
+                sem.pop('_own', None)
+                sem.pop('_own_independent', None)
                 counts['sem_' + sem['decision']] += 1
                 sparts = {'simple': simple, 'semantic': sem}
                 if simple_trend.semantic_entry(sparts, sem_settings) and not approved_T:

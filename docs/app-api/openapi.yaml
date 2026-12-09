@@ -10424,8 +10424,11 @@ components:
     TrendListEntry:
       type: "object"
       required:
+        - "aliases"
         - "candidate_type"
+        - "canonical_name"
         - "components"
+        - "entity_type"
         - "evidence_confidence"
         - "food_id"
         - "lifecycle_state"
@@ -10436,6 +10439,7 @@ components:
         - "previous_rank"
         - "rank"
         - "rank_change"
+        - "related_brand"
         - "score"
         - "subject"
         - "verified"
@@ -10523,6 +10527,23 @@ components:
             - null
           description: "후보 이름의 종류(규칙 판정, simple-v1): DISH 요리·디저트, GENERIC_DISH 일상 음식명, FOOD_PRODUCT 식품 제품, INGREDIENT 재료, BRAND 식품 브랜드, STORE 음식점·카페, FOOD_RELATED 음식 관련(유형 미상). 후보 항목이면 어느 후보 목록에서나 나옴. 음식 항목, 규칙이 음식 관련으로 판정하지 않은 이름, simple-v1 배포 전에 계산된 스냅숏이면 null"
           nullable: true
+        canonical_name:
+          type: "string"
+          description: "후보의 대표 이름(규칙 기반 의미 정제, semantic-rules-v2 목록만). 같은 음식의 다른 표기를 묶은 대표 표기. 다른 목록·음식 항목이면 null"
+          nullable: true
+        entity_type:
+          type: "string"
+          description: "후보의 개체 유형(semantic-rules-v2 목록만): FOOD, FOOD_PRODUCT, INGREDIENT, BRAND 등. 다른 목록이면 null"
+          nullable: true
+        related_brand:
+          type: "string"
+          description: "후보와 관계가 확인된 브랜드(출시·판매·제조·메뉴 문맥이 있는 기사에서만, semantic-rules-v2 목록만). 확인되지 않으면 null"
+          nullable: true
+        aliases:
+          type: "array"
+          items:
+            type: "string"
+          description: "같은 음식으로 묶인 다른 표기(semantic-rules-v2 목록만, 최대 10). 없으면 빈 목록"
         links:
           type: "array"
           items:
@@ -10550,6 +10571,8 @@ components:
             - "market"
             - "new_candidates"
             - "early_candidates"
+            - "candidate_rising"
+            - "candidate_popular"
           description: "목록 종류"
         calculated_at:
           type: "string"
@@ -11142,6 +11165,8 @@ components:
           - "market"
           - "new_candidates"
           - "early_candidates"
+          - "candidate_rising"
+          - "candidate_popular"
     TrendLimit:
       name: "limit"
       in: "query"

@@ -58,6 +58,36 @@ def since_coverage(coverage, since):
     return out
 
 
+def entity_merge(aggregates, members):
+    """The aggregate of one food entity (semantic-rules-v2): the evidence of all its names, each mention counted once (a
+    document naming the entity two ways is one mention; its earliest observation), Instagram searches that found any of
+    them, the semantic rows of all of them. Momentum and popularity are then computed again from these combined
+    observations, never averaged over the names (request §1 of the defect round)."""
+    have = [aggregates[m] for m in members if m in aggregates]
+    if len(have) == 1:
+        return have[0]
+    first = {}
+    for a in have:
+        for src, at, key, promo in a['events']:
+            k = (src, key)
+            if k not in first or at < first[k][1]:
+                first[k] = (src, at, key, promo)
+    out = dict(have[0])
+    out['events'] = sorted(first.values(), key=lambda e: (e[1], e[0], str(e[2])))
+    out['found_by'] = set().union(*(a.get('found_by') or set() for a in have))
+    out['srows'] = [r for a in have for r in a.get('srows') or ()]
+    return out
+
+
+RELEVANCE_ORDER = {True: 2, None: 1, False: 0}
+
+
+def strongest(relevances):
+    """The entity's food relevance: its strongest member's (food over unknown over not food); None when none is known."""
+    got = [r for r in relevances if r]
+    return max(got, key=lambda r: RELEVANCE_ORDER.get(r.get('relevant'), 0)) if got else None
+
+
 def term_info(term, a, extractor=None):
     """What the judge, the filter and the scores read about one term (its aggregate `a` may be None)."""
     info = {'normalized': term['normalized_form'], 'surface': term['surface_form'], 'head': lex.dish_head(term['normalized_form']),
@@ -434,14 +464,42 @@ class DiscoveryEngine:
         """The form and stored class of every name in the document index (what the document roles read about co-occurring
         names), a chunk of ids at a time."""
         ids = sorted(set().union(*index.members.values())) if index.members else []
-        forms, classes = {}, {}
+        forms, classes, blocked = {}, {}, set()
         with self.store.tx() as t:
             for start in range(0, len(ids), 500):
                 marks = {'b_s%d' % n: v for n, v in enumerate(ids[start:start + 500])}
-                for r in t.rows('SELECT term_id, normalized_form, term_class FROM tr_terms WHERE term_id IN (%s)' % ','.join(':' + k for k in marks),
-                                marks):
+                for r in t.rows('SELECT term_id, normalized_form, term_class, CASE WHEN override_json IS NULL THEN 0 ELSE 1 END '
+                                'admin FROM tr_terms WHERE term_id IN (%s)' % ','.join(':' + k for k in marks), marks):
                     forms[r['term_id']], classes[r['term_id']] = r['normalized_form'], r['term_class']
-        return semantic_refine.Names(forms, classes, view.lexicon)
+                    if r['admin']:   # an admin decision on the name (override_json): never grouped with another
+                        blocked.add(r['term_id'])
+        names = semantic_refine.Names(forms, classes, view.lexicon)
+        names.blocked = blocked
+        return names
+
+    def _entities(self, aggregates, names, view, settings):
+        """Semantic-rules-v2 entity groups of this run (semantic_refine.entity_groups) and, for each grouped name, the rule
+        relevance its own verdict gives (the representative is read with its strongest member's: a spelling variant or a
+        co-named synonym with food evidence makes the entity food even when the representative's own form is unknown to the
+        rule, the defect of the semantic round). Few names are grouped, so their rows are read here once."""
+        groups = semantic_refine.entity_groups({tid: a['srows'] for tid, a in aggregates.items() if a.get('srows')}, names,
+                                               blocked=getattr(names, 'blocked', ()))
+        relevance = {}
+        if not groups:
+            return groups, relevance
+        ss = simple_trend.settings_of(settings)
+        ids = sorted(groups)
+        marks = {'b_eg%d' % n: v for n, v in enumerate(ids)}
+        for batch in self.store.term_batches('term_id IN (%s)' % ','.join(':' + k for k in marks), marks):
+            for term in batch:
+                a = aggregates.get(term['term_id'])
+                info = term_info(term, a, self.extractor)
+                verdict = food_judge.judge(info, view.known, view.rejected, view.lexicon)
+                filt = prefilter(term, info, verdict, view, settings)
+                relevance[term['term_id']] = simple_trend.rule_relevance(
+                    term['normalized_form'], verdict, filt, view.lexicon.get(term['normalized_form']), _json(term.get('override_json')),
+                    strict=ss['strict_relevance'], min_confidence=(settings.get('watchlist') or {}).get('min_food_confidence', 60))
+        return groups, relevance
 
     def run(self, now=None, ingest=True):
         from .trend_scoring import discovery_score, early_discovery, early_discovery_v2, short_momentum
@@ -469,6 +527,10 @@ class DiscoveryEngine:
         names = self._semantic_names(index, view) if index is not None else None
         if index is not None:
             index.kw_cues = {}
+        # semantic-rules-v2 (2026-12-09): names of one food entity (spelling variants; head synonyms the documents name both
+        # ways) are read as one: the representative carries the entity's deduplicated evidence, the others are merged into it
+        groups, member_rel = self._entities(aggregates, names, view, settings) if names is not None else ({}, {})
+        ss = simple_trend.settings_of(settings)
         semantic_counts = defaultdict(int)
         search = self._search_context(now)
         report['tracks'] = {'search_terms_with_batch': len(search['ids']) if search['ids'] is not None else None,
@@ -510,24 +572,50 @@ class DiscoveryEngine:
                 parts['lexicon'] = view.lexicon.get(term['normalized_form'])
                 # simple-v1 (2026-12-08 simplification round): every name with evidence, whatever its class (a food brand,
                 # a food store); the public tier reads no LLM output, 'internal' (admin only) uses the LLM's entity type.
+                group = groups.get(term_id)
+                rep = bool(group) and group['rep'] == term_id
+                entity_agg = entity_merge(aggregates, group['members']) if rep else a
+                entity_rel = strongest(member_rel.get(m) for m in group['members']) if rep else None
+                # simple.context_filter: documents about another domain (sport, politics, markets) are no mention of the name
+                unrelated = semantic_refine.unrelated_signals(term_id, entity_agg['srows'], index, names) \
+                    if names is not None and ss['context_filter'] and entity_agg else None
                 try:
                     llm = {'entity_type': term.get('llm_entity_type'), 'food_confidence': term.get('llm_food_confidence')} \
                         if term.get('llm_entity_type') else None
                     parts['simple'] = simple_trend.evaluate(
-                        term['normalized_form'], verdict, parts['filter'], a, simple_cov, now, settings, parts['lexicon'],
-                        previous=(_json(term.get('discovery_parts_json')) or {}).get('simple'), llm=llm,
-                        override=_json(term.get('override_json')), memo=simple_memo)
+                        term['normalized_form'], verdict, parts['filter'], entity_agg if ss['entity_merge'] else a, simple_cov, now, settings,
+                        parts['lexicon'], previous=(_json(term.get('discovery_parts_json')) or {}).get('simple'), llm=llm,
+                        override=_json(term.get('override_json')), memo=simple_memo, exclude=unrelated,
+                        relevance=entity_rel if ss['entity_merge'] else None)
+                    if group and not rep and ss['entity_merge']:
+                        # one entity, one entry: a merged name's evidence is its representative's
+                        parts['simple']['merged_into'] = names.forms.get(group['rep'])
                 except Exception as exc:   # never stops the legacy scores
                     parts['simple'] = {'version': simple_trend.VERSION, 'error': type(exc).__name__}
                 if names is not None:
                     try:
                         relation = verdict.get('relation') or (None, None)
-                        aliases = {x: aggregates[x]['srows'] for x in names.aliases_of(term_id) if x in aggregates}
-                        parts['semantic'] = semantic_refine.refine(
-                            term, verdict, parts['simple'], a['srows'] if a else [], index, names, now, lexicon_category=parts['lexicon'],
+                        rel_in = dict(parts['simple'], **entity_rel) if entity_rel else parts['simple']
+                        sem = semantic_refine.refine(
+                            term, verdict, rel_in, a['srows'] if a else [], index, names, now, lexicon_category=parts['lexicon'],
                             rare=bool(info.get('rare_word')), approved_name=view.names.get(relation[1]) if len(relation) > 1 else None,
-                            alias_rows=aliases)
-                        semantic_counts[parts['semantic']['decision']] += 1
+                            members={m: aggregates[m]['srows'] for m in group['members'] if m != term_id and m in aggregates} if rep else None,
+                            entity=group)
+                        own = set(sem.pop('_own', ()))
+                        own_independent = set(sem.pop('_own_independent', ()))
+                        if sem['decision'] in ('KEEP', 'GENERIC'):
+                            # the name's own evidence: the documents where it (or another name of its entity) is the subject
+                            # (an everyday name's: those not through the approved foods' Instagram searches)
+                            o = simple_trend.evaluate(term['normalized_form'], verdict, parts['filter'], entity_agg, simple_cov, now, settings,
+                                                      parts['lexicon'], memo=simple_memo, exclude=unrelated, relevance=entity_rel,
+                                                      only=own if sem['decision'] == 'KEEP' else own_independent)
+                            sem['own'] = {k: o.get(k) for k in ('mentions_7d', 'mentions_30d', 'popularity', 'momentum', 'momentum_basis', 'score')}
+                            sem['own']['window'] = (o.get('windows') or {}).get(o.get('momentum_basis') or '', {})
+                            # an everyday name, an ingredient or a brand with growing interest of its own may trend again
+                            if (sem['own']['momentum'] or 0) > 50 and (sem['own']['mentions_7d'] or 0) >= ss['rank_min_docs']:
+                                sem['interest'] = True
+                        parts['semantic'] = sem
+                        semantic_counts[sem['decision']] += 1
                     except Exception as exc:   # never stops the scores
                         parts['semantic'] = {'version': semantic_refine.VERSION, 'error': type(exc).__name__}
             changes = {'term_class': verdict['term_class'], 'food_confidence': verdict['food_confidence'],

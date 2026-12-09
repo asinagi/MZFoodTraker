@@ -850,7 +850,8 @@ def term_row_used(term, parts):
     return (term['state'] in TERM_SCORE_HISTORY_STATES or term['discovery_score'] is not None
             or parts.get('early_discovery_score') is not None
             or 'RANK' in (simple.get('tier'), (simple.get('internal') or {}).get('tier'))
-            or (parts.get('semantic') or {}).get('decision') == 'KEEP')
+            or (parts.get('semantic') or {}).get('decision') == 'KEEP'
+            or ((parts.get('semantic') or {}).get('decision') == 'GENERIC' and (parts.get('semantic') or {}).get('interest')))
 
 
 def term_rows(store, now, environ=None):
@@ -919,6 +920,10 @@ def term_rows(store, now, environ=None):
             c['semantic'] = {k: sem.get(k) for k in ('version', 'decision', 'canonical_name', 'entity_type', 'parent_entity', 'related_brand',
                                                      'specificity', 'reason')}
             c['semantic']['own_mentions_7d'] = (sem.get('context_relevance') or {}).get('own_7d')
+            c['semantic']['aliases'] = list(sem.get('aliases') or [])[:10]
+            c['semantic']['interest'] = bool(sem.get('interest'))
+            if sem.get('own'):   # v2: the name's own evidence (the semantic lists rank by these)
+                c['semantic']['own'] = {k: sem['own'].get(k) for k in ('mentions_7d', 'popularity', 'momentum', 'score')}
         if simple.get('version') and simple.get('momentum') is None:
             why = sorted({w.get('reason') for w in (simple.get('windows') or {}).values() if w.get('reason')})
             missing['mention_momentum'] = missing['candidate_score'] = (

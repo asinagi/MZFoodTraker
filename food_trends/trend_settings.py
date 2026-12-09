@@ -82,15 +82,18 @@ DEFAULTS = {
     # selection rule did not pass on HOLDOUT (reports/trend-upgrade/SEMANTIC_REFINEMENT.md); the RANK rule stays public.
     'simple': {'public_lists': True, 'strict_relevance': True, 'observe_min_docs': 2, 'rank_min_docs': 3, 'rank_min_momentum': 50,
                'popularity_reference_docs': 100, 'public_stores': False, 'semantic': True,
-               'semantic_public': False},
+               'semantic_public': False, 'entity_merge': True, 'context_filter': False, 'momentum_alpha': None,
+               'momentum_min_events': None},
     'simple_weights': {'popularity': 0.5, 'momentum': 0.5},
+    # limited active tracking of new candidates (candidate_probe, SHADOW: the plan is recorded, nothing is searched)
+    'candidate_probe': {'max_probes': 3, 'min_free_hashtags': 6},
     'backfill': {'enabled_kinds': ['TS_90D', 'TS_12M', 'TS_5Y', 'RELATED', 'REGION'], 'refresh_days': {'TS_90D': 1, 'TS_12M': 7, 'TS_5Y': 30,
                  'RELATED': 7, 'REGION': 7}, 'max_concurrency': 1, 'stop_hours_after_block': 24},
 }
 EDITABLE = ('trend_weights', 'discovery_weights', 'alpha', 'growth_scale', 'acceleration_scale', 'recency_half_hours', 'watchlist',
             'pending_approval', 'dormant_days', 'rank_entry', 'lifecycle', 'auto_track_on_approval', 'auto_approval', 'auto_approval_gates',
             'llm', 'review_hours', 'early_weights', 'early', 'momentum', 'early_gates', 'llm_queue', 'no_search_gates',
-            'early_v2', 'simple', 'simple_weights')
+            'early_v2', 'simple', 'simple_weights', 'candidate_probe')
 MODES = ('OFF', 'SHADOW', 'LIMITED', 'ON')
 
 
@@ -109,6 +112,8 @@ def _check(key, value):
             if key == 'auto_approval' and k == 'mode':
                 if v not in MODES:
                     raise SettingsError('auto_approval.mode: ' + '/'.join(MODES))
+                continue
+            if default[k] is None and v is None:   # an optional override left unset (simple.momentum_alpha)
                 continue
             if isinstance(default[k], bool):
                 if not isinstance(v, bool):

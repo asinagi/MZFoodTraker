@@ -3,7 +3,7 @@
 Reads the read-only production export (semantic_export_prod.py) and the frozen labels, both under the git-ignored
 data/eval/semantic/, rebuilds what DiscoveryEngine would compute for every name at the export time and scores:
   simple-v1     the stored parts['simple'] of the export (what production had)
-  A             semantic-rules-v1 (food_trends.semantic_refine) on top of the same relevance and scores
+  A             the rule-only semantic refinement (food_trends.semantic_refine, now semantic-rules-v2) on the same relevance
   B             the LLM refinement records (--llm FILE, from semantic_llm_eval), when given
 
 Rule and prompt design read DEV only (the default). --split HOLDOUT is the single final evaluation.
@@ -73,6 +73,7 @@ def build(d, extractor=None):
 def refine_all(d, index, names, rows, now, extractor, term_ids):
     out = {}
     food_names = d['view']['names']
+    groups = sr.entity_groups({t: r for t, r in rows.items() if r}, names)
     for tid in term_ids:
         t = d['terms'][tid]
         stored = t.get('stored') or {}
@@ -84,9 +85,13 @@ def refine_all(d, index, names, rows, now, extractor, term_ids):
         norm = t['normalized_form']
         rare = bool(extractor and len(norm) <= 4 and extractor.rare_word(t['surface_form']))
         approved = food_names.get(t.get('food_id') or t.get('alias_of_food_id') or '')
-        out[tid] = sr.refine({'term_id': tid, 'normalized_form': norm, 'surface_form': t['surface_form']}, verdict, relevance,
-                             rows.get(tid, []), index, names, now, lexicon_category=stored.get('lexicon'), rare=rare,
-                             approved_name=approved, alias_rows={x: rows[x] for x in names.aliases_of(tid) if x in rows})
+        g = groups.get(tid)
+        rec = sr.refine({'term_id': tid, 'normalized_form': norm, 'surface_form': t['surface_form']}, verdict, relevance,
+                        rows.get(tid, []), index, names, now, lexicon_category=stored.get('lexicon'), rare=rare, approved_name=approved,
+                        members={m: rows[m] for m in g['members'] if m != tid and m in rows} if g and g['rep'] == tid else None, entity=g)
+        rec.pop('_own', None)
+        rec.pop('_own_independent', None)
+        out[tid] = rec
     return out
 
 

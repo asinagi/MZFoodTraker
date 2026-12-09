@@ -28,12 +28,13 @@ what a document is about. Here every document is read as a unit:
 Everything here is local rule work on data this service already holds; nothing is sent anywhere and no LLM output is read
 (the public path). The LLM variant of the same record (semantic_llm, internal evaluation only) is compared against this one.
 """
+import math
 from collections import Counter, defaultdict
 from datetime import timedelta
 
 from . import food_lexicon as lex
 
-VERSION = 'semantic-rules-v1'
+VERSION = 'semantic-rules-v2'
 DECISIONS = ('KEEP', 'GENERIC', 'MERGE', 'EXCLUDE', 'UNCERTAIN')
 ROLES = ('CORE', 'COMPONENT', 'BRAND_CONTEXT', 'UNRELATED')
 
@@ -55,11 +56,17 @@ FOOD_TITLE_WORDS = tuple(sorted(set(lex.FOOD_CONTEXT) | {'음식', '요리', '�
                                                          '새상품', '한정판', '메뉴', '출시', '품절', '시식', '셰프', '빵', '떡', '과자'}))
 # Words that make a name a trend subject in a press title (request §6: interest of its own).
 TREND_WORDS = tuple(lex.TREND_CONTEXT)
+# Words that state a real relation between a brand and a food in a title (v2, request §5 of the defect round): a launch, a
+# sale, a menu, making it. Sharing a document is not a relation (an Instagram post's co-tags never link a brand).
+RELATION_WORDS = ('출시', '선보', '선봬', '판매', '신제품', '신메뉴', '메뉴', '한정', '콜라보', '협업', '제조', '생산', '내놓', '런칭', '론칭',
+                  '리뉴얼', '재출시', '새로나', '공개')
 # Spelling variants of one word (the second is the form names are merged into). A dish named with either is one dish.
 SPELLING = {'케익': '케이크', '도너츠': '도넛', '크로와상': '크루아상', '초콜렛': '초콜릿', '돈까스': '돈가스', '카라멜': '캐러멜',
             '쵸코': '초코', '티라미슈': '티라미수'}
-# Two names of one dish (request §5: 과일 찹쌀떡 and 과일모찌). Only a head swap is merged, and only into a name that exists.
+# Two possible names of one dish (과일 찹쌀떡 and 과일모찌). A head swap is only a candidate: v2 merges the pair only when
+# documents name the item both ways (CO_NAMED, identity_evidence); a spelling variant is the same word and always merges.
 HEAD_SYNONYMS = {'모찌': '찹쌀떡'}
+CO_NAMED_MIN_SHARE = 0.1   # shared documents >= max(1, 10 % of the smaller name's documents)
 STORE_SUFFIXES = tuple(sorted({w for w in lex.STORE_WORDS if len(w) > 1} | {'방앗간', '떡공방', '공방', '제과점', '빵앗간'}, key=len, reverse=True))
 
 
@@ -72,13 +79,15 @@ def title_cues(text):
     low = _flat(text).replace('경기도', '')
     raw = str(text or '')
     return {'food': any(w in low for w in FOOD_TITLE_WORDS), 'nonfood': any(w in low for w in NON_FOOD_CONTEXT),
-            'person': any(c in raw for c in lex.PERSON_CUES), 'trend': any(w in low for w in TREND_WORDS), 'keyword': False}
+            'person': any(c in raw for c in lex.PERSON_CUES), 'trend': any(w in low for w in TREND_WORDS), 'keyword': False,
+            'relation': any(w in low for w in RELATION_WORDS)}
 
 
 def keyword_cues(keyword, news_titles):
     """Cues of a trending query: its news titles say what the query is about (the query itself is too short)."""
     cues = merge_cues([title_cues(keyword)] + [title_cues(n) for n in news_titles or ()])
     cues['keyword'] = True
+    cues['relation'] = False   # a query's news are about many things: never a brand relation
     return cues
 
 
@@ -95,7 +104,7 @@ def agg_row(row):
 
 
 def merge_cues(cues):
-    out = {'food': False, 'nonfood': False, 'person': False, 'trend': False, 'keyword': False}
+    out = {'food': False, 'nonfood': False, 'person': False, 'trend': False, 'keyword': False, 'relation': False}
     for c in cues:
         for k in out:
             out[k] = out[k] or bool(c.get(k))
@@ -143,17 +152,6 @@ class Names:
         self.forms, self.classes, self.lexicon = forms, classes, lexicon or {}
         self.known = known or {}
         self.by_form = {f: tid for tid, f in forms.items()}
-        self._aliases = None
-
-    def aliases_of(self, tid):
-        """The term ids that merge into `tid` (canonical_form): their mentions are the canonical name's mentions too."""
-        if self._aliases is None:
-            self._aliases = defaultdict(list)
-            for alias, form in self.forms.items():
-                target = canonical_form(form, self.by_form)
-                if target and target != form:
-                    self._aliases[self.by_form[target]].append(alias)
-        return self._aliases.get(tid, ())
 
     def food_like(self, form, tid=None):
         if lex.dish_head(form) or form in lex.INGREDIENT_SET:
@@ -218,19 +216,70 @@ def doc_role(tid, form, key, index, names, ctx=None):
 
 # ---------------------------------------------------------------- one name
 
-def canonical_form(form, existing_forms):
-    """The form a name merges into: a spelling variant or a head synonym of a name that exists, else None."""
+def identity_partners(form, existing_forms):
+    """[(other form, why)] of existing names that MAY be the same entity: a spelling variant in either direction (SPELLING)
+    or a head synonym swap (HEAD_SYNONYM, a candidate only: entity_groups asks the documents)."""
+    out = []
     for a, b in SPELLING.items():
-        if a != b and a in form:
-            other = form.replace(a, b)
-            if other in existing_forms:
-                return other
+        for x, y in ((a, b), (b, a)):
+            if x in form:
+                out.append((form.replace(x, y), 'SPELLING'))
     for a, b in HEAD_SYNONYMS.items():
-        if form.endswith(a) and len(form) > len(a):
-            other = form[:-len(a)] + b
-            if other in existing_forms:
-                return other
-    return None
+        for x, y in ((a, b), (b, a)):
+            if form.endswith(x) and len(form) > len(x):
+                out.append((form[:-len(x)] + y, 'HEAD_SYNONYM'))
+    seen = set()
+    return [(f, why) for f, why in out if f != form and f in existing_forms and not (f in seen or seen.add(f))]
+
+
+def entity_groups(rows_by_term, names, blocked=()):
+    """Names that are one food entity (v2): {term_id: {'rep', 'members', 'links'}} for each member of a group of two or more
+    names with evidence (rows_by_term: {term_id: [agg_row()]}). A spelling variant is the same word. A head synonym
+    (모찌 / 찹쌀떡) is the same item only when documents name it both ways (CO_NAMED): shared documents >= max(1,
+    CO_NAMED_MIN_SHARE of the smaller name's documents); otherwise the two stay separate entities. Names in `blocked` (an
+    admin decision on them) are never grouped. The representative is the member with the most independent non-promotional
+    mentions (ties: the shorter form, then the form), so the entity keeps one record whichever of its names leads."""
+    docs = {tid: {r[0] for r in rows} for tid, rows in rows_by_term.items()}
+    mentions = {tid: len({r[4] for r in rows if not r[5]}) for tid, rows in rows_by_term.items()}
+    parent, links, pairs = {}, [], set()
+
+    def find(x):
+        while parent.get(x, x) != x:
+            x = parent[x]
+        return x
+    for tid in rows_by_term:
+        form = names.forms.get(tid)
+        if not form or tid in blocked:
+            continue
+        for other, why in identity_partners(form, names.by_form):
+            oid = names.by_form[other]
+            pair = frozenset((tid, oid))
+            if oid == tid or oid not in rows_by_term or oid in blocked or pair in pairs:
+                continue
+            pairs.add(pair)
+            shared = len(docs[tid] & docs[oid])
+            if why == 'HEAD_SYNONYM' and shared < max(1, math.ceil(CO_NAMED_MIN_SHARE * min(len(docs[tid]), len(docs[oid])))):
+                continue
+            ra, rb = find(tid), find(oid)
+            parent.setdefault(tid, tid)
+            parent.setdefault(oid, oid)
+            if ra != rb:
+                parent[find(tid)] = find(oid)
+            links.append({'a': form, 'b': other, 'why': 'SPELLING' if why == 'SPELLING' else 'CO_NAMED', 'shared_docs': shared})
+    groups = defaultdict(list)
+    for tid in parent:
+        groups[find(tid)].append(tid)
+    out = {}
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        forms = {m: names.forms.get(m) or '' for m in members}
+        rep = max(members, key=lambda m: (mentions.get(m, 0), -len(forms[m]), forms[m]))
+        mine = [l for l in links if l['a'] in forms.values() and l['b'] in forms.values()]
+        g = {'rep': rep, 'members': sorted(members), 'links': mine}
+        for m in members:
+            out[m] = g
+    return out
 
 
 def specificity(form, verdict, lexicon_category, rare, quoted, brand_name):
@@ -257,16 +306,18 @@ def specificity(form, verdict, lexicon_category, rare, quoted, brand_name):
     return 'UNKNOWN', 'NO_SPECIFICITY_SIGNAL'
 
 
-def structural_food(form, quoted_product):
+def structural_food(form, quoted_product, rare=False):
     """A name the rule judge could not call food, read by its structure (the §8 proposals of the simplification round):
     a food word followed by a short dish head (머랭 + 롤), or a quoted product name in a product-launch title of the food
-    press, or the last part of one (‘매콤마요 볶음너구리’: the product line 볶음너구리). Returns (entity_type, reason) or None."""
+    press, or the last part of one (‘매콤마요 볶음너구리’: the product line 볶음너구리). A quoted name counts only when it
+    holds food material or is a word Kiwi does not know (v2: an everyday loanword quoted in a launch title, such as a theme word,
+    is the launch's theme, not a product). Returns (entity_type, reason) or None."""
     head = lex.dish_head(form)
     if head and head in lex.WEAK_HEADS and len(form) > len(head):
         rest = form[:-len(head)]
         if lex.dish_head(rest) or rest in lex.INGREDIENT_SET:
             return 'FOOD', 'FOOD_WORD_PLUS_SHORT_HEAD'
-    if quoted_product:
+    if quoted_product and (rare or _food_material(form)):
         return 'FOOD_PRODUCT', 'QUOTED_IN_PRODUCT_LAUNCH'
     return None
 
@@ -275,13 +326,31 @@ def _recent(at, now, days=7):
     return at is not None and timedelta(0) <= now - at < timedelta(days=days)
 
 
+def unrelated_signals(tid, rows, index, names):
+    """The mention keys of a name's documents that are about another domain (v2, request §3 of the defect round): the
+    documents where its role is UNRELATED (the document's own words, its title or a trending query's news, are non-food
+    only: sport, politics, markets, shows; nothing in them is about eating) and the name is not quoted. The same role the
+    semantic record counts, so the public path and the record agree. The public simple path leaves these out of the name's
+    mention counts and momentum (simple.context_filter): 커리 in basketball news is no evidence, 커리 in food news is."""
+    out = set()
+    form = names.forms.get(tid) or ''
+    for key, source, at, ctx, signal, promo in rows:
+        if (ctx or {}).get('quoted'):
+            continue
+        if doc_role(tid, form, key, index, names, ctx)[0] == 'UNRELATED':
+            out.add(signal)
+    return out
+
+
 def refine(term, verdict, relevance, agg_rows, index, names, now, lexicon_category=None, rare=False, approved_name=None,
-           alias_rows=None):
+           members=None, entity=None):
     """The semantic record of one name. term: {term_id, normalized_form, surface_form}; verdict: food_judge.judge();
-    relevance: simple_trend.rule_relevance() (strict, public); agg_rows: [agg_row()] of its active evidence (product
-    reports left out); approved_name: the approved food's name when the rule relates the name to one (EXISTING / ALIAS);
-    alias_rows: {alias term id: its agg rows} of the names that merge into this one (Names.aliases_of): a KEEP name counts
-    their mentions as its own (request §2: one entity, one count)."""
+    relevance: simple_trend.rule_relevance() (strict, public; for a representative, the entity's relevance: its strongest
+    member's); agg_rows: [agg_row()] of its active evidence (product reports left out); approved_name: the approved food's
+    name when the rule relates the name to one (EXISTING / ALIAS); entity: entity_groups()'s group when the name is one of
+    several names of one entity; members: {other member term id: its agg rows} for the representative, whose own evidence is
+    the entity's (v2: one entity, one count; each member's documents are read with that member's own roles).
+    rec['_own'] holds the sorted own mention keys for the caller (popped before storing)."""
     tid, form = term['term_id'], term['normalized_form']
     rec = {'version': VERSION, 'canonical_name': term.get('surface_form') or form, 'entity_type': None, 'parent_entity': None, 'aliases': [],
            'related_brand': None, 'specificity': None, 'context_relevance': None, 'evidence_ids': [], 'decision': None, 'reason': None,
@@ -292,62 +361,81 @@ def refine(term, verdict, relevance, agg_rows, index, names, now, lexicon_catego
     quoted_product = False
     interest_keys = set()
     cue_docs, food_docs = set(), set()
-    for key, source, at, ctx, signal, promo in agg_rows:
-        ctx = ctx or {}
-        role, related = doc_role(tid, form, key, index, names, ctx)
-        keys[role].add(signal)
-        if not promo and _recent(at, now):
-            recent[role].add(signal)
-        cues = index.cues.get(key)
-        if cues is not None:
-            cue_docs.add(signal)
-            others_food = any(names.food_like(names.forms.get(m) or '', m) for m in index.members.get(key, ()) if m != tid)
-            if cues.get('food') or others_food or ctx.get('quoted'):
-                food_docs.add(signal)
-        launch = source.startswith('press_') and (ctx.get('product_cue') or (cues or {}).get('food'))
-        # the last part of a quoted product name in a launch title is its product line (a Korean compound ends in its head):
-        # ‘매콤마요 볶음너구리’ -> 볶음너구리
-        if launch and any((names.forms.get(m) or '').endswith(form) and len(names.forms.get(m) or '') > len(form)
-                          for m in index.quoted.get(key, ()) if m != tid):
-            quoted_product = True
-        if role == 'COMPONENT':
-            parents.update(related[:1])
-        elif role == 'CORE':
-            for b in ctx.get('brands') or ():
-                if b != form:
-                    brands[b] += 1
-            if ctx.get('quoted') and launch:
+    member_keys = defaultdict(lambda: defaultdict(set))   # {member tid: {role: keys}} of the other names of the entity
+    sources_of = defaultdict(set)                          # {mention key: sources}
+
+    def read(mtid, mform, rows, mine):
+        nonlocal quoted_product
+        for key, source, at, ctx, signal, promo in rows:
+            ctx = ctx or {}
+            sources_of[signal].add(source)
+            role, related = doc_role(mtid, mform, key, index, names, ctx)
+            if not mine:
+                member_keys[mtid][role].add(signal)
+                if not promo and _recent(at, now):
+                    member_keys[mtid][role + '_7d'].add(signal)
+                continue
+            keys[role].add(signal)
+            if not promo and _recent(at, now):
+                recent[role].add(signal)
+            cues = index.cues.get(key)
+            if cues is not None:
+                cue_docs.add(signal)
+                others_food = any(names.food_like(names.forms.get(m) or '', m) for m in index.members.get(key, ()) if m != mtid)
+                if cues.get('food') or others_food or ctx.get('quoted'):
+                    food_docs.add(signal)
+            launch = source.startswith('press_') and (ctx.get('product_cue') or (cues or {}).get('food'))
+            # the last part of a quoted product name in a launch title is its product line (a Korean compound ends in its
+            # head): ‘매콤마요 볶음너구리’ -> 볶음너구리
+            if launch and any((names.forms.get(m) or '').endswith(mform) and len(names.forms.get(m) or '') > len(mform)
+                              for m in index.quoted.get(key, ()) if m != mtid):
                 quoted_product = True
-            if _recent(at, now) and ((source == 'google_trends_rss' and (cues or {}).get('keyword') and (cues or {}).get('food'))
-                                     or (source.startswith('press_') and (cues or {}).get('trend') and ctx.get('quoted'))):
-                interest_keys.add(signal)
+            if role == 'COMPONENT':
+                parents.update(related[:1])
+            elif role == 'CORE':
+                # a brand is related only where the document states a relation (a launch, a sale, a menu, making it)
+                if ctx.get('product_cue') or (cues or {}).get('relation'):
+                    for b in ctx.get('brands') or ():
+                        if b != mform:
+                            brands[b] += 1
+                if ctx.get('quoted') and launch:
+                    quoted_product = True
+                if _recent(at, now) and ((source == 'google_trends_rss' and (cues or {}).get('keyword') and (cues or {}).get('food'))
+                                         or (source.startswith('press_') and (cues or {}).get('trend') and ctx.get('quoted'))):
+                    interest_keys.add(signal)
+    read(tid, form, agg_rows, True)
+    for mtid, rows in (members or {}).items():
+        read(mtid, names.forms.get(mtid) or '', rows, False)
     every = set().union(*keys.values()) if keys else set()
     brand_name = names.brand(form, tid) or relevance.get('type') == 'BRAND'
     spec, spec_reason = specificity(form, verdict, lexicon_category, rare, quoted_product, brand_name)
     own = keys['CORE'] | (keys['COMPONENT'] if spec == 'SPECIFIC' else set())
     own_7d = recent['CORE'] | (recent['COMPONENT'] if spec == 'SPECIFIC' else set())
-    merged = []
-    for alias, rows in (alias_rows or {}).items():
-        for key, source, at, ctx, signal, promo in rows:
-            own.add(signal)
-            if not promo and _recent(at, now):
-                own_7d.add(signal)
-        merged.append(names.forms.get(alias))
-    if merged:
-        rec['aliases'] = sorted(m for m in merged if m)
+    for mtid, mk in member_keys.items():   # the other names of the entity: their documents where they are the subject
+        own |= mk['CORE'] | (mk['COMPONENT'] if spec == 'SPECIFIC' else set())
+        own_7d |= mk['CORE_7d'] | (mk['COMPONENT_7d'] if spec == 'SPECIFIC' else set())
+    if entity:
+        rec['aliases'] = sorted(names.forms.get(m) or '' for m in entity['members'] if m != tid)
+        rec['entity'] = {'members': len(entity['members']), 'links': entity['links'][:6], 'representative': names.forms.get(entity['rep'])}
     rec['context_relevance'] = {'core': len(keys['CORE']), 'component': len(keys['COMPONENT']), 'brand_context': len(keys['BRAND_CONTEXT']),
                                 'unrelated': len(keys['UNRELATED']), 'mentions': len(every), 'own': len(own), 'own_7d': len(own_7d),
                                 'context_known': len(cue_docs), 'food_context': len(food_docs)}
     rec['evidence_ids'] = sorted(own)[:8]
+    rec['_own'] = sorted(own)
+    # mentions that do not come through the approved foods' own Instagram searches (a co-tag on a post found by an approved
+    # food is background for an everyday word: a flavour or an ingredient tagged beside the food); what an everyday name's own interest is read from
+    rec['_own_independent'] = sorted(k for k in own if sources_of[k] - {'instagram_cotag'})
     if parents:
         rec['parent_entity'] = parents.most_common(1)[0][0]
-    if brands:
-        rec['related_brand'] = brands.most_common(1)[0][0]
     rec['specificity'] = spec
+    rec['interest_signal'] = bool(interest_keys)
 
-    def done(decision, reason, entity=None):
+    def done(decision, reason, entity_type=None):
         rec['decision'], rec['reason'] = decision, reason
-        rec['entity_type'] = entity or rec['entity_type'] or relevance.get('type')
+        rec['entity_type'] = entity_type or rec['entity_type'] or relevance.get('type')
+        # a brand is linked to a specific product or menu only (never to an everyday word it shares a post with)
+        if brands and decision in ('KEEP', 'MERGE') and spec == 'SPECIFIC':
+            rec['related_brand'] = brands.most_common(1)[0][0]
         return rec
 
     rtype, rel, rreason = relevance.get('type'), relevance.get('relevant'), str(relevance.get('reason') or '')
@@ -357,8 +445,8 @@ def refine(term, verdict, relevance, agg_rows, index, names, now, lexicon_catego
     if rreason.startswith('ADMIN_'):
         return done('EXCLUDE' if rel is False else 'KEEP', rreason)
     if rel is False:
-        entity = {'STORE': 'STORE', 'PLACE': 'PLACE', 'CHANNEL': 'BRAND'}.get(rtype, rtype)
-        return done('EXCLUDE', 'NOT_FOOD:' + rreason, entity)
+        entity_type = {'STORE': 'STORE', 'PLACE': 'PLACE', 'CHANNEL': 'BRAND'}.get(rtype, rtype)
+        return done('EXCLUDE', 'NOT_FOOD:' + rreason, entity_type)
     if rtype == 'STORE':
         return done('EXCLUDE', 'FOOD_STORE_IS_A_PLACE', 'STORE')
     # a homonym: most of its documents are about something else (sport, politics, markets) and none of its own is about food
@@ -369,30 +457,29 @@ def refine(term, verdict, relevance, agg_rows, index, names, now, lexicon_catego
     weak_rel = rel is None or rreason in ('LEXICON_FOOD', 'RULE_CLASS_INGREDIENT')
     if weak_rel and len(cue_docs) >= 2 and not food_docs and len(cue_docs) * 2 >= len(every) and not quoted_product:
         return done('EXCLUDE', 'NO_FOOD_CONTEXT', 'NON_FOOD')
-    target = canonical_form(form, names.by_form)
-    if target and target != form:
-        rec['canonical_name'] = target
-        rec['aliases'] = [term.get('surface_form') or form]
-        return done('MERGE', 'SAME_DISH_OTHER_NAME', 'FOOD')
+    if entity and entity['rep'] != tid:
+        rec['canonical_name'] = names.forms.get(entity['rep']) or rec['canonical_name']
+        why = 'SPELLING' if all(l['why'] == 'SPELLING' for l in entity['links']) else 'CO_NAMED'
+        return done('MERGE', 'SAME_ENTITY:' + why, 'FOOD' if rel else (rtype or 'UNKNOWN'))
     if rel is None:
-        got = structural_food(form, quoted_product)
+        got = structural_food(form, quoted_product, rare)
         if got is None:
             return done('UNCERTAIN', 'RULE_UNKNOWN:' + rreason, 'UNKNOWN')
         rtype, (spec, spec_reason) = got[0], ('SPECIFIC', got[1])
         rec['specificity'] = spec
-    entity = {'DISH': 'FOOD', 'GENERIC_DISH': 'FOOD', 'FOOD_RELATED': 'FOOD'}.get(rtype, rtype)
+    entity_type = {'DISH': 'FOOD', 'GENERIC_DISH': 'FOOD', 'FOOD_RELATED': 'FOOD'}.get(rtype, rtype)
     rec['interest'] = bool(interest_keys)
     if spec != 'SPECIFIC' and every and len(keys['COMPONENT']) * 2 > len(every):
-        return done('GENERIC', 'MOSTLY_PART_OF_LONGER_NAME', entity)
+        return done('GENERIC', 'MOSTLY_PART_OF_LONGER_NAME', entity_type)
     if brand_name and spec != 'SPECIFIC':
         return done('GENERIC', 'BRAND_' + spec_reason, 'BRAND')
     if spec == 'BROAD':
-        return done('GENERIC', spec_reason, entity)
+        return done('GENERIC', spec_reason, entity_type)
     if spec == 'SPECIFIC':
         if not own:
-            return done('GENERIC', 'NO_OWN_MENTION', entity)
-        return done('KEEP', spec_reason, 'BRAND' if brand_name else entity)
-    return done('UNCERTAIN', spec_reason, entity)
+            return done('GENERIC', 'NO_OWN_MENTION', entity_type)
+        return done('KEEP', spec_reason, 'BRAND' if brand_name else entity_type)
+    return done('UNCERTAIN', spec_reason, entity_type)
 
 
 def list_ok(rec):

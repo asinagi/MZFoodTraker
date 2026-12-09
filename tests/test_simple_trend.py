@@ -213,7 +213,7 @@ class Lists(unittest.TestCase):
         self.assertEqual(sorted(r['subject_id'] for r, _ in legacy['new_candidates']), ['A', 'B', 'OLD'])
         self.assertEqual((list_version('new_candidates', settings()), list_version('new_candidates', settings(semantic_public=True)),
                           list_version('new_candidates', settings(public_lists=False)), list_version('popular', settings())),
-                         ('simple-v1', 'semantic-rules-v1', 'trend-score-v2', 'trend-score-v2'))
+                         ('simple-v1', 'semantic-rules-v2', 'trend-score-v2', 'trend-score-v2'))
 
     def test_a_food_store_stays_off_the_public_list_unless_switched_on(self):
         from food_trends.trend_ranking import _entries
@@ -296,16 +296,42 @@ class Engine(unittest.TestCase):
         self.assertTrue(rows['스타벅스']['info']['simple_only'])
         self.assertEqual(rows['스타벅스']['components']['candidate_type'], 'BRAND')
         s = TrendSettings(w.store).load()
-        snapshot(w.store, [], list(rows.values()), NOW, s, {})
+        report = snapshot(w.store, [], list(rows.values()), NOW, s, {})
         got = latest(w.store, 'new_candidates')
         self.assertEqual(got['algorithm_version'], 'simple-v1')
         self.assertEqual(sorted(i['subject_name'] for i in got['items']), ['머랭롤', '스타벅스'])
+        # the discovery ledger: the first entry of each candidate list, public and shadow, once
+        self.assertEqual(report['discoveries'].get('new_candidates'), 2)
+        self.assertEqual(report['discoveries'].get('shadow:new_candidates'), 1)
+        # a known brand with its own rising press mentions (outside the approved foods' searches) may trend again (rising,
+        # popular), never as a new discovery
+        self.assertEqual(report['shadow'], {'new_candidates': 1, 'candidate_rising': 2, 'candidate_popular': 2})
+        with w.store.tx() as t:
+            ledger = t.rows("SELECT subject_id, reason, details_json FROM tr_events WHERE action='DISCOVERY'", table='tr_events')
+        shadow = [e for e in ledger if e['reason'] == 'shadow:new_candidates']
+        self.assertEqual(shadow[0]['subject_id'], w.term('머랭롤')['term_id'])
+        self.assertEqual((shadow[0]['details_json']['path'], shadow[0]['details_json']['public']), ('INDEPENDENT', False))
+        again = snapshot(w.store, [], list(rows.values()), NOW + timedelta(seconds=30), s, {})
+        self.assertEqual(again['discoveries'], {})
+        # the shadow probe plan: the independently found specific name would get a search, nothing is searched
+        self.assertEqual(report['probe_plan']['mode'], 'SHADOW')
+        self.assertEqual([x['term_id'] for x in report['probe_plan']['selected']], [w.term('머랭롤')['term_id']])
+        # the semantic fields stay null on a list not ranked by semantic-rules-v2 (no shadow record in public)
+        from food_trends.trend_public import TrendPublic
+        item = [i for i in TrendPublic(w.store.db).lists('new_candidates', 10)['items'] if i['name'] == '머랭롤'][0]
+        self.assertEqual((item['canonical_name'], item['entity_type'], item['aliases']), (None, None, []))
+        self.assertEqual(TrendPublic(w.store.db).lists('candidate_rising', 10)['items'], [])
         # the semantic record is computed (admin, shadow): a known brand on its own is a broad name, not a new discovery
         self.assertEqual(rows['스타벅스']['components']['semantic']['decision'], 'GENERIC')
         s_on = dict(s, simple=dict(s['simple'], semantic_public=True))
         snapshot(w.store, [], list(rows.values()), NOW + timedelta(minutes=1), s_on, {})
         got = latest(w.store, 'new_candidates')
-        self.assertEqual((got['algorithm_version'], [i['subject_name'] for i in got['items']]), ('semantic-rules-v1', ['머랭롤']))
+        self.assertEqual((got['algorithm_version'], [i['subject_name'] for i in got['items']]), ('semantic-rules-v2', ['머랭롤']))
+        public = TrendPublic(w.store.db)
+        item = public.lists('new_candidates', 10)['items'][0]
+        self.assertEqual((item['canonical_name'], item['entity_type'], item['related_brand']), ('머랭롤', 'FOOD', None))
+        self.assertEqual(sorted(i['name'] for i in public.lists('candidate_rising', 10)['items']), ['머랭롤', '스타벅스'])
+        self.assertEqual(public.lists('candidate_popular', 10)['algorithm_version'], 'semantic-rules-v2')
         self.assertNotIn('스타벅스', [i['subject_name'] for i in latest(w.store, 'early_candidates')['items']])
         admin = trend_admin.TrendAdmin(w.store, clock=w.clock, environ=w.env)
         listed = {c['surface_form']: c for c in admin.candidates('REJECTED')}
