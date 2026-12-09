@@ -39,10 +39,38 @@ PROBE_KEY = 'probe:'   # a candidate probe in found_by and the instagram_by_food
 OK_JOB_STATES = ('SUCCEEDED', 'LIMITED', 'PARTIAL')
 
 
-def probe_stats(jobs, lookups, posts, selected, now):
-    """stats_json of one probe: its searches since it was selected and its own posts by publication time (KST days; a day is
-    complete when successful searches read all of it: one inside the day, one within 24 h after it, no gap over 24 h, each
-    search reading the 24 h before it)."""
+def _limited(job):
+    return job['status'] == 'LIMITED' or job.get('result_coverage') == 'LIMITED'
+
+
+def read_spans(jobs, oldest):
+    """The merged time spans the successful searches really read, oldest first: a search reads the 24 hours before it
+    (Instagram's recent media), a search stopped by the page cap (LIMITED) only back to the oldest post it returned
+    (nothing, when that is not known)."""
+    spans = []
+    for j in jobs:
+        at = _aware(j['observed_at']) or _aware(j['finished_at'])
+        if j['status'] not in OK_JOB_STATES or at is None:
+            continue
+        lo = at - timedelta(hours=24)
+        if _limited(j):
+            first = (oldest or {}).get(j['job_id'])
+            lo = max(lo, _aware(first)) if first is not None else at
+        spans.append([min(lo, at), at])
+    merged = []
+    for lo, hi in sorted(spans):
+        if merged and lo <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], hi)
+        else:
+            merged.append([lo, hi])
+    return merged
+
+
+def probe_stats(jobs, lookups, posts, selected, now, oldest=None):
+    """stats_json of one probe: its searches since it was selected and its own posts by publication time (KST days). A day
+    is complete only when the spans the searches really read (read_spans: a page-capped search reads back to its oldest
+    returned post, not the full 24 hours) cover all of it, so a day the first search read only in part -- its count a lower
+    bound -- never enters the growth. `oldest` is {job_id: publication time of the oldest post the search returned}."""
     ok = sorted((_aware(j['observed_at']) or _aware(j['finished_at'])) for j in jobs
                 if j['status'] in OK_JOB_STATES and (_aware(j['observed_at']) or _aware(j['finished_at'])))
     found = not_found = 0
@@ -57,13 +85,12 @@ def probe_stats(jobs, lookups, posts, selected, now):
         if at and now - at <= timedelta(days=8):
             days[kst_day(at).isoformat()] += 1
     complete = []
+    spans = read_spans(jobs, oldest)
     for d in range(8, 0, -1):
         day = kst_day(now) - timedelta(days=d)
         start = datetime.combine(day, datetime.min.time(), KST)
         end = start + timedelta(days=1)
-        inside = [x for x in ok if start <= x <= end + timedelta(hours=24)]
-        if any(start <= x <= end for x in inside) and any(end <= x <= end + timedelta(hours=24) for x in inside) and \
-                all(b - a <= timedelta(hours=24) for a, b in zip(inside, inside[1:])) and ok and ok[0] <= end:
+        if any(lo <= start and end <= hi for lo, hi in spans):
             complete.append(day.isoformat())
     within = lambda h: sum(1 for at in posts.values() if at and now - at <= timedelta(hours=h))  # noqa: E731
     return {'version': 'probe-v1', 'runs_ok': len(ok), 'runs_failed': sum(1 for j in jobs if j['status'] in ('FAILED', 'BLOCKED')),
@@ -71,7 +98,7 @@ def probe_stats(jobs, lookups, posts, selected, now):
             'first_run_at': ok[0].isoformat() if ok else None, 'last_run_at': ok[-1].isoformat() if ok else None,
             'observed_hours': round((now - ok[0]).total_seconds() / 3600, 1) if ok else 0,
             'hashtag_found': bool(found), 'not_found_runs': not_found,
-            'limited_runs': sum(1 for j in jobs if j['status'] == 'LIMITED' or j.get('result_coverage') == 'LIMITED'),
+            'limited_runs': sum(1 for j in jobs if _limited(j)),
             'posts_24h': within(24), 'posts_72h': within(72), 'posts_7d': within(168), 'posts_total': len(posts),
             'posts_by_day': dict(days), 'complete_days': complete, 'selected_at': _aware(selected).isoformat()}
 
@@ -417,7 +444,7 @@ class DiscoveryEngine:
             mine = jobs.get(p['tag'], [])
             selected = _aware(p['selected_at'])
             current = [j for j in mine if _aware(j['created_at']) >= selected]
-            posts, cotag_rows = {}, []
+            posts, cotag_rows, oldest = {}, [], {}
             with self.store.tx() as t:
                 lookups = defaultdict(list)
                 for q in {j['query_id'] for j in current}:
@@ -441,7 +468,10 @@ class DiscoveryEngine:
                         at = _aware(body.get('published_at')) or _aware(r['captured_at'])
                         if ids[media] & current_jobs:
                             posts[media] = at
-                        live = r['field_purged_at'] is None and _aware(r['field_expires_at']) and _aware(r['field_expires_at']) > now
+                            for job in ids[media] & current_jobs:   # how far back each search really read
+                                if at is not None and (job not in oldest or at < oldest[job]):
+                                    oldest[job] = at
+                        live =r['field_purged_at'] is None and _aware(r['field_expires_at']) and _aware(r['field_expires_at']) > now
                         tags = [x for x in body.get('caption_tags') or [] if isinstance(x, str)] if live else []
                         if tags:
                             cotag_rows.append((r['item_key'], at, _aware(r['field_expires_at']), tags))
@@ -461,7 +491,7 @@ class DiscoveryEngine:
                             counts['evidence'] += inserted
                             counts['new_terms'] += created
             if p['status'] == 'ACTIVE' or not p.get('stats_json'):
-                stats = probe_stats(current, lookups, posts, selected, now)
+                stats = probe_stats(current, lookups, posts, selected, now, oldest)
                 with self.store.tx() as t:
                     t.update('tr_probes', {'probe_id': p['probe_id']}, {'stats_json': stats, 'observed_at': now, 'updated_at': now})
                 counts['posts'] += stats['posts_7d'] or 0

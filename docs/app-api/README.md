@@ -95,11 +95,12 @@ python3.12 -m food_trends.app_mock
   - `found_path`: 처음 발견된 경로입니다. `INDEPENDENT`(언론·Google 트렌드 RSS·식품안전나라 등 독립 출처), `APPROVED_FOOD_INSTAGRAM`(승인 음식 검색 게시물의 공동 태그), `PROBE_COTAG`(다른 후보 검색 게시물의 공동 태그), `OTHER` 중 하나입니다.
   - `source`는 `instagram_hashtag_recent_media`로 고정입니다. `observation`은 이 후보 해시태그의 관측값입니다.
     - `posts_24h`, `posts_72h`, `posts_7d`: 게시 시각 기준 게시물 수입니다.
-    - `daily`: 최근 8일의 KST 일별 수입니다(`complete: true`는 그날을 빠짐없이 관측한 날).
+    - `daily`: 최근 8일의 KST 일별 수입니다(`complete: true`는 그날을 빠짐없이 관측한 날). 페이지 한도에 걸린 검색은 받은 가장 오래된 게시물까지만 읽은 것으로 보므로, 추적을 시작한 첫날은 보통 `complete: false`입니다.
     - `complete_days`, `observed_hours`, `searches`, `failed_searches`, `last_observed_at`, `hashtag_found`도 들어 있습니다.
     - `growth`는 완전 관측일이 2일 이상일 때만 계산한 일간 성장(0~100, 50 = 변화 없음)이고, 아니면 `null`입니다.
     - `lower_bound: true`면 검색 페이지 한도에 걸려 실제보다 적게 센 하한값입니다.
     - `sufficiency`는 `INSUFFICIENT`(24시간 미만), `PARTIAL`(24시간 이상), `SUFFICIENT`(완전 관측일 3일 이상)입니다. `INSUFFICIENT`일 때는 수치를 "관측 시작"으로만 보여 주세요.
+  - 목록과 `active_tracking`은 trend 워커가 약 6시간마다 저장한 스냅숏입니다. 후보 검색은 3시간마다 하지만, 응답의 관측값은 `calculated_at` 시점 값입니다. 새로 선정된 후보는 첫 스냅숏에서 관측값이 비어 있고 `INSUFFICIENT`입니다. 화면에 `calculated_at`을 함께 보여 주세요.
 - 트렌드 스키마가 아직 없거나 DB를 읽을 수 없으면 `503`입니다. Mock 서버(`app_mock`)는 이 경로에 예시 데이터를 만들지 않습니다.
 - 기간 값이 `OBSERVED`가 아닌 음식은 순위에서 빠지고 `data.excluded`에 사유별 수(`insufficient_coverage`, `not_observed`, `zero_value`)로 나옵니다. 값이 0인 음식은 기본으로 빠지며 `include_zero=true`로 포함할 수 있습니다.
 

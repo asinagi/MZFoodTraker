@@ -5,7 +5,7 @@ co-hashtags into evidence found by the probe, the next cycle can pick such a nam
 end probes without giving the 7-day hashtag budget back. Disposable SQLite stand-ins and mock transports only."""
 import json
 import unittest
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
@@ -129,6 +129,49 @@ class CoreProbe(unittest.TestCase):
         self.assertEqual(self.q('SELECT status, error_kind FROM execution_jobs ORDER BY created_at'),
                          [('CANCELLED', 'PROBE_NOT_ACTIVE'), ('CANCELLED', 'PROBE_SLOT_EXPIRED')])
         self.assertEqual(self.q("SELECT count(*) FROM quota_reservations"), [(0,)])
+
+
+class CompleteDays(unittest.TestCase):
+    """A probe's day counts as complete only over what its searches really read: a page-capped (LIMITED) search reads back
+    to its oldest returned post, not the full 24 hours (found on production 2026-12-09: a busy tag's first search, three
+    pages, did not reach the start of the KST day, and that partial day would have entered the day-over-day growth)."""
+
+    NOW = datetime(2026, 12, 10, 3, 0, tzinfo=timezone.utc)   # KST 12-10 12:00; KST 12-09 = 12-08 15:00Z .. 12-09 15:00Z
+
+    def at(self, day, hour, minute=0):
+        return datetime(2026, 12, day, hour, minute, tzinfo=timezone.utc)
+
+    def job(self, n, at, limited=True):
+        return {'job_id': 'J%d' % n, 'status': 'LIMITED' if limited else 'SUCCEEDED', 'observed_at': at, 'finished_at': at,
+                'created_at': at, 'result_coverage': 'LIMITED' if limited else 'COMPLETE'}
+
+    def stats(self, jobs, oldest, posts=None):
+        from food_trends.discovery_engine import probe_stats
+        from food_trends.candidate_probe import observation
+        s = probe_stats(jobs, {}, posts or {}, self.at(9, 10, 40), self.NOW, oldest)
+        return s, observation(s, self.NOW)
+
+    def test_a_first_capped_search_that_missed_the_start_of_the_day_leaves_it_incomplete(self):
+        jobs = [self.job(1, self.at(9, 10, 41)), self.job(2, self.at(9, 12, 1)), self.job(3, self.at(9, 15, 1))]
+        oldest = {'J1': self.at(8, 20), 'J2': self.at(9, 9), 'J3': self.at(9, 11)}     # J1 read back to KST 05:00 only
+        s, obs = self.stats(jobs, oldest)
+        self.assertEqual(s['complete_days'], [])
+        self.assertEqual((obs['complete_days'], obs['growth'], obs['lower_bound']), (0, None, True))
+
+    def test_capped_searches_that_overlap_back_past_the_start_make_the_day_complete(self):
+        jobs = [self.job(1, self.at(9, 10, 41)), self.job(2, self.at(9, 12, 1)), self.job(3, self.at(9, 15, 1))]
+        oldest = {'J1': self.at(8, 14), 'J2': self.at(9, 9), 'J3': self.at(9, 11)}     # J1 reached KST 12-08 23:00
+        self.assertEqual(self.stats(jobs, oldest)[0]['complete_days'], ['2026-12-09'])
+
+    def test_full_reads_cover_the_24_hours_before_each_search(self):
+        jobs = [self.job(1, self.at(9, 10, 41), limited=False), self.job(2, self.at(9, 15, 1), limited=False)]
+        self.assertEqual(self.stats(jobs, {})[0]['complete_days'], ['2026-12-09'])
+
+    def test_a_gap_between_capped_searches_or_an_unknown_reach_is_never_complete(self):
+        jobs = [self.job(1, self.at(9, 10, 41)), self.job(2, self.at(9, 15, 1))]
+        gap = {'J1': self.at(8, 14), 'J2': self.at(9, 12)}                              # J2 did not reach back to J1
+        self.assertEqual(self.stats(jobs, gap)[0]['complete_days'], [])
+        self.assertEqual(self.stats(jobs, {'J2': self.at(9, 9)})[0]['complete_days'], [])   # J1's reach unknown: none
 
 
 class Posts(MockTransport):

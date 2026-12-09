@@ -96,7 +96,8 @@ class TrendWorker:
 
     def step_pipeline(self, now):
         report = self.pipeline.run(now)
-        return {'discovery': {k: report['discovery'].get(k) for k in ('documents', 'google_trends_rss', 'instagram', 'reports', 'terms', 'transitions')},
+        return {'discovery': {k: report['discovery'].get(k) for k in ('documents', 'google_trends_rss', 'instagram', 'probes', 'reports', 'terms',
+                                                                     'transitions')},
                 'pre_llm': report['pre_llm'], 'llm': report['llm'], 'decisions': report['decisions']}
 
     def step_scores(self, now):
