@@ -70,6 +70,25 @@ class Roles(unittest.TestCase):
         names = sr.Names(d.forms, {}, {})
         self.assertEqual(sr.unrelated_signals('T1', d.rows['T1'], d.index, names), {'s0', 's1', 's2'})
 
+    def test_a_food_as_goods_price_supply_or_safety_is_never_another_domain(self):
+        # round 4 (owner decision 3): basketball 커리 and an entertainment 우유 are out; food news, a food's price under a
+        # politics word, or a food safety case under a police word stay evidence of the food
+        d = Docs()
+        d.add('s1', '커리 3점슛 9개 폭발, 워리어스 경기 승리', [('T1', '커리', None)], source='google_trends_rss')
+        d.add('f1', '커리 경기 직관 후 먹은 맛집', [('T1', '커리', None)])
+        d.add('e1', '배우 최씨, 우유 광고 출연 화제', [('T2', '우유', None)])
+        d.add('m1', '우유 가격 또 오른다, 정부 물가 대책 발표', [('T2', '우유', None)])
+        d.add('m2', '경찰, 식중독 의심 우유 납품업체 수사', [('T2', '우유', None)])
+        d.add('m3', '초코 과자 이물질 검출, 식약처 회수 조치에 주가 하락', [('T3', '초코', None)])
+        names = sr.Names(d.forms, {}, {})
+        self.assertEqual(sr.unrelated_signals('T1', d.rows['T1'], d.index, names), {'s1'})
+        self.assertEqual(sr.unrelated_signals('T2', d.rows['T2'], d.index, names), {'e1'})
+        self.assertEqual(sr.unrelated_signals('T3', d.rows['T3'], d.index, names), set())
+        self.assertEqual(sr.title_cues('우유 가격 또 오른다, 정부 물가 대책 발표')['food'], False)   # the food cue is unchanged
+        # a trending query: its news decide, and one food-market title among them keeps the query
+        cues = sr.keyword_cues('우유', ['국회 예산안 통과', '우유 가격 인상 예고'])
+        self.assertTrue(cues['nonfood'] and cues['market'])
+
     def test_the_same_word_in_food_news_stays_food(self):
         d = Docs()
         for n in range(3):

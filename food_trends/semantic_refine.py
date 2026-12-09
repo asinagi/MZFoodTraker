@@ -51,6 +51,13 @@ NON_FOOD_CONTEXT = (
     '주가', '증시', '코스피', '코스닥', '나스닥', '금리', '환율', '비트코인', '가상자산', '부동산', '아파트', '분양', '청약',
     '사망', '부상', '화재', '교통사고', '날씨', '기온', '강수', '태풍', '미사일', '전쟁', '공습',
 )
+# Words of a title about a food as goods: its price, supply, origin or safety (우유 가격 인상, 식약처 회수 조치). Such a title is
+# about the food itself even when a market, politics or accident word is in it too, so the context filter never calls it
+# another domain (round 4, fixed before the R2' export of SEMANTIC_V2_PREREG.md §9). Read only by doc_role: the food cue,
+# and with it the semantic record's food-context counts, stay as they were.
+FOOD_MARKET_WORDS = ('가격', '물가', '원가', '원재료', '작황', '수급', '품귀', '산지', '원산지', '수입산', '리콜', '회수', '식중독', '이물질',
+                     '검출', '식약처', '식품의약품안전처', '위생', '유통기한', '소비기한', '알레르기', '판매중단', '생산중단', '농가', '출하',
+                     '농산물', '축산물', '수산물')
 # A food word in a title: the existing context list plus eating and product words.
 FOOD_TITLE_WORDS = tuple(sorted(set(lex.FOOD_CONTEXT) | {'음식', '요리', '식품', '디저트', '먹방', '맛집', '레시피', '간식', '신제품', '신상',
                                                          '새상품', '한정판', '메뉴', '출시', '품절', '시식', '셰프', '빵', '떡', '과자'}))
@@ -75,11 +82,12 @@ def _flat(text):
 
 
 def title_cues(text):
-    """{'food', 'nonfood', 'person', 'trend', 'keyword'} cues of one title (local only; titles never leave the server)."""
+    """{'food', 'nonfood', 'market', 'person', 'trend', 'keyword', 'relation'} cues of one title (local only; titles never leave
+    the server)."""
     low = _flat(text).replace('경기도', '')
     raw = str(text or '')
     return {'food': any(w in low for w in FOOD_TITLE_WORDS), 'nonfood': any(w in low for w in NON_FOOD_CONTEXT),
-            'person': any(c in raw for c in lex.PERSON_CUES), 'trend': any(w in low for w in TREND_WORDS), 'keyword': False,
+            'market': any(w in low for w in FOOD_MARKET_WORDS), 'person': any(c in raw for c in lex.PERSON_CUES), 'trend': any(w in low for w in TREND_WORDS), 'keyword': False,
             'relation': any(w in low for w in RELATION_WORDS)}
 
 
@@ -104,7 +112,7 @@ def agg_row(row):
 
 
 def merge_cues(cues):
-    out = {'food': False, 'nonfood': False, 'person': False, 'trend': False, 'keyword': False, 'relation': False}
+    out = {'food': False, 'nonfood': False, 'market': False, 'person': False, 'trend': False, 'keyword': False, 'relation': False}
     for c in cues:
         for k in out:
             out[k] = out[k] or bool(c.get(k))
@@ -209,7 +217,7 @@ def doc_role(tid, form, key, index, names, ctx=None):
         if products:
             return 'BRAND_CONTEXT', sorted(set(products))
     cues = index.cues.get(key)
-    if cues and cues.get('nonfood') and not cues.get('food'):
+    if cues and cues.get('nonfood') and not cues.get('food') and not cues.get('market'):
         return 'UNRELATED', []
     return 'CORE', []
 
