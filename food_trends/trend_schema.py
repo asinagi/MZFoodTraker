@@ -21,13 +21,15 @@ Logical structures of the request (§12) and where they live:
   FOOD_LIFECYCLE   tr_lifecycle         current lifecycle state per subject; transitions in tr_events
   (audit)          tr_events            state changes of terms, foods and settings
   (settings)       tr_settings          admin overrides of weights and thresholds (defaults live in trend_settings.py)
+  (active tracking) tr_probes           candidate probes (version 2, 2026-12-09): an unapproved name given its own Instagram hashtag
+                                        search by the core planner (query_planner PROBE_KIND), with its observation summary
 SOURCE_POLICY is code (source_policy.py, versioned) because it is reviewed configuration, not data.
 """
 import hashlib
 
 from .target_schema import C, NN, Table, ddl as _ddl
 
-TREND_SCHEMA_VERSION = 1
+TREND_SCHEMA_VERSION = 2   # 2: tr_probes (round 4, limited active tracking of new candidates)
 MIGRATIONS_TABLE = 'tr_schema_migrations'
 
 
@@ -50,6 +52,7 @@ LIFECYCLE = ('NEW', 'EMERGING', 'RISING', 'HOT', 'SUSTAINED', 'PEAKING', 'COOLIN
 JOB_STATUS = ('QUEUED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'BLOCKED', 'WAITING_PROVIDER', 'CANCELLED')
 VALUE_STATES = ('OBSERVED', 'ZERO_OR_LOW', 'PARTIAL', 'NOT_OBSERVED')
 CONFIDENCE = ('HIGH', 'MEDIUM', 'LOW', 'INSUFFICIENT')
+PROBE_STATUS = ('ACTIVE', 'RELEASED')
 
 TABLES = (
     Table('tr_documents', (NN('doc_id', 'hash'), NN('source_code', 'code'), NN('feed_code', 'code'), NN('url', 'key'),
@@ -159,6 +162,13 @@ TABLES = (
           checks=(_in('outcome', DECISION_OUTCOMES), _in('status', DECISION_STATUS), _in('stage', ('SHADOW', 'LIMITED', 'ON', 'MANUAL'))),
           indexes=(('term_id', 'decided_at'), ('status', 'decided_at')),
           mutable=('status', 'food_id', 'candidate_id', 'target_id', 'executed_at', 'error', 'result_json')),
+    # Candidate probes (round 4, owner decision 2026-12-09): the trend worker writes them (candidate_probe), the core planner reads
+    # the ACTIVE ones and plans one target-less Instagram search each; stats_json is the observation summary of its posts.
+    Table('tr_probes', (NN('probe_id', 'id'), NN('term_id', 'id'), NN('tag', 'text'), NN('status', 'code'), NN('selected_at', 'ts'),
+          C('released_at', 'ts'), C('release_reason', 'code'), NN('found_path', 'code'), NN('reason_json', 'json'), NN('stats_json', 'json'),
+          C('observed_at', 'ts'), NN('revision', 'int'), NN('updated_at', 'ts')), ('probe_id',),
+          checks=(_in('status', PROBE_STATUS),), indexes=(('status', 'selected_at'), ('term_id', 'selected_at'), ('tag',)),
+          mutable=('status', 'released_at', 'release_reason', 'stats_json', 'observed_at', 'revision', 'updated_at')),
     Table('tr_settings', (NN('setting_key', 'code'), NN('value_json', 'json'), NN('updated_at', 'ts'), NN('updated_by', 'text'),
           NN('reason', 'text'), NN('revision', 'int')), ('setting_key',),
           mutable=('value_json', 'updated_at', 'updated_by', 'reason', 'revision')),

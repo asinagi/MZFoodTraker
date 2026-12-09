@@ -11,6 +11,44 @@ from .tracking_service import instant, stamp
 from .quota import QuotaManager, KST, COST_VERSION
 
 PLANNER_VERSION = 'source-planner-v1'
+# Limited active tracking of new candidates (round 4, 2026-12-09, owner decision 1): the trend worker names at most PROBE_MAX
+# unapproved names (tr_probes, food_trends.candidate_probe); each gets its own Instagram hashtag search, a target-less plan of
+# kind PROBE every PROBE_INTERVAL seconds. A probe never maps to a food: its posts make no food mention (food_observations),
+# so the approved foods' series keep their own collection scope. Its unique-hashtag line has the soft limit less
+# quota.PROBE_RESERVE_TAGS, so probes can never take the room an approved food's search needs.
+PROBE_KIND = 'PROBE'
+PROBE_MAX = 3
+PROBE_INTERVAL = 10800
+
+
+def probe_tag(value):
+    """The hashtag of a probe name (the collector's own rule: letters, digits and underscore, 2-100, not only digits), or None."""
+    import unicodedata
+    if not isinstance(value, str):
+        return None
+    tag = unicodedata.normalize('NFC', value.strip().lstrip('#')).casefold()
+    return tag if re.fullmatch(r'\w{2,100}', tag, re.UNICODE) and not tag.isdecimal() else None
+
+
+def probe_only(plan):
+    return list(plan.get('query_kinds') or [plan.get('query_kind')]) == [PROBE_KIND]
+
+
+# Validation reasons that end a probe's job as CANCELLED before any request (not BLOCKED: nothing is wrong with the account).
+PROBE_ENDED = ('PROBE_NOT_ACTIVE', 'PROBE_SLOT_EXPIRED')
+
+
+def probe_reasons(plan, active_ids, now):
+    """Why a probe-only plan may no longer run: its probe was released (or the trend schema is not there), or its three-hour
+    slot is over -- the next slot's plan searches again, so a job that waited for budget or a retry never adds a repeat search
+    of the same hashtag, and a released probe never spends a request."""
+    if not probe_only(plan):
+        return []
+    probe = (plan.get('effective_window') or {}).get('probe') or {}
+    out = [] if probe.get('probe_id') in active_ids else ['PROBE_NOT_ACTIVE']
+    if instant(plan['due_slot']) + timedelta(seconds=PROBE_INTERVAL) <= instant(now):
+        out.append('PROBE_SLOT_EXPIRED')
+    return out
 
 
 def digest(value):
@@ -47,6 +85,12 @@ class QueryPlanner:
     def _active_aliases(db, food_id, scope):
         return [dict(r) for r in db.execute("SELECT * FROM food_aliases WHERE food_id=? AND scope=? AND status='ACTIVE' ORDER BY normalized_form,alias_id",
                                             (food_id, scope))]
+
+    def _probes(self, db):
+        """Active probes [{probe_id, term_id, tag}] in selection order. The SQLite planner has no trend schema; a test may set
+        probe_source (a callable of no argument) instead."""
+        source = getattr(self, 'probe_source', None)
+        return list(source()) if source else []
 
     @staticmethod
     def _command(db, key):
@@ -102,7 +146,7 @@ class QueryPlanner:
         return dict(target_id=target['target_id'],food_id=target['food_id'],generation=target['generation'],
             food_revision=target['food_revision'],due_at=target['next_due_at'],alias_ids=sorted(a['alias_id'] for a in aliases),group_name=group)
 
-    def _draft(self, source, scope, kind, canonical, mappings, now, account=None, window=None):
+    def _draft(self, source, scope, kind, canonical, mappings, now, account=None, window=None, interval=None):
         permitted_operation(source,'discovery' if kind=='DISCOVERY' else 'tracking')
         spec=dict(source_id=source,account_scope=scope,query_kind=kind,canonical_query=canonical,planner_version=PLANNER_VERSION,
                   contract_version=CONTRACT_VERSION,adapter_version=SOURCES[source]['adapter_version'],
@@ -114,7 +158,7 @@ class QueryPlanner:
         elif source=='naver_datalab':
             slot=datetime.combine(now.astimezone(KST).date(),datetime.min.time(),KST)
         else:
-            interval=self.rss_interval if source=='google_trends_rss' else (account.interval_seconds or 3600)
+            interval=self.rss_interval if source=='google_trends_rss' else (interval or account.interval_seconds or 3600)
             slot=datetime.fromtimestamp(int(now.timestamp())//interval*interval,timezone.utc)
         access=account.public() if account else {'source_id':source,'account_scope':scope,'rss_interval':self.rss_interval,'execution_enabled':False}
         options=json.loads(dump(account.options)) if account else {'rss_interval':self.rss_interval}
@@ -168,9 +212,7 @@ class QueryPlanner:
                     tag=(name[1:] if name.startswith('#') else name).casefold()
                     if not re.fullmatch(r'\w{1,100}',tag,re.UNICODE) or tag.isdecimal():
                         rejections.append(dict(target_id=target_id,alias_id=alias['alias_id'],policy_status='BLOCKED',reasons=['HASHTAG_REQUIRES_EXACT_APPROVAL_WITHOUT_SPACES']));continue
-                    canonical=dict(endpoint='ig_hashtag_search_then_recent_media',parameters=dict(q=tag,api_version=account.options.get('api_version','v26.0'),
-                        limit=50,fields=['id','caption','timestamp','media_type','permalink']),max_pages=account.options.get('max_pages',20),
-                        pagination={'next_page_token':'B3_RUNTIME_ONLY','on_page_cap':'PARTIAL_LIMITED','on_error':'PARTIAL_OR_FAILED'})
+                    canonical=self._instagram_spec(tag,account)
                     window={'basis':'provider_recent_media','exact_content_coverage_known':False}
                 else:
                     if '|' in name or name.startswith('-') or len(name)>100:
@@ -199,6 +241,8 @@ class QueryPlanner:
                 mappings=[self._mapping(t,aliases,t['food_id']) for t,aliases,words,a in batch]
                 drafts.append(self._draft('naver_datalab',scope,'TRACKING',{'endpoint':'search-trend/v1/search','parameters':params},mappings,now,account,
                     {'start':params['startDate'],'end':params['endDate'],'timeUnit':params['timeUnit'],'timezone':'Asia/Seoul','context_hash':digest(params)}))
+        if options.get('operation','tracking')=='tracking':
+            drafts+=self._probe_drafts(db,now,rejections)
         if options.get('include_discovery'):
             drafts.append(self._draft('google_trends_rss','feed:KR','DISCOVERY',
                 {'endpoint':'trending/rss','parameters':{'geo':'KR'},'interval_seconds':self.rss_interval},[],now,
@@ -239,6 +283,31 @@ class QueryPlanner:
             plans.append(plan)
         return {'planner_version':PLANNER_VERSION,'plans':plans,'rejections':rejections,'execution_enabled':False,
                 'preview_only':True,'reservations_created':0,'http_requests':0,'evaluated_at':stamp(now)}
+
+    @staticmethod
+    def _instagram_spec(tag, account):
+        return dict(endpoint='ig_hashtag_search_then_recent_media',parameters=dict(q=tag,api_version=account.options.get('api_version','v26.0'),
+            limit=50,fields=['id','caption','timestamp','media_type','permalink']),max_pages=account.options.get('max_pages',20),
+            pagination={'next_page_token':'B3_RUNTIME_ONLY','on_page_cap':'PARTIAL_LIMITED','on_error':'PARTIAL_OR_FAILED'})
+
+    def _probe_drafts(self, db, now, rejections):
+        """One target-less PROBE plan per active probe (at most PROBE_MAX), on the Instagram account the approved foods use."""
+        probes=self._probes(db)[:PROBE_MAX]
+        if not probes:return []
+        accounts=[a for a in self.tracking.accounts.values() if a.source_id=='instagram_graph']
+        account=next((a for a in accounts if not a.blockers()),None)
+        out=[]
+        for p in probes:
+            tag=probe_tag(p.get('tag'))
+            if account is None or tag is None:
+                rejections.append(dict(probe_id=p.get('probe_id'),policy_status='BLOCKED',
+                                       reasons=['NO_USABLE_INSTAGRAM_ACCOUNT' if account is None else 'HASHTAG_INVALID']))
+                continue
+            draft=self._draft('instagram_graph',account.account_scope,PROBE_KIND,self._instagram_spec(tag,account),[],now,account,
+                              {'basis':'provider_recent_media','exact_content_coverage_known':False,
+                               'probe':{'probe_id':p.get('probe_id'),'term_id':p.get('term_id')}},interval=PROBE_INTERVAL)
+            out.append(draft)
+        return out
 
     def _youtube_spec(self, params, account):
         return dict(endpoint='search',parameters=params,max_pages=account.options.get('max_pages',1),
@@ -283,6 +352,7 @@ class QueryPlanner:
             if current['next_due_at']!=m['due_at'] and not slot_exists:continue
             eligible.append(m)
         if plan['targets'] and not eligible:reasons.append('NO_CURRENT_TARGET_MAPPING')
+        if probe_only(plan):reasons+=probe_reasons(plan,{p.get('probe_id') for p in self._probes(db)},now)
         return {'valid':not reasons,'eligible_targets':eligible if not reasons else [],'reasons':reasons,'execution_enabled':False,
                 'lease_fencing_required_from_B3':True}
 

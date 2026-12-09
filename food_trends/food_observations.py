@@ -46,6 +46,12 @@ def mention_policy(source):
     return 'ALLOWED'
 
 
+# Instagram items seen by at least one run that is not a candidate probe's (planner_queries.query_kind PROBE); other sources pass.
+PROBE_ONLY_EXCLUSION = ("AND (s.source_code<>'instagram_graph' OR EXISTS (SELECT 1 FROM run_items r JOIN ingest_runs g ON "
+                        "g.ingest_run_id=r.ingest_run_id LEFT JOIN planner_queries q ON q.query_id=g.query_id WHERE r.item_key=s.item_key "
+                        "AND (q.query_kind IS NULL OR q.query_kind<>'PROBE')))")
+
+
 class FoodObservationService:
     def __init__(self, storage, clock=None):
         self.storage = storage
@@ -125,6 +131,15 @@ class FoodObservationService:
             return [('instagram_hashtag:%d' % r[0], None) for r in db.execute('SELECT hashtag_id FROM instagram_hashtag_media WHERE media_id=?', (item['external_key'],))]
         return []
 
+    def _query_kind(self, db, query_id):
+        row = db.execute('SELECT query_kind FROM planner_queries WHERE query_id=?', (query_id,)).fetchone()
+        return row[0] if row else None
+
+    def _probe_run(self, db, run):
+        """A candidate probe's run (query_planner.PROBE_KIND, round 4): its posts were found by an unapproved name's search, so
+        they make no food mention; an approved food's mention and metric series keep their own collection scope."""
+        return bool(run.get('query_id')) and self._query_kind(db, run['query_id']) == 'PROBE'
+
     @staticmethod
     def _job_foods(db, job_id):
         return [r[0] for r in db.execute('''SELECT DISTINCT t.food_id FROM execution_mappings m JOIN tracking_targets t USING(target_id)
@@ -143,8 +158,9 @@ class FoodObservationService:
 
     @staticmethod
     def _mentionable_items(db):
-        return {r[0] for r in db.execute("SELECT item_key FROM source_items WHERE availability='AVAILABLE' AND source_code IN (%s)"
-                                         % ','.join('?' * len(MENTION_POLICY)), tuple(MENTION_POLICY))}
+        # an item only candidate probes found (round 4) is never scanned for food mentions
+        return {r[0] for r in db.execute("SELECT item_key FROM source_items s WHERE availability='AVAILABLE' AND source_code IN (%s) "
+                                         % ','.join('?' * len(MENTION_POLICY)) + PROBE_ONLY_EXCLUSION, tuple(MENTION_POLICY))}
 
     @staticmethod
     def _item(db, item_key):
@@ -248,6 +264,7 @@ class FoodObservationService:
                 return None
             items = self._run_items(db, ingest_run_id)
             aliases = self._aliases(db)
+            probe = self._probe_run(db, run)
             matches = mentions = metrics = 0
             for item in items:
                 for query_ref, query_id in self._query_refs(db, run, item):
@@ -256,7 +273,7 @@ class FoodObservationService:
                         matched_at=item['run_observed_at'], verification_status='SEARCH_ONLY', origin=run['origin'],
                         evidence_ref='run_items:' + ingest_run_id, policy_version=run['policy_version'], status='ACTIVE',
                         expires_at=item['expires_at']))
-                found = self._extract(db, item, aliases)
+                found = None if probe else self._extract(db, item, aliases)
                 if found:
                     mentions += self._insert_mentions(db, found, run['origin'], run['policy_version'])
             for metric in self._metrics(db, run, items):

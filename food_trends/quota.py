@@ -8,6 +8,9 @@ from .tracking_service import instant, stamp
 
 KST = timezone(timedelta(hours=9))
 COST_VERSION = 'source-cost-v2-b3'
+# Unique hashtags a candidate probe (query_planner.PROBE_KIND) may never take: the room kept for approved foods' searches
+# (trend_settings candidate_probe.min_free_hashtags has the same value; the core enforces it here, under the account lock).
+PROBE_RESERVE_TAGS = 6
 
 
 def pacific_offset(now):
@@ -60,7 +63,10 @@ class QuotaManager:
             return [line('naver.calls',1,options.get('daily_limit',100),None,'Asia/Seoul')]
         if source=='instagram_graph':
             tag=plan['canonical_query']['parameters']['q']
-            requirements=[line('instagram.unique_tags',1,options.get('soft_limit',28),30,'UTC',tag),
+            soft=options.get('soft_limit',28)
+            if list(plan.get('query_kinds') or [plan.get('query_kind')])==['PROBE']:
+                soft=max(0,soft-PROBE_RESERVE_TAGS)  # a probe-only plan: the approved foods keep their reserve
+            requirements=[line('instagram.unique_tags',1,soft,30,'UTC',tag),
                     line('instagram.lookup_calls',1,None,None,'UTC'),line('instagram.media_calls',pages,None,None,'UTC')]
             if self.tracking.account(source,plan['account_scope']).mode=='live':
                 requirements.append(line('instagram.remote_usage_calls',3,None,None,'UTC'))

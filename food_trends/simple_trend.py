@@ -251,7 +251,10 @@ def evaluate(norm, verdict, filt, agg, coverage, now, s, lexicon_category=None, 
         if tier_of(rel, len({k for _, _, k in unfiltered}), u_n7, u_mom, ss) != 'RANK':
             tier, held = 'OBSERVE', True
     previous = previous or {}
+    probes = sum(1 for f in found_by if str(f).startswith('probe:'))
     out = {'version': VERSION, 'relevant': rel['relevant'], 'type': rel['type'], 'reason': rel['reason'], 'mentions_30d': n30,
+           # who found its Instagram co-tag evidence (round 4): the approved foods' searches, candidate probes', or both
+           'ig_found_by': None if not found_by else 'PROBES' if probes == len(found_by) else 'FOODS' if not probes else 'BOTH',
            'excluded_mentions': len(unfiltered) - len(events), 'held_by_filter': held,
            'mentions_7d': n7, 'sources_7d': sources_7d, 'popularity': pop, 'momentum': mom, 'momentum_basis': basis,
            'windows': {k: {x: v.get(x) for x in ('value', 'reason', 'recent', 'previous', 'sources')} for k, v in windows.items()},

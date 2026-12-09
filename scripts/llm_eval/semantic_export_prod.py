@@ -16,6 +16,7 @@ round's evaluation is done):
   coverage   the reads simple-v1's momentum windows use (DiscoveryEngine._coverage over 15 days)
   judgements the latest valid LLM judgement per term (food-llm-v3; internal path only)
   ledger     DISCOVERY / PROBE_* events and admin term decisions of 31 days (forward measurement, 2026-12-09)
+  probes     every tr_probes row (round 4: the candidates really searched, their path and own observation); null before v2
 """
 import json
 import os
@@ -107,6 +108,17 @@ def export(store, t, now):
         ledger.append({'term_id': r['subject_id'], 'action': r['action'], 'actor': r['actor_ref'] if auto else 'admin',
                        'reason': r['reason'] if auto else None, 'at': iso(_aware(r['occurred_at'])), 'to_state': r['to_state'],
                        'details': _json(r['details_json']) if auto else None})
+    # the candidate probes (round 4, LIVE since 2026-12-09): what was searched, from which path, and its own observation
+    probes = []
+    try:
+        for r in t.rows('SELECT probe_id, term_id, tag, status, selected_at, released_at, release_reason, found_path, reason_json, stats_json '
+                        'FROM tr_probes ORDER BY selected_at', table='tr_probes'):
+            probes.append({'probe_id': r['probe_id'], 'term_id': r['term_id'], 'tag': r['tag'], 'status': r['status'],
+                           'selected_at': iso(_aware(r['selected_at'])), 'released_at': iso(_aware(r['released_at'])) if r['released_at'] else None,
+                           'release_reason': r['release_reason'], 'found_path': r['found_path'], 'reason': _json(r['reason_json']),
+                           'stats': _json(r['stats_json'])})
+    except Exception:   # trend schema before v2: no probe table
+        probes = None
     judgements = {}
     for r in t.rows('SELECT term_id, created_at, prompt_version, decision, entity_type, food_confidence, canonical_name, aliases_json, '
                     'trend_context, existing_food_id, reason FROM tr_llm_judgements WHERE valid=1 ORDER BY created_at', table='tr_llm_judgements'):
@@ -124,7 +136,7 @@ def export(store, t, now):
     out_view = {'known': view.known, 'names': view.names, 'rejected': sorted(view.rejected), 'lexicon': lexicon,
                 'candidate_status': {k: sorted({r['status'] for r in rows_}) for k, rows_ in view.candidates.items() if k in names}}
     return {'read_only': True, 'generated_at': now.isoformat(), 'days': DAYS, 'settings': settings, 'terms': terms, 'evidence': evidence,
-            'docs': docs, 'gt_items': gt_items, 'judgements': judgements, 'coverage': cov, 'view': out_view, 'ledger': ledger,
+            'docs': docs, 'gt_items': gt_items, 'judgements': judgements, 'coverage': cov, 'view': out_view, 'ledger': ledger, 'probes': probes,
             'meta': {'evidence_rows': len(evidence), 'terms': len(terms), 'docs': len(docs), 'gt_items': len(gt_items),
                      'seconds': round(time.time() - t0, 1)}}
 

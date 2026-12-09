@@ -35,8 +35,8 @@ from .execution_sources import (SourceAdapter, NaverExecutor, lookup_checkpoint,
 from .food_service import FoodError, dump, identity, text
 from .ingestion import item_key
 from .instagram_analysis import extract_hashtags
-from .query_planner import PLANNER_VERSION, digest
-from .quota import COST_VERSION, QuotaManager, daily_window
+from .query_planner import PLANNER_VERSION, PROBE_ENDED, digest, probe_only, probe_reasons
+from .quota import COST_VERSION, PROBE_RESERVE_TAGS, QuotaManager, daily_window
 from .target_db import OracleTarget, OracleUnavailable, SQLiteTarget, TargetError, UniqueViolation, canonical_json, convert, iso, logical, utc
 from .target_repository import policy
 from .target_schema import BY_NAME, TARGET_SCHEMA_VERSION
@@ -385,7 +385,8 @@ class OracleExecution:
         if self.planner is None:
             raise FoodError('Oracle 계획기가 연결되지 않았습니다.', 409)
         plans = self.planner.commit(identity('SCHEDULE'), options=options)
-        ids = [p['plan_id'] for p in plans['plans'] if p['source_id'] != 'google_trends_rss' and p['decision'] != 'NOT_DUE']
+        ids = [p['plan_id'] for p in plans['plans'] if p['source_id'] != 'google_trends_rss' and p['decision'] != 'NOT_DUE'
+               and not (probe_only(p) and p['decision'] != 'READY_FOR_B3_RECHECK')]  # a probe waits for room, never as a job
         return self.enqueue(ids, mode) if ids else []
 
     # Reads
@@ -456,6 +457,9 @@ class OracleExecution:
             eligible.append(m)
         if plan['targets'] and not eligible:
             reasons.append('NO_CURRENT_TARGET_MAPPING')
+        if probe_only(plan):  # a candidate probe's search runs only while the trend worker keeps it ACTIVE, inside its slot
+            from .oracle_planner import OracleQueryPlanner
+            reasons += probe_reasons(plan, {p['probe_id'] for p in OracleQueryPlanner._probes(t)}, now)
         return {'valid': not reasons, 'eligible_targets': eligible if not reasons else [], 'reasons': reasons,
                 'execution_enabled': False, 'lease_fencing_required_from_B3': True}
 
@@ -718,6 +722,9 @@ class OracleExecution:
             if set(reasons) & set(RELEASE_REASONS):
                 self._terminal(t, job, 'CANCELLED', 'WRITER_RELEASED')
                 return None
+            if reasons and set(reasons) <= set(PROBE_ENDED):  # a released probe or a past slot: no request, nothing blocked
+                self._terminal(t, job, 'CANCELLED', reasons[0])
+                return None
             if reasons or plan['targets'] and not eligible:
                 self._terminal(t, job, 'BLOCKED' if reasons else 'CANCELLED', reasons[0] if reasons else 'NO_ACTIVE_TARGETS')
                 return None
@@ -967,7 +974,8 @@ class OracleRequestSession(RequestSession):
                 raise ExecutionError('writer_released' if set(reasons) & set(RELEASE_REASONS) else 'policy')
             validation = e._validate(t, p, e.now())
             if not validation['valid']:
-                raise ExecutionError('no_targets' if validation['reasons'] == ['NO_CURRENT_TARGET_MAPPING'] else 'policy')
+                raise ExecutionError('no_targets' if validation['reasons'] == ['NO_CURRENT_TARGET_MAPPING']
+                                     or set(validation['reasons']) <= set(PROBE_ENDED) else 'policy')
             if self.reservation_id is None:
                 number = int(t.scalar('SELECT coalesce(max(attempt_no),0)+1 AS n FROM quota_reservations WHERE query_id=:b_q AND due_slot=:b_d',
                                       b_q=p['query_id'], b_d=p['due_slot']))
@@ -1115,7 +1123,7 @@ class OracleInstagramExecutor(SourceAdapter):
         if not s.state:
             s.start({'phase': 'lookup', 'page': 0, 'hashtag_id': None})
         if claim['job']['mode'] == 'live' and remote_usage_check_needed(s.state, usage_fingerprint(cfg, plan, params['q']), execution.now()):
-            self._remote_usage(s, cfg, plan, params['q'], execution)
+            self._remote_usage(s, cfg, plan, params['q'], execution, reserve=PROBE_RESERVE_TAGS if probe_only(plan) else 0)
         if s.state['phase'] == 'lookup':
             s.request('hashtag_lookup', 'lookup',
                       lambda: self.client.get('ig_hashtag_search', {'user_id': cfg.user_id, 'q': params['q']}, single_attempt=True),
@@ -1139,9 +1147,10 @@ class OracleInstagramExecutor(SourceAdapter):
                       lambda parsed: media_checkpoint(state, parsed, plan['canonical_query']['max_pages']))
         return {'status': 'LIMITED' if s.state.get('limited') else 'SUCCEEDED'}
 
-    def _remote_usage(self, s, cfg, plan, tagname, execution):
+    def _remote_usage(self, s, cfg, plan, tagname, execution, reserve=0):
         """InstagramExecutor's check of the provider's 7-day unique hashtags (at most 3 pages): a full window that does not
-        already hold this tag defers the job for a week instead of spending a lookup. The result is kept in the checkpoint."""
+        already hold this tag defers the job for a week instead of spending a lookup. The result is kept in the checkpoint.
+        reserve: a candidate probe stops that many tags earlier (quota.PROBE_RESERVE_TAGS), as its local budget line does."""
         remote, cursor = [], None
         for page in range(3):
             request = {'limit': 30}
@@ -1168,7 +1177,7 @@ class OracleInstagramExecutor(SourceAdapter):
                 break
         if cursor:
             raise ExecutionError('invalid_response')
-        if len(set(remote)) >= min(30, cfg.search_soft_limit) and s.state.get('hashtag_id') not in remote:
+        if len(set(remote)) >= min(30, cfg.search_soft_limit) - reserve and s.state.get('hashtag_id') not in remote:
             raise ExecutionError('budget', retry_after=7 * 86400)
         s.save_state(dict(s.state, remote_usage={'checked_at': stamp(execution.now()), 'verified': True,
                                                  'fingerprint': usage_fingerprint(cfg, plan, tagname), 'provider_unique_tags': len(set(remote)),

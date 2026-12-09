@@ -313,9 +313,12 @@ class Engine(unittest.TestCase):
         self.assertEqual((shadow[0]['details_json']['path'], shadow[0]['details_json']['public']), ('INDEPENDENT', False))
         again = snapshot(w.store, [], list(rows.values()), NOW + timedelta(seconds=30), s, {})
         self.assertEqual(again['discoveries'], {})
-        # the shadow probe plan: the independently found specific name would get a search, nothing is searched
-        self.assertEqual(report['probe_plan']['mode'], 'SHADOW')
-        self.assertEqual([x['term_id'] for x in report['probe_plan']['selected']], [w.term('머랭롤')['term_id']])
+        # the probe loop (round 4, LIVE): the specific food name gets a probe (an Instagram search the core plans), the brand not
+        self.assertEqual(report['probes']['mode'], 'LIVE')
+        with w.store.tx() as t:
+            probes = t.rows("SELECT term_id, tag, status, found_path FROM tr_probes", table='tr_probes')
+        self.assertEqual([(p['term_id'], p['tag'], p['status']) for p in probes], [(w.term('머랭롤')['term_id'], '머랭롤', 'ACTIVE')])
+        self.assertEqual(report['candidate_tracked'], 1)
         # the semantic fields stay null on a list not ranked by semantic-rules-v2 (no shadow record in public)
         from food_trends.trend_public import TrendPublic
         item = [i for i in TrendPublic(w.store.db).lists('new_candidates', 10)['items'] if i['name'] == '머랭롤'][0]

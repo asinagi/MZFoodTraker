@@ -10,7 +10,8 @@ the evidence of the same export it counts, per list:
   follow-up              independent mentions in the 24 h / 72 h / 7 d after the entry against the same span before it;
                          spread = >= 3 mentions in the 7 days after and no fewer than in the 7 days before (measurable
                          only for entries >= 7 days before the export)
-  probes                 PROBE_SELECTED / PROBE_RELEASED (shadow plan: nothing was searched)
+  probes                 PROBE_SELECTED / PROBE_RELEASED by mode (SHADOW before 2026-12-09: nothing was searched; LIVE since
+                         round 4: a real Instagram search), and the export's tr_probes rows by path, status and release reason
   admin                  manual term decisions in the export window (MANUAL_APPROVE / REJECT, OVERRIDE, ...)
   external lead          with --external FILE ([{"name", "first_public_at", "service"}], times read by a person from
                          the public screen of the service; never scraped): their first time minus ours, matched by name
@@ -68,7 +69,7 @@ def main(argv=None):
         if x['action'] == 'DISCOVERY':
             rows[x['reason']].append(x)
         elif x['action'].startswith('PROBE_'):
-            out['probes'][x['action']] += 1
+            out['probes']['%s:%s' % (x['action'], (x.get('details') or {}).get('mode') or 'SHADOW')] += 1
         else:
             out['admin_decisions'][x['action']] += 1
     detail = {}
@@ -130,6 +131,12 @@ def main(argv=None):
         out['external'] = {'names': len(ext), 'matched': len(leads),
                            'lead_hours_median': statistics.median([x['lead_hours'] for x in leads]) if leads else None}
     out['probes'] = dict(out['probes'])
+    rows_p = d.get('probes') or []
+    out['probe_rows'] = {'total': len(rows_p), 'by_path': dict(Counter(p['found_path'] for p in rows_p)),
+                         'by_status': dict(Counter(p['status'] for p in rows_p)),
+                         'release_reasons': dict(Counter(p['release_reason'] for p in rows_p if p['release_reason'])),
+                         'searched': sum(1 for p in rows_p if (p.get('stats') or {}).get('runs_ok')),
+                         'posts_total': sum((p.get('stats') or {}).get('posts_total') or 0 for p in rows_p)}
     out['admin_decisions'] = dict(out['admin_decisions'])
     print(json.dumps(out, ensure_ascii=False, indent=1))
     if args.json:

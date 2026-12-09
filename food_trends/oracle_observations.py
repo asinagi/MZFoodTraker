@@ -9,7 +9,8 @@ The target's own policy checks (mention sources, storable metrics, origin labels
 Food and alias decisions stay on the SQLite system of record and reach the target through B7 or Shadow.
 """
 import json
-from .food_observations import LINK_VERSION, MENTION_POLICY, METRIC_VIEW, VIEW_SEMANTICS, FoodObservationService, mention_policy
+from .food_observations import (LINK_VERSION, MENTION_POLICY, METRIC_VIEW, PROBE_ONLY_EXCLUSION, VIEW_SEMANTICS, FoodObservationService,
+                                mention_policy)
 from .food_service import NORMALIZATION_VERSION
 from .oracle_execution import utc_value
 from .target_repository import policy
@@ -93,6 +94,9 @@ class OracleObservationService(FoodObservationService):
     def _legacy_query_refs(self, t, run, item):
         return []  # youtube_matches / instagram_hashtag_media are SQLite-only; their links reach the target through B7
 
+    def _query_kind(self, t, query_id):
+        return t.scalar('SELECT query_kind FROM planner_queries WHERE query_id=:b_q', b_q=query_id)
+
     def _job_foods(self, t, job_id):
         return [r['food_id'] for r in t.rows('''SELECT DISTINCT g.food_id FROM execution_mappings m JOIN tracking_targets g ON g.target_id=m.target_id
             WHERE m.job_id=:b_j ORDER BY g.food_id''', b_j=job_id)]
@@ -109,7 +113,8 @@ class OracleObservationService(FoodObservationService):
 
     def _mentionable_items(self, t):
         sources = ','.join("'%s'" % s for s in MENTION_POLICY)
-        return {r['item_key'] for r in t.rows("SELECT item_key FROM source_items WHERE availability='AVAILABLE' AND source_code IN (%s)" % sources)}
+        return {r['item_key'] for r in t.rows("SELECT item_key FROM source_items s WHERE availability='AVAILABLE' AND source_code IN (%s) "
+                                              % sources + PROBE_ONLY_EXCLUSION)}
 
     def _item(self, t, item_key):
         return t.one('SELECT * FROM source_items WHERE item_key=:b_k', 'source_items', b_k=item_key)

@@ -7,7 +7,8 @@ API is called. What is public:
   - press evidence as outlet, date and link only (the papers' terms: no headline is shown);
   - new candidates only from the service's own rule judgement and scores. The LLM verdict stays admin-side while the
     NVIDIA trial terms allow evaluation use only (TREND_LLM_OUTPUT_PUBLIC=true once a provider permits it, trend_ranking);
-  - nothing from Instagram, YouTube or NAVER beyond the derived scores (no post, caption, video or response).
+  - nothing from Instagram, YouTube or NAVER beyond the derived scores (no post, caption, video or response); a searched
+    candidate's observation (active_tracking, round 4) is counts of its posts by day only.
 These two routes are a separate trend-score surface: /trends/rankings stays the single-source ranking (B8) and is unchanged.
 """
 import os
@@ -20,7 +21,9 @@ from .trend_schema import CONFIDENCE, LIFECYCLE, MIGRATIONS_TABLE, TREND_SCHEMA_
 from .trend_store import Tx
 
 TYPES = ('popular', 'rising', 'trend', 'sustained', 'resurgent', 'market', 'new_candidates', 'early_candidates',
-         'candidate_rising', 'candidate_popular')
+         'candidate_rising', 'candidate_popular', 'candidate_tracked')
+SUFFICIENCY = ('INSUFFICIENT', 'PARTIAL', 'SUFFICIENT')
+FOUND_PATHS = ('INDEPENDENT', 'APPROVED_FOOD_INSTAGRAM', 'PROBE_COTAG', 'OTHER')
 SEMANTIC_VERSIONS = ('semantic-rules-v2',)   # lists whose items carry the semantic fields (canonical_name, entity_type, ...)
 COMPONENTS = ('trend_score', 'popularity', 'growth', 'acceleration', 'diffusion', 'recency', 'persistence', 'market_expansion',
               'discovery_score', 'early_discovery_score', 'short_term_momentum', 'candidate_score', 'mention_popularity', 'mention_momentum')
@@ -61,6 +64,9 @@ BASIS = {
                         '규칙 판정만 쓰며(LLM 판정 미사용) 확정된 음식이나 유행 판정이 아닙니다.',
     'candidate_popular': '승인 전 이름 가운데 지금 많이 언급되는 이름: 구체적인 새 음식 이름, 또는 자기 관심이 늘어난 일상 음식명·재료·브랜드. '
                          '그 이름이 주제인 최근 7일 독립 언급 3건 이상, 자기 언급 인기도 순. 규칙 판정만 쓰며 확정된 음식이 아닙니다.',
+    'candidate_tracked': '서비스가 지금 Instagram 해시태그로 직접 검색하며 관측 중인 승인 전 후보(규칙으로 자동 선정, 최대 3개). '
+                         '최근 24시간 게시물 수 순(로그 척도, 하루 1,000개=100). 관측 기간·완전 관측일·충분성은 active_tracking에 있습니다. '
+                         '검색 대상일 뿐 유행 판정이나 승인 음식이 아니며, 게시물 수는 언론 언급과 수집 범위가 달라 서로 비교하지 않습니다.',
 }
 # basis of a list ranked by another algorithm than the default above (by tr_rank_history.algorithm_version)
 BASIS_BY_VERSION = {
@@ -137,6 +143,26 @@ class TrendPublic:
         return {'canonical_name': sem.get('canonical_name'), 'entity_type': sem.get('entity_type'), 'related_brand': sem.get('related_brand'),
                 'aliases': [str(a) for a in sem.get('aliases') or []][:10]}
 
+    @staticmethod
+    def _tracking(row):
+        """The candidate's active Instagram search and its own observation (candidate_probe.tracking_block), or None."""
+        block = (row.get('components_json') or {}).get('active_tracking')
+        if not isinstance(block, dict):
+            return None
+        obs = block.get('observation') or {}
+        when = lambda v: stamp(_parse(v)) if v else None  # noqa: E731
+        return {'status': block.get('status'), 'started_at': when(block.get('started_at')), 'released_at': when(block.get('released_at')),
+                'release_reason': block.get('release_reason'), 'found_path': block.get('found_path') if block.get('found_path') in FOUND_PATHS else None,
+                'source': 'instagram_hashtag_recent_media',
+                'observation': {'posts_24h': obs.get('posts_24h'), 'posts_72h': obs.get('posts_72h'), 'posts_7d': obs.get('posts_7d'),
+                                'daily': [{'date': d.get('date'), 'posts': d.get('posts'), 'complete': bool(d.get('complete'))}
+                                          for d in obs.get('daily') or []][-8:],
+                                'complete_days': obs.get('complete_days') or 0, 'observed_hours': obs.get('observed_hours') or 0,
+                                'searches': obs.get('searches') or 0, 'failed_searches': obs.get('failed_searches') or 0,
+                                'last_observed_at': when(obs.get('last_observed_at')), 'hashtag_found': obs.get('hashtag_found'),
+                                'lower_bound': bool(obs.get('lower_bound')), 'growth': obs.get('growth'),
+                                'sufficiency': obs.get('sufficiency') if obs.get('sufficiency') in SUFFICIENCY else 'INSUFFICIENT'}}
+
     def lists(self, rank_type, limit):
         with self._read() as t:
             last = t.one('SELECT snapshot_id, calculated_at FROM tr_rank_history WHERE rank_type=:b_r ORDER BY calculated_at DESC' + t.limit(1),
@@ -157,6 +183,7 @@ class TrendPublic:
                               'lifecycle_state': r['lifecycle_state'], 'verified': bool(r['verified']),
                               'candidate_type': kind if not food and kind in CANDIDATE_TYPES else None,
                               **self._semantic(r, food),
+                              'active_tracking': None if food else self._tracking(r),
                               'links': [] if food else self._links(t, 'm.term_id=:b_t', {'b_t': r['subject_id']}, 3)})
         version = rows[0]['algorithm_version'] if rows else None
         return {'type': rank_type, 'calculated_at': stamp(last['calculated_at']) if last else None,
@@ -233,6 +260,30 @@ def contract_parts():
                               'CANDIDATE_ONLY(음식에는 없는 후보 전용 항목), NOT_COMPUTED. 점수 전이면 빈 객체.'}
     link = c.obj({'outlet': c.text('매체명'), 'published_at': c.moment('기사 게시 시각.', nullable=True),
                   'url': c.text('원문 링크(https)')}, '언론 근거. 제목·본문은 제공하지 않습니다.')
+    observation = c.obj({
+        'posts_24h': c.scalar('integer', '최근 24시간에 게시된 관측 게시물 수(이 해시태그 검색 결과, 게시 시각 기준)', True, minimum=0),
+        'posts_72h': c.scalar('integer', '최근 72시간 관측 게시물 수', True, minimum=0),
+        'posts_7d': c.scalar('integer', '최근 7일 관측 게시물 수', True, minimum=0),
+        'daily': c.array(c.obj({'date': c.text('KST 날짜(YYYY-MM-DD)'), 'posts': c.count('그날 게시된 관측 게시물 수'),
+                                'complete': c.scalar('boolean', '그날 전체가 검색으로 관측되었으면 true(아니면 부분 관측, 0과 다름)')}),
+                         '최근 8일 일별 관측(오래된 날부터)'),
+        'complete_days': c.count('완전히 관측된 KST 날 수'), 'observed_hours': c.scalar('number', '첫 성공 검색 이후 시간', minimum=0),
+        'searches': c.count('성공한 검색 수'), 'failed_searches': c.count('실패한 검색 수'),
+        'last_observed_at': c.moment('마지막 성공 검색 시각.', nullable=True),
+        'hashtag_found': c.scalar('boolean', 'Instagram에 이 해시태그가 있었는지(검색 전이면 null)', True),
+        'lower_bound': c.scalar('boolean', '검색 페이지 상한에 닿은 적이 있어 게시물 수가 하한값이면 true'),
+        'growth': c.scalar('number', '자기 게시물 증가율(최근 완전 관측일 대 그 전날, 50=변화 없음). 완전 관측일 2일 미만이면 null', True,
+                           minimum=0, maximum=100),
+        'sufficiency': c.enum(SUFFICIENCY, 'INSUFFICIENT=24시간 미만 관측, PARTIAL=24시간 이상, SUFFICIENT=완전 관측일 3일 이상')},
+        '능동 검색으로 모은 이 후보 자신의 게시물 관측. 같은 해시태그의 시간 변화만 비교할 수 있고 언론 언급 수와 더하거나 비교하지 않습니다.')
+    tracking = c.obj({
+        'status': c.enum(('ACTIVE', 'RELEASED'), 'ACTIVE=검색 중, RELEASED=검색 종료(최근 7일)'),
+        'started_at': c.moment('검색 대상이 된 시각.'), 'released_at': c.moment('검색 종료 시각.', nullable=True),
+        'release_reason': c.text('종료 이유: LOW_ACTIVITY, HASHTAG_NOT_FOUND, MAX_DURATION, TERM_RESOLVED, NOT_FOOD, DISABLED 등', True),
+        'found_path': c.enum(FOUND_PATHS, '처음 발견된 경로: INDEPENDENT 언론·트렌드 RSS·신고, APPROVED_FOOD_INSTAGRAM 승인 음식 검색의 공동태그, '
+                             'PROBE_COTAG 다른 후보 검색의 공동태그', nullable=True),
+        'source': c.text('관측 출처(instagram_hashtag_recent_media: Instagram 해시태그 최근 게시물, 24시간 범위)'),
+        'observation': c.ref('TrendProbeObservation')}, '능동 추적(서비스가 직접 검색 중인 후보).')
     entry = c.obj({
         'rank': c.scalar('integer', '순위', minimum=1), 'previous_rank': c.scalar('integer', '직전 스냅숏 순위. 처음이면 null', True, minimum=1),
         'rank_change': c.scalar('integer', '직전 대비 순위 변화(+는 상승)', True),
@@ -253,6 +304,8 @@ def contract_parts():
         'related_brand': c.text('후보와 관계가 확인된 브랜드(출시·판매·제조·메뉴 문맥이 있는 기사에서만, semantic-rules-v2 목록만). '
                                 '확인되지 않으면 null', True),
         'aliases': c.array(c.text(), '같은 음식으로 묶인 다른 표기(semantic-rules-v2 목록만, 최대 10). 없으면 빈 목록'),
+        'active_tracking': dict(tracking, nullable=True, description='이 후보를 서비스가 Instagram 해시태그로 직접 검색 중이거나 최근 7일 안에 '
+                                '검색했다면 그 상태와 관측(능동 추적, probe-v1). 검색하지 않은 후보·음식 항목은 null'),
         'links': c.array(c.ref('TrendPressLink'), '후보의 언론 근거(최대 3). 음식은 빈 목록')}, '유행 목록 항목.')
     trend_list = c.obj({'type': c.enum(TYPES, '목록 종류'), 'calculated_at': c.moment('스냅숏 계산 시각. 아직 없으면 null.', nullable=True),
                         'algorithm_version': c.text('점수 알고리즘 버전', True), 'basis': c.text('정렬 기준 설명'),
@@ -279,6 +332,7 @@ def contract_parts():
         'press_links': c.array(c.ref('TrendPressLink'), '최근 언론 근거(최대 5)'),
         'notes': c.array(c.text(), '해석 주의 문구')})
     schemas = {'TrendComponents': components, 'TrendMissingReasons': missing, 'TrendPressLink': link, 'TrendListEntry': entry, 'TrendList': trend_list,
+               'TrendProbeObservation': observation,
                'TrendListResponse': c.obj({'data': c.ref('TrendList'), 'meta': c.ref('Meta')}),
                'FoodTrend': food_trend, 'FoodTrendResponse': c.obj({'data': c.ref('FoodTrend'), 'meta': c.ref('Meta')})}
     parameters = {'TrendListType': c._param('type', 'query', {'type': 'string', 'enum': list(TYPES)}, '목록 종류', True),

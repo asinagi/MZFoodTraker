@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from .contracts import CONTRACT_VERSION, validate_metadata
 from .food_service import FoodError, identity, dump, text
-from .query_planner import digest
+from .query_planner import PROBE_ENDED, digest, probe_only
 from .tracking_service import instant, stamp
 
 TERMINAL = ('SUCCEEDED', 'PARTIAL', 'LIMITED', 'BLOCKED', 'FAILED', 'CANCELLED')
@@ -149,7 +149,8 @@ class ExecutionService:
     def schedule(self, options=None, mode='mock'):
         # Persisted plans are harmless if the subsequent atomic outbox transaction fails.
         plans = self.planner.commit(identity('SCHEDULE'), options=options)
-        ids = [p['plan_id'] for p in plans['plans'] if p['source_id'] != 'google_trends_rss' and p['decision'] != 'NOT_DUE']
+        ids = [p['plan_id'] for p in plans['plans'] if p['source_id'] != 'google_trends_rss' and p['decision'] != 'NOT_DUE'
+               and not (probe_only(p) and p['decision'] != 'READY_FOR_B3_RECHECK')]  # a probe waits for room, never as a job
         return self.enqueue(ids, mode) if ids else []
 
     def _fence(self, db, job_id, owner, token):
@@ -262,6 +263,9 @@ class ExecutionService:
             # A shared job may outlive its original plan's targets; all member plans are checked.
             eligible = self._eligible(db, job)
             reasons += [r for r in validation['reasons'] if r != 'NO_CURRENT_TARGET_MAPPING']
+            if reasons and set(reasons) <= set(PROBE_ENDED):  # a released probe or a past slot: no request, nothing blocked
+                self._terminal(db, job, 'CANCELLED', reasons[0])
+                return None
             if reasons or plan['targets'] and not eligible:
                 self._terminal(db, job, 'BLOCKED' if reasons else 'CANCELLED', reasons[0] if reasons else 'NO_ACTIVE_TARGETS')
                 return None
@@ -423,7 +427,8 @@ class RequestSession:
                 raise ExecutionError('policy')
             validation = e.planner._validate(db, p, e.now())
             if not validation['valid']:
-                raise ExecutionError('no_targets' if validation['reasons'] == ['NO_CURRENT_TARGET_MAPPING'] else 'policy')
+                raise ExecutionError('no_targets' if validation['reasons'] == ['NO_CURRENT_TARGET_MAPPING']
+                                     or set(validation['reasons']) <= set(PROBE_ENDED) else 'policy')
             if self.reservation_id is None:
                 number = db.execute('SELECT coalesce(max(attempt_no),0)+1 FROM quota_reservations WHERE query_id=? AND due_slot=?', (p['query_id'], p['due_slot'])).fetchone()[0]
                 try:

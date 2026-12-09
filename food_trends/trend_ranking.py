@@ -31,6 +31,11 @@
   candidate_popular  the same names by own popularity (a specific name without a rise is on it too)
   With simple.semantic_public off these two are empty and new_candidates is simple-v1: the semantic lists are then
   computed as a shadow, and only their first entries are recorded (discovery ledger, below).
+  candidate_tracked  (probe-v1, round 4, 2026-12-09) the names the service is actively searching on Instagram right now
+                 (candidate_probe: rule-chosen, no admin, at most 3), by their own posts in the last 24 hours (log scale, 1,000
+                 a day = 100). Their observation (posts by day, complete days, own growth, sufficiency) is the item's
+                 active_tracking; a name being searched is not a trend and not an approved food. Every candidate list item
+                 carries the same active_tracking (null when the name is not searched), so a list name links to its collected data.
 
 Discovery ledger (2026-12-09, forward validation): the first time a candidate enters a candidate list (public, or the
 shadow semantic lists) within 90 days, one tr_events row (subject TERM, action DISCOVERY, reason = the list, details =
@@ -49,7 +54,8 @@ from .trend_store import new_id
 SEMANTIC_VERSION = 'semantic-rules-v2'   # new_candidates by simple_trend.semantic_entry (semantic_refine.VERSION)
 
 TYPES = ('popular', 'rising', 'trend', 'sustained', 'resurgent', 'market', 'new_candidates', 'early_candidates',
-         'candidate_rising', 'candidate_popular')
+         'candidate_rising', 'candidate_popular', 'candidate_tracked')
+PROBE_VERSION = 'probe-v1'   # candidate_tracked (candidate_probe.VERSION)
 CANDIDATE_LISTS = ('new_candidates', 'early_candidates', 'candidate_rising', 'candidate_popular')
 SEMANTIC_LISTS = ('new_candidates', 'candidate_rising', 'candidate_popular')
 LIMIT = 30
@@ -121,6 +127,8 @@ def _candidate_ok(parts):
 def list_version(rank_type, s):
     """The algorithm a list's rows were ranked by (tr_rank_history.algorithm_version)."""
     ss = simple_trend.settings_of(s)
+    if rank_type == 'candidate_tracked':
+        return PROBE_VERSION
     if rank_type in ('candidate_rising', 'candidate_popular'):
         return SEMANTIC_VERSION
     if rank_type == 'new_candidates' and ss['public_lists']:
@@ -140,12 +148,17 @@ def shadow_lists(term_rows, s, environ=None):
 
 
 def _path(parts):
-    """How a candidate was found: INDEPENDENT (press or the trending feed named it in 7 days) or APPROVED_FOOD_INSTAGRAM
-    (only the approved foods' own Instagram searches found it: discovery that depends on the approved foods)."""
-    sources = (parts.get('simple') or {}).get('sources_7d') or parts.get('sources') or []
-    if any(str(x).startswith('press_') or x == 'google_trends_rss' for x in sources):
+    """How a candidate was found: INDEPENDENT (press, the trending feed or a product report named it in 7 days),
+    APPROVED_FOOD_INSTAGRAM (only Instagram co-tags, found by an approved food's search: discovery that depends on the approved
+    foods) or PROBE_COTAG (only Instagram co-tags found by a candidate probe's own search, round 4: the loop beyond the approved
+    foods)."""
+    simple = parts.get('simple') or {}
+    sources = simple.get('sources_7d') or parts.get('sources') or []
+    if any(str(x).startswith('press_') or x in ('google_trends_rss', 'foodsafety_reports', 'trends_explore_related') for x in sources):
         return 'INDEPENDENT'
-    return 'APPROVED_FOOD_INSTAGRAM' if 'instagram_cotag' in sources else 'OTHER'
+    if 'instagram_cotag' in sources:
+        return 'PROBE_COTAG' if simple.get('ig_found_by') == 'PROBES' else 'APPROVED_FOOD_INSTAGRAM'
+    return 'OTHER'
 
 
 def ledger(store, lists, shadow, now, s):
@@ -178,6 +191,32 @@ def ledger(store, lists, shadow, now, s):
     return out
 
 
+def tracked(store, term_rows, now):
+    """(candidate_tracked items, {term_id: active_tracking}) from the probes (candidate_probe). A probe whose name is no longer
+    a term row (resolved since) is shown from tr_terms."""
+    import math
+    from .candidate_probe import active_map, tracking_block
+    try:
+        probes = active_map(store, now)
+    except Exception:   # no tr_probes yet (an older trend schema)
+        return [], {}
+    blocks = {tid: tracking_block(p, now) for tid, p in probes.items()}
+    rows = {r['subject_id']: r for r in term_rows if r.get('subject_kind') == 'TERM'}
+    items = []
+    for tid, p in probes.items():
+        if p['status'] != 'ACTIVE':
+            continue
+        r = rows.get(tid)
+        if r is None:
+            with store.tx() as t:
+                term = t.one('SELECT term_id, surface_form FROM tr_terms WHERE term_id=:b_t', {'b_t': tid}, 'tr_terms')
+            r = {'subject_kind': 'TERM', 'subject_id': tid, 'subject_name': term['surface_form'] if term else p['tag'], 'components': {},
+                 'info': {}, 'lifecycle': 'INSUFFICIENT_DATA', 'confidence': 'INSUFFICIENT'}
+        posts = (blocks[tid]['observation'] or {}).get('posts_24h') or 0
+        items.append((r, round(min(100.0, 100 * math.log1p(posts) / math.log1p(1000)), 1)))
+    return items, blocks
+
+
 def snapshot(store, food_rows, term_rows, now, s, environ=None):
     """Write one snapshot of every list; returns {type: count}."""
     with store.tx() as t:
@@ -185,6 +224,16 @@ def snapshot(store, food_rows, term_rows, now, s, environ=None):
                                                  table='tr_terms') if (r['override_json'] or {}).get('revoked')}
     lists = _entries(food_rows, term_rows, s, environ, revoked)
     shadow = shadow_lists(term_rows, s, environ)
+    # limited active tracking (round 4): start / release probes first, so the lists show the probes of this cycle
+    try:
+        from .candidate_probe import manage
+        probe_report = manage(store, term_rows, now, s)
+    except Exception as exc:   # the probe loop never stops the lists
+        probe_report = {'error': type(exc).__name__}
+    lists['candidate_tracked'], blocks = tracked(store, term_rows, now)
+    for r in term_rows:
+        if r.get('subject_kind') == 'TERM':
+            r['components']['active_tracking'] = blocks.get(r['subject_id'])
     snap = new_id('SNAP')
     out = {}
     with store.tx() as t:
@@ -202,6 +251,8 @@ def snapshot(store, food_rows, term_rows, now, s, environ=None):
                 ever = {r['subject_id'] for r in t.rows('SELECT DISTINCT subject_id FROM tr_rank_history WHERE rank_type=:b_r AND calculated_at>=:b_c',
                                                         {'b_r': rank_type, 'b_c': now - timedelta(days=90)})}
             for n, (r, score) in enumerate(items, start=1):
+                if rank_type == 'candidate_tracked' and r['subject_kind'] == 'TERM':
+                    r['components']['active_tracking'] = blocks.get(r['subject_id'])
                 prev = previous.get(r['subject_id'])
                 movement = ('UP' if prev > n else 'DOWN' if prev < n else 'SAME') if prev else ('RETURNING' if r['subject_id'] in ever else 'NEW')
                 t.insert('tr_rank_history', dict(entry_id=new_id('RANK'), snapshot_id=snap, calculated_at=now, rank_type=rank_type,
@@ -216,11 +267,7 @@ def snapshot(store, food_rows, term_rows, now, s, environ=None):
         out['discoveries'] = ledger(store, lists, shadow, now, s)
     except Exception as exc:   # the ledger never stops the lists
         out['discoveries'] = {'error': type(exc).__name__}
-    try:
-        from .candidate_probe import plan
-        out['probe_plan'] = plan(store, lists, shadow, now, s)
-    except Exception as exc:
-        out['probe_plan'] = {'error': type(exc).__name__}
+    out['probes'] = probe_report
     return dict(out, snapshot_id=snap)
 
 

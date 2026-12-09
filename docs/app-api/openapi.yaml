@@ -10424,6 +10424,7 @@ components:
     TrendListEntry:
       type: "object"
       required:
+        - "active_tracking"
         - "aliases"
         - "candidate_type"
         - "canonical_name"
@@ -10544,6 +10545,53 @@ components:
           items:
             type: "string"
           description: "같은 음식으로 묶인 다른 표기(semantic-rules-v2 목록만, 최대 10). 없으면 빈 목록"
+        active_tracking:
+          type: "object"
+          required:
+            - "found_path"
+            - "observation"
+            - "release_reason"
+            - "released_at"
+            - "source"
+            - "started_at"
+            - "status"
+          properties:
+            status:
+              type: "string"
+              enum:
+                - "ACTIVE"
+                - "RELEASED"
+              description: "ACTIVE=검색 중, RELEASED=검색 종료(최근 7일)"
+            started_at:
+              type: "string"
+              format: "date-time"
+              description: "검색 대상이 된 시각. UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
+            released_at:
+              type: "string"
+              format: "date-time"
+              description: "검색 종료 시각. UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
+              nullable: true
+            release_reason:
+              type: "string"
+              description: "종료 이유: LOW_ACTIVITY, HASHTAG_NOT_FOUND, MAX_DURATION, TERM_RESOLVED, NOT_FOOD, DISABLED 등"
+              nullable: true
+            found_path:
+              type: "string"
+              enum:
+                - "INDEPENDENT"
+                - "APPROVED_FOOD_INSTAGRAM"
+                - "PROBE_COTAG"
+                - "OTHER"
+                - null
+              description: "처음 발견된 경로: INDEPENDENT 언론·트렌드 RSS·신고, APPROVED_FOOD_INSTAGRAM 승인 음식 검색의 공동태그, PROBE_COTAG 다른 후보 검색의 공동태그"
+              nullable: true
+            source:
+              type: "string"
+              description: "관측 출처(instagram_hashtag_recent_media: Instagram 해시태그 최근 게시물, 24시간 범위)"
+            observation:
+              $ref: "#/components/schemas/TrendProbeObservation"
+          description: "이 후보를 서비스가 Instagram 해시태그로 직접 검색 중이거나 최근 7일 안에 검색했다면 그 상태와 관측(능동 추적, probe-v1). 검색하지 않은 후보·음식 항목은 null"
+          nullable: true
         links:
           type: "array"
           items:
@@ -10573,6 +10621,7 @@ components:
             - "early_candidates"
             - "candidate_rising"
             - "candidate_popular"
+            - "candidate_tracked"
           description: "목록 종류"
         calculated_at:
           type: "string"
@@ -10595,6 +10644,100 @@ components:
           type: "array"
           items:
             $ref: "#/components/schemas/TrendListEntry"
+    TrendProbeObservation:
+      type: "object"
+      required:
+        - "complete_days"
+        - "daily"
+        - "failed_searches"
+        - "growth"
+        - "hashtag_found"
+        - "last_observed_at"
+        - "lower_bound"
+        - "observed_hours"
+        - "posts_24h"
+        - "posts_72h"
+        - "posts_7d"
+        - "searches"
+        - "sufficiency"
+      properties:
+        posts_24h:
+          type: "integer"
+          minimum: 0
+          description: "최근 24시간에 게시된 관측 게시물 수(이 해시태그 검색 결과, 게시 시각 기준)"
+          nullable: true
+        posts_72h:
+          type: "integer"
+          minimum: 0
+          description: "최근 72시간 관측 게시물 수"
+          nullable: true
+        posts_7d:
+          type: "integer"
+          minimum: 0
+          description: "최근 7일 관측 게시물 수"
+          nullable: true
+        daily:
+          type: "array"
+          items:
+            type: "object"
+            required:
+              - "complete"
+              - "date"
+              - "posts"
+            properties:
+              date:
+                type: "string"
+                description: "KST 날짜(YYYY-MM-DD)"
+              posts:
+                type: "integer"
+                minimum: 0
+                description: "그날 게시된 관측 게시물 수"
+              complete:
+                type: "boolean"
+                description: "그날 전체가 검색으로 관측되었으면 true(아니면 부분 관측, 0과 다름)"
+          description: "최근 8일 일별 관측(오래된 날부터)"
+        complete_days:
+          type: "integer"
+          minimum: 0
+          description: "완전히 관측된 KST 날 수"
+        observed_hours:
+          type: "number"
+          minimum: 0
+          description: "첫 성공 검색 이후 시간"
+        searches:
+          type: "integer"
+          minimum: 0
+          description: "성공한 검색 수"
+        failed_searches:
+          type: "integer"
+          minimum: 0
+          description: "실패한 검색 수"
+        last_observed_at:
+          type: "string"
+          format: "date-time"
+          description: "마지막 성공 검색 시각. UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
+          nullable: true
+        hashtag_found:
+          type: "boolean"
+          description: "Instagram에 이 해시태그가 있었는지(검색 전이면 null)"
+          nullable: true
+        lower_bound:
+          type: "boolean"
+          description: "검색 페이지 상한에 닿은 적이 있어 게시물 수가 하한값이면 true"
+        growth:
+          type: "number"
+          minimum: 0
+          maximum: 100
+          description: "자기 게시물 증가율(최근 완전 관측일 대 그 전날, 50=변화 없음). 완전 관측일 2일 미만이면 null"
+          nullable: true
+        sufficiency:
+          type: "string"
+          enum:
+            - "INSUFFICIENT"
+            - "PARTIAL"
+            - "SUFFICIENT"
+          description: "INSUFFICIENT=24시간 미만 관측, PARTIAL=24시간 이상, SUFFICIENT=완전 관측일 3일 이상"
+      description: "능동 검색으로 모은 이 후보 자신의 게시물 관측. 같은 해시태그의 시간 변화만 비교할 수 있고 언론 언급 수와 더하거나 비교하지 않습니다."
     TrendListResponse:
       type: "object"
       required:
@@ -11167,6 +11310,7 @@ components:
           - "early_candidates"
           - "candidate_rising"
           - "candidate_popular"
+          - "candidate_tracked"
     TrendLimit:
       name: "limit"
       in: "query"

@@ -48,6 +48,17 @@ class OracleQueryPlanner(QueryPlanner):
             ORDER BY normalized_form,alias_id""", 'food_aliases', b_f=food_id, b_s=scope)
 
     @staticmethod
+    def _probes(t):
+        """Active candidate probes the trend worker chose (tr_probes, food_trends.candidate_probe), oldest first. No trend schema
+        (worker never deployed) or no row: none."""
+        present = (t.scalar("SELECT count(*) AS c FROM user_tables WHERE table_name='TR_PROBES'") if t.oracle else
+                   t.scalar("SELECT count(*) AS c FROM sqlite_master WHERE type='table' AND lower(name)='tr_probes'"))
+        if not present:
+            return []
+        return [{'probe_id': r['probe_id'], 'term_id': r['term_id'], 'tag': r['tag']} for r in t.rows(
+            "SELECT probe_id, term_id, tag FROM tr_probes WHERE status='ACTIVE' ORDER BY selected_at, probe_id")]
+
+    @staticmethod
     def _command(t, key):
         return t.one('SELECT * FROM planner_commands WHERE request_key=:b_k', 'planner_commands', b_k=key)
 

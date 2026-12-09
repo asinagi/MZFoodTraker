@@ -35,6 +35,47 @@ def kst_day(moment):
     return moment.astimezone(KST).date()
 
 
+PROBE_KEY = 'probe:'   # a candidate probe in found_by and the instagram_by_food coverage (round 4)
+OK_JOB_STATES = ('SUCCEEDED', 'LIMITED', 'PARTIAL')
+
+
+def probe_stats(jobs, lookups, posts, selected, now):
+    """stats_json of one probe: its searches since it was selected and its own posts by publication time (KST days; a day is
+    complete when successful searches read all of it: one inside the day, one within 24 h after it, no gap over 24 h, each
+    search reading the 24 h before it)."""
+    ok = sorted((_aware(j['observed_at']) or _aware(j['finished_at'])) for j in jobs
+                if j['status'] in OK_JOB_STATES and (_aware(j['observed_at']) or _aware(j['finished_at'])))
+    found = not_found = 0
+    for calls in lookups.values():
+        got = [c for c in calls if c['status'] == 'SUCCEEDED']
+        if got and any((c['returned_count'] or 0) > 0 for c in got):
+            found += 1
+        elif got:
+            not_found += 1
+    days = defaultdict(int)
+    for at in posts.values():
+        if at and now - at <= timedelta(days=8):
+            days[kst_day(at).isoformat()] += 1
+    complete = []
+    for d in range(8, 0, -1):
+        day = kst_day(now) - timedelta(days=d)
+        start = datetime.combine(day, datetime.min.time(), KST)
+        end = start + timedelta(days=1)
+        inside = [x for x in ok if start <= x <= end + timedelta(hours=24)]
+        if any(start <= x <= end for x in inside) and any(end <= x <= end + timedelta(hours=24) for x in inside) and \
+                all(b - a <= timedelta(hours=24) for a, b in zip(inside, inside[1:])) and ok and ok[0] <= end:
+            complete.append(day.isoformat())
+    within = lambda h: sum(1 for at in posts.values() if at and now - at <= timedelta(hours=h))  # noqa: E731
+    return {'version': 'probe-v1', 'runs_ok': len(ok), 'runs_failed': sum(1 for j in jobs if j['status'] in ('FAILED', 'BLOCKED')),
+            'runs_waiting': sum(1 for j in jobs if j['status'] not in OK_JOB_STATES + ('FAILED', 'BLOCKED', 'CANCELLED')),
+            'first_run_at': ok[0].isoformat() if ok else None, 'last_run_at': ok[-1].isoformat() if ok else None,
+            'observed_hours': round((now - ok[0]).total_seconds() / 3600, 1) if ok else 0,
+            'hashtag_found': bool(found), 'not_found_runs': not_found,
+            'limited_runs': sum(1 for j in jobs if j['status'] == 'LIMITED' or j.get('result_coverage') == 'LIMITED'),
+            'posts_24h': within(24), 'posts_72h': within(72), 'posts_7d': within(168), 'posts_total': len(posts),
+            'posts_by_day': dict(days), 'complete_days': complete, 'selected_at': _aware(selected).isoformat()}
+
+
 def _json(value):
     if hasattr(value, 'read'):
         value = value.read()
@@ -319,6 +360,114 @@ class DiscoveryEngine:
                         counts['new_terms'] += created
         return dict(counts)
 
+    def _probe_jobs(self, t, since):
+        """{tag: [job rows]} of the core runtime's candidate-probe searches (planner_queries.query_kind PROBE) created since
+        `since`; {} when the core tables are not there (an isolated trend store)."""
+        try:
+            queries = t.rows("SELECT query_id, canonical_json FROM planner_queries WHERE query_kind='PROBE'")
+        except Exception:
+            return {}
+        out = defaultdict(list)
+        for q in queries:
+            tag = (_json(q['canonical_json']).get('parameters') or {}).get('q')
+            if not tag:
+                continue
+            for j in t.rows("SELECT j.job_id, j.status, j.created_at, j.finished_at, r.observed_at, r.result_coverage FROM execution_jobs j "
+                            "JOIN execution_runs r ON r.run_id=j.run_id WHERE j.query_id=:b_q AND j.created_at>=:b_s",
+                            {'b_q': q['query_id'], 'b_s': since}):
+                out[tag].append(dict(j, query_id=q['query_id']))
+        return out
+
+    def probe_runs(self, since):
+        """{PROBE_KEY + term_id: [observed time of each successful search]} of the probes: their read coverage, so a name a
+        probe's posts carry is counted only over windows the probe really read (as an approved food's searches)."""
+        out = defaultdict(list)
+        try:
+            with self.store.tx() as t:
+                probes = t.rows('SELECT term_id, tag FROM tr_probes', table='tr_probes')
+                if not probes:
+                    return {}
+                jobs = self._probe_jobs(t, since)
+        except Exception:
+            return {}
+        for p in probes:
+            for j in jobs.get(p['tag'], ()):
+                at = _aware(j['observed_at']) or _aware(j['finished_at'])
+                if j['status'] in OK_JOB_STATES and at:
+                    out[PROBE_KEY + p['term_id']].append(at)
+        return {k: sorted(set(v)) for k, v in out.items()}
+
+    def ingest_probes(self, view, now):
+        """Posts of the candidate probes (round 4): co-hashtags as evidence found by the probe (source instagram_cotag, the same
+        caption window and expiry as the approved foods' co-tags; the probe's own tag is never a discovery), and each probe's
+        own observation (counts of its posts by publication time, searches, coverage) in tr_probes.stats_json. The posts make
+        no food mention (food_observations): an approved food's series never grows because a candidate was searched."""
+        if not source_policy.allowed('instagram_cotag', 'extract_terms', self.environ):
+            return {'skipped': 'policy'}
+        counts = defaultdict(int)
+        horizon = now - timedelta(days=31)
+        with self.store.tx() as t:
+            probes = t.rows("SELECT * FROM tr_probes WHERE status='ACTIVE' OR released_at>=:b_h ORDER BY selected_at", {'b_h': horizon},
+                            'tr_probes')
+            if not probes:
+                return {'probes': 0}
+            jobs = self._probe_jobs(t, horizon)
+        counts['probes'] = len(probes)
+        for p in probes:
+            mine = jobs.get(p['tag'], [])
+            selected = _aware(p['selected_at'])
+            current = [j for j in mine if _aware(j['created_at']) >= selected]
+            posts, cotag_rows = {}, []
+            with self.store.tx() as t:
+                lookups = defaultdict(list)
+                for q in {j['query_id'] for j in current}:
+                    for c in t.rows("SELECT c.job_id, c.returned_count, c.status FROM execution_calls c JOIN execution_jobs j ON j.job_id=c.job_id "
+                                    "WHERE j.query_id=:b_q AND c.endpoint='hashtag_lookup' AND j.created_at>=:b_s", {'b_q': q, 'b_s': selected}):
+                        lookups[c['job_id']].append(c)
+                ids = defaultdict(set)
+                for q in {j['query_id'] for j in mine}:
+                    for r in t.rows("SELECT r.job_id, r.item_id FROM execution_item_receipts r JOIN execution_jobs j ON j.job_id=r.job_id "
+                                    "WHERE j.query_id=:b_q AND j.created_at>=:b_s", {'b_q': q, 'b_s': horizon}):
+                        ids[r['item_id']].add(r['job_id'])
+                current_jobs = {j['job_id'] for j in current}
+                refs = sorted('instagram_media:' + i for i in ids)
+                for n in range(0, len(refs), 500):
+                    chunk = refs[n:n + 500]
+                    marks = {'b_r%d' % k: v for k, v in enumerate(chunk)}
+                    for r in t.rows('SELECT payload_ref, item_key, content_json, captured_at, field_expires_at, field_purged_at FROM source_contents '
+                                    'WHERE payload_ref IN (%s)' % ','.join(':' + k for k in marks), marks):
+                        body = _json(r['content_json'])
+                        media = r['payload_ref'].split(':', 1)[1]
+                        at = _aware(body.get('published_at')) or _aware(r['captured_at'])
+                        if ids[media] & current_jobs:
+                            posts[media] = at
+                        live = r['field_purged_at'] is None and _aware(r['field_expires_at']) and _aware(r['field_expires_at']) > now
+                        tags = [x for x in body.get('caption_tags') or [] if isinstance(x, str)] if live else []
+                        if tags:
+                            cotag_rows.append((r['item_key'], at, _aware(r['field_expires_at']), tags))
+            own = flat(p['tag'])
+            for key, at, expires, tags in cotag_rows:
+                with self.store.tx() as t:
+                    for tag in set(tags):
+                        if flat(tag) == own:
+                            continue   # the probe's own hashtag is what was searched, never a discovery
+                        for cand in hashtag_terms(tag):
+                            if cand['normalized'] == own:
+                                continue
+                            inserted, created = self._evidence(t, cand, {'food_words': [], 'trend_words': [], 'brands': [],
+                                                                         'extra': {'found_by_probes': [p['term_id']]}},
+                                                               source='instagram_cotag', kind='HASHTAG', signal='ig:' + key,
+                                                               observed=at, now=now, expires=expires)
+                            counts['evidence'] += inserted
+                            counts['new_terms'] += created
+            if p['status'] == 'ACTIVE' or not p.get('stats_json'):
+                stats = probe_stats(current, lookups, posts, selected, now)
+                with self.store.tx() as t:
+                    t.update('tr_probes', {'probe_id': p['probe_id']}, {'stats_json': stats, 'observed_at': now, 'updated_at': now})
+                counts['posts'] += stats['posts_7d'] or 0
+                counts['searches'] += stats['runs_ok']
+        return dict(counts)
+
     def ingest_reports(self, view, now):
         """식품안전나라 new-report names (files the core runtime writes daily). A product signal, never a mention."""
         if self.report_dir is None or not self.report_dir.is_dir() or not source_policy.allowed('foodsafety_reports', 'extract_terms', self.environ):
@@ -362,6 +511,8 @@ class DiscoveryEngine:
             for r in t.rows("SELECT food_id, observed_at FROM metric_observations WHERE metric_code='instagram.observed_posts' AND status='ACTIVE' "
                             "AND observed_at>=:b_s", {'b_s': now - timedelta(days=41)}):
                 foods_days[r['food_id']].add(kst_day(_aware(r['observed_at'])))
+        for key, runs in self.probe_runs(now - timedelta(days=41)).items():
+            foods_days[key].update(kst_day(at) for at in runs)
         out['instagram_by_food'] = foods_days
         return out
 
@@ -384,6 +535,8 @@ class DiscoveryEngine:
             for r in t.rows("SELECT food_id, observed_at FROM metric_observations WHERE metric_code='instagram.observed_posts' AND status='ACTIVE' "
                             "AND observed_at>=:b_s ORDER BY observed_at", {'b_s': since}):
                 by_food[r['food_id']].append((_aware(r['observed_at']), False))
+        for key, runs in self.probe_runs(since).items():
+            by_food[key] = [(at, False) for at in runs]
         out['instagram_by_food'] = dict(by_food)
         return out
 
@@ -437,6 +590,7 @@ class DiscoveryEngine:
             a['parts'] += bool(ctx.get('part_of'))
             a['proper_noun'] = a['proper_noun'] or bool(ctx.get('proper_noun'))
             a['found_by'].update(ctx.get('found_by_foods') or [])
+            a['found_by'].update(PROBE_KEY + x for x in ctx.get('found_by_probes') or [])   # a candidate probe's search (round 4)
         return terms
 
     def _keyword_cues(self, now, days=31):
@@ -512,6 +666,7 @@ class DiscoveryEngine:
             report['explore_related'] = self.ingest_explore_related(view, now)   # before the title extraction below
             report['documents'] = self.ingest_documents(view, now)
             report['instagram'] = self.ingest_instagram(view, now)
+            report['probes'] = self.ingest_probes(view, now)
             report['reports'] = self.ingest_reports(view, now)
         report['extractor'] = self.extractor.engine if self.extractor else None
         observed = self._observed(now)

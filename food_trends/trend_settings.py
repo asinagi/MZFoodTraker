@@ -80,13 +80,18 @@ DEFAULTS = {
     # semantic (2026-12-09): compute the rule-only semantic record of every name (parts['semantic'], admin and shadow);
     # semantic_public: new_candidates from it (simple_trend.semantic_entry). Off: the semantic round's pre-registered
     # selection rule did not pass on HOLDOUT (reports/trend-upgrade/SEMANTIC_REFINEMENT.md); the RANK rule stays public.
+    # context_filter: on since round 4 (R2' of SEMANTIC_V2_PREREG.md §9 passed on the T3 export of 2026-12-09: 0 of 68
+    # removed documents were food evidence); documents about another domain are no mention on the public path. A switch of
+    # its own, apart from semantic_public.
     'simple': {'public_lists': True, 'strict_relevance': True, 'observe_min_docs': 2, 'rank_min_docs': 3, 'rank_min_momentum': 50,
                'popularity_reference_docs': 100, 'public_stores': False, 'semantic': True,
-               'semantic_public': False, 'entity_merge': True, 'context_filter': False, 'momentum_alpha': None,
+               'semantic_public': False, 'entity_merge': True, 'context_filter': True, 'momentum_alpha': None,
                'momentum_min_events': None},
     'simple_weights': {'popularity': 0.5, 'momentum': 0.5},
-    # limited active tracking of new candidates (candidate_probe, SHADOW: the plan is recorded, nothing is searched)
-    'candidate_probe': {'max_probes': 3, 'min_free_hashtags': 6},
+    # limited active tracking of new candidates (candidate_probe, round 4: owner decision 2026-12-09, real Instagram searches of
+    # at most 3 rule-chosen names; enabled=false releases every probe and the core plans no probe search)
+    'candidate_probe': {'enabled': True, 'max_probes': 3, 'min_free_hashtags': 6, 'min_hours': 72, 'max_days': 14, 'min_posts_72h': 3,
+                        'cooldown_days': 7, 'not_found_runs': 2},
     'backfill': {'enabled_kinds': ['TS_90D', 'TS_12M', 'TS_5Y', 'RELATED', 'REGION'], 'refresh_days': {'TS_90D': 1, 'TS_12M': 7, 'TS_5Y': 30,
                  'RELATED': 7, 'REGION': 7}, 'max_concurrency': 1, 'stop_hours_after_block': 24},
 }
@@ -120,6 +125,11 @@ def _check(key, value):
                     raise SettingsError('%s.%s: true/false' % (key, k))
             elif not isinstance(v, (int, float)) or isinstance(v, bool) or v < 0:
                 raise SettingsError('%s.%s: 0 이상의 숫자' % (key, k))
+        if key == 'candidate_probe':
+            merged = dict(default, **value)
+            if merged['max_probes'] > 3 or merged['min_free_hashtags'] < 6 or merged['max_days'] < 1 or merged['not_found_runs'] < 1:
+                raise SettingsError('candidate_probe: max_probes <= 3 (owner decision), min_free_hashtags >= 6 (the core reserve), '
+                                    'max_days >= 1, not_found_runs >= 1')
         if key.endswith('_weights'):
             merged = dict(default, **value)
             if abs(sum(merged.values()) - 1.0) > 1e-6:
