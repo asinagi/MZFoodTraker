@@ -13,7 +13,7 @@ These two routes are a separate trend-score surface: /trends/rankings stays the 
 """
 import os
 from contextlib import contextmanager
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from .analytics_reader import AnalyticsUnavailable
 from .analytics_service import stamp
@@ -36,6 +36,25 @@ COMPONENTS = ('trend_score', 'popularity', 'growth', 'acceleration', 'diffusion'
 CANDIDATE_ONLY = ('discovery_score', 'early_discovery_score', 'short_term_momentum', 'candidate_score', 'mention_popularity', 'mention_momentum')
 CANDIDATE_TYPES = ('DISH', 'GENERIC_DISH', 'FOOD_PRODUCT', 'INGREDIENT', 'BRAND', 'STORE', 'FOOD_RELATED')
 MOVEMENTS = ('NEW', 'UP', 'DOWN', 'SAME', 'RETURNING')
+# Candidate detail (2026-12-10, final service spec F05/F06): a name is public while it was on a public candidate list in the
+# last CANDIDATE_DAYS days; its own mentions by KST day and source family for SERIES_DAYS days, never added across families.
+CANDIDATE_LISTS = ('new_candidates', 'early_candidates', 'candidate_rising', 'candidate_popular', 'candidate_tracked')
+CANDIDATE_DAYS = 30
+SERIES_DAYS = 30
+FAMILIES = {'press': '언론 기사 수(같은 사건 기사 묶음은 1건, 광고성 제외)',
+            'google_trends_rss': 'Google 트렌드 인기 급상승 검색어 RSS 등장 수',
+            'instagram_cotag': 'Instagram 게시물 수(승인 음식·후보 해시태그 검색 결과에서 함께 쓰인 해시태그)',
+            'trends_explore_related': 'Google 트렌드 관련 검색어 등장 수(수동 내보내기)',
+            'foodsafety_reports': '식품안전나라 품목제조보고 수'}
+KST = timezone(timedelta(hours=9))
+
+
+class CandidateNotFound(LookupError):
+    """No public candidate list held the name in the last CANDIDATE_DAYS days."""
+
+
+def family_of(source_code):
+    return 'press' if str(source_code or '').startswith('press') else str(source_code or '')
 from .source_policy import PRESS_SOURCES, SOURCES  # noqa: E402  (links: outlet, date and link of every press feed)
 
 
@@ -64,7 +83,8 @@ BASIS = {
                         '규칙 판정만 쓰며(LLM 판정 미사용) 확정된 음식이나 유행 판정이 아닙니다.',
     'candidate_popular': '승인 전 이름 가운데 지금 많이 언급되는 이름: 구체적인 새 음식 이름, 또는 자기 관심이 늘어난 일상 음식명·재료·브랜드. '
                          '그 이름이 주제인 최근 7일 독립 언급 3건 이상, 자기 언급 인기도 순. 규칙 판정만 쓰며 확정된 음식이 아닙니다.',
-    'candidate_tracked': '서비스가 지금 Instagram 해시태그로 직접 검색하며 관측 중인 승인 전 후보(규칙으로 자동 선정, 최대 3개). '
+    'candidate_tracked': '서비스가 지금 Instagram 해시태그로 직접 검색하며 관측 중인 승인 전 후보(규칙으로 자동 선정, 최대 5개, '
+                         '완전 관측일 3일이 지나면 기다리는 후보와 교대). '
                          '최근 24시간 게시물 수 순(로그 척도, 하루 1,000개=100). 관측 기간·완전 관측일·충분성은 active_tracking에 있습니다. '
                          '검색 대상일 뿐 유행 판정이나 승인 음식이 아니며, 게시물 수는 언론 언급과 수집 범위가 달라 서로 비교하지 않습니다.',
 }
@@ -77,7 +97,8 @@ BASIS_BY_VERSION = {
     ('new_candidates', 'semantic-rules-v2'): '새로 발견된 구체적인 음식 이름(승인 전): 문서마다 그 이름이 주제인지(더 긴 이름의 일부·제품 옆 브랜드·'
                                              '다른 분야 동음이의어가 아닌지) 규칙으로 가려, 일상 음식명·흔한 재료·대형 브랜드처럼 포괄적인 이름을 '
                                              '빼고, 같은 음식의 다른 표기(표기 변형, 한 기사에서 함께 부른 이름)를 하나로 묶어 그 음식 자체의 '
-                                             '최근 7일 독립 언급이 3건 이상인 이름을 자기 언급 점수(인기도 0.5 + 모멘텀 0.5)로 정렬. 규칙 판정만 '
+                                             '최근 7일 독립 언급이 3건 이상인 이름을 자기 언급 점수(인기도 0.5 + 모멘텀 0.5)로 정렬(막 나타나 모멘텀이 '
+                                             '아직 없는 이름은 자기 언급 인기도로). 지명·국가명은 음식이 아닙니다. 규칙 판정만 '
                                              '쓰며(LLM 판정 미사용) 확정된 음식이나 유행 판정이 아닙니다.',
     ('new_candidates', 'simple-v1'): '언급이 늘고 있는 음식 관련 이름(승인 전): 최근 7일 독립 언급 3건 이상이고 언급 모멘텀(최근 72시간 대 직전 72시간, '
                                      '없으면 7일 대 7일·24시간 대 24시간)이 50 초과인 이름을 후보 점수(언급 인기도 0.5 + 언급 모멘텀 0.5)로 '
@@ -163,6 +184,17 @@ class TrendPublic:
                                 'lower_bound': bool(obs.get('lower_bound')), 'growth': obs.get('growth'),
                                 'sufficiency': obs.get('sufficiency') if obs.get('sufficiency') in SUFFICIENCY else 'INSUFFICIENT'}}
 
+    @staticmethod
+    def _timeline(block):
+        """A candidate's stored timeline (trend_ranking.timeline_rows), or None for a snapshot computed before 2026-12-10."""
+        if not isinstance(block, dict):
+            return None
+        when = lambda v: stamp(_parse(v)) if v else None  # noqa: E731
+        age = block.get('age_days')
+        return {'first_observed_at': when(block.get('first_observed_at')), 'discovered_at': when(block.get('discovered_at')),
+                'first_rising_at': when(block.get('first_rising_at')), 'tracking_started_at': when(block.get('tracking_started_at')),
+                'last_observed_at': when(block.get('last_observed_at')), 'age_days': int(age) if isinstance(age, (int, float)) else None}
+
     def lists(self, rank_type, limit):
         with self._read() as t:
             last = t.one('SELECT snapshot_id, calculated_at FROM tr_rank_history WHERE rank_type=:b_r ORDER BY calculated_at DESC' + t.limit(1),
@@ -177,13 +209,15 @@ class TrendPublic:
                 kind = (r.get('components_json') or {}).get('candidate_type')
                 items.append({'rank': r['rank_no'], 'previous_rank': r['previous_rank'], 'rank_change': r['rank_change'],
                               'movement': r['movement'], 'subject': 'FOOD' if food else 'CANDIDATE',
-                              'food_id': r['subject_id'] if food else None, 'name': r['subject_name'], 'score': _num(r['score']),
+                              'food_id': r['subject_id'] if food else None, 'candidate_id': None if food else r['subject_id'],
+                              'name': r['subject_name'], 'score': _num(r['score']),
                               'components': self._components(r), 'missing_reasons': self._missing(r),
                               'evidence_confidence': r['evidence_confidence'],
                               'lifecycle_state': r['lifecycle_state'], 'verified': bool(r['verified']),
                               'candidate_type': kind if not food and kind in CANDIDATE_TYPES else None,
                               **self._semantic(r, food),
                               'active_tracking': None if food else self._tracking(r),
+                              'timeline': None if food else self._timeline((r.get('components_json') or {}).get('timeline')),
                               'links': [] if food else self._links(t, 'm.term_id=:b_t', {'b_t': r['subject_id']}, 3)})
         version = rows[0]['algorithm_version'] if rows else None
         return {'type': rank_type, 'calculated_at': stamp(last['calculated_at']) if last else None,
@@ -225,6 +259,105 @@ class TrendPublic:
                              'growth': _num(h['growth']), 'lifecycle_state': h['lifecycle_state']} for h in history][-120:],
                 'search_backfill': [{'job_kind': j['job_kind'], 'status': j['status'], 'finished_at': stamp(j['finished_at'])} for j in jobs],
                 'press_links': links, 'notes': list(NOTES)}
+
+    def candidate(self, term_id, now=None):
+        """One candidate name (2026-12-10, final service spec F05/F06): its list entries, timeline, current interest from
+        the latest snapshot that held it, and its own mentions by KST day per source family. Only a name a public candidate
+        list held in the last CANDIDATE_DAYS days is served (CandidateNotFound otherwise): an extracted name the rules
+        excluded (a person, a place) is never readable here."""
+        from .trend_ranking import timeline_rows
+        now = now or datetime.now(timezone.utc)
+        types = {'b_l%d' % n: v for n, v in enumerate(CANDIDATE_LISTS)}
+        marks = ','.join(':' + k for k in types)
+        with self._read() as t:
+            seen = t.rows("SELECT snapshot_id, rank_type, rank_no, score, calculated_at FROM tr_rank_history WHERE rank_type IN (%s) "
+                          "AND calculated_at>=:b_c AND subject_kind='TERM' AND subject_id=:b_t ORDER BY calculated_at DESC" % marks,
+                          dict(types, b_c=now - timedelta(days=CANDIDATE_DAYS), b_t=term_id), 'tr_rank_history')
+            term = t.one('SELECT term_id, surface_form FROM tr_terms WHERE term_id=:b_t', {'b_t': term_id}, 'tr_terms') if seen else None
+            if not term:
+                raise CandidateNotFound(term_id)
+            row = t.one("SELECT * FROM tr_rank_history WHERE snapshot_id=:b_s AND rank_type=:b_r AND subject_kind='TERM' AND subject_id=:b_t",
+                        {'b_s': seen[0]['snapshot_id'], 'b_r': seen[0]['rank_type'], 'b_t': term_id}, 'tr_rank_history')
+            current = []
+            for rank_type in CANDIDATE_LISTS:
+                last = t.one('SELECT snapshot_id, calculated_at FROM tr_rank_history WHERE rank_type=:b_r ORDER BY calculated_at DESC' + t.limit(1),
+                             {'b_r': rank_type}, 'tr_rank_history')
+                hit = next((r for r in seen if last and r['snapshot_id'] == last['snapshot_id'] and r['rank_type'] == rank_type), None)
+                if hit:
+                    current.append({'type': rank_type, 'rank': hit['rank_no'], 'score': _num(hit['score']), 'calculated_at': stamp(hit['calculated_at'])})
+            line = self._timeline(timeline_rows(t, [term_id], now)[term_id])
+            series = self._series(t, term_id, now)
+            links = self._links(t, 'm.term_id=:b_t', {'b_t': term_id}, 5)
+        comp = row.get('components_json') or {}
+        own = (comp.get('semantic') or {}).get('own') or {}
+        sem = self._semantic(row, False)
+        momentum = own.get('momentum') if own else comp.get('mention_momentum')
+        popularity = own.get('popularity') if own else comp.get('mention_popularity')
+        first = _parse(line['first_observed_at']) if line['first_observed_at'] else None
+        if momentum is not None and first is not None and now - first >= timedelta(days=7):
+            sufficiency = 'SUFFICIENT'
+        elif popularity is not None:
+            sufficiency = 'PARTIAL'
+        else:
+            sufficiency = 'INSUFFICIENT'
+        kind = comp.get('candidate_type')
+        return {'candidate_id': term_id, 'name': term['surface_form'], 'canonical_name': sem['canonical_name'], 'entity_type': sem['entity_type'],
+                'candidate_type': kind if kind in CANDIDATE_TYPES else None, 'approved': False,
+                'calculated_at': stamp(row['calculated_at']), 'lifecycle_state': row['lifecycle_state'],
+                'evidence_confidence': row['evidence_confidence'], 'timeline': line,
+                'interest': {'popularity': _num(popularity), 'momentum': _num(momentum), 'mentions_7d': own.get('mentions_7d') if own else None,
+                             'by_source': [{k: s[k] for k in ('source', 'last_7d', 'previous_7d', 'change_pct')} for s in series],
+                             'last_observed_at': line['last_observed_at'], 'sufficiency': sufficiency},
+                'series': [{k: s[k] for k in ('source', 'unit', 'complete', 'daily')} for s in series],
+                'active_tracking': self._tracking(row), 'lists': current, 'links': links,
+                'notes': list(NOTES) + ['출처마다 수집 범위가 달라 서로 더하거나 비교하지 않습니다. 인기도는 수집한 표본 안의 상대 수준입니다.']}
+
+    @staticmethod
+    def _series(t, term_id, now):
+        """[{source, unit, complete, daily, last_7d, previous_7d, change_pct}] of one name: its own mentions (tr_evidence; excluded
+        evidence and promotional documents left out; one per document cluster) by KST day for SERIES_DAYS days, one entry per
+        source family. complete: every listed day was collected (press: a day with a successful press feed run; a day
+        without one is not listed), so a 0 is a 0; otherwise only days with mentions are listed and a missing day may simply
+        not have been observed. change_pct: last 7 days against the 7 before, only where both weeks were fully observed."""
+        today = now.astimezone(KST).date()
+        start = today - timedelta(days=SERIES_DAYS - 1)
+        since = datetime.combine(start, datetime.min.time(), KST)
+        rows = t.rows("SELECT e.source_code, e.observed_at, e.doc_id, e.cluster_id, e.evidence_id FROM tr_evidence e "
+                      "LEFT JOIN tr_documents d ON d.doc_id=e.doc_id WHERE e.term_id=:b_t AND e.observed_at>=:b_c "
+                      "AND e.status<>'EXCLUDED' AND (d.promo IS NULL OR d.promo=0)", {'b_t': term_id, 'b_c': since}, 'tr_evidence')
+        counts = {}
+        for r in rows:
+            day = r['observed_at'].astimezone(KST).date()
+            counts.setdefault(family_of(r['source_code']), {}).setdefault(day, set()).add(r['cluster_id'] or r['doc_id'] or r['evidence_id'])
+        day_sql = ("TO_CHAR(SYS_EXTRACT_UTC(started_at) + INTERVAL '9' HOUR, 'YYYY-MM-DD')" if t.oracle
+                   else "date(started_at, '+9 hours')")
+        press_days = {str(r['d']) for r in t.rows("SELECT DISTINCT %s d FROM tr_runs WHERE source_code LIKE 'press%%' AND started_at>=:b_c "
+                                                   "AND status IN ('SUCCEEDED','NOT_MODIFIED')" % day_sql, {'b_c': since})}
+        out = []
+        for fam in sorted(set(counts) | ({'press'} if press_days else set())):
+            by_day = {d: len(v) for d, v in counts.get(fam, {}).items()}
+            complete = fam == 'press'
+            if complete:
+                window = (start + timedelta(days=n) for n in range(SERIES_DAYS))
+                days = sorted({d for d in window if d.isoformat() in press_days} | set(by_day))
+            else:
+                days = sorted(by_day)
+            last = _week(by_day, today, 0, press_days if complete else None)
+            prev = _week(by_day, today, 7, press_days if complete else None)
+            out.append({'source': fam, 'unit': FAMILIES.get(fam, fam), 'complete': complete,
+                        'daily': [{'date': d.isoformat(), 'count': by_day.get(d, 0)} for d in days],
+                        'last_7d': last, 'previous_7d': prev if complete else None,
+                        'change_pct': round(100.0 * (last - prev) / prev, 1) if complete and last is not None and prev else None})
+        return out
+
+
+def _week(by_day, today, back, collected):
+    """Mentions of the 7 KST days ending `back` days before today; None when a day of them was not collected (collected:
+    the collected days of a complete family; None: count what is there)."""
+    span = [today - timedelta(days=back + n) for n in range(7)]
+    if collected is not None and not all(d.isoformat() in collected or d in by_day for d in span):
+        return None
+    return sum(by_day.get(d, 0) for d in span)
 
 
 def _parse(text):
@@ -284,12 +417,25 @@ def contract_parts():
                              'PROBE_COTAG 다른 후보 검색의 공동태그', nullable=True),
         'source': c.text('관측 출처(instagram_hashtag_recent_media: Instagram 해시태그 최근 게시물, 24시간 범위)'),
         'observation': c.ref('TrendProbeObservation')}, '능동 추적(서비스가 직접 검색 중인 후보).')
+    timeline = c.obj({
+        'first_observed_at': c.moment('서비스가 모은 출처에서 이 이름이 처음 언급된 시각(기사 게시·게시물 작성 시각). 수집 시작(2026-11) 전 언급은 '
+                                      '알 수 없으므로 유행 시작 시점이 아니라 관측 범위 안의 첫 언급입니다.', nullable=True),
+        'discovered_at': c.moment('서비스가 이 이름을 처음 추출한 시각(시스템 최초 발견).', nullable=True),
+        'first_rising_at': c.moment('급상승 후보 조건(자기 언급 모멘텀 50 초과, 상위 30)을 처음 만족한 시각. 기록은 2026-12-09부터이며 한 번도 '
+                                    '만족하지 않았으면 null.', nullable=True),
+        'tracking_started_at': c.moment('서비스가 이 이름을 Instagram 해시태그로 직접 검색하기 시작한 시각(능동 추적). 추적한 적이 없으면 null.',
+                                        nullable=True),
+        'last_observed_at': c.moment('출처에서 이 이름이 마지막으로 언급된 시각.', nullable=True),
+        'age_days': c.scalar('integer', 'first_observed_at부터 계산 시각까지 지난 일수(관측 범위 안의 지속 기간)', True, minimum=0)},
+        '후보의 시간 정보. 기록되지 않은 시각은 null이며 추정하지 않습니다. 등록·승인 시각을 유행 시작으로 쓰지 않습니다.')
     entry = c.obj({
         'rank': c.scalar('integer', '순위', minimum=1), 'previous_rank': c.scalar('integer', '직전 스냅숏 순위. 처음이면 null', True, minimum=1),
         'rank_change': c.scalar('integer', '직전 대비 순위 변화(+는 상승)', True),
         'movement': c.enum(MOVEMENTS, 'NEW=처음, RETURNING=90일 안에 있다가 다시 진입'),
         'subject': c.enum(('FOOD', 'CANDIDATE'), 'FOOD=승인 음식, CANDIDATE=승인 전 새 음식명 후보'),
-        'food_id': c.text('승인 음식 ID. 후보면 null', True), 'name': c.text('음식명(후보는 발견된 표기 그대로)'),
+        'food_id': c.text('승인 음식 ID. 후보면 null', True),
+        'candidate_id': c.text('후보 ID(GET /trends/candidates/{candidate_id}로 상세 조회). 승인 음식 항목이면 null', True),
+        'name': c.text('음식명(후보는 발견된 표기 그대로)'),
         'score': c.scalar('number', '이 목록의 정렬 기준 값', minimum=0, maximum=100), 'components': c.ref('TrendComponents'),
         'missing_reasons': c.ref('TrendMissingReasons'),
         'evidence_confidence': c.enum(CONFIDENCE, '근거 충분성'), 'lifecycle_state': c.enum(LIFECYCLE, '관측 기반 생애주기(예측 아님)'),
@@ -306,7 +452,43 @@ def contract_parts():
         'aliases': c.array(c.text(), '같은 음식으로 묶인 다른 표기(semantic-rules-v2 목록만, 최대 10). 없으면 빈 목록'),
         'active_tracking': dict(tracking, nullable=True, description='이 후보를 서비스가 Instagram 해시태그로 직접 검색 중이거나 최근 7일 안에 '
                                 '검색했다면 그 상태와 관측(능동 추적, probe-v1). 검색하지 않은 후보·음식 항목은 null'),
+        'timeline': dict(timeline, nullable=True, description='후보의 시간 정보(2026-12-10부터 계산된 스냅숏). 음식 항목·그 전 스냅숏이면 null'),
         'links': c.array(c.ref('TrendPressLink'), '후보의 언론 근거(최대 3). 음식은 빈 목록')}, '유행 목록 항목.')
+    series = c.obj({
+        'source': c.text('출처 묶음: press(언론), google_trends_rss, instagram_cotag, trends_explore_related, foodsafety_reports'),
+        'unit': c.text('세는 단위 설명'),
+        'complete': c.scalar('boolean', 'true=나열된 날은 모두 수집된 날이라 0은 실제 0(press). false=언급이 있던 날만 나열하며 빠진 날은 미관측일 수 있음'),
+        'daily': c.array(c.obj({'date': c.text('KST 날짜(YYYY-MM-DD)'), 'count': c.count('그날 이 이름이 언급된 수')}), '최근 30일 일별(오래된 날부터)')},
+        '출처 묶음 하나의 일별 언급 수. 출처끼리 더하거나 비교하지 않습니다.')
+    candidate = c.obj({
+        'candidate_id': c.text('후보 ID'), 'name': c.text('발견된 표기'),
+        'canonical_name': c.text('대표 이름(semantic-rules-v2 목록에서 온 경우). 없으면 null', True),
+        'entity_type': c.text('개체 유형(semantic-rules-v2 목록에서 온 경우). 없으면 null', True),
+        'candidate_type': c.enum(CANDIDATE_TYPES, '후보 이름의 종류(규칙 판정)', nullable=True),
+        'approved': c.scalar('boolean', '항상 false: 승인 전 후보이며 확정된 음식이 아닙니다'),
+        'calculated_at': c.moment('이 후보가 실린 가장 최근 스냅숏 계산 시각.'),
+        'lifecycle_state': c.enum(LIFECYCLE, '자기 언급의 인기도·모멘텀으로 본 상태(승인 음식과 같은 규칙, 예측 아님). 모멘텀이 아직 없으면 '
+                                  '처음 발견 14일 안은 NEW(초기 관심), 그 뒤는 INSUFFICIENT_DATA'),
+        'evidence_confidence': c.enum(CONFIDENCE, '근거 충분성'),
+        'timeline': c.ref('TrendTimeline'),
+        'interest': c.obj({
+            'popularity': score('자기 언급 인기도(최근 7일 그 이름이 주제인 독립 언급 수의 로그 척도, 100건=100; 수집한 표본 안의 상대 수준)'),
+            'momentum': score('자기 언급 모멘텀(최근 창 대 직전 창, 50=변화 없음). 두 창이 모두 관측되지 않았으면 null'),
+            'mentions_7d': c.scalar('integer', '그 이름이 주제인 최근 7일 독립 언급 수(의미 정제 기록이 있을 때)', True, minimum=0),
+            'by_source': c.array(c.obj({'source': c.text('출처 묶음'), 'last_7d': c.scalar('integer', '최근 7일 언급 수. 수집되지 않은 날이 있으면 null', True, minimum=0),
+                                        'previous_7d': c.scalar('integer', '그 앞 7일 언급 수(complete 출처만, 아니면 null)', True, minimum=0),
+                                        'change_pct': c.scalar('number', '직전 7일 대비 변화율(%). 두 주가 모두 수집된 complete 출처이고 직전 값이 0보다 클 때만', True)}),
+                                 '출처 묶음별 최근 7일과 직전 7일'),
+            'last_observed_at': c.moment('마지막 언급 시각.', nullable=True),
+            'sufficiency': c.enum(SUFFICIENCY, 'SUFFICIENT=모멘텀이 있고 첫 언급 후 7일 이상, PARTIAL=인기도만 있음, INSUFFICIENT=그 외')},
+            '현재 관심도와 변화.'),
+        'series': c.array(c.ref('TrendCandidateSeries'), '출처 묶음별 최근 30일 일별 언급 수'),
+        'active_tracking': dict(tracking, nullable=True, description='능동 추적(Instagram 해시태그 직접 검색) 상태와 자기 게시물 일별 관측. 없으면 null'),
+        'lists': c.array(c.obj({'type': c.enum(TYPES, '목록 종류'), 'rank': c.scalar('integer', '순위', minimum=1),
+                                'score': c.scalar('number', '그 목록의 정렬 기준 값', True), 'calculated_at': c.moment('스냅숏 계산 시각.')}),
+                         '지금(각 목록의 최신 스냅숏) 이 후보가 실린 후보 목록. 목록에서 내려갔으면 빈 목록'),
+        'links': c.array(c.ref('TrendPressLink'), '최근 언론 근거(최대 5)'),
+        'notes': c.array(c.text(), '해석 주의 문구')}, '후보 하나의 상세: 시간 정보·현재 관심도·일별 언급.')
     trend_list = c.obj({'type': c.enum(TYPES, '목록 종류'), 'calculated_at': c.moment('스냅숏 계산 시각. 아직 없으면 null.', nullable=True),
                         'algorithm_version': c.text('점수 알고리즘 버전', True), 'basis': c.text('정렬 기준 설명'),
                         'notes': c.array(c.text(), '해석 주의 문구'), 'items': c.array(c.ref('TrendListEntry'))})
@@ -332,11 +514,14 @@ def contract_parts():
         'press_links': c.array(c.ref('TrendPressLink'), '최근 언론 근거(최대 5)'),
         'notes': c.array(c.text(), '해석 주의 문구')})
     schemas = {'TrendComponents': components, 'TrendMissingReasons': missing, 'TrendPressLink': link, 'TrendListEntry': entry, 'TrendList': trend_list,
-               'TrendProbeObservation': observation,
+               'TrendProbeObservation': observation, 'TrendTimeline': timeline, 'TrendCandidateSeries': series, 'TrendCandidate': candidate,
+               'TrendCandidateResponse': c.obj({'data': c.ref('TrendCandidate'), 'meta': c.ref('Meta')}),
                'TrendListResponse': c.obj({'data': c.ref('TrendList'), 'meta': c.ref('Meta')}),
                'FoodTrend': food_trend, 'FoodTrendResponse': c.obj({'data': c.ref('FoodTrend'), 'meta': c.ref('Meta')})}
     parameters = {'TrendListType': c._param('type', 'query', {'type': 'string', 'enum': list(TYPES)}, '목록 종류', True),
-                  'TrendLimit': c._param('limit', 'query', {'type': 'integer', 'minimum': 1, 'maximum': 30, 'default': 10}, '항목 수')}
+                  'TrendLimit': c._param('limit', 'query', {'type': 'integer', 'minimum': 1, 'maximum': 30, 'default': 10}, '항목 수'),
+                  'CandidateId': c._param('candidate_id', 'path', {'type': 'string', 'pattern': '^[A-Za-z0-9_-]{1,128}$'},
+                                          '후보 ID(유행 목록 항목의 candidate_id)', True)}
     paths = {
         c.BASE_PATH + '/trends/lists': c._operation(
             'listTrendLists', 'TrendInsights', '유행 분석 목록(다출처 점수)',
@@ -345,6 +530,12 @@ def contract_parts():
             '유행 분석 저장소가 아직 없거나 Mock 서버이면 503 DATA_UNAVAILABLE입니다(가상 점수 없음).',
             ('TrendListType', 'TrendLimit'), 'TrendListResponse'),
         c.BASE_PATH + '/foods/{food_id}/trend': _food_trend_operation(c),
+        c.BASE_PATH + '/trends/candidates/{candidate_id}': c._operation(
+            'getTrendCandidate', 'TrendInsights', '새 음식명 후보 상세(시간 정보·관심도·일별 언급)',
+            '최근 30일 안에 후보 목록(new_candidates·early_candidates·candidate_rising·candidate_popular·candidate_tracked)에 오른 후보만 '
+            '조회됩니다(그 밖은 404 FOOD_NOT_FOUND, details.parameter=candidate_id). 저장된 스냅숏과 근거만 읽으며 요청 시 점수를 계산하지 않습니다. '
+            '승인 전 후보이며 확정된 음식이 아닙니다. Mock 서버이면 503 DATA_UNAVAILABLE입니다.',
+            ('CandidateId',), 'TrendCandidateResponse', (('404', 'FoodNotFound'),)),
     }
     return paths, schemas, parameters, {'name': 'TrendInsights', 'description': '유행 분석(다출처 점수·생애주기·새 후보)'}
 

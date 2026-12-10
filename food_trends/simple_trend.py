@@ -45,6 +45,7 @@ What the production replay of 2026-12-08 changed (reports/trend-upgrade/SIMPLE_A
 import math
 from datetime import datetime, timedelta
 
+from . import discovery
 from . import food_lexicon as lex
 from .trend_scoring import momentum_events, window_change
 from .trend_settings import DEFAULTS as SETTINGS
@@ -56,6 +57,18 @@ CHANNELS = {lex._flat(x) for x in (
     'cu', 'gs25', '세븐일레븐', '이마트24', '이마트', '홈플러스', '롯데마트', '코스트코', '쿠팡', '마켓컬리', '컬리', '신세계', '현대백화점', '갤러리아',
     '다이소', '올리브영', '배민', '배달의민족', '요기요', '쿠팡이츠', 'gs', 'bgf', '코레일', '미니스톱')}
 FOOD_STORE_WORDS = ('카페', '식당', '레스토랑', '베이커리', '빵집', '떡집')   # a RESTAURANT-class name that is a food store, not a place
+# A name that is exactly a country or a large foreign city is a place, not a food (2026-12-10: a country name reached the
+# public candidate list through the public lexicon's ingredient-of-origin entries). Exact names only: 베트남쌀국수,
+# 뉴욕치즈케이크 and 부산어묵 are compounds and untouched. Names that are also a food or a food brand (가나, 조지아,
+# 두바이) are left out on purpose. Korean regions come from discovery.PLACES.
+FOREIGN_PLACES = {
+    '한국', '대한민국', '코리아', '중국', '일본', '미국', '베트남', '태국', '영국', '프랑스', '이탈리아', '스페인', '독일', '인도', '멕시코',
+    '터키', '튀르키예', '대만', '홍콩', '싱가포르', '말레이시아', '인도네시아', '필리핀', '호주', '캐나다', '러시아', '브라질', '그리스', '스위스',
+    '네덜란드', '벨기에', '오스트리아', '몽골', '우즈베키스탄', '카자흐스탄', '아르헨티나', '칠레', '페루', '뉴질랜드', '노르웨이', '스웨덴',
+    '핀란드', '덴마크', '포르투갈', '폴란드', '체코', '헝가리', '이집트', '모로코', '이란', '이스라엘', '캄보디아', '라오스', '미얀마', '네팔',
+    '도쿄', '오사카', '교토', '후쿠오카', '삿포로', '오키나와', '방콕', '다낭', '하노이', '호치민', '나트랑', '푸꾸옥', '세부', '발리', '괌',
+    '사이판', '하와이', '파리', '런던', '뉴욕', '로마', '베이징', '상하이', '타이베이', '마카오'}
+PLACE_NAMES = {lex._flat(x) for x in FOREIGN_PLACES | discovery.PLACES}
 NOT_FOOD_CLASSES = ('PERSON', 'GENERAL_KEYWORD', 'NON_FOOD')
 RULE_TYPES = {'FOOD': 'DISH', 'FOOD_PRODUCT': 'FOOD_PRODUCT', 'INGREDIENT': 'INGREDIENT'}
 LLM_FOOD_TYPES = ('FOOD', 'FOOD_PRODUCT', 'INGREDIENT')
@@ -96,6 +109,8 @@ def rule_relevance(norm, verdict, filt, lexicon_category=None, override=None, st
         kind = override['entity_type']
         food = kind in LLM_FOOD_TYPES or (kind in ('BRAND', 'RESTAURANT') and norm not in CHANNELS)
         return {'relevant': food, 'type': RULE_TYPES.get(kind, kind), 'reason': 'ADMIN_' + kind}
+    if norm in PLACE_NAMES:
+        return {'relevant': False, 'type': 'PLACE', 'reason': 'PLACE_NAME'}
     if norm in CHANNELS:
         return {'relevant': False, 'type': 'CHANNEL', 'reason': 'DISTRIBUTION_CHANNEL'}
     if cls in NOT_FOOD_CLASSES:
@@ -290,7 +305,7 @@ def semantic_entry(parts, s=None):
     """New discovery (semantic refinement, request §7; v2 2026-12-09): the name is a specific entity of its own (decision
     KEEP; for an entity with several names, its representative) with >= simple.rank_min_docs of its OWN independent mentions
     in 7 days (documents where it is the subject or, for a specific name, part of a longer variant of it, over all names of
-    the entity) and a known own momentum. Neither long-term growth nor a momentum floor is required: a specific new name is a
+    the entity) and an own score, or its own popularity while no momentum is known (2026-12-10). Neither long-term growth nor a momentum floor is required: a specific new name is a
     discovery while it is mentioned, and its own score orders the list. True / False, or None when the term has no semantic
     record or simple.semantic_public is off (the RANK rule applies)."""
     sem, ss = _semantic_on(parts, s)
@@ -299,7 +314,17 @@ def semantic_entry(parts, s=None):
     own = sem.get('own') or {}
     if 'own' not in sem:   # a v1 record: its own count, the name's score
         own = {'mentions_7d': (sem.get('context_relevance') or {}).get('own_7d') or 0, 'score': ((parts or {}).get('simple') or {}).get('score')}
-    return bool(sem.get('decision') == 'KEEP' and (own.get('mentions_7d') or 0) >= ss['rank_min_docs'] and own.get('score') is not None)
+    # 2026-12-10 (final service spec, F04): a brand-new name has no momentum yet (its earlier window was never read), so it
+    # has no own score; its own popularity (current interest) places it until a momentum exists -- missing history marks a
+    # name as early, it never hides it. entry_value() is the number it is ranked by.
+    return bool(sem.get('decision') == 'KEEP' and (own.get('mentions_7d') or 0) >= ss['rank_min_docs'] and entry_value(own) is not None)
+
+
+def entry_value(own):
+    """new_candidates rank value of a semantic entry: the own score (popularity and momentum), else the own popularity while
+    the momentum is unknown."""
+    own = own or {}
+    return own.get('score') if own.get('score') is not None else own.get('popularity')
 
 
 def candidate_value(parts, kind, s=None):
@@ -331,7 +356,7 @@ def candidate_value(parts, kind, s=None):
 
 def public_entry(parts, use_llm=False, s=None):
     """The simple parts when the term belongs on the public candidate list, else None. The rule path's tier RANK with a
-    score, or semantic_entry when simple.semantic_public is on (2026-12-09, off by default); the internal (LLM) tier only
+    score, or semantic_entry when simple.semantic_public is on (2026-12-09; on by default since 2026-12-10); the internal (LLM) tier only
     where the provider's terms allow public use (llm_output_public).
 
     A food store (type STORE: a restaurant-class name with a store word, mostly place + 카페 / 떡집 hashtags) is a place, not

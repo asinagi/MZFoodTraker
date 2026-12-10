@@ -43,6 +43,7 @@ ROUTES = ((re.compile(r'/api/v1/health'), 'health', ()),
           (re.compile(r'/api/v1/foods/([^/]+)/search-trends'), 'search_trends', ()),  # GT-PIPELINE-1 (gt_api over gt_*)
           (re.compile(r'/api/v1/foods/([^/]+)/trend'), 'food_trend', ()),  # TREND-UPGRADE (trend_public)
           (re.compile(r'/api/v1/trends/lists'), 'trend_lists', ('type', 'limit')),
+          (re.compile(r'/api/v1/trends/candidates/([^/]+)'), 'trend_candidate', ()),  # candidate detail (trend_public, 2026-12-10)
           (re.compile(r'/api/v1/trends/rankings'), 'rankings', ('source', 'metric', 'period', 'end_date', 'kind', 'include_zero', 'limit', 'cursor')),
           (re.compile(r'/api/v1/sources/status'), 'status', ('period',))) + PUBLIC_DATA_ROUTES  # /api/v1/public-data/* (fs_* tables)
 MOCK_NOTICE = '가상 데이터입니다. 실제 유행 분석 결과가 아닙니다.'
@@ -355,6 +356,16 @@ class AppApi(PublicDataRoutes):
         if not 1 <= int(raw) <= 30:
             raise ApiError('INVALID_PARAMETER', [detail('limit', 'out_of_range')])
         return {'data': self._trend_reader().lists(rank_type, int(raw))}
+
+    def _trend_candidate(self, candidate_id, params):
+        from .trend_public import CandidateNotFound
+        reader = self._trend_reader()
+        if not FOOD_ID.fullmatch(candidate_id):
+            raise ApiError('INVALID_PARAMETER', [detail('candidate_id', 'invalid_format')])
+        try:
+            return {'data': reader.candidate(candidate_id, self.analytics.now())}
+        except CandidateNotFound:
+            raise ApiError('FOOD_NOT_FOUND', [detail('candidate_id', 'not_found')]) from None
 
     def _food_trend(self, food_id, params):
         reader = self._trend_reader()

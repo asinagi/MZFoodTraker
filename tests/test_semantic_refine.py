@@ -250,12 +250,31 @@ class Entry(unittest.TestCase):
         self.assertIsNone(public_entry(self.parts(own=2), s=on))
         self.assertIsNone(public_entry(self.parts(score=None), s=on))
 
+    def test_a_brand_new_name_without_momentum_is_listed_by_its_own_popularity(self):
+        # 2026-12-10 (final service spec F04): no momentum yet (its earlier window was never read) is an early name, not a
+        # hidden one; with a momentum its own score ranks it again
+        from food_trends.simple_trend import entry_value, public_entry, semantic_entry
+        new = {'simple': {'version': 'simple-v1', 'tier': 'UNKNOWN', 'score': None, 'type': 'UNKNOWN'},
+               'semantic': {'version': sr.VERSION, 'decision': 'KEEP', 'own': {'mentions_7d': 40, 'popularity': 80.0, 'momentum': None, 'score': None}}}
+        self.assertTrue(semantic_entry(new, settings()))
+        self.assertIsNotNone(public_entry(new, s=settings()))
+        self.assertEqual(entry_value(new['semantic']['own']), 80.0)
+        self.assertEqual(entry_value({'popularity': 80.0, 'momentum': 70.0, 'score': 75.0}), 75.0)
+        self.assertIsNone(public_entry(new, s=settings(semantic_public=False)))            # the RANK rule: not ranked
+        few = dict(new, semantic=dict(new['semantic'], own={'mentions_7d': 2, 'popularity': 23.8, 'momentum': None, 'score': None}))
+        self.assertFalse(semantic_entry(few, settings()))
+        from food_trends.trend_ranking import _entries
+        row = {'subject_kind': 'TERM', 'subject_id': 'T1', 'subject_name': '머랭롤', 'components': {}, 'lifecycle': 'NEW',
+               'confidence': 'LOW', 'info': {'discovery_parts': new}}
+        self.assertEqual([(r['subject_id'], v) for r, v in _entries([], [row], settings(), {}, set())['new_candidates']], [('T1', 80.0)])
+
     def test_without_a_semantic_record_or_with_the_public_switch_off_the_rank_rule_applies(self):
         from food_trends.simple_trend import public_entry
         rank = {'simple': {'version': 'simple-v1', 'tier': 'RANK', 'score': 70.0, 'type': 'DISH'}}
         self.assertIsNotNone(public_entry(rank, s=settings(semantic_public=True)))
-        self.assertIsNotNone(public_entry(dict(self.parts(decision='GENERIC', tier='RANK')), s=settings()))   # default: off
-        self.assertIsNone(public_entry(self.parts(), s=settings()))                        # OBSERVE: not RANK
+        off = settings(semantic_public=False)   # the switch off (on by default since 2026-12-10)
+        self.assertIsNotNone(public_entry(dict(self.parts(decision='GENERIC', tier='RANK')), s=off))
+        self.assertIsNone(public_entry(self.parts(), s=off))                        # OBSERVE: not RANK
 
     def test_rising_needs_an_increase_and_popular_keeps_a_falling_food(self):
         from food_trends.trend_ranking import _entries
@@ -300,7 +319,8 @@ class Engine(unittest.TestCase):
         w.engine.run(NOW)
         split = {n: w.term(n)['discovery_parts_json'] for n in ('과일모찌', '과일찹쌀떡')}
         self.assertEqual([p['simple']['mentions_7d'] for p in split.values()], [2, 2])
-        self.assertEqual([public_entry(p, s=settings()) for p in split.values()], [None, None])
+        # the RANK rule (semantic_public off): neither name alone is ranked
+        self.assertEqual([public_entry(p, s=settings(semantic_public=False)) for p in split.values()], [None, None])
         TrendSettings(w.store).update('simple', settings()['simple'], 'test', 'one entity')
         w.engine.run(NOW, ingest=False)
         rep, alias = (w.term(n)['discovery_parts_json'] for n in ('과일모찌', '과일찹쌀떡'))

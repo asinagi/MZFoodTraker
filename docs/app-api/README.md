@@ -81,17 +81,19 @@ python3.12 -m food_trends.app_mock
 
 ### 3-1. 서버가 계산한 유행 점수는 별도 경로입니다 (TREND-UPGRADE)
 
-- `GET /api/v1/trends/lists?type=popular|rising|trend|sustained|resurgent|market|new_candidates|candidate_tracked&limit=1~30`(기본 10)과 `GET /api/v1/foods/{food_id}/trend`는 trend 워커가 저장한 점수를 읽기만 합니다. `/trends/rankings`(출처별 순위)는 그대로입니다.
+- `GET /api/v1/trends/lists?type=popular|rising|trend|sustained|resurgent|market|new_candidates|early_candidates|candidate_rising|candidate_popular|candidate_tracked&limit=1~30`(기본 10), `GET /api/v1/foods/{food_id}/trend`, `GET /api/v1/trends/candidates/{candidate_id}`는 trend 워커가 저장한 점수와 근거를 읽기만 합니다. `/trends/rankings`(출처별 순위)는 그대로입니다.
 - 원시 수치를 출처끼리 더하지 않습니다. 각 항목(인기도·성장률·가속도·확산도·최근성·지속성)을 규칙대로 0~100으로 만든 뒤, 유행 점수는 여섯 항목이 모두 있을 때만 가중합으로 계산합니다(`null`은 관측 부족으로 계산하지 않은 값이며 0이 아님). 식과 가중치는 `algorithm_version`으로 구분하며 `reports/trend-upgrade/SCORING_ALGORITHM.md`에 있습니다.
 - 앱에서 출처별 순위를 직접 합쳐 점수를 만들지 말고, 이 경로의 값과 `components`·`basis`를 그대로 보여 주세요.
 - `new_candidates`는 아직 승인되지 않은 이름 후보입니다(`subject: CANDIDATE`, `food_id: null`). 확정된 음식으로 표시하지 마세요. 언론 근거는 매체명·날짜·링크만 있습니다(제목 없음).
-  - `algorithm_version`이 `simple-v1`(2026-12-08부터)이면 이 목록은 언급이 늘고 있는 음식 관련 이름을 `candidate_score` 순으로 정렬한 것입니다. 유행 판정이 아닙니다.
+  - `algorithm_version`이 `semantic-rules-v2`(2026-12-10부터 기본)이면 규칙 기반 의미 정제로 고른 구체적인 새 음식 이름입니다(일상 음식명·흔한 재료·대형 브랜드·지명·국가명 제외, 같은 음식의 다른 표기는 하나로 묶음). 정렬은 그 이름 자체의 언급 점수(인기도 0.5 + 모멘텀 0.5)이고, 막 나타나 모멘텀이 아직 없는 이름은 자기 언급 인기도로 정렬합니다. 항목의 `canonical_name`·`entity_type`·`aliases`가 채워집니다.
+  - `algorithm_version`이 `simple-v1`(2026-12-08~12-10)이면 이 목록은 언급이 늘고 있는 음식 관련 이름을 `candidate_score` 순으로 정렬한 것입니다. 유행 판정이 아닙니다.
   - 항목의 `candidate_type`은 이름의 종류입니다(규칙 판정, 일상 음식명·재료·식품 브랜드 포함; 음식점·카페는 기본으로 목록에서 빠짐). 정의는 `reports/trend-upgrade/SIMPLE_ALGORITHM.md`에 있습니다.
 - `candidate_tracked`(2026-12-09부터, `algorithm_version: probe-v1`)는 서비스가 지금 Instagram 해시태그로 직접 검색하며 관측 중인 승인 전 후보입니다.
-  - 규칙으로 자동 선정하며 한 번에 최대 3개입니다. 관리자 승인 없이 검색만 시작한 이름이므로 확정 유행이나 승인 음식으로 표시하지 마세요.
+  - 규칙으로 자동 선정하며 한 번에 최대 5개입니다(2026-12-10 전에는 3개). 관리자 승인 없이 검색만 시작한 이름이므로 확정 유행이나 승인 음식으로 표시하지 마세요.
+  - 슬롯이 모두 차 있고 기다리는 후보가 있으면, 완전 관측일이 3일 이상(`sufficiency: SUFFICIENT`)인 가장 오래된 추적이 끝나고(`release_reason: ROTATED`) 기다리던 후보가 그 자리를 받습니다(주기당 1개).
   - `score`는 최근 24시간 게시물 수의 로그 척도입니다(하루 1,000개 = 100). 이 후보의 해시태그 게시물만 센 값입니다. 언론 언급 수나 승인 음식의 Instagram 수치와 수집 범위가 달라 서로 비교하거나 더하지 마세요.
 - 모든 후보 목록(`new_candidates`, `candidate_tracked` 등)의 항목에 `active_tracking`이 붙습니다. 능동 추적 중(또는 최근 7일 안에 끝난) 후보면 객체이고, 아니면 `null`입니다. 승인 음식 항목은 항상 `null`입니다.
-  - `status`: `ACTIVE`(검색 중) 또는 `RELEASED`(종료). `started_at`은 추적 시작 시각, `released_at`·`release_reason`은 종료 시각과 사유입니다. 사유는 `LOW_ACTIVITY`, `HASHTAG_NOT_FOUND`, `MAX_DURATION`, `NOT_FOOD`, `TERM_RESOLVED`, `DISABLED` 등입니다.
+  - `status`: `ACTIVE`(검색 중) 또는 `RELEASED`(종료). `started_at`은 추적 시작 시각, `released_at`·`release_reason`은 종료 시각과 사유입니다. 사유는 `ROTATED`(교대), `LOW_ACTIVITY`, `HASHTAG_NOT_FOUND`, `MAX_DURATION`, `NOT_FOOD`, `TERM_RESOLVED`, `DISABLED` 등입니다.
   - `found_path`: 처음 발견된 경로입니다. `INDEPENDENT`(언론·Google 트렌드 RSS·식품안전나라 등 독립 출처), `APPROVED_FOOD_INSTAGRAM`(승인 음식 검색 게시물의 공동 태그), `PROBE_COTAG`(다른 후보 검색 게시물의 공동 태그), `OTHER` 중 하나입니다.
   - `source`는 `instagram_hashtag_recent_media`로 고정입니다. `observation`은 이 후보 해시태그의 관측값입니다.
     - `posts_24h`, `posts_72h`, `posts_7d`: 게시 시각 기준 게시물 수입니다.
@@ -101,6 +103,16 @@ python3.12 -m food_trends.app_mock
     - `lower_bound: true`면 검색 페이지 한도에 걸려 실제보다 적게 센 하한값입니다.
     - `sufficiency`는 `INSUFFICIENT`(24시간 미만), `PARTIAL`(24시간 이상), `SUFFICIENT`(완전 관측일 3일 이상)입니다. `INSUFFICIENT`일 때는 수치를 "관측 시작"으로만 보여 주세요.
   - 목록과 `active_tracking`은 trend 워커가 약 6시간마다 저장한 스냅숏입니다. 후보 검색은 3시간마다 하지만, 응답의 관측값은 `calculated_at` 시점 값입니다. 새로 선정된 후보는 첫 스냅숏에서 관측값이 비어 있고 `INSUFFICIENT`입니다. 화면에 `calculated_at`을 함께 보여 주세요.
+- `candidate_rising`·`candidate_popular`(2026-12-10부터 공개, `semantic-rules-v2`)는 승인 전 이름 가운데 "지금 언급이 늘고 있는 이름"(자기 언급 모멘텀 50 초과, 모멘텀 순)과 "지금 많이 언급되는 이름"(자기 언급 인기도 순)입니다. 구체적인 새 음식 이름 외에 자기 관심이 늘어난 일상 음식명·재료·식품 브랜드도 들어갈 수 있습니다(`entity_type`으로 구분). `early_candidates`는 최근 처음 나타난 이름의 조기 발견 점수 목록입니다.
+- 후보 항목의 `candidate_id`(2026-12-10부터)로 `GET /api/v1/trends/candidates/{candidate_id}` 상세를 조회합니다. 승인 음식 항목은 `candidate_id: null`이고 `food_id`로 `/foods/{food_id}/trend`를 씁니다.
+- 후보 항목의 `timeline`(2026-12-10부터 계산된 스냅숏, 그 전 스냅숏이면 `null`)은 시간 정보입니다. 기록되지 않은 시각은 `null`이며 추정하지 않습니다.
+  - `first_observed_at`: 서비스가 모은 출처(기사 게시·게시물 작성 시각)에서 처음 언급된 시각. 수집 시작(2026-11) 전 언급은 알 수 없으므로 "관측 범위 안의 첫 언급"으로 표시하세요(유행 시작일로 단정하지 마세요).
+  - `discovered_at`: 서비스가 이 이름을 처음 추출한 시각. `first_rising_at`: 급상승 후보 조건을 처음 만족한 시각(기록은 2026-12-09부터). `tracking_started_at`: 능동 추적(Instagram 검색) 시작. `last_observed_at`: 마지막 언급. `age_days`: 첫 언급부터 지난 일수(관측 범위 안의 지속 기간).
+- 후보의 `lifecycle_state`(2026-12-10부터)는 그 이름 자체 언급의 인기도·모멘텀에 승인 음식과 같은 규칙을 적용한 상태입니다. 모멘텀이 아직 없으면 첫 언급 14일 안은 `NEW`(초기 관심), 그 뒤는 `INSUFFICIENT_DATA`(데이터 부족)입니다. 화면 문구 예: `NEW`·`EMERGING` 초기 관심, `RISING`·`HOT` 상승 중, `SUSTAINED`·`PEAKING` 높은 관심 유지, `COOLING`·`DECLINING`·`DORMANT` 관심 감소, `RESURGENT` 재유행, `INSUFFICIENT_DATA` 데이터 부족.
+- 후보 상세(`GET /api/v1/trends/candidates/{candidate_id}`)는 최근 30일 안에 후보 목록에 오른 이름만 조회됩니다(그 밖은 `404 FOOD_NOT_FOUND`, `details[0].parameter: candidate_id`).
+  - `timeline`(위와 같음), `lifecycle_state`, `interest`(`popularity` 자기 언급 인기도 = 수집 표본 안의 상대 수준, `momentum` 50 = 변화 없음, `mentions_7d`, `by_source[]` 출처별 최근 7일·직전 7일·변화율, `last_observed_at`, `sufficiency`), `series[]`(출처 묶음별 최근 30일 일별 언급 수), `active_tracking`, `lists[]`(지금 실린 후보 목록과 순위), `links`(언론 근거).
+  - `series[].complete: true`(언론)는 나열된 날이 모두 수집된 날이라 0이 실제 0입니다. `false`는 언급이 있던 날만 나열하므로 빠진 날을 0으로 그리지 마세요(미관측일 수 있음). 출처끼리 더하거나 같은 축에서 비교하지 마세요.
+  - 변화율(`change_pct`)은 두 주가 모두 수집된 출처에서만 값이 있고, 아니면 `null`입니다.
 - 트렌드 스키마가 아직 없거나 DB를 읽을 수 없으면 `503`입니다. Mock 서버(`app_mock`)는 이 경로에 예시 데이터를 만들지 않습니다.
 - 기간 값이 `OBSERVED`가 아닌 음식은 순위에서 빠지고 `data.excluded`에 사유별 수(`insufficient_coverage`, `not_observed`, `zero_value`)로 나옵니다. 값이 0인 음식은 기본으로 빠지며 `include_zero=true`로 포함할 수 있습니다.
 
@@ -197,6 +209,7 @@ HTTP 상태 코드로 **큰 분류**(요청 문제인지 서버 문제인지, �
 | Google 트렌드 Explore 가져오기 (음식 상세 하위) | `GET /api/v1/foods/{food_id}/trends-explore` | 운영자가 직접 내려받아 가져온 CSV: `items[]`(`kind`, `query`(조회일·지역·기간·검색 유형), `normalization`, `time_series`·`geo`·`related`). 가져오기끼리 잇거나 비교하지 않음 |
 | Google 트렌드 분석 (음식 상세 하위) | `GET /api/v1/foods/{food_id}/search-trends` | Explore 조회 한 건씩 분석: `long_term[]`(기간별 패널: `points`, `analysis`(이동평균·정점·최근 변화·재유행·`lifecycle`)), `estimate`(이어 붙인 추정치, 원본과 별도·없으면 null), `related`(`queries`·`topics`: 인기·급상승·지난 조회 대비 `changes`), `network`(관련 검색어가 이름인 등록 음식), `regions[]`, `comparisons[]`(한 조회에 함께 넣은 음식끼리만: 비중·성장·순위 변화), `attribution`. 자료가 없으면 `state: NOT_COLLECTED` |
 | 유행 점수 목록 (인기·급상승·지속·재유행·시장·새 후보) | `GET /api/v1/trends/lists?type=rising&limit=10` | `items[].rank`, `previous_rank`, `movement`, `subject`, `food_id`, `name`, `score`, `components`, `evidence_confidence`, `lifecycle_state`, `links`; `basis`, `calculated_at`, `algorithm_version` |
+| 새 음식명 후보 상세 (2026-12-10) | `GET /api/v1/trends/candidates/{candidate_id}` | `name`, `canonical_name`, `lifecycle_state`, `timeline`(첫 언급·발견·급상승 진입·추적 시작·마지막 언급·경과 일수), `interest`(인기도·모멘텀·출처별 7일 대 7일·충분성), `series[]`(출처별 30일 일별 언급), `active_tracking`, `lists[]`, `links[]` |
 | 유행 점수 상세 (음식 상세 하위) | `GET /api/v1/foods/{food_id}/trend` | `state`(SCORED·NOT_SCORED), `components`, `evidence_confidence`, `lifecycle`(state·since·previous_state), `basis`(성장 기준·확산 출처·누락 항목), `history[]`, `search_backfill[]`, `press_links[]` |
 | 식품안전나라 제품 목록·검색 | `GET /api/v1/public-data/products?food_id=...&match=core` | `items[]`(`report_no`, `name`, `maker`, `food_type`, `reported_on`, `production`, `datasets`), `query`, `provider`, `page` |
 | 식품안전나라 제품 상세 (제품별 원재료) | `GET /api/v1/public-data/products/{report_no}` | `ingredients[]`(표시 순서·괄호 보존), `foods[]`(연결 음식·`match`), `provenance[]`, `raw_materials_text` |

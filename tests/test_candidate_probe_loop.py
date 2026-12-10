@@ -48,10 +48,13 @@ class CoreProbe(unittest.TestCase):
         with self.storage.reader() as db:
             return [tuple(r) for r in db.execute(sql, args)]
 
-    def test_one_target_less_plan_per_probe_and_never_more_than_three(self):
-        self.probes = [probe('머랭롤', 1), probe('딸기크림떡', 2), probe('#Pistachio_Cream', 3), probe('과일모찌', 4)]
+    def test_one_target_less_plan_per_probe_and_never_more_than_five(self):
+        # PROBE_MAX: 3 in round 4, 5 since 2026-12-10 (final service spec F03, with rotation)
+        self.probes = [probe('머랭롤', 1), probe('딸기크림떡', 2), probe('#Pistachio_Cream', 3), probe('과일모찌', 4), probe('파블로바', 5),
+                       probe('흑임자롤', 6)]
         plans = self.probe_plans()
-        self.assertEqual(sorted(p['canonical_query']['parameters']['q'] for p in plans), ['pistachio_cream', '딸기크림떡', '머랭롤'])
+        self.assertEqual(sorted(p['canonical_query']['parameters']['q'] for p in plans),
+                         ['pistachio_cream', '과일모찌', '딸기크림떡', '머랭롤', '파블로바'])
         for p in plans:
             self.assertEqual((p['source_id'], p['targets'], p['decision']), ('instagram_graph', [], 'READY_FOR_B3_RECHECK'))
             self.assertEqual(p['canonical_query']['endpoint'], 'ig_hashtag_search_then_recent_media')
@@ -277,6 +280,62 @@ class TrendLoop(unittest.TestCase):
         self.assertEqual((tracking['observation']['posts_24h'], tracking['observation']['sufficiency'], tracking['observation']['growth']),
                          (4, 'INSUFFICIENT', None))
         self.assertEqual(item['score'], 23.3)                        # 100 * log1p(4) / log1p(1000)
+
+    def test_a_full_set_of_slots_rotates_the_longest_searched_sufficient_probe(self):
+        # 2026-12-10 (final service spec F03): five slots taken, a name waiting -> the longest-searched probe with three
+        # complete days gives its slot up (ROTATED), one per cycle; a probe without a sufficient observation keeps its slot
+        from food_trends.trend_ranking import snapshot
+        from food_trends.trend_settings import TrendSettings
+        w = self.w
+        settings = TrendSettings(w.store)
+        settings.update('candidate_probe', {'enabled': False}, 'test', 'build the term rows without a probe')
+        _, _, rows = self.cycle(NOW, ingest=False)
+        settings.update('candidate_probe', {'enabled': True}, 'test', 'the loop on')
+        since = NOW - timedelta(days=4)
+        days = ['2026-12-03', '2026-12-04', '2026-12-05']
+        with w.store.tx() as t:
+            for n, tag in enumerate(('가나다떡', '라마바떡', '사아자떡', '차카타떡', '파하가떡')):
+                stats = {'first_run_at': since.isoformat(), 'posts_72h': 40, 'observed_hours': 90, 'hashtag_found': True,
+                         'complete_days': days if n < 4 else days[:2], 'posts_by_day': {d: 10 for d in days}}
+                t.insert('tr_probes', dict(probe_id='PROBE_T%d' % n, term_id='TERM_T%d' % n, tag=tag, status='ACTIVE',
+                                           selected_at=since + timedelta(minutes=n), released_at=None, release_reason=None,
+                                           found_path='INDEPENDENT', reason_json={}, stats_json=stats, observed_at=None, revision=1,
+                                           updated_at=since))
+        out = snapshot(w.store, [], list(rows.values()), NOW, settings.load(), {})   # the scores step (the posts were read before)
+        state = {p['tag']: (p['status'], p['release_reason']) for p in self.probes()}
+        self.assertEqual(state['가나다떡'], ('RELEASED', 'ROTATED'))
+        self.assertEqual(state['머랭롤'], ('ACTIVE', None))
+        self.assertEqual(sum(1 for v in state.values() if v[0] == 'ACTIVE'), 5)
+        self.assertEqual(out['probes']['released'], [{'probe_id': 'PROBE_T0', 'reason': 'ROTATED'}])
+        # no other name waits: nothing more rotates, and the switch turns rotation off
+        out = snapshot(w.store, [], list(rows.values()), NOW + timedelta(hours=6), settings.load(), {})
+        self.assertEqual(out['probes']['released'], [])
+        from food_trends import candidate_probe as cp
+        self.assertFalse(cp.settings_of({'candidate_probe': {'rotate': False}})['rotate'])
+
+    def test_a_candidate_has_a_timeline_and_a_detail_of_its_own_daily_mentions(self):
+        from food_trends.analytics_service import stamp as utc_stamp
+        from food_trends.trend_public import CandidateNotFound, TrendPublic
+        w = self.w
+        _, _, rows = self.cycle(NOW, ingest=False)
+        tid = rows['머랭롤']['subject_id']
+        public = TrendPublic(w.store.db)
+        item = {i['name']: i for i in public.lists('candidate_tracked', 10)['items']}['머랭롤']
+        self.assertEqual(item['candidate_id'], tid)
+        line = item['timeline']
+        self.assertEqual((line['first_observed_at'], line['last_observed_at']),
+                         (utc_stamp(NOW - timedelta(hours=50)), utc_stamp(NOW - timedelta(hours=10))))
+        self.assertEqual((line['tracking_started_at'], line['age_days']), (utc_stamp(NOW), 2))
+        self.assertIsNotNone(line['discovered_at'])
+        detail = public.candidate(tid, NOW)
+        self.assertEqual((detail['candidate_id'], detail['name'], detail['approved']), (tid, '머랭롤', False))
+        self.assertEqual(detail['timeline']['first_observed_at'], line['first_observed_at'])
+        press = {x['source']: x for x in detail['series']}['press']
+        self.assertEqual(sum(d['count'] for d in press['daily']), 3)
+        self.assertIn('candidate_tracked', [m['type'] for m in detail['lists']])
+        self.assertIn(detail['interest']['sufficiency'], ('INSUFFICIENT', 'PARTIAL', 'SUFFICIENT'))
+        with self.assertRaises(CandidateNotFound):
+            public.candidate('TERM_never_listed', NOW)
 
     def test_release_rules_end_a_probe_and_the_hashtag_budget_is_not_given_back(self):
         from food_trends import candidate_probe as cp

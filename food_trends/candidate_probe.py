@@ -14,7 +14,7 @@ The loop, each trend cycle (food_trends.trend_ranking.snapshot calls manage()):
   3. budget: the core ledger of the account's unique hashtags inside their 7-day windows (quota_usage_ledger, quota_charges);
      a name whose hashtag is already inside a window costs nothing; a new one only while the soft limit (28) less the reserve
      kept for approved foods (min_free_hashtags, the core's quota.PROBE_RESERVE_TAGS) leaves room. A release never gives a
-     tag back: its window runs its 7 days. At most max_probes (core cap query_planner.PROBE_MAX = 3).
+     tag back: its window runs its 7 days. At most max_probes (core cap query_planner.PROBE_MAX = 5; 3 until 2026-12-10).
   4. the probe: one tr_probes row (status ACTIVE). The core planner (query_planner._probe_drafts, in the app's collection loop)
      plans a target-less Instagram search of it every 3 hours; the core runtime runs it under the shared quota, lease, retry
      and writer rules. DiscoveryEngine.ingest_probes reads its posts: their co-hashtags become evidence (found by the probe,
@@ -23,6 +23,9 @@ The loop, each trend cycle (food_trends.trend_ranking.snapshot calls manage()):
   5. continuation: a probe is released when its name is resolved (approved, rejected, merged, excluded as not food), when
      Instagram has no such hashtag (2 searches), when after min_hours of searches it has fewer than min_posts_72h posts in 72
      hours (LOW_ACTIVITY), after max_days (MAX_DURATION), or when the switch is off. A released name waits cooldown_days.
+  6. rotation (2026-12-10, final service spec F03; switch rotate): when every slot is taken and an eligible name waits that
+     the budget can pay for, the longest-searched probe with a SUFFICIENT observation (3 complete days) is released
+     (ROTATED), one per cycle, and the waiting name takes the slot.
 
 Events (tr_events, subject TERM): PROBE_SELECTED and PROBE_RELEASED (details carry mode LIVE, the probe, the path, the
 reason), the same actions the shadow plan of round 3 recorded, so the forward measurement reads one ledger.
@@ -38,8 +41,8 @@ IG_SOFT_LIMIT = 28
 VERSION = 'probe-v1'
 PATH_ORDER = ('INDEPENDENT', 'APPROVED_FOOD_INSTAGRAM', 'PROBE_COTAG', 'OTHER')
 RESOLVED_TYPES = ('STORE', 'APPROVED_FOOD', 'ADMIN_REJECTED')
-DEFAULTS = {'enabled': True, 'max_probes': 3, 'min_free_hashtags': 6, 'min_hours': 72, 'max_days': 14, 'min_posts_72h': 3,
-            'cooldown_days': 7, 'not_found_runs': 2}
+DEFAULTS = {'enabled': True, 'max_probes': 5, 'min_free_hashtags': 6, 'min_hours': 72, 'max_days': 14, 'min_posts_72h': 3,
+            'cooldown_days': 7, 'not_found_runs': 2, 'rotate': True}
 
 
 def settings_of(s):
@@ -104,6 +107,12 @@ def eligibility(row):
     return True, None
 
 
+def _new_name(row):
+    """First seen by the service at most 14 days ago (the term row's age; its lifecycle said NEW for that until 2026-12-10)."""
+    age = row.get('age_days')
+    return row.get('lifecycle') == 'NEW' if age is None else age <= 14
+
+
 def candidates(term_rows):
     """[(path, sort key, row)] of the eligible rows."""
     out = []
@@ -114,7 +123,7 @@ def candidates(term_rows):
         parts = (r.get('info') or {}).get('discovery_parts') or {}
         own = ((parts.get('semantic') or {}).get('own') or {}).get('mentions_7d') or 0
         score = ((parts.get('semantic') or {}).get('own') or {}).get('score') or (parts.get('simple') or {}).get('score') or 0
-        new = r.get('lifecycle') == 'NEW'
+        new = _new_name(r)
         out.append((path_of(parts), (0 if new else 1, -own, -score, r['subject_name']), r))
     return out
 
@@ -161,13 +170,7 @@ def manage(store, term_rows, now, s):
         active = t.rows("SELECT * FROM tr_probes WHERE status='ACTIVE' ORDER BY selected_at", table='tr_probes')
         recent = {r['term_id'] for r in t.rows("SELECT term_id FROM tr_probes WHERE status='RELEASED' AND released_at>=:b_c",
                                                {'b_c': now - timedelta(days=cfg['cooldown_days'])}, 'tr_probes')}
-    # 5. continuation
-    keep = []
-    for p in active:
-        why = stop_reason(p, rows.get(p['term_id']), now, cfg)
-        if why is None:
-            keep.append(p)
-            continue
+    def release(p, why):
         with store.tx() as t:
             t.update('tr_probes', {'probe_id': p['probe_id']}, {'status': 'RELEASED', 'released_at': now, 'release_reason': why,
                                                                 'revision': p['revision'] + 1, 'updated_at': now})
@@ -175,17 +178,41 @@ def manage(store, term_rows, now, s):
                         details={'mode': 'LIVE', 'probe_id': p['probe_id'], 'tag': p['tag'], 'stats': p.get('stats_json') or {}})
         recent.add(p['term_id'])
         out['released'].append({'probe_id': p['probe_id'], 'reason': why})
+
+    # 5. continuation
+    keep = []
+    for p in active:
+        why = stop_reason(p, rows.get(p['term_id']), now, cfg)
+        if why is None:
+            keep.append(p)
+        else:
+            release(p, why)
     # 1-3. selection inside the budget
     cands = order(candidates(rows.values()))
     out['eligible'] = len(cands)
     out['eligible_by_path'] = dict(Counter(c[0] for c in cands))
     room = cfg['max_probes'] - len(keep)
-    b = budget(store, now, cfg) if cfg['enabled'] and room > 0 else None
+    b = budget(store, now, cfg) if cfg['enabled'] and (room > 0 or (room == 0 and keep and cfg['rotate'])) else None
+    busy_terms = {p['term_id'] for p in keep} | recent
+    busy_tags = {p['tag'] for p in keep}
+    # 6. rotation (2026-12-10, final service spec F03): every slot taken and a name waiting that the budget can pay for -> the
+    # longest-searched probe whose observation is SUFFICIENT (3 complete days: its level and change are known) gives its slot
+    # up, one per cycle. No name holds a slot to max_days while others wait; a slot is never emptied for nobody.
+    if b is not None and room == 0:
+        waiting = [c for c in cands if c[2]['subject_id'] not in busy_terms and tag_of(c[2]['subject_name']) not in busy_tags
+                   and (tag_of(c[2]['subject_name']) in b['used'] or b['room'] > 0)]
+        done = [p for p in keep if observation(p.get('stats_json'), now)['sufficiency'] == 'SUFFICIENT']
+        if waiting and done:
+            release(done[0], 'ROTATED')   # keep is in selected_at order
+            keep.remove(done[0])
+            busy_tags.discard(done[0]['tag'])
+            busy_terms.add(done[0]['term_id'])
+            room = 1
+        else:
+            b = None
     if b is not None:
         out['budget'] = {'used_tags_7d': len(b['used']), 'soft_limit': b['soft_limit'], 'reserve': b['reserve'], 'room': b['room']}
         free = b['room']
-        busy_terms = {p['term_id'] for p in keep} | recent
-        busy_tags = {p['tag'] for p in keep}
         for path, _, r in cands:
             if room <= 0:
                 break
@@ -201,7 +228,7 @@ def manage(store, term_rows, now, s):
             sem, simple = parts.get('semantic') or {}, parts.get('simple') or {}
             reason = {'version': VERSION, 'path': path, 'decision': sem.get('decision'), 'entity_type': sem.get('entity_type'),
                       'own_mentions_7d': (sem.get('own') or {}).get('mentions_7d'), 'mentions_7d': simple.get('mentions_7d'),
-                      'sources_7d': simple.get('sources_7d'), 'new_name': r.get('lifecycle') == 'NEW', 'tag_cost': cost,
+                      'sources_7d': simple.get('sources_7d'), 'new_name': _new_name(r), 'tag_cost': cost,
                       'why': 'SPECIFIC_FOOD_WORTH_A_SEARCH'}
             probe_id = new_id('PROBE')
             with store.tx() as t:

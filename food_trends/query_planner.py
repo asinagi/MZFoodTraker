@@ -11,13 +11,14 @@ from .tracking_service import instant, stamp
 from .quota import QuotaManager, KST, COST_VERSION
 
 PLANNER_VERSION = 'source-planner-v1'
-# Limited active tracking of new candidates (round 4, 2026-12-09, owner decision 1): the trend worker names at most PROBE_MAX
+# Limited active tracking of new candidates (round 4, 2026-12-09, owner decision 1; 3 -> 5 slots with rotation on 2026-12-10,
+# final service spec F03): the trend worker names at most PROBE_MAX
 # unapproved names (tr_probes, food_trends.candidate_probe); each gets its own Instagram hashtag search, a target-less plan of
 # kind PROBE every PROBE_INTERVAL seconds. A probe never maps to a food: its posts make no food mention (food_observations),
 # so the approved foods' series keep their own collection scope. Its unique-hashtag line has the soft limit less
 # quota.PROBE_RESERVE_TAGS, so probes can never take the room an approved food's search needs.
 PROBE_KIND = 'PROBE'
-PROBE_MAX = 3
+PROBE_MAX = 5
 PROBE_INTERVAL = 10800
 
 

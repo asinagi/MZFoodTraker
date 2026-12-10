@@ -467,13 +467,22 @@ class PublicApi(unittest.TestCase):
         # outlet = the publication, never the stored byline (contract: outlet, date and link only)
         self.assertNotIn('홍길동', json.dumps(body, ensure_ascii=False))
         self.assertTrue({l['outlet'] for l in cand['links']} <= {'한국외식신문', '식품음료신문'}, cand['links'])
-        # simple-v1 (default): three mentions in 72 h against none before, ranked by candidate_score, no approval needed
-        self.assertEqual(body['data']['algorithm_version'], 'simple-v1')
+        # semantic-rules-v2 (default since 2026-12-10): the name's own mentions, three in 72 h against none before, no approval
+        self.assertEqual(body['data']['algorithm_version'], 'semantic-rules-v2')
         self.assertIn('규칙 판정만', body['data']['basis'])
         self.assertEqual(cand['subject'], 'CANDIDATE')
         self.assertIn(cand['candidate_type'], ('DISH', 'FOOD_PRODUCT'))      # the rule judge's class (a launch cue makes a product)
-        self.assertEqual(cand['score'], cand['components']['candidate_score'])
+        self.assertEqual(cand['canonical_name'], '두쫀쿠')
         self.assertGreater(cand['components']['mention_momentum'], 90)       # 3 in the last 72 h against none before
+        # the candidate detail (2026-12-10): timeline, interest and the name's own mentions by day, links only
+        status, detail = self.get('/api/v1/trends/candidates/' + cand['candidate_id'])
+        self.assertEqual(status, 200, detail)
+        self.assertEqual((detail['data']['name'], detail['data']['approved']), ('두쫀쿠', False))
+        self.assertIn('new_candidates', [m['type'] for m in detail['data']['lists']])
+        self.assertEqual(sum(d['count'] for x in detail['data']['series'] if x['source'] == 'press' for d in x['daily']), 3)
+        self.assertNotIn('매출 증가', json.dumps(detail, ensure_ascii=False))
+        self.assertEqual(self.get('/api/v1/trends/candidates/TERM_none')[0], 404)
+        self.assertEqual(self.get('/api/v1/trends/candidates/a%20b')[0], 400)
         status, body = self.get('/api/v1/trends/lists?type=popular')
         self.assertIsNone(body['data']['items'][0]['candidate_type'])
         self.assertEqual(body['data']['algorithm_version'], 'trend-score-v2')

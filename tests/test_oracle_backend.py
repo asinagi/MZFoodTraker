@@ -47,6 +47,7 @@ OPENAPI_PATHS = {'/api/v1/health', '/api/v1/foods', '/api/v1/foods/{food_id}', '
                  '/api/v1/foods/{food_id}/instagram-insights', '/api/v1/foods/{food_id}/trends-explore',  # DATA-EXPANSION-1
                  '/api/v1/foods/{food_id}/search-trends',  # GT-PIPELINE-1
                  '/api/v1/foods/{food_id}/trend', '/api/v1/trends/lists',  # trend upgrade: multi-source scores, popular/rising lists
+                 '/api/v1/trends/candidates/{candidate_id}',  # candidate detail (final service spec, 2026-12-10)
                  '/api/v1/public-data/products', '/api/v1/public-data/products/{report_no}', '/api/v1/public-data/ingredients',  # FS-ORACLE-1
                  '/api/v1/public-data/makers', '/api/v1/public-data/food-types', '/api/v1/public-data/status',
                  '/api/v1/public-data/foods/{food_id}/analysis'}

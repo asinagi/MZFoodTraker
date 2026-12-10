@@ -6,12 +6,13 @@
   sustained      lifecycle SUSTAINED by persistence
   resurgent      lifecycle RESURGENT by growth
   market         식품안전나라 market expansion (product reports; not consumer interest)
-  new_candidates semantic-rules-v1 (2026-12-09, settings simple.semantic_public, default OFF: its pre-registered selection rule did
-                 not pass on HOLDOUT, so it is computed for the admin and forward measurement only): specific new food entities -- the rule-only
+  new_candidates semantic-rules-v1 (2026-12-09, settings simple.semantic_public; public since 2026-12-10, a service decision
+                 on production data, its pre-registered selection rule not evaluated): specific new food entities -- the rule-only
                  semantic refinement (semantic_refine) keeps the name as a subject of its own (KEEP: not an everyday name, a
                  part of a longer name, a brand beside its product, a homonym or a place) -- with >= 3 of their own
-                 independent mentions in 7 days and a known momentum, by the simple-v1 score. No momentum floor and no
-                 long-term growth: a new specific name is a discovery while it is mentioned (request §7).
+                 independent mentions in 7 days, by the simple-v1 score of its own mentions, or its own popularity while its
+                 momentum is unknown (a brand-new name: 2026-12-10). No momentum floor and no long-term growth: a new
+                 specific name is a discovery while it is mentioned (request §7).
                  simple-v1 (2026-12-08, the public list while simple.semantic_public is off): food-related names whose mentions are rising
                  now (simple_trend tier RANK: strict rule relevance, >= 3 independent mentions in 7 days, mention momentum
                  above 50), by 0.5 mention popularity + 0.5 mention momentum. Rule judgement and admin decisions only, no
@@ -32,7 +33,7 @@
   With simple.semantic_public off these two are empty and new_candidates is simple-v1: the semantic lists are then
   computed as a shadow, and only their first entries are recorded (discovery ledger, below).
   candidate_tracked  (probe-v1, round 4, 2026-12-09) the names the service is actively searching on Instagram right now
-                 (candidate_probe: rule-chosen, no admin, at most 3), by their own posts in the last 24 hours (log scale, 1,000
+                 (candidate_probe: rule-chosen, no admin, at most 5 with rotation since 2026-12-10), by their own posts in the last 24 hours (log scale, 1,000
                  a day = 100). Their observation (posts by day, complete days, own growth, sufficiency) is the item's
                  active_tracking; a name being searched is not a trend and not an approved food. Every candidate list item
                  carries the same active_tracking (null when the name is not searched), so a list name links to its collected data.
@@ -44,7 +45,7 @@ Instagram searches, and whether the list is public). The rows are what the 12-15
 Foods whose automatic or manual approval was revoked are left out of every list.
 """
 import os
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from . import simple_trend
 from .llm_client import llm_output_public
@@ -90,7 +91,7 @@ def _entries(food_rows, term_rows, s, environ, revoked):
         parts = info.get('discovery_parts') or {}
         entry_simple = simple_trend.public_entry(parts, use_llm=public_llm, s=s)
         if entry_simple is not None:
-            own = ((parts.get('semantic') or {}).get('own') or {}).get('score')
+            own = simple_trend.entry_value((parts.get('semantic') or {}).get('own'))
             simple.append((r, own if semantic_public and own is not None and not public_llm else entry_simple['score']))
         if semantic_public and _candidate_ok(parts):
             for kind, out in (('rising', rising), ('popular', popular)):
@@ -217,6 +218,52 @@ def tracked(store, term_rows, now):
     return items, blocks
 
 
+RISING_EVENTS = ('candidate_rising', 'shadow:candidate_rising')
+
+
+def timelines(store, term_ids, now, rising_now=()):
+    """timeline_rows() in one transaction of the store."""
+    with store.tx() as t:
+        return timeline_rows(t, term_ids, now, rising_now)
+
+
+def timeline_rows(t, term_ids, now, rising_now=()):
+    """{term_id: timeline} of the candidate names on this snapshot's lists (2026-12-10, final service spec F05): when the
+    service first and last saw a mention of the name in its sources (tr_evidence, excluded evidence left out; the source's
+    own time: publication or post time), when it first extracted the name (tr_terms.first_seen_at), when the name first
+    entered the rising candidate list (the discovery ledger, public or shadow, recorded since 2026-12-09; a name entering it
+    in this snapshot: now) and when its active Instagram search started (tr_probes). Stored facts only: a time nobody
+    recorded is null, never estimated. No mention before the service's collection began is known, so first_observed_at
+    is the first mention in the collected data, not the start of a trend."""
+    ids = sorted(set(term_ids))
+    out = {tid: {'first_observed_at': None, 'discovered_at': None, 'first_rising_at': None, 'tracking_started_at': None,
+                 'last_observed_at': None, 'age_days': None} for tid in ids}
+    from .trend_store import aware, utc
+    when = lambda v: None if v is None else aware(v) if isinstance(v, datetime) else utc(v)  # noqa: E731  (an aggregate: no column type)
+    iso = lambda v: when(v).isoformat() if v is not None else None  # noqa: E731
+    for i in range(0, len(ids), 200):
+        part = ids[i:i + 200]
+        binds = {'b_t%d' % n: v for n, v in enumerate(part)}
+        marks = ','.join(':' + k for k in binds)
+        for r in t.rows('SELECT term_id, first_seen_at FROM tr_terms WHERE term_id IN (%s)' % marks, binds, 'tr_terms'):
+            out[r['term_id']]['discovered_at'] = iso(r['first_seen_at'])
+        for r in t.rows("SELECT term_id, min(observed_at) first_at, max(observed_at) last_at FROM tr_evidence WHERE term_id IN (%s) "
+                        "AND status<>'EXCLUDED' GROUP BY term_id" % marks, binds, 'tr_evidence'):
+            out[r['term_id']].update(first_observed_at=iso(r['first_at']), last_observed_at=iso(r['last_at']),
+                                     age_days=max(0, (now - when(r['first_at'])).days) if r['first_at'] else None)
+        for r in t.rows('SELECT term_id, min(selected_at) first_at FROM tr_probes WHERE term_id IN (%s) GROUP BY term_id' % marks,
+                        binds, 'tr_probes'):
+            out[r['term_id']]['tracking_started_at'] = iso(r['first_at'])
+        rb = dict(binds, b_r0=RISING_EVENTS[0], b_r1=RISING_EVENTS[1])
+        for r in t.rows("SELECT subject_id, min(occurred_at) first_at FROM tr_events WHERE subject_kind='TERM' AND action='DISCOVERY' "
+                        "AND reason IN (:b_r0,:b_r1) AND subject_id IN (%s) GROUP BY subject_id" % marks, rb, 'tr_events'):
+            out[r['subject_id']]['first_rising_at'] = iso(r['first_at'])
+    for tid in rising_now:
+        if tid in out and out[tid]['first_rising_at'] is None:
+            out[tid]['first_rising_at'] = iso(now)
+    return out
+
+
 def snapshot(store, food_rows, term_rows, now, s, environ=None):
     """Write one snapshot of every list; returns {type: count}."""
     with store.tx() as t:
@@ -234,6 +281,21 @@ def snapshot(store, food_rows, term_rows, now, s, environ=None):
     for r in term_rows:
         if r.get('subject_kind') == 'TERM':
             r['components']['active_tracking'] = blocks.get(r['subject_id'])
+    top = lambda items: sorted(items, key=lambda x: (-x[1], x[0]['subject_name']))[:LIMIT]  # noqa: E731
+    listed = {r['subject_id'] for items in lists.values() for r, _ in top(items) if r['subject_kind'] == 'TERM'}
+    rising_now = {r['subject_id'] for k in ('candidate_rising',) for r, _ in top(lists.get(k) or [])}
+    rising_now |= {r['subject_id'] for r, _ in top(shadow.get('candidate_rising') or [])}
+    try:
+        lines = timelines(store, listed, now, rising_now)
+    except Exception:   # the timeline never stops the lists
+        lines = {}
+    # a listed name's age is its first collected mention, not the day the service extracted it (a name re-extracted on
+    # 2026-12-07 but mentioned since November is not NEW)
+    from .trend_scoring import term_lifecycle
+    for r in term_rows:
+        line = lines.get(r['subject_id']) if r.get('subject_kind') == 'TERM' else None
+        if line and line.get('age_days') is not None:
+            r['lifecycle'] = term_lifecycle((r.get('info') or {}).get('discovery_parts') or {}, line['age_days'])
     snap = new_id('SNAP')
     out = {}
     with store.tx() as t:
@@ -253,6 +315,8 @@ def snapshot(store, food_rows, term_rows, now, s, environ=None):
             for n, (r, score) in enumerate(items, start=1):
                 if rank_type == 'candidate_tracked' and r['subject_kind'] == 'TERM':
                     r['components']['active_tracking'] = blocks.get(r['subject_id'])
+                if r['subject_kind'] == 'TERM' and r['subject_id'] in lines:
+                    r['components']['timeline'] = lines[r['subject_id']]
                 prev = previous.get(r['subject_id'])
                 movement = ('UP' if prev > n else 'DOWN' if prev < n else 'SAME') if prev else ('RETURNING' if r['subject_id'] in ever else 'NEW')
                 t.insert('tr_rank_history', dict(entry_id=new_id('RANK'), snapshot_id=snap, calculated_at=now, rank_type=rank_type,

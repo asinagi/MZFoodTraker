@@ -81,6 +81,17 @@ class Relevance(unittest.TestCase):
         self.assertEqual(self.rel('코어위브 나스닥', noise='OTHER_DOMAIN')['relevant'], False)
         self.assertIsNone(self.rel('주인')['relevant'])                                  # nothing says food or not food
 
+    def test_a_name_that_is_exactly_a_country_or_a_place_is_not_food(self):
+        # 2026-12-10: a country name reached the public list as an ingredient through the public lexicon (origin entries)
+        self.assertEqual(self.rel('베트남', 'INGREDIENT', lexicon='GENERAL_FOOD'), {'relevant': False, 'type': 'PLACE', 'reason': 'PLACE_NAME'})
+        self.assertEqual(self.rel('영국', 'UNCERTAIN', signal=True)['reason'], 'PLACE_NAME')
+        self.assertEqual(self.rel('광주', 'FOOD')['reason'], 'PLACE_NAME')                     # a Korean region (discovery.PLACES)
+        self.assertEqual(self.rel('베트남쌀국수', 'FOOD')['type'], 'DISH')                       # a compound keeps its food class
+        self.assertEqual(self.rel('뉴욕치즈케이크', 'FOOD')['type'], 'DISH')
+        self.assertEqual(self.rel('부산어묵', 'FOOD')['type'], 'DISH')
+        self.assertEqual(self.rel('가나', 'BRAND')['reason'], 'FOOD_BRAND')                     # also a chocolate brand: not listed
+        self.assertTrue(self.rel('베트남', 'INGREDIENT', override={'entity_type': 'FOOD'})['relevant'])   # an admin decision wins
+
     def test_an_approved_name_or_its_abbreviation_is_not_new_and_admin_decisions_win(self):
         self.assertEqual(self.rel('두쫀쿠', 'FOOD', relation=('EXISTING', 'F1'))['type'], 'APPROVED_FOOD')
         self.assertEqual(self.rel('두쫀쿠', 'UNCERTAIN', relation=('ALIAS', 'F1'))['reason'], 'ALIAS_OF_APPROVED')
@@ -191,6 +202,31 @@ class Signals(unittest.TestCase):
             self.assertEqual(momentum(events, cov, [], s, memo), momentum(events, cov, [], s))
 
 
+class TermLifecycle(unittest.TestCase):
+    """2026-12-10 (final service spec F05): a candidate name's state from its own mentions by the approved foods' rule; no
+    momentum is early (NEW) or insufficient, never a guessed state."""
+
+    def life(self, age, **own):
+        from food_trends.trend_scoring import term_lifecycle
+        base = {'mentions_7d': 10, 'mentions_30d': 20, 'popularity': 50.0, 'momentum': None}
+        return term_lifecycle({'semantic': {'own': dict(base, **own)}}, age)
+
+    def test_states(self):
+        self.assertEqual(self.life(3), 'NEW')                                   # no momentum yet, first seen 3 days ago
+        self.assertEqual(self.life(40), 'INSUFFICIENT_DATA')
+        self.assertEqual(self.life(3, momentum=80.0, popularity=30.0), 'EMERGING')
+        self.assertEqual(self.life(20, momentum=80.0), 'RISING')
+        self.assertEqual(self.life(20, momentum=80.0, popularity=90.0), 'HOT')
+        self.assertEqual(self.life(20, momentum=50.0, popularity=70.0), 'SUSTAINED')
+        self.assertEqual(self.life(20, momentum=20.0), 'DECLINING')
+        self.assertEqual(self.life(20, momentum=35.0), 'COOLING')
+        # quiet for days 8-30 after an older sighting, rising again
+        self.assertEqual(self.life(60, momentum=80.0, mentions_7d=6, mentions_30d=6), 'RESURGENT')
+        # the simple record when there is no semantic one
+        from food_trends.trend_scoring import term_lifecycle
+        self.assertEqual(term_lifecycle({'simple': {'momentum': 20.0, 'popularity': 40.0}}, 20), 'DECLINING')
+
+
 class Lists(unittest.TestCase):
     def row(self, tid, simple=None, cls='FOOD', **info):
         parts = {'clusters': 3, 'filter': {'high_recall': True}}
@@ -206,12 +242,12 @@ class Lists(unittest.TestCase):
         rows = [self.row('A', rank), self.row('B', dict(rank, tier='OBSERVE')), self.row('GEN', dict(rank, score=70.0), generic=True),
                 self.row('BRAND', dict(rank, score=75.0), cls='BRAND', simple_only=True), self.row('OLD')]
         rows[2]['info']['discovery_parts']['generic'] = True
-        lists = _entries([], rows, settings(), {}, set())
+        lists = _entries([], rows, settings(semantic_public=False), {}, set())
         self.assertEqual(sorted(r['subject_id'] for r, _ in lists['new_candidates']), ['A', 'BRAND', 'GEN'])
         self.assertEqual(sorted(r['subject_id'] for r, _ in lists['early_candidates']), ['A', 'B', 'OLD'])   # legacy: unchanged
         legacy = _entries([], rows, settings(public_lists=False), {}, set())
         self.assertEqual(sorted(r['subject_id'] for r, _ in legacy['new_candidates']), ['A', 'B', 'OLD'])
-        self.assertEqual((list_version('new_candidates', settings()), list_version('new_candidates', settings(semantic_public=True)),
+        self.assertEqual((list_version('new_candidates', settings(semantic_public=False)), list_version('new_candidates', settings()),
                           list_version('new_candidates', settings(public_lists=False)), list_version('popular', settings())),
                          ('simple-v1', 'semantic-rules-v2', 'trend-score-v2', 'trend-score-v2'))
 
@@ -296,6 +332,7 @@ class Engine(unittest.TestCase):
         self.assertTrue(rows['스타벅스']['info']['simple_only'])
         self.assertEqual(rows['스타벅스']['components']['candidate_type'], 'BRAND')
         s = TrendSettings(w.store).load()
+        s = dict(s, simple=dict(s['simple'], semantic_public=False))   # the switch off first (on by default since 2026-12-10)
         report = snapshot(w.store, [], list(rows.values()), NOW, s, {})
         got = latest(w.store, 'new_candidates')
         self.assertEqual(got['algorithm_version'], 'simple-v1')

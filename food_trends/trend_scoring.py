@@ -604,6 +604,24 @@ def lifecycle(c, history, s, first_seen_days):
     return 'SUSTAINED' if Pe is not None and Pe >= L['sustained_persistence'] else 'COOLING' if G < 45 else 'SUSTAINED'
 
 
+def term_lifecycle(parts, age_days, s=None):
+    """A candidate name's lifecycle from its own mentions (2026-12-10, final service spec F05): the approved foods' rule
+    (lifecycle()) on the name's own popularity and momentum (semantic record 'own'; the simple mention popularity and
+    momentum where there is none; momentum, like growth, is 50 for no change). No momentum yet: NEW within
+    lifecycle.new_days of the system's first sighting (an early signal), else INSUFFICIENT_DATA -- never a guessed state.
+    A name first seen more than 30 days ago whose own mentions of the last 30 days all fall in the last 7 (quiet in between)
+    was low, so a rise makes it RESURGENT. Until 2026-12-10 every name 14 days old or younger was NEW."""
+    if s is None:
+        from .trend_settings import DEFAULTS as s
+    own = (parts.get('semantic') or {}).get('own') or (parts.get('simple') or {})
+    P, G = own.get('popularity'), own.get('momentum')
+    if G is None:
+        return 'NEW' if age_days <= s['lifecycle']['new_days'] else 'INSUFFICIENT_DATA'
+    n7, n30 = own.get('mentions_7d') or 0, own.get('mentions_30d')
+    quiet = age_days > 30 and n7 > 0 and n30 is not None and n30 <= n7
+    return lifecycle({'popularity': P, 'growth': G}, ['DORMANT'] if quiet else [], s, age_days)
+
+
 def food_confidence_level(c, info):
     days = info.get('basis_observed_days', 0)
     if c.get('trend_score') is not None and days >= 27 and info.get('sources', 0) >= 2 and info.get('growth_bound') == 'EXACT':
@@ -930,12 +948,12 @@ def term_rows(store, now, environ=None):
                 'TOO_FEW_EVENTS' if 'TOO_FEW_EVENTS' in why else 'WINDOW_NOT_OBSERVED' if why else 'NO_RECENT_EVIDENCE')
         c['missing'] = missing
         age = (now - term['first_seen_at']).days
+        life = term_lifecycle(parts, age)
         if term['state'] not in TERM_SCORE_HISTORY_STATES and LIST_PARTS is not None:
             parts = {k: parts[k] for k in LIST_PARTS if k in parts}   # only what the lists read; history rows keep everything
         out.append({'subject_kind': 'TERM', 'subject_id': term['term_id'], 'subject_name': term['surface_form'], 'components': c,
                     'info': {'discovery_parts': parts, 'state': term['state'], 'term_class': term['term_class'], 'llm_hidden': hidden,
                              'simple_only': simple_only,
                              'llm': {'entity_type': term['llm_entity_type'], 'food_confidence': term['llm_food_confidence']}},
-                    'lifecycle': 'NEW' if age <= 14 else 'EMERGING' if (c['growth'] or 0) >= 65 else 'INSUFFICIENT_DATA',
-                    'confidence': term['evidence_confidence'] or 'INSUFFICIENT'})
+                    'lifecycle': life, 'age_days': age, 'confidence': term['evidence_confidence'] or 'INSUFFICIENT'})
     return out
