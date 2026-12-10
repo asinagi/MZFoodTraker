@@ -57,7 +57,7 @@
 | 11 | `/foods/{id}/videos` | `limit` | `items[]`(영상별 조회수·좋아요, `video_url`), `total_held`, `retention_days`, `provider` | 없음 | 있음 | `food-videos`, `-not-collected` |
 | 12 | `/foods/{id}/trend` | – | `state`(SCORED·NOT_SCORED), `components`, `missing_reasons`, `evidence_confidence`, `lifecycle`, `basis`, `history[]`, `search_backfill[]`, `press_links[]` | 없음 | **503** | (없음, 아래 8장 발췌) |
 | 13 | `/trends/rankings` | `source`*, `metric`, `period`, `end_date`, `kind`, `include_zero`, `limit`, `cursor` | `items[]`(`rank`, `food`, `current`, `change`), `basis`(`period`, `previous_period`), `excluded` | 없음 | 있음 | `rankings-instagram-7d`, `rankings-rss-7d`, `rankings-rss-30d-zero` |
-| 14 | `/trends/lists` | `type`*(popular·rising·trend·sustained·resurgent·market·new_candidates·early_candidates), `limit`(1~30) | `items[]`(`rank`, `previous_rank`, `rank_change`, `movement`, `subject`, `score`, `components`, `missing_reasons`, `lifecycle_state`, `candidate_type`, `links`), `basis`, `calculated_at`, `algorithm_version` | 없음 | **503** | (없음) |
+| 14 | `/trends/lists` | `type`*(popular·rising·trend·sustained·resurgent·market·new_candidates·early_candidates·candidate_rising·candidate_popular·candidate_tracked), `limit`(1~30) | `items[]`(`rank`, `previous_rank`, `rank_change`, `movement`, `subject`, `score`, `components`, `missing_reasons`, `lifecycle_state`, `candidate_type`, `links`, 후보 항목의 `candidate_id`·`timeline`·`active_tracking`), `basis`, `calculated_at`, `algorithm_version` | 없음 | **503** | (없음) |
 | 15 | `/sources/status` | `period` | `data_through`, `window`, `sources[]`(`last_successful_run_at`, `window_stats`, `availability`), `aggregation` | 없음 | 있음 | `sources-status` |
 | 16 | `/public-data/products` | `q`, `food_id`, `match`, `food_type_id`, `maker_id`, `ingredient_id`, `reported_from`, `reported_to`, `production`, `sort`, `limit`, `cursor` | `items[]`(`report_no`, `name`, `maker`, `food_type`, `reported_on`, `production`), `provider` | 없음 | 있음 | `public-data-products`, `-products-search` |
 | 17 | `/public-data/products/{report_no}` | – | `ingredients[]`, `foods[]`, `provenance[]`, `raw_materials_text` | 없음 | 있음 | `public-data-product`, `-product-without-c002` |
@@ -66,6 +66,7 @@
 | 20 | `/public-data/food-types` | `food_id` | 식품유형별 제품 수 | 없음 | 있음 | `public-data-food-types` |
 | 21 | `/public-data/status` | – | `counts`, `foods[]`, `runs[]` | 없음 | 있음 | `public-data-status` |
 | 22 | `/public-data/foods/{id}/analysis` | `match`(core·core_and_derived) | `state`, `monthly[]`, `food_types_by_year[]`, `ingredients_by_year[]` | 없음 | 있음 | `public-data-analysis`, `-not-collected` |
+| 23 | `/trends/candidates/{candidate_id}` (2026-12-10 추가, 16장) | – | `name`, `lifecycle_state`, `timeline`, `interest`, `series[]`, `active_tracking`, `lists[]`, `links` | 없음 | **503** | (없음) |
 
 - 모든 경로 앞에 `/api/v1`을 붙입니다. 예시 파일은 `docs/app-api/examples/<이름>.json`입니다. 식품안전나라 경로(16~22, 6)의 운영 실제 응답은 mz-16의 `handover/api-examples/`에 있습니다.
 - **외부 호출은 7번 하나뿐입니다.** 화면을 열 때 자동으로 부르지 말고, 사용자가 '조회'를 눌렀을 때만 부르세요. 응답은 앱에도 저장하지 마세요.
@@ -397,3 +398,41 @@ API에 필드가 더 필요하면 해당 담당 세션에 요청하세요. 앱 A
 | 예시 파일 이름 | `docs/app-api/examples/` 목록 | 모두 존재 |
 | 같은 출처 제한 | 운영에 Origin 헤더를 붙인 GET 1회 | 403 `Same-origin requests only` |
 | 자동 수집 상태 | `gt_adapters.py`, `gt_jobs.py`, `source_policy.py`, [REPORT §3](../google-trends-automation/REPORT.md) | 13장과 일치 |
+
+## 16. 2026-12-10 추가: 신규 음식 후보 목록과 후보 상세 (mz-6b)
+
+최종 기능명세(F01~F07)에 맞춰 추가한 API입니다. 필드 정의의 기준은 [docs/app-api/README.md 3-1절](../../docs/app-api/README.md)이고, 수용 기록은 [reports/FINAL_SERVICE_ACCEPTANCE.md](../FINAL_SERVICE_ACCEPTANCE.md)에 있습니다. 운영 배포는 `67f02e0`(2026-12-10 13:18Z)입니다. 기존 경로와 필드는 바뀌지 않았고 추가만 했습니다.
+
+### 16.1 바뀐 것
+
+- `new_candidates`는 이제 `algorithm_version: semantic-rules-v2`입니다. 규칙으로 정제한 구체적인 새 음식 이름(일상어·흔한 재료·대형 브랜드·지명 제외)입니다. 홈의 "새로 발견된 음식명" 칸은 코드 수정 없이 이 목록을 보여 줍니다(운영 화면 확인 12-10 13:40Z).
+- `candidate_rising`(언급이 늘고 있는 후보), `candidate_popular`(많이 언급되는 후보)가 공개 목록이 되었습니다. `candidate_tracked`는 최대 5개입니다.
+- 후보 항목에 `candidate_id`와 `timeline`이 붙습니다. 승인 음식 항목은 둘 다 `null`입니다.
+- 새 경로 23번 `GET /api/v1/trends/candidates/{candidate_id}`가 생겼습니다. 최근 30일 안에 후보 목록에 오른 이름만 조회되고, 그 밖은 `404 FOOD_NOT_FOUND`, 형식 오류는 `400 INVALID_PARAMETER`입니다.
+
+### 16.2 프론트엔드에서 해야 하는 일
+
+1. **허용 경로 추가(필수).** 운영 게이트웨이는 `frontend/serve.py`의 `API_PATH`를 그대로 씁니다. 그래서 23번 경로는 지금 공개 주소에서 `404 {"error": {"message": "Unsupported read endpoint"}}`입니다. 앱 API 자체는 200·404·400으로 정상 응답합니다(12-10 운영 확인). [TEAM_WORKFLOW.md](../../docs/handoff/TEAM_WORKFLOW.md) 1장에 따라 다음 두 곳에 `trends/candidates/[A-Za-z0-9_-]{1,128}`을 넣어 주세요.
+   - `frontend/serve.py`: `API_PATH`의 `trends/(?:rankings|lists)` 옆
+   - `frontend/public/data-core.js`: `validEndpoint`의 같은 자리
+2. **화면 필드 대응.**
+
+| 화면에 보일 것 | 목록 항목 | 후보 상세 |
+| --- | --- | --- |
+| 이름 | `name` | `name` |
+| 현재 관심도 | `score`(목록마다 뜻이 다름: `basis`) | `interest.popularity`(수집 표본 안의 상대 수준, 0~100) |
+| 최근 변화 | – | `interest.momentum`(50 = 변화 없음), `interest.by_source[].change_pct` |
+| 발견 시점 | `timeline.first_observed_at`(관측 범위 안의 첫 언급), `timeline.discovered_at` | 같음 |
+| 지속 기간 | `timeline.age_days` | 같음 |
+| 상태 | `lifecycle_state`(README 3-1절의 화면 문구 예) | 같음 |
+| 추이 그래프 | – | `series[]`(출처 묶음별 30일 일별 언급) |
+| 추적 여부 | `active_tracking` | 같음 |
+| 근거 | `links`, `basis` | `links`, `lists[]`, `active_tracking.found_path` |
+
+3. **표시 규칙.**
+   - 후보는 "승인 전 후보"로 승인 음식과 구분합니다. `food_id`가 없으니 `/foods/{id}` 화면으로 연결하지 않습니다.
+   - `null`을 0으로 그리지 않습니다.
+   - `series[].complete: false`인 출처는 빠진 날을 0으로 잇지 않습니다(미관측일 수 있음). 출처끼리 더하거나 한 축에 겹치지 않습니다.
+   - `first_observed_at`을 "유행 시작일"로 쓰지 않습니다. 서비스 수집 시작(2026-11) 전 언급은 모릅니다.
+   - 홈 칸 안내 문구 "기사·검색어에서 새로 찾은 이름이에요"는 이제 Instagram 공동 해시태그에서 찾은 이름도 포함합니다. 서버 `basis` 문구가 정확합니다.
+4. **Mock.** Mock 서버는 이 경로도 503입니다. 운영 GET 응답을 개발 PC에 저장해 쓰고, 저장소에는 커밋하지 마세요(11장).
