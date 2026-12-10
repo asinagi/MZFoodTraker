@@ -90,7 +90,7 @@ python3.12 -m food_trends.app_mock
   - 항목의 `candidate_type`은 이름의 종류입니다(규칙 판정, 일상 음식명·재료·식품 브랜드 포함; 음식점·카페는 기본으로 목록에서 빠짐). 정의는 `reports/trend-upgrade/SIMPLE_ALGORITHM.md`에 있습니다.
 - `candidate_tracked`(2026-12-09부터, `algorithm_version: probe-v1`)는 서비스가 지금 Instagram 해시태그로 직접 검색하며 관측 중인 승인 전 후보입니다.
   - 규칙으로 자동 선정하며 한 번에 최대 5개입니다(2026-12-10 전에는 3개). 관리자 승인 없이 검색만 시작한 이름이므로 확정 유행이나 승인 음식으로 표시하지 마세요.
-  - 슬롯이 모두 차 있고 기다리는 후보가 있으면, 완전 관측일이 3일 이상(`sufficiency: SUFFICIENT`)인 가장 오래된 추적이 끝나고(`release_reason: ROTATED`) 기다리던 후보가 그 자리를 받습니다(주기당 1개).
+  - 슬롯이 모두 차 있고 기다리는 후보가 있으면, 연속 완전 관측일이 6일 이상(`sufficiency: SUFFICIENT`, 2026-12-11부터; 그 전에는 완전 관측일 3일)인 가장 오래된 추적이 끝나고(`release_reason: ROTATED`) 기다리던 후보가 그 자리를 받습니다(주기당 1개). `rise.status`가 `RISING`인 후보의 추적은 끝내지 않습니다(최대 추적 기간까지).
   - `score`는 최근 24시간 게시물 수의 로그 척도입니다(하루 1,000개 = 100). 이 후보의 해시태그 게시물만 센 값입니다. 언론 언급 수나 승인 음식의 Instagram 수치와 수집 범위가 달라 서로 비교하거나 더하지 마세요.
 - 모든 후보 목록(`new_candidates`, `candidate_tracked` 등)의 항목에 `active_tracking`이 붙습니다. 능동 추적 중(또는 최근 7일 안에 끝난) 후보면 객체이고, 아니면 `null`입니다. 승인 음식 항목은 항상 `null`입니다.
   - `status`: `ACTIVE`(검색 중) 또는 `RELEASED`(종료). `started_at`은 추적 시작 시각, `released_at`·`release_reason`은 종료 시각과 사유입니다. 사유는 `ROTATED`(교대), `LOW_ACTIVITY`, `HASHTAG_NOT_FOUND`, `MAX_DURATION`, `NOT_FOOD`, `TERM_RESOLVED`, `DISABLED` 등입니다.
@@ -101,10 +101,10 @@ python3.12 -m food_trends.app_mock
     - `complete_days`, `observed_hours`, `searches`, `failed_searches`, `last_observed_at`, `hashtag_found`도 들어 있습니다.
     - `growth`는 완전 관측일이 2일 이상일 때만 계산한 일간 성장(0~100, 50 = 변화 없음)이고, 아니면 `null`입니다.
     - `lower_bound: true`면 검색 페이지 한도에 걸려 실제보다 적게 센 하한값입니다.
-    - `sufficiency`는 `INSUFFICIENT`(24시간 미만), `PARTIAL`(24시간 이상), `SUFFICIENT`(완전 관측일 3일 이상)입니다. `INSUFFICIENT`일 때는 수치를 "관측 시작"으로만 보여 주세요.
+    - `sufficiency`는 `INSUFFICIENT`(24시간 미만), `PARTIAL`(24시간 이상), `SUFFICIENT`(연속 완전 관측일 6일 이상: 최근 3일과 그 앞 3일을 같은 검색으로 비교할 수 있음)입니다. `INSUFFICIENT`일 때는 수치를 "관측 시작"으로만 보여 주세요.
   - 목록과 `active_tracking`은 trend 워커가 약 6시간마다 저장한 스냅숏입니다. 후보 검색은 3시간마다 하지만, 응답의 관측값은 `calculated_at` 시점 값입니다. 새로 선정된 후보는 첫 스냅숏에서 관측값이 비어 있고 `INSUFFICIENT`입니다. 화면에 `calculated_at`을 함께 보여 주세요.
 - `candidate_rising`·`candidate_popular`(2026-12-10부터 공개, `semantic-rules-v2`)는 승인 전 이름 가운데 "지금 언급이 늘고 있는 이름"과 "지금 많이 언급되는 이름"(자기 언급 인기도 순)입니다. 2026-12-11부터(최종 기능명세 F04 재검수) `candidate_rising`은 `rise.status`가 `RISING`인 이름만 싣습니다. 언급 몇 건에서 나온 높은 모멘텀은 상승이 아닙니다.
-  - `rise`(2026-12-11부터 계산된 스냅숏, 그 전·음식 항목은 `null`): 같은 수집 범위의 두 창(서비스가 그 후보를 직접 검색해 찾은 게시물 제외: 검색을 시작하면 보이는 양만 늘기 때문)으로 본 증감입니다. `status`는 `RISING`(두 창 모두 언급이 충분하고 늘었음), `EARLY_SIGNAL`(늘어난 듯하지만 근거 부족: `reason` `NO_BASELINE` 이전 기록 없음, `FEW_MENTIONS` 언급 적음, `ONE_DAY` 하루에 몰림), `STEADY`, `FALLING`, `UNKNOWN`입니다. `recent`·`previous`는 `window`(24h·72h·7d) 두 창의 언급 수, `active_days`는 최근 창에서 언급이 있던 날 수, `change_pct`는 직전 창이 3건 이상일 때만 값이 있습니다. `since`는 지금 상태가 시작된 시각(상태가 이어지는 동안 유지)으로, `RISING`이면 "상승 확인 n일째"를 셀 수 있습니다. `EARLY_SIGNAL`에는 증가율을 붙이지 말고 "초기 관심 신호"로 따로 보여 주세요.
+  - `rise`(2026-12-11부터 계산된 스냅숏, 그 전·음식 항목은 `null`): 같은 수집 범위의 두 창(서비스가 그 후보를 직접 검색해 찾은 게시물 제외: 검색을 시작하면 보이는 양만 늘기 때문)으로 본 증감입니다. `status`는 `RISING`(두 창 모두 언급이 충분하고 늘었음), `EARLY_SIGNAL`(늘어난 듯하지만 근거 부족: `reason` `NO_BASELINE` 이전 기록 없음, `FEW_MENTIONS` 언급 적음, `ONE_DAY` 하루에 몰림), `STEADY`, `FALLING`, `UNKNOWN`입니다. `recent`·`previous`는 `window`(24h·72h·7d) 두 창의 언급 수, `active_days`는 최근 창에서 언급이 있던 날 수, `change_pct`는 직전 창이 3건 이상일 때만 값이 있습니다. `since`는 지금 상태가 시작된 시각(상태가 이어지는 동안 유지)으로, `RISING`이면 "상승 확인 n일째"를 셀 수 있습니다. `scope`(2026-12-11 추가)는 `OWN_MENTIONS`(위의 자기 언급) 또는 `TRACKING`입니다: 직접 추적 중인 후보는 그 검색이 하루 전체를 읽은 날이 연속 6일 쌓이면, 최근 3일과 그 앞 3일의 검색 게시물 수를 같은 기준으로 비교합니다(검색 첫날은 부분 관측이라 비교에 넣지 않음). 이때 `window`는 `72h`, `recent`·`previous`는 두 기간의 게시물 수, `periods`는 두 기간의 KST 날짜(`OWN_MENTIONS`면 `null`)입니다. 화면에는 어느 범위의 비교인지 함께 보여 주세요. `EARLY_SIGNAL`에는 증가율을 붙이지 말고 "초기 관심 신호"로 따로 보여 주세요.
   - `candidate_popular`의 값(인기도)과 `rise.mentions_7d`도 2026-12-11부터 같은 수집 범위 기준입니다. 구체적인 새 음식 이름 외에 자기 관심이 늘어난 일상 음식명·재료·식품 브랜드도 들어갈 수 있습니다(`entity_type`으로 구분). `early_candidates`는 최근 처음 나타난 이름의 조기 발견 점수 목록입니다.
 - 후보 항목의 `candidate_id`(2026-12-10부터)로 `GET /api/v1/trends/candidates/{candidate_id}` 상세를 조회합니다. 승인 음식 항목은 `candidate_id: null`이고 `food_id`로 `/foods/{food_id}/trend`를 씁니다.
 - 후보 항목의 `timeline`(2026-12-10부터 계산된 스냅숏, 그 전 스냅숏이면 `null`)은 시간 정보입니다. 기록되지 않은 시각은 `null`이며 추정하지 않습니다.

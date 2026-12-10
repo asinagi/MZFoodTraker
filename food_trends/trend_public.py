@@ -13,7 +13,7 @@ These two routes are a separate trend-score surface: /trends/rankings stays the 
 """
 import os
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from .analytics_reader import AnalyticsUnavailable
 from .analytics_service import stamp
@@ -24,8 +24,10 @@ TYPES = ('popular', 'rising', 'trend', 'sustained', 'resurgent', 'market', 'new_
          'candidate_rising', 'candidate_popular', 'candidate_tracked')
 SUFFICIENCY = ('INSUFFICIENT', 'PARTIAL', 'SUFFICIENT')
 # A candidate's rise (2026-12-11, final spec F04 re-check; simple_trend.rise_view): read from its own mentions without the
-# candidate probes' own searches, so a rise is never the effect of starting a search
+# candidate probes' own searches, so a rise is never the effect of starting a search; a name under active tracking, once its
+# own search has read two whole 3-day periods, from that search (scope TRACKING, simple_trend.tracking_window)
 RISE_STATES = ('RISING', 'EARLY_SIGNAL', 'STEADY', 'FALLING', 'UNKNOWN')
+RISE_SCOPES = ('OWN_MENTIONS', 'TRACKING')
 RISE_REASONS = ('INCREASE_WITH_EVIDENCE', 'NO_BASELINE', 'FEW_MENTIONS', 'ONE_DAY', 'DECREASE_WITH_EVIDENCE', 'SMALL_CHANGE', 'NO_INCREASE',
                 'TOO_FEW_EVENTS', 'WINDOW_NOT_OBSERVED', 'NO_RECENT_EVIDENCE')
 FOUND_PATHS = ('INDEPENDENT', 'APPROVED_FOOD_INSTAGRAM', 'PROBE_COTAG', 'OTHER')
@@ -95,13 +97,14 @@ BASIS = {
                         '유행 순위나 승인이 아니며 확정된 음식이 아닙니다.',
     'candidate_rising': '승인 전 이름 가운데 자기 언급 증가가 확인된 이름(상승 확인 rise.status=RISING): 같은 수집 범위(서비스의 후보 직접 검색 '
                         '제외)에서 최근 창(72시간, 없으면 7일)의 언급이 직전 창보다 약 25% 이상(모멘텀 65 이상) 많고, 직전 창 3건 이상·최근 창 10건 '
-                        '이상·최근 창에 이틀 이상 언급. 언급이 적거나 처음 나타나 증가율을 계산할 수 없는 이름은 초기 신호(EARLY_SIGNAL)로 이 '
+                        '이상·최근 창에 이틀 이상 언급. 직접 추적 중인 이름은 그 검색이 하루 전체를 읽은 최근 3일과 그 앞 3일을 같은 기준으로 '
+                        '비교합니다(rise.scope=TRACKING, 검색 첫날 제외). 언급이 적거나 처음 나타나 증가율을 계산할 수 없는 이름은 초기 신호(EARLY_SIGNAL)로 이 '
                         '목록에 올리지 않습니다. 모멘텀 순. 규칙 판정만 쓰며(LLM 판정 미사용) 확정된 음식이 아닙니다.',
     'candidate_popular': '승인 전 이름 가운데 지금 많이 언급되는 이름: 구체적인 새 음식 이름, 또는 자기 관심이 늘어난 일상 음식명·재료·브랜드. '
                          '그 이름이 주제인 최근 7일 독립 언급 3건 이상, 같은 수집 범위(서비스의 후보 직접 검색 제외)의 자기 언급 인기도 순. '
                          '인기도는 지금의 관심 수준이며 증가 여부는 각 항목의 rise에 있습니다. 규칙 판정만 쓰며 확정된 음식이 아닙니다.',
     'candidate_tracked': '서비스가 지금 Instagram 해시태그로 직접 검색하며 관측 중인 승인 전 후보(규칙으로 자동 선정, 최대 5개, '
-                         '완전 관측일 3일이 지나면 기다리는 후보와 교대). '
+                         '연속 완전 관측일 6일이 지나면 기다리는 후보와 교대하되 증가가 확인된 이름은 유지). '
                          '최근 24시간 게시물 수 순(로그 척도, 하루 1,000개=100). 관측 기간·완전 관측일·충분성은 active_tracking에 있습니다. '
                          '검색 대상일 뿐 유행 판정이나 승인 음식이 아니며, 게시물 수는 언론 언급과 수집 범위가 달라 서로 비교하지 않습니다.',
 }
@@ -213,7 +216,18 @@ class TrendPublic:
                 'window': r.get('window') if r.get('window') in ('24h', '72h', '7d') else None,
                 'recent': num(r.get('recent')), 'previous': num(r.get('previous')), 'active_days': num(r.get('active_days')),
                 'change_pct': _num(r.get('change_pct')), 'momentum': _num(r.get('momentum')), 'mentions_7d': num(r.get('mentions_7d')),
-                'since': when(r.get('since'))}
+                'since': when(r.get('since')), 'scope': r.get('scope') if r.get('scope') in RISE_SCOPES else 'OWN_MENTIONS',
+                'periods': TrendPublic._periods(r.get('periods'))}
+
+    @staticmethod
+    def _periods(p):
+        """The two compared periods of a TRACKING rise as KST dates, or None."""
+        try:
+            (pf, pt), (rf, rt) = p['previous'], p['recent']
+            got = [date.fromisoformat(str(x)).isoformat() for x in (pf, pt, rf, rt)]
+        except (KeyError, TypeError, ValueError):
+            return None
+        return dict(zip(('previous_from', 'previous_to', 'recent_from', 'recent_to'), got))
 
     @staticmethod
     def _timeline(block):
@@ -465,7 +479,8 @@ def contract_parts():
         'lower_bound': c.scalar('boolean', '검색 페이지 상한에 닿은 적이 있어 게시물 수가 하한값이면 true'),
         'growth': c.scalar('number', '자기 게시물 증가율(최근 완전 관측일 대 그 전날, 50=변화 없음). 완전 관측일 2일 미만이면 null', True,
                            minimum=0, maximum=100),
-        'sufficiency': c.enum(SUFFICIENCY, 'INSUFFICIENT=24시간 미만 관측, PARTIAL=24시간 이상, SUFFICIENT=완전 관측일 3일 이상')},
+        'sufficiency': c.enum(SUFFICIENCY, 'INSUFFICIENT=24시간 미만 관측, PARTIAL=24시간 이상, SUFFICIENT=연속 완전 관측일 6일 이상'
+                                           '(최근 3일 대 그 앞 3일을 같은 검색으로 비교할 수 있음, 2026-12-11부터. 그 전에는 완전 관측일 3일)')},
         '능동 검색으로 모은 이 후보 자신의 게시물 관측. 같은 해시태그의 시간 변화만 비교할 수 있고 언론 언급 수와 더하거나 비교하지 않습니다.')
     tracking = c.obj({
         'status': c.enum(('ACTIVE', 'RELEASED'), 'ACTIVE=검색 중, RELEASED=검색 종료(최근 7일)'),
@@ -492,16 +507,23 @@ def contract_parts():
         'reason': c.enum(RISE_REASONS, 'NO_BASELINE=직전 창 언급 3건 미만(처음 나타나 증가율 계산 불가), FEW_MENTIONS=최근 창 언급 10건 미만, '
                          'ONE_DAY=최근 창 언급이 하루에 몰림, SMALL_CHANGE·NO_INCREASE=증가 기준 미만, TOO_FEW_EVENTS·WINDOW_NOT_OBSERVED·'
                          'NO_RECENT_EVIDENCE=비교 불가 이유', nullable=True),
-        'window': c.enum(('24h', '72h', '7d'), '비교한 창 길이(최근 창 대 그 직전 같은 길이 창)', nullable=True),
-        'recent': c.scalar('integer', '최근 창의 자기 언급 수', True, minimum=0),
-        'previous': c.scalar('integer', '직전 창의 자기 언급 수', True, minimum=0),
-        'active_days': c.scalar('integer', '최근 창에서 언급이 있던 KST 날 수', True, minimum=0),
+        'window': c.enum(('24h', '72h', '7d'), '비교한 창 길이(최근 창 대 그 직전 같은 길이 창). scope=TRACKING이면 72h(완전 관측일 3일 대 3일)',
+                         nullable=True),
+        'recent': c.scalar('integer', '최근 창의 자기 언급 수(scope=TRACKING이면 직접 검색의 최근 3일 게시물 수)', True, minimum=0),
+        'previous': c.scalar('integer', '직전 창의 자기 언급 수(scope=TRACKING이면 직접 검색의 그 앞 3일 게시물 수)', True, minimum=0),
+        'active_days': c.scalar('integer', '최근 창에서 언급(scope=TRACKING이면 게시물)이 있던 KST 날 수', True, minimum=0),
         'change_pct': c.scalar('number', '직전 창 대비 변화율(%). 직전 창이 3건 이상일 때만, 아니면 null', True),
         'momentum': c.scalar('number', '모멘텀(50=변화 없음)', True, minimum=0, maximum=100),
         'mentions_7d': c.scalar('integer', '같은 수집 범위의 최근 7일 자기 언급 수', True, minimum=0),
-        'since': c.moment('이 상태가 시작된 계산 시각(상태가 이어지는 동안 유지).', nullable=True)},
-        '자기 언급의 증가 판정(2026-12-11). 서비스가 후보를 직접 검색한 게시물은 빼고(검색 시작·종료로 보이는 양이 달라짐) 같은 수집 범위의 '
-        '두 창을 비교합니다. 언급이 적거나 처음 나타난 이름의 증가는 초기 신호이며 상승으로 표시하지 않습니다.')
+        'since': c.moment('이 상태가 시작된 계산 시각(상태가 이어지는 동안 유지).', nullable=True),
+        'scope': c.enum(RISE_SCOPES, 'OWN_MENTIONS=자기 언급(서비스의 후보 직접 검색 게시물 제외), TRACKING=직접 추적 중인 이름의 그 검색 '
+                                     '게시물(같은 해시태그 검색이 하루 전체를 읽은 최근 3일 대 그 앞 3일; 2026-12-11 전 스냅숏은 OWN_MENTIONS)'),
+        'periods': c.obj({'previous_from': c.day('직전 기간 첫 KST 날'), 'previous_to': c.day('직전 기간 마지막 KST 날'),
+                          'recent_from': c.day('최근 기간 첫 KST 날'), 'recent_to': c.day('최근 기간 마지막 KST 날')},
+                         'scope=TRACKING일 때 비교한 두 기간(KST 날짜). OWN_MENTIONS면 null', nullable=True)},
+        '자기 관심의 증가 판정(2026-12-11). 같은 수집 범위의 두 기간만 비교합니다: 보통은 서비스가 후보를 직접 검색한 게시물을 뺀 자기 언급'
+        '(검색을 시작하면 보이는 양만 늘어남), 직접 추적 중인 이름은 그 검색이 두 기간(3일씩)을 모두 다 읽은 뒤부터 그 검색 게시물(검색 첫날은 '
+        '부분 관측이라 비교하지 않음). 언급이 적거나 처음 나타난 이름의 증가는 초기 신호이며 상승으로 표시하지 않습니다.')
     entry = c.obj({
         'rank': c.scalar('integer', '순위', minimum=1), 'previous_rank': c.scalar('integer', '직전 스냅숏 순위. 처음이면 null', True, minimum=1),
         'rank_change': c.scalar('integer', '직전 대비 순위 변화(+는 상승)', True),

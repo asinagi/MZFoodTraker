@@ -144,10 +144,18 @@ const CANDIDATES = {
   WORD: {candidate_id: "TERM_TEST_WORD", name: "[TEST] 커피", score: 40, lifecycle_state: "NEW", evidence_confidence: "LOW", components: {},
     rise: {status: "EARLY_SIGNAL", reason: "NO_BASELINE", window: "24h", recent: 3, previous: 0, active_days: 1, change_pct: null, momentum: 99, mentions_7d: 4, since: "2026-11-03T00:00:00Z"},
     timeline: tl("2026-10-30T01:00:00Z"), active_tracking: null},
+  // a tracked name whose own search read two whole 3-day periods: its rise compares them (scope TRACKING, 2026-12-11)
+  PAV: {candidate_id: "TERM_TEST_PAVLOVA", name: "[TEST] 파블로바", score: 70, lifecycle_state: "RISING", evidence_confidence: "LOW", components: {},
+    rise: {status: "RISING", reason: "INCREASE_WITH_EVIDENCE", window: "72h", recent: 60, previous: 30, active_days: 3, change_pct: 100, momentum: 87.4, mentions_7d: 4,
+      since: "2026-11-03T00:00:00Z", scope: "TRACKING", periods: {previous_from: "2026-10-27", previous_to: "2026-10-29", recent_from: "2026-10-30", recent_to: "2026-11-01"}},
+    timeline: {...tl("2026-10-25T01:00:00Z"), first_rising_at: "2026-11-03T00:00:00Z", tracking_started_at: "2026-10-26T01:00:00Z"},
+    active_tracking: {status: "ACTIVE", started_at: "2026-10-26T01:00:00Z", released_at: null, release_reason: null, found_path: "INDEPENDENT", source: "instagram_hashtag_recent_media",
+      observation: {posts_24h: 21, posts_72h: 60, posts_7d: 90, daily: [{date: "2026-10-26", posts: 50, complete: false}, {date: "2026-10-27", posts: 10, complete: true}],
+        complete_days: 6, observed_hours: 170, searches: 57, failed_searches: 0, last_observed_at: "2026-11-03T02:00:00Z", hashtag_found: true, lower_bound: false, growth: 55, sufficiency: "SUFFICIENT"}}},
   OLD: {candidate_id: "TERM_TEST_OLDSNAPSHOT", name: "[TEST] 예전기록", score: 99, lifecycle_state: "EMERGING", evidence_confidence: "LOW", components: {}, rise: null,
     timeline: tl("2026-11-02T01:00:00Z"), active_tracking: null},
 };
-const CANDIDATE_LISTS = {candidate_rising: ["FRUIT", "OLD"], candidate_popular: ["BUTTER", "FRUIT", "MERINGUE", "DROP", "WORD"], new_candidates: ["BUTTER", "MERINGUE"], candidate_tracked: ["MERINGUE"]};
+const CANDIDATE_LISTS = {candidate_rising: ["FRUIT", "PAV", "OLD"], candidate_popular: ["BUTTER", "FRUIT", "MERINGUE", "DROP", "WORD"], new_candidates: ["BUTTER", "MERINGUE"], candidate_tracked: ["MERINGUE"]};
 
 async function boot(hash, {mode = "ok", storage = {}} = {}) {
   const vc = new VirtualConsole(); vc.on("jsdomError", (e) => errors.push(e.message));
@@ -519,7 +527,10 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   await until(() => d.querySelector("#live-trending-body .live-trend") && d.querySelector("#live-tracked-body .live-trend"), "trend sections");
   const rising = d.getElementById("live-trending-body");
   assert.deepEqual([...rising.querySelectorAll(":scope > .live-trend strong")].map((x) => x.textContent.replace(/\s+/g, " ").trim()),
-    ["[MOCK] 두쫀쿠 승인 음식", "[TEST] 과일모찌 승인 전 후보"], "approved rising first, then confirmed candidates; an early signal is not here");
+    ["[MOCK] 두쫀쿠 승인 음식", "[TEST] 과일모찌 승인 전 후보", "[TEST] 파블로바 승인 전 후보"], "approved rising first, then confirmed candidates; an early signal is not here");
+  assert.match(rising.querySelector('[data-open-detail="TERM_TEST_PAVLOVA"]').textContent,
+    /늘어남 확인 · 직접 검색 게시물 최근 3일\(10월 30일~11월 1일\) 60건 · 그 전 3일\(10월 27일~10월 29일\) 30건 \(\+100%\) · 게시물 있는 날 3일/,
+    "a rise read from the name's own search says so, with the two periods it compared");
   assert.match(rising.querySelector('[data-open-detail="FOOD_MOCK_DUJJONKU"]').textContent, /성장률 81\/100 \(50=변화 없음/);
   const fruit = rising.querySelector('[data-open-detail="TERM_TEST_FRUITMOCHI"]').textContent;
   assert.match(fruit, /늘어남 확인 · 최근 72시간 14건 · 그 전 72시간 5건 \(\+180%\) · 언급 있는 날 3일/);
@@ -559,6 +570,10 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   await until(() => /추적 중/.test(d.getElementById("cand-interest").textContent), "tracked candidate");
   assert.match(d.getElementById("live-summary").textContent, /늘고 있나요초기 신호\(확정 전\)/);
   assert.match(d.getElementById("cand-interest").textContent, /11-03 · 게시물 40건 \(하루 전체를 관측하지 못함\)|최근 24시간 40건/);
+  await route(w, "#/menus/TERM_TEST_PAVLOVA");  // its rise from its own search: which scope, which days, the first day left out
+  await until(() => /이 이름을 직접 검색한 게시물로 비교했어요/.test(d.getElementById("cand-interest").textContent), "tracking-scope rise");
+  assert.match(d.getElementById("live-summary").textContent, /늘고 있나요증가 확인.*직접 검색 게시물 최근 3일/s);
+  assert.match(d.getElementById("cand-interest").textContent, /일부만 읽은 검색 첫날은 빼요/);
   await route(w, "#/menus/TERM_TEST_GONE");
   await until(() => /공개 후보 목록에 오른 적이 없는/.test(d.getElementById("live-summary").textContent), "candidate not found");
   await route(w, "#/home");

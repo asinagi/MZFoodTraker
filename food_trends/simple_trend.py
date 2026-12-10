@@ -43,11 +43,11 @@ What the production replay of 2026-12-08 changed (reports/trend-upgrade/SIMPLE_A
     of them against 2 -- no clear gain. simple.rank_min_momentum = 0 ranks every name with a known momentum instead.
 """
 import math
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from . import discovery
 from . import food_lexicon as lex
-from .trend_scoring import kst_day, momentum_events, window_change
+from .trend_scoring import growth_value, kst_day, momentum_events, tanh_score, window_change
 from .trend_settings import DEFAULTS as SETTINGS
 
 VERSION = 'simple-v1'
@@ -333,11 +333,47 @@ def entry_value(own):
 RISE_STATES = ('RISING', 'EARLY_SIGNAL', 'STEADY', 'FALLING', 'UNKNOWN')
 
 
+RISE_SCOPES = ('OWN_MENTIONS', 'TRACKING')
+TRACKING_DAYS = 3   # one period of a tracked name's own search: 3 complete KST days (the 72 h window in whole days)
+
+
+def tracking_window(stats, now, s):
+    """The tracked name's change read from its own Instagram search (candidate_probe; stats_json of its ACTIVE probe), in one
+    collection scope: the last TRACKING_DAYS complete KST days against the TRACKING_DAYS complete days right before them,
+    six consecutive days the same hashtag search read in full (discovery_engine.probe_stats). 2026-12-11, scope check after
+    the final spec: what a search adds when it starts is never compared (its first day is read only in part, so it is no
+    complete day), and every day it reads in full after that is -- the search's own observations are not left out for
+    good. None while the search has fewer such days, when they do not end yesterday or the day before (a search that
+    stopped reading is not the present) or hold fewer than momentum.min_events posts; the caller then reads the name's own
+    mentions. Returns an evaluate()-shaped dict for rise_view (window '72h', scope TRACKING, the two periods' dates)."""
+    stats = stats or {}
+    days = stats.get('posts_by_day') or {}
+    complete = sorted(str(d) for d in stats.get('complete_days') or [])[-2 * TRACKING_DAYS:]
+    if len(complete) < 2 * TRACKING_DAYS:
+        return None
+    try:
+        dates = [date.fromisoformat(d) for d in complete]
+    except ValueError:
+        return None
+    if any((b - a).days != 1 for a, b in zip(dates, dates[1:])) or (kst_day(now) - dates[-1]).days > 2:
+        return None
+    count = lambda ds: sum(int(days.get(d) or 0) for d in ds)  # noqa: E731
+    before, recent = count(complete[:TRACKING_DAYS]), count(complete[TRACKING_DAYS:])
+    s = momentum_settings(s)
+    if before + recent < int(s['momentum'].get('min_events', 3)):
+        return None
+    m = tanh_score(growth_value(recent, before, s['alpha']['documents']), s['momentum']['scale'])
+    return {'momentum': m, 'momentum_basis': '72h', 'windows': {'72h': {'value': m, 'recent': recent, 'previous': before}},
+            'active_days': {'72h': sum(1 for d in complete[TRACKING_DAYS:] if days.get(d))}, 'scope': 'TRACKING',
+            'periods': {'previous': [complete[0], complete[TRACKING_DAYS - 1]], 'recent': [complete[TRACKING_DAYS], complete[-1]]}}
+
+
 def rise_view(o, previous, now, s):
     """Is interest in the name rising, read from one constant-scope evaluation `o` (evaluate() over the name's own mentions
     that every window pair observed alike: the candidate probes' own searches left out, since a search that starts or stops
-    changes how much is seen, not how much is posted). 2026-12-11, final spec F04 re-check: a high momentum on a handful of
-    mentions is no rise. One status, its reason and the numbers it was read from:
+    changes how much is seen, not how much is posted), or, for a name under active tracking whose own search has read two
+    whole periods, from that search (tracking_window, scope TRACKING). 2026-12-11, final spec F04 re-check: a high momentum
+    on a handful of mentions is no rise. One status, its reason and the numbers it was read from:
       RISING        momentum >= lifecycle.rising_growth (65: about +25 % in the window against the one before), with
                     >= rise_min_previous mentions in the earlier window (a baseline exists), >= rise_min_recent in the later
                     one and mentions on >= rise_min_days KST days of it
@@ -355,7 +391,8 @@ def rise_view(o, previous, now, s):
     recent, before = w.get('recent'), w.get('previous')
     days = (o.get('active_days') or {}).get(label) if label else None
     out = {'status': 'UNKNOWN', 'reason': None, 'window': label, 'recent': recent, 'previous': before, 'active_days': days,
-           'momentum': m, 'change_pct': None, 'mentions_7d': o.get('mentions_7d'), 'since': None}
+           'momentum': m, 'change_pct': None, 'mentions_7d': o.get('mentions_7d'), 'since': None,
+           'scope': o.get('scope') if o.get('scope') in RISE_SCOPES else 'OWN_MENTIONS', 'periods': o.get('periods')}
     if m is None:
         why = sorted({v.get('reason') for v in windows.values() if v.get('reason')})
         out['reason'] = 'TOO_FEW_EVENTS' if 'TOO_FEW_EVENTS' in why else 'WINDOW_NOT_OBSERVED' if why else 'NO_RECENT_EVIDENCE'

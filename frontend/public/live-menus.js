@@ -93,7 +93,7 @@
     + '<div id="live-popular-candidates" hidden></div></section>'
     + '<section class="pad home-viz" id="live-rank-change"><div class="section-head"><div class="section-title"><h2>순위 변화</h2></div></div>'
     + '<div id="live-rank-change-body" aria-live="polite"><p class="loading-caption">순위를 불러오는 중…</p></div></section>'
-    + homeSection("live-tracked", "직접 추적 중인 후보", "서비스가 Instagram에서 이 이름의 해시태그를 직접 검색하며 지켜보는 후보예요. 직접 검색한 결과는 늘고 줄었는지 판단에 쓰지 않아요.", "추적 목록을 불러오는 중…")
+    + homeSection("live-tracked", "직접 추적 중인 후보", "서비스가 Instagram에서 이 이름의 해시태그를 직접 검색하며 지켜보는 후보예요. 검색이 하루 전체를 읽은 날이 연속 6일 쌓이면, 그 검색끼리 최근 3일과 그 앞 3일을 비교해 늘었는지 판단해요.", "추적 목록을 불러오는 중…")
     + lazySection("live-market-map", "관심과 제품화", "가로는 Instagram 7일 확인 게시물, 세로는 식품안전나라 신고 제품 수예요. 서로 다른 지표라 합치지 않고 위치만 비교해요. 가운데 선은 각 축의 중앙값이에요.")
     + lazySection("live-food-network", "함께 확인되는 음식", "같은 Instagram 게시물에서 함께 확인된 승인 음식끼리 이었어요(최근 30일). 선이 굵을수록 함께 나온 게시물이 많아요."));
   grid.insertAdjacentHTML("afterend", '<button type="button" class="secondary-button live-more" id="live-home-more" hidden>음식 더 보기</button>');
@@ -1022,12 +1022,15 @@
     ? Math.round((Date.parse(core.kstToday(new Date(b))) - Date.parse(core.kstToday(new Date(a)))) / 86400000) : null; };
   const dayText = (iso) => (iso ? when(iso).replace(/\s\d{1,2}:\d{2}$/, "") : "기록 없음");
   const signed = (v) => (v > 0 ? "+" : "") + v.toLocaleString("ko-KR");
+  // scope TRACKING: the name's own search, two 3-day periods it read in full (KST dates); otherwise its own mentions' windows
+  const md = (iso) => Number(iso.slice(5, 7)) + "월 " + Number(iso.slice(8, 10)) + "일";
   function riseCounts(r, withChange) {
     if (!r || !WINDOW_TEXT[r.window] || typeof r.recent !== "number") return "";
-    const w = WINDOW_TEXT[r.window];
-    return "최근 " + w + " " + r.recent + "건 · 그 전 " + w + " " + (r.previous ?? 0) + "건"
+    const p = r.scope === "TRACKING" ? r.periods : null, w = WINDOW_TEXT[r.window];
+    return (p ? "직접 검색 게시물 최근 3일(" + md(p.recent_from) + "~" + md(p.recent_to) + ") " + r.recent + "건 · 그 전 3일(" + md(p.previous_from) + "~" + md(p.previous_to) + ") "
+        : "최근 " + w + " " + r.recent + "건 · 그 전 " + w + " ") + (r.previous ?? 0) + "건"
       + (withChange && typeof r.change_pct === "number" ? " (" + signed(r.change_pct) + "%)" : "")
-      + (typeof r.active_days === "number" ? " · 언급 있는 날 " + r.active_days + "일" : "");
+      + (typeof r.active_days === "number" ? (p ? " · 게시물 있는 날 " : " · 언급 있는 날 ") + r.active_days + "일" : "");
   }
   // how long a confirmed rise has held: rise.since is when the current status began (carried while it holds)
   function riseSince(r) {
@@ -1205,7 +1208,10 @@
     html += r
       ? "<p><strong>" + esc(riseLabel(r)) + "</strong> · " + esc(RISE_REASON_TEXT[r.reason] || "") + "</p>"
         + (riseCounts(r, true) ? '<p class="hint">' + esc(riseCounts(r, r.status === "RISING" || r.status === "FALLING")) + ". 변화율은 그 전 기간 언급이 3건 이상이고 증가나 감소가 확인될 때만 붙여요.</p>" : "")
-        + '<p class="hint">서비스가 이 이름을 직접 검색해 찾은 게시물은 넣지 않아요. 검색을 시작하면 보이는 양만 늘기 때문이에요. 이 상태는 ' + esc(dayText(r.since)) + "부터예요.</p>"
+        + '<p class="hint">' + (r.scope === "TRACKING"
+          ? "이 이름을 직접 검색한 게시물로 비교했어요. 검색이 하루 전체를 읽은 날만 쓰고, 일부만 읽은 검색 첫날은 빼요. 언론 언급과는 다른 범위라 서로 더하지 않아요. "
+          : "서비스가 이 이름을 직접 검색해 찾은 게시물은 넣지 않아요. 검색을 시작하면 보이는 양만 늘기 때문이에요. 직접 추적하는 이름은 검색이 하루 전체를 읽은 날이 연속 6일 쌓이면 그 검색끼리 비교해요. ")
+        + "이 상태는 " + esc(dayText(r.since)) + "부터예요.</p>"
       : '<p class="empty-data">이 기록은 증감 판정을 하기 전에 계산됐어요. 다음 계산(6시간마다)부터 보여요.</p>';
     html += '<h3 class="live-sub">시간 정보</h3><dl class="live-provenance">'
       + [["처음 관측", t.first_observed_at, "수집된 자료에서 처음 언급된 시각이며 유행의 시작이 아니에요"], ["이름 발견", t.discovered_at, "서비스가 이 이름을 처음 뽑아낸 시각"],
@@ -1215,7 +1221,6 @@
     const listed = c.series.flatMap((s) => s.daily.map((d) => d.date)).sort();
     const start = listed[0] && listed[0] < today ? listed[0] : today, days = [];
     const weekStart = new Date(Date.parse(today + "T00:00:00Z") - 6 * 864e5).toISOString().slice(0, 10);  // per-source counts are by KST date
-    const md = (iso) => Number(iso.slice(5, 7)) + "월 " + Number(iso.slice(8, 10)) + "일";
     for (let d = new Date(start + "T00:00:00Z"); d.toISOString().slice(0, 10) <= today; d.setUTCDate(d.getUTCDate() + 1)) days.push(d.toISOString().slice(0, 10));
     html += '<h3 class="live-sub">출처별 일별 언급 <small>최근 30일 · 출처끼리 더하지 않음</small></h3>';
     html += c.series.length ? c.series.map((s) => {
@@ -1242,7 +1247,7 @@
       tip: d.date.slice(5) + " · 게시물 " + d.posts + (o.lower_bound ? "건 이상" : "건") + (d.complete ? "" : " (하루 전체를 관측하지 못함)")})), {label: "직접 검색으로 확인한 일별 게시물"});
     return html + '<p class="hint">최근 24시간 ' + (o.posts_24h ?? "—") + "건 · 72시간 " + (o.posts_72h ?? "—") + "건 · 하루 전체를 관측한 날 " + (o.complete_days || 0) + "일 · 관측 "
       + (o.observed_hours || 0) + "시간 · 검색 " + (o.searches || 0) + "회(실패 " + (o.failed_searches || 0) + "회) · " + esc(SUFFICIENCY_TEXT[o.sufficiency] || "")
-      + (o.lower_bound ? " · “이상”은 수집 쪽수 상한에 걸려 실제보다 작을 수 있다는 뜻" : "") + ". 이 숫자는 검색을 시작한 뒤의 관측이라 증감 판정에 쓰지 않아요.</p>";
+      + (o.lower_bound ? " · “이상”은 수집 쪽수 상한에 걸려 실제보다 작을 수 있다는 뜻" : "") + ". 증감 판정에는 하루 전체를 관측한 날이 연속 6일 쌓인 뒤부터 최근 3일과 그 앞 3일을 비교해 써요(일부만 읽은 검색 첫날은 빼요).</p>";
   }
   function candidateEvidence(c) {
     return '<h3 class="live-sub">지금 실린 목록</h3>'
@@ -1257,7 +1262,7 @@
     return {title: "자료 출처와 조회 조건", html: "<p><strong>이 후보</strong><br>" + esc(c ? c.name : "불러오는 중") + " · 승인 전 후보<br><small>후보 ID " + esc(id) + "</small></p>"
       + "<p><strong>후보 상세 (데이터 서버)</strong><br>" + esc(d.meta ? core.modeLabel(d.meta) : "아직 불러오지 않음") + " · 응답 " + esc(when(d.meta?.generated_at))
       + (c ? " · 계산 " + esc(when(c.calculated_at)) : "") + "</p><ul>" + (c ? c.series.map((s) => "<li>" + esc(FAMILY_TEXT[s.source] || s.source) + ": " + esc(s.unit) + "</li>").join("") : "") + "</ul>"
-      + "<p>출처마다 수집 범위가 달라 서로 더하지 않아요. 증감 판정은 같은 수집 범위의 두 기간만 비교하고, 서비스가 이 이름을 직접 검색해 찾은 게시물은 넣지 않아요.</p>"};
+      + "<p>출처마다 수집 범위가 달라 서로 더하지 않아요. 증감 판정은 같은 수집 범위의 두 기간만 비교해요. 직접 검색 게시물은 그 검색이 두 기간을 모두 다 읽었을 때만 써요.</p>"};
   }
   async function loadTrend(id, seq) {
     const score = $("slot-score-breakdown"), life = $("slot-lifecycle"), backfill = $("slot-backfilled-interest");

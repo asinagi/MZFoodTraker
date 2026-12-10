@@ -10674,9 +10674,11 @@ components:
             - "change_pct"
             - "mentions_7d"
             - "momentum"
+            - "periods"
             - "previous"
             - "reason"
             - "recent"
+            - "scope"
             - "since"
             - "status"
             - "window"
@@ -10713,22 +10715,22 @@ components:
                 - "72h"
                 - "7d"
                 - null
-              description: "비교한 창 길이(최근 창 대 그 직전 같은 길이 창)"
+              description: "비교한 창 길이(최근 창 대 그 직전 같은 길이 창). scope=TRACKING이면 72h(완전 관측일 3일 대 3일)"
               nullable: true
             recent:
               type: "integer"
               minimum: 0
-              description: "최근 창의 자기 언급 수"
+              description: "최근 창의 자기 언급 수(scope=TRACKING이면 직접 검색의 최근 3일 게시물 수)"
               nullable: true
             previous:
               type: "integer"
               minimum: 0
-              description: "직전 창의 자기 언급 수"
+              description: "직전 창의 자기 언급 수(scope=TRACKING이면 직접 검색의 그 앞 3일 게시물 수)"
               nullable: true
             active_days:
               type: "integer"
               minimum: 0
-              description: "최근 창에서 언급이 있던 KST 날 수"
+              description: "최근 창에서 언급(scope=TRACKING이면 게시물)이 있던 KST 날 수"
               nullable: true
             change_pct:
               type: "number"
@@ -10749,6 +10751,38 @@ components:
               type: "string"
               format: "date-time"
               description: "이 상태가 시작된 계산 시각(상태가 이어지는 동안 유지). UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
+              nullable: true
+            scope:
+              type: "string"
+              enum:
+                - "OWN_MENTIONS"
+                - "TRACKING"
+              description: "OWN_MENTIONS=자기 언급(서비스의 후보 직접 검색 게시물 제외), TRACKING=직접 추적 중인 이름의 그 검색 게시물(같은 해시태그 검색이 하루 전체를 읽은 최근 3일 대 그 앞 3일; 2026-12-11 전 스냅숏은 OWN_MENTIONS)"
+            periods:
+              type: "object"
+              required:
+                - "previous_from"
+                - "previous_to"
+                - "recent_from"
+                - "recent_to"
+              properties:
+                previous_from:
+                  type: "string"
+                  format: "date"
+                  description: "직전 기간 첫 KST 날"
+                previous_to:
+                  type: "string"
+                  format: "date"
+                  description: "직전 기간 마지막 KST 날"
+                recent_from:
+                  type: "string"
+                  format: "date"
+                  description: "최근 기간 첫 KST 날"
+                recent_to:
+                  type: "string"
+                  format: "date"
+                  description: "최근 기간 마지막 KST 날"
+              description: "scope=TRACKING일 때 비교한 두 기간(KST 날짜). OWN_MENTIONS면 null"
               nullable: true
           description: "후보의 증가 판정(2026-12-11부터 계산된 스냅숏). 음식 항목·그 전 스냅숏이면 null"
           nullable: true
@@ -10896,7 +10930,7 @@ components:
             - "INSUFFICIENT"
             - "PARTIAL"
             - "SUFFICIENT"
-          description: "INSUFFICIENT=24시간 미만 관측, PARTIAL=24시간 이상, SUFFICIENT=완전 관측일 3일 이상"
+          description: "INSUFFICIENT=24시간 미만 관측, PARTIAL=24시간 이상, SUFFICIENT=연속 완전 관측일 6일 이상(최근 3일 대 그 앞 3일을 같은 검색으로 비교할 수 있음, 2026-12-11부터. 그 전에는 완전 관측일 3일)"
       description: "능동 검색으로 모은 이 후보 자신의 게시물 관측. 같은 해시태그의 시간 변화만 비교할 수 있고 언론 언급 수와 더하거나 비교하지 않습니다."
     TrendTimeline:
       type: "object"
@@ -11127,9 +11161,11 @@ components:
                 - "change_pct"
                 - "mentions_7d"
                 - "momentum"
+                - "periods"
                 - "previous"
                 - "reason"
                 - "recent"
+                - "scope"
                 - "since"
                 - "status"
                 - "window"
@@ -11166,22 +11202,22 @@ components:
                     - "72h"
                     - "7d"
                     - null
-                  description: "비교한 창 길이(최근 창 대 그 직전 같은 길이 창)"
+                  description: "비교한 창 길이(최근 창 대 그 직전 같은 길이 창). scope=TRACKING이면 72h(완전 관측일 3일 대 3일)"
                   nullable: true
                 recent:
                   type: "integer"
                   minimum: 0
-                  description: "최근 창의 자기 언급 수"
+                  description: "최근 창의 자기 언급 수(scope=TRACKING이면 직접 검색의 최근 3일 게시물 수)"
                   nullable: true
                 previous:
                   type: "integer"
                   minimum: 0
-                  description: "직전 창의 자기 언급 수"
+                  description: "직전 창의 자기 언급 수(scope=TRACKING이면 직접 검색의 그 앞 3일 게시물 수)"
                   nullable: true
                 active_days:
                   type: "integer"
                   minimum: 0
-                  description: "최근 창에서 언급이 있던 KST 날 수"
+                  description: "최근 창에서 언급(scope=TRACKING이면 게시물)이 있던 KST 날 수"
                   nullable: true
                 change_pct:
                   type: "number"
@@ -11202,6 +11238,38 @@ components:
                   type: "string"
                   format: "date-time"
                   description: "이 상태가 시작된 계산 시각(상태가 이어지는 동안 유지). UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
+                  nullable: true
+                scope:
+                  type: "string"
+                  enum:
+                    - "OWN_MENTIONS"
+                    - "TRACKING"
+                  description: "OWN_MENTIONS=자기 언급(서비스의 후보 직접 검색 게시물 제외), TRACKING=직접 추적 중인 이름의 그 검색 게시물(같은 해시태그 검색이 하루 전체를 읽은 최근 3일 대 그 앞 3일; 2026-12-11 전 스냅숏은 OWN_MENTIONS)"
+                periods:
+                  type: "object"
+                  required:
+                    - "previous_from"
+                    - "previous_to"
+                    - "recent_from"
+                    - "recent_to"
+                  properties:
+                    previous_from:
+                      type: "string"
+                      format: "date"
+                      description: "직전 기간 첫 KST 날"
+                    previous_to:
+                      type: "string"
+                      format: "date"
+                      description: "직전 기간 마지막 KST 날"
+                    recent_from:
+                      type: "string"
+                      format: "date"
+                      description: "최근 기간 첫 KST 날"
+                    recent_to:
+                      type: "string"
+                      format: "date"
+                      description: "최근 기간 마지막 KST 날"
+                  description: "scope=TRACKING일 때 비교한 두 기간(KST 날짜). OWN_MENTIONS면 null"
                   nullable: true
               description: "증가 판정(같은 수집 범위의 두 창). 2026-12-11 전 스냅숏이면 null"
               nullable: true
@@ -11314,9 +11382,11 @@ components:
         - "change_pct"
         - "mentions_7d"
         - "momentum"
+        - "periods"
         - "previous"
         - "reason"
         - "recent"
+        - "scope"
         - "since"
         - "status"
         - "window"
@@ -11353,22 +11423,22 @@ components:
             - "72h"
             - "7d"
             - null
-          description: "비교한 창 길이(최근 창 대 그 직전 같은 길이 창)"
+          description: "비교한 창 길이(최근 창 대 그 직전 같은 길이 창). scope=TRACKING이면 72h(완전 관측일 3일 대 3일)"
           nullable: true
         recent:
           type: "integer"
           minimum: 0
-          description: "최근 창의 자기 언급 수"
+          description: "최근 창의 자기 언급 수(scope=TRACKING이면 직접 검색의 최근 3일 게시물 수)"
           nullable: true
         previous:
           type: "integer"
           minimum: 0
-          description: "직전 창의 자기 언급 수"
+          description: "직전 창의 자기 언급 수(scope=TRACKING이면 직접 검색의 그 앞 3일 게시물 수)"
           nullable: true
         active_days:
           type: "integer"
           minimum: 0
-          description: "최근 창에서 언급이 있던 KST 날 수"
+          description: "최근 창에서 언급(scope=TRACKING이면 게시물)이 있던 KST 날 수"
           nullable: true
         change_pct:
           type: "number"
@@ -11390,7 +11460,39 @@ components:
           format: "date-time"
           description: "이 상태가 시작된 계산 시각(상태가 이어지는 동안 유지). UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
           nullable: true
-      description: "자기 언급의 증가 판정(2026-12-11). 서비스가 후보를 직접 검색한 게시물은 빼고(검색 시작·종료로 보이는 양이 달라짐) 같은 수집 범위의 두 창을 비교합니다. 언급이 적거나 처음 나타난 이름의 증가는 초기 신호이며 상승으로 표시하지 않습니다."
+        scope:
+          type: "string"
+          enum:
+            - "OWN_MENTIONS"
+            - "TRACKING"
+          description: "OWN_MENTIONS=자기 언급(서비스의 후보 직접 검색 게시물 제외), TRACKING=직접 추적 중인 이름의 그 검색 게시물(같은 해시태그 검색이 하루 전체를 읽은 최근 3일 대 그 앞 3일; 2026-12-11 전 스냅숏은 OWN_MENTIONS)"
+        periods:
+          type: "object"
+          required:
+            - "previous_from"
+            - "previous_to"
+            - "recent_from"
+            - "recent_to"
+          properties:
+            previous_from:
+              type: "string"
+              format: "date"
+              description: "직전 기간 첫 KST 날"
+            previous_to:
+              type: "string"
+              format: "date"
+              description: "직전 기간 마지막 KST 날"
+            recent_from:
+              type: "string"
+              format: "date"
+              description: "최근 기간 첫 KST 날"
+            recent_to:
+              type: "string"
+              format: "date"
+              description: "최근 기간 마지막 KST 날"
+          description: "scope=TRACKING일 때 비교한 두 기간(KST 날짜). OWN_MENTIONS면 null"
+          nullable: true
+      description: "자기 관심의 증가 판정(2026-12-11). 같은 수집 범위의 두 기간만 비교합니다: 보통은 서비스가 후보를 직접 검색한 게시물을 뺀 자기 언급(검색을 시작하면 보이는 양만 늘어남), 직접 추적 중인 이름은 그 검색이 두 기간(3일씩)을 모두 다 읽은 뒤부터 그 검색 게시물(검색 첫날은 부분 관측이라 비교하지 않음). 언급이 적거나 처음 나타난 이름의 증가는 초기 신호이며 상승으로 표시하지 않습니다."
     TrendCandidateResponse:
       type: "object"
       required:

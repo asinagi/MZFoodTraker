@@ -3,6 +3,7 @@ per active probe (at most three) on its own budget line that keeps the approved 
 is room, and links the posts to no approved food; the trend side reads the probe's searches into its observation and the
 co-hashtags into evidence found by the probe, the next cycle can pick such a name as the next probe, and the release rules
 end probes without giving the 7-day hashtag budget back. Disposable SQLite stand-ins and mock transports only."""
+import copy
 import json
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -301,26 +302,33 @@ class TrendLoop(unittest.TestCase):
         self.assertEqual(detail['interest']['rise']['status'], 'UNKNOWN')
         self.assertEqual((detail['interest']['mentions_7d'], detail['interest']['momentum']), (0, None), 'level from the constant scope')
 
-    def test_a_full_set_of_slots_rotates_the_longest_searched_sufficient_probe(self):
-        # 2026-12-10 (final service spec F03): five slots taken, a name waiting -> the longest-searched probe with three
-        # complete days gives its slot up (ROTATED), one per cycle; a probe without a sufficient observation keeps its slot
-        from food_trends.trend_ranking import snapshot
+    def full_slots(self):
+        """Five ACTIVE probes of fake names (four with six consecutive complete days, one with two) and the term rows."""
         from food_trends.trend_settings import TrendSettings
         w = self.w
         settings = TrendSettings(w.store)
         settings.update('candidate_probe', {'enabled': False}, 'test', 'build the term rows without a probe')
         _, _, rows = self.cycle(NOW, ingest=False)
         settings.update('candidate_probe', {'enabled': True}, 'test', 'the loop on')
-        since = NOW - timedelta(days=4)
-        days = ['2026-12-03', '2026-12-04', '2026-12-05']
+        since = NOW - timedelta(days=8)
+        days = ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05']
         with w.store.tx() as t:
             for n, tag in enumerate(('가나다떡', '라마바떡', '사아자떡', '차카타떡', '파하가떡')):
-                stats = {'first_run_at': since.isoformat(), 'posts_72h': 40, 'observed_hours': 90, 'hashtag_found': True,
-                         'complete_days': days if n < 4 else days[:2], 'posts_by_day': {d: 10 for d in days}}
+                stats = {'first_run_at': since.isoformat(), 'posts_72h': 40, 'observed_hours': 190, 'hashtag_found': True,
+                         'complete_days': days if n < 4 else days[-2:], 'posts_by_day': {d: 10 for d in days}}
                 t.insert('tr_probes', dict(probe_id='PROBE_T%d' % n, term_id='TERM_T%d' % n, tag=tag, status='ACTIVE',
                                            selected_at=since + timedelta(minutes=n), released_at=None, release_reason=None,
                                            found_path='INDEPENDENT', reason_json={}, stats_json=stats, observed_at=None, revision=1,
                                            updated_at=since))
+        return settings, rows
+
+    def test_a_full_set_of_slots_rotates_the_longest_searched_sufficient_probe(self):
+        # 2026-12-10 (final service spec F03): five slots taken, a name waiting -> the longest-searched probe with a sufficient
+        # observation gives its slot up (ROTATED), one per cycle; a probe without one keeps its slot. Sufficient since
+        # 2026-12-11: six consecutive complete days, the two 3-day periods its rise compares in its own scope
+        from food_trends.trend_ranking import snapshot
+        w = self.w
+        settings, rows = self.full_slots()
         out = snapshot(w.store, [], list(rows.values()), NOW, settings.load(), {})   # the scores step (the posts were read before)
         state = {p['tag']: (p['status'], p['release_reason']) for p in self.probes()}
         self.assertEqual(state['가나다떡'], ('RELEASED', 'ROTATED'))
@@ -332,6 +340,64 @@ class TrendLoop(unittest.TestCase):
         self.assertEqual(out['probes']['released'], [])
         from food_trends import candidate_probe as cp
         self.assertFalse(cp.settings_of({'candidate_probe': {'rotate': False}})['rotate'])
+        # three complete days are no longer sufficient (they released a search before it could compare two periods)
+        self.assertEqual(cp.observation({'complete_days': ['2026-12-04', '2026-12-05', '2026-12-06'], 'observed_hours': 80}, NOW)['sufficiency'],
+                         'PARTIAL')
+        self.assertEqual(cp.observation({'complete_days': ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-04', '2026-12-05', '2026-12-06'],
+                                         'observed_hours': 190}, NOW)['sufficiency'], 'PARTIAL', 'six days with a gap')
+
+    def test_a_rising_name_keeps_its_slot(self):
+        # 2026-12-11: a confirmed rise is not dropped the cycle it appears -- the next sufficient probe gives its slot up
+        from food_trends.trend_ranking import snapshot
+        w = self.w
+        settings, rows = self.full_slots()
+        rising = copy.deepcopy(rows['머랭롤'])
+        rising.update(subject_id='TERM_T0', subject_name='가나다떡')
+        rising['info']['discovery_parts']['semantic']['own']['rise'] = {'status': 'RISING', 'scope': 'TRACKING'}
+        out = snapshot(w.store, [], list(rows.values()) + [rising], NOW, settings.load(), {})
+        state = {p['tag']: (p['status'], p['release_reason']) for p in self.probes()}
+        self.assertEqual((state['가나다떡'], state['라마바떡']), (('ACTIVE', None), ('RELEASED', 'ROTATED')))
+        self.assertEqual(out['probes']['released'], [{'probe_id': 'PROBE_T1', 'reason': 'ROTATED'}])
+
+    def test_a_tracked_names_rise_compares_two_whole_periods_of_its_own_search(self):
+        # 2026-12-11 (scope check after the final spec): what a search adds when it starts is never compared, what it observes
+        # after that is -- once the name's own search has read six consecutive whole KST days, its rise compares the last
+        # three with the three before (scope TRACKING); with fewer it stays on its own mentions. The public list and the
+        # detail say which scope and which days.
+        from food_trends.discovery_engine import DiscoveryEngine
+        from food_trends.trend_public import TrendPublic
+        w = self.w
+        self.cycle(NOW, ingest=False)                                    # 머랭롤 gets its probe
+        # the stats below stand for its searches (each cycle would read them again from the core's search records)
+        self.enterContext(patch.object(DiscoveryEngine, 'ingest_probes', lambda engine, view, now: {'skipped': 'test'}))
+        p = {p['tag']: p for p in self.probes()}['머랭롤']
+        days = ['2026-12-0%d' % d for d in range(1, 7)]                  # KST 12-01 .. 12-06; the search started 11-30 (a part day)
+        stats = {'complete_days': days[1:], 'posts_by_day': {'2026-11-30': 300, **dict(zip(days, (10, 11, 9, 20, 18, 22)))},
+                 'hashtag_found': True, 'observed_hours': 170}
+        with w.store.tx() as t:
+            t.update('tr_probes', {'probe_id': p['probe_id']}, {'stats_json': stats})
+        w.clock.advance(minutes=10)
+        _, _, rows = self.cycle(w.clock(), ingest=False)
+        rise = rows['머랭롤']['info']['discovery_parts']['semantic']['own']['rise']
+        self.assertEqual((rise['scope'], rise['periods']), ('OWN_MENTIONS', None))      # five whole days: not two periods yet
+        with w.store.tx() as t:
+            t.update('tr_probes', {'probe_id': p['probe_id']}, {'stats_json': dict(stats, complete_days=days)})
+        w.clock.advance(minutes=10)
+        _, _, rows = self.cycle(w.clock(), ingest=False)
+        rise = rows['머랭롤']['info']['discovery_parts']['semantic']['own']['rise']
+        self.assertEqual((rise['status'], rise['scope'], rise['recent'], rise['previous'], rise['change_pct']), ('RISING', 'TRACKING', 60, 30, 100.0))
+        public = TrendPublic(w.store.db)
+        item = {i['name']: i for i in public.lists('candidate_rising', 10)['items']}['머랭롤']
+        self.assertEqual((item['rise']['scope'], item['rise']['periods']),
+                         ('TRACKING', {'previous_from': '2026-12-01', 'previous_to': '2026-12-03', 'recent_from': '2026-12-04', 'recent_to': '2026-12-06'}))
+        detail = public.candidate(p['term_id'], w.clock())
+        self.assertEqual((detail['interest']['rise']['scope'], detail['active_tracking']['observation']['sufficiency']), ('TRACKING', 'SUFFICIENT'))
+        # the search stops: its days are no longer the present, the name's own mentions decide again
+        with w.store.tx() as t:
+            t.update('tr_probes', {'probe_id': p['probe_id']}, {'status': 'RELEASED', 'released_at': w.clock(), 'release_reason': 'MAX_DURATION'})
+        w.clock.advance(minutes=10)
+        _, _, rows = self.cycle(w.clock(), ingest=False)
+        self.assertEqual(rows['머랭롤']['info']['discovery_parts']['semantic']['own']['rise']['scope'], 'OWN_MENTIONS')
 
     def test_a_candidate_has_a_timeline_and_a_detail_of_its_own_daily_mentions(self):
         from food_trends.analytics_service import stamp as utc_stamp

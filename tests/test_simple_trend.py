@@ -270,6 +270,33 @@ class RiseEvidence(unittest.TestCase):
         self.assertEqual(self.rise(*hours, previous={'status': 'RISING', 'since': earlier})['since'], earlier)
         self.assertEqual(self.rise(*hours, previous={'status': 'EARLY_SIGNAL', 'since': earlier})['since'], NOW.isoformat())
 
+    def test_a_tracked_name_compares_two_whole_periods_of_its_own_search(self):
+        # 2026-12-11 (scope check after the final spec): a name under active tracking, once its own search has read six
+        # consecutive whole KST days, compares the last three with the three before -- one search, one scope. The search's
+        # first day (read only in part: what starting a search adds) is no complete day and never compared; later days are.
+        from food_trends.simple_trend import rise_view, tracking_window
+        s = settings()
+        days = ['2026-12-0%d' % d for d in range(1, 7)]                  # KST 12-01 .. 12-06: yesterday at NOW
+        stats = {'complete_days': days, 'posts_by_day': {'2026-11-30': 400, **dict(zip(days, (10, 11, 9, 20, 18, 22)))}}
+        w = tracking_window(stats, NOW, s)
+        self.assertEqual((w['scope'], w['momentum_basis'], w['windows']['72h']['recent'], w['windows']['72h']['previous']),
+                         ('TRACKING', '72h', 60, 30))
+        self.assertEqual(w['periods'], {'previous': ['2026-12-01', '2026-12-03'], 'recent': ['2026-12-04', '2026-12-06']})
+        r = rise_view(dict(w, mentions_7d=4), None, NOW, s)
+        self.assertEqual((r['status'], r['reason'], r['scope'], r['recent'], r['previous'], r['active_days'], r['change_pct'], r['mentions_7d']),
+                         ('RISING', 'INCREASE_WITH_EVIDENCE', 'TRACKING', 60, 30, 3, 100.0, 4))
+        same = tracking_window(dict(stats, posts_by_day=dict(zip(days, (10,) * 6))), NOW, s)
+        self.assertEqual((rise_view(same, None, NOW, s)['status'], rise_view(same, None, NOW, s)['reason']), ('STEADY', 'NO_INCREASE'))
+        # not yet two whole periods, a gap, a search that stopped reading, too few posts: None (the own mentions decide)
+        self.assertIsNone(tracking_window(dict(stats, complete_days=days[1:]), NOW, s))
+        self.assertIsNone(tracking_window(dict(stats, complete_days=['2026-11-29', '2026-11-30'] + days[:2] + days[3:5]), NOW, s))
+        self.assertIsNone(tracking_window(stats, NOW + timedelta(days=3), s))
+        self.assertIsNone(tracking_window(dict(stats, posts_by_day={days[-1]: 1}), NOW, s))
+        self.assertIsNone(tracking_window(None, NOW, s))
+        # the own-mentions rise says so
+        own = self.rise(2, 5, 10, 20, 26, 30, 35, 40, 50, 55, 60, 70, 80, 100, 120, 140)
+        self.assertEqual((own['scope'], own['periods']), ('OWN_MENTIONS', None))
+
     def test_the_candidate_lists_read_the_rise_and_the_constant_scope_view(self):
         from food_trends.trend_ranking import _entries
 

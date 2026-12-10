@@ -433,6 +433,15 @@ class DiscoveryEngine:
                     out[PROBE_KEY + p['term_id']].append(at)
         return {k: sorted(set(v)) for k, v in out.items()}
 
+    def tracking_stats(self):
+        """{term_id: stats_json} of the ACTIVE candidate probes (their own searches' observation); {} without tr_probes."""
+        try:
+            with self.store.tx() as t:
+                return {p['term_id']: _json(p['stats_json']) for p in
+                        t.rows("SELECT term_id, stats_json FROM tr_probes WHERE status='ACTIVE'", table='tr_probes')}
+        except Exception:
+            return {}
+
     def ingest_probes(self, view, now):
         """Posts of the candidate probes (round 4): co-hashtags as evidence found by the probe (source instagram_cotag, the same
         caption window and expiry as the approved foods' co-tags; the probe's own tag is never a discovery), and each probe's
@@ -717,6 +726,7 @@ class DiscoveryEngine:
         coverage_15 = self._coverage(now, days=15)
         coverage = since_coverage(coverage_15, now - timedelta(days=7))
         simple_cov, simple_memo = simple_trend.fresh_coverage(coverage_15, now, settings), {}
+        tracking = self.tracking_stats()   # the ACTIVE probes' own observations: a tracked name's rise (2026-12-11)
         # semantic refinement (2026-12-09): document roles and specificity of every name, rule-only (simple.semantic)
         index = semantic_refine.DocIndex() if simple_trend.settings_of(settings)['semantic'] else None
         if index is not None:
@@ -818,7 +828,11 @@ class DiscoveryEngine:
                                                       only=(own if sem['decision'] == 'KEEP' else own_independent) - set((base_agg or {}).get('probe_keys') or ()))
                             sem['own']['base'] = {k: b.get(k) for k in ('mentions_7d', 'mentions_30d', 'popularity', 'momentum', 'momentum_basis')}
                             prev_own = (((_json(term.get('discovery_parts_json')) or {}).get('semantic') or {}).get('own') or {})
-                            sem['own']['rise'] = simple_trend.rise_view(b, prev_own.get('rise'), now, settings)
+                            # a name under active tracking: once its own search has read two whole periods, the rise compares
+                            # them (one scope: the search's start is never inside them, what it observes later is)
+                            tw = simple_trend.tracking_window(tracking.get(term_id), now, settings) if term_id in tracking else None
+                            sem['own']['rise'] = simple_trend.rise_view(dict(tw, mentions_7d=b.get('mentions_7d')) if tw else b,
+                                                                        prev_own.get('rise'), now, settings)
                             # an everyday name, an ingredient or a brand with growing interest of its own may trend again
                             if (b.get('momentum') or 0) > 50 and (b.get('mentions_7d') or 0) >= ss['rank_min_docs']:
                                 sem['interest'] = True

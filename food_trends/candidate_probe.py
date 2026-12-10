@@ -24,8 +24,11 @@ The loop, each trend cycle (food_trends.trend_ranking.snapshot calls manage()):
      Instagram has no such hashtag (2 searches), when after min_hours of searches it has fewer than min_posts_72h posts in 72
      hours (LOW_ACTIVITY), after max_days (MAX_DURATION), or when the switch is off. A released name waits cooldown_days.
   6. rotation (2026-12-10, final service spec F03; switch rotate): when every slot is taken and an eligible name waits that
-     the budget can pay for, the longest-searched probe with a SUFFICIENT observation (3 complete days) is released
-     (ROTATED), one per cycle, and the waiting name takes the slot.
+     the budget can pay for, the longest-searched probe with a SUFFICIENT observation is released (ROTATED), one per cycle,
+     and the waiting name takes the slot. SUFFICIENT (2026-12-11, scope check after the final spec): 2 x
+     simple_trend.TRACKING_DAYS = 6 consecutive complete days, the two periods its name's rise compares in the search's own
+     scope (3 days released a search before it could ever compare two periods); a name whose rise is RISING keeps its slot
+     (until max_days), so a confirmed rise is not dropped the cycle it appears.
 
 Events (tr_events, subject TERM): PROBE_SELECTED and PROBE_RELEASED (details carry mode LIVE, the probe, the path, the
 reason), the same actions the shadow plan of round 3 recorded, so the forward measurement reads one ledger.
@@ -35,6 +38,7 @@ from collections import Counter
 from datetime import datetime, timedelta
 
 from .query_planner import PROBE_MAX, probe_tag
+from .simple_trend import TRACKING_DAYS
 from .trend_store import new_id
 
 IG_SOFT_LIMIT = 28
@@ -139,6 +143,12 @@ def order(cands):
     return out
 
 
+def _rising(row):
+    """The name's rise is a confirmed increase (simple_trend.rise_view RISING): its search keeps the slot."""
+    sem = (((row or {}).get('info') or {}).get('discovery_parts') or {}).get('semantic') or {}
+    return ((sem.get('own') or {}).get('rise') or {}).get('status') == 'RISING'
+
+
 def stop_reason(probe, row, now, cfg):
     """Why an active probe ends now, or None."""
     if not cfg['enabled']:
@@ -196,12 +206,13 @@ def manage(store, term_rows, now, s):
     busy_terms = {p['term_id'] for p in keep} | recent
     busy_tags = {p['tag'] for p in keep}
     # 6. rotation (2026-12-10, final service spec F03): every slot taken and a name waiting that the budget can pay for -> the
-    # longest-searched probe whose observation is SUFFICIENT (3 complete days: its level and change are known) gives its slot
-    # up, one per cycle. No name holds a slot to max_days while others wait; a slot is never emptied for nobody.
+    # longest-searched probe whose observation is SUFFICIENT (6 consecutive complete days since 2026-12-11: the two periods its
+    # rise compares in its own scope) and whose name is not rising gives its slot up, one per cycle. No name holds a slot to
+    # max_days while others wait, except a confirmed rise; a slot is never emptied for nobody.
     if b is not None and room == 0:
         waiting = [c for c in cands if c[2]['subject_id'] not in busy_terms and tag_of(c[2]['subject_name']) not in busy_tags
                    and (tag_of(c[2]['subject_name']) in b['used'] or b['room'] > 0)]
-        done = [p for p in keep if observation(p.get('stats_json'), now)['sufficiency'] == 'SUFFICIENT']
+        done = [p for p in keep if observation(p.get('stats_json'), now)['sufficiency'] == 'SUFFICIENT' and not _rising(rows.get(p['term_id']))]
         if waiting and done:
             release(done[0], 'ROTATED')   # keep is in selected_at order
             keep.remove(done[0])
@@ -264,10 +275,26 @@ def tracking_block(probe, now):
             'source': 'instagram_hashtag_recent_media', 'observation': observation(probe.get('stats_json'), now)}
 
 
+def consecutive_complete(stats):
+    """The length of the run of consecutive complete KST days that ends at the probe's latest complete day."""
+    days = sorted({str(d) for d in (stats or {}).get('complete_days') or []})
+    try:
+        dates = [datetime.fromisoformat(d).date() for d in days]
+    except ValueError:
+        return 0
+    n = 1 if dates else 0
+    for a, b in zip(reversed(dates[:-1]), reversed(dates)):
+        if (b - a).days != 1:
+            break
+        n += 1
+    return n
+
+
 def observation(stats, now):
     """The observation block of a probe from its stats_json: counts of its own posts by publication time, how much was
     observed, and its own growth (day over day, only with two complete KST days observed). Comparable over time for the same
-    hashtag only; never added to press mentions or ranked against them."""
+    hashtag only; never added to press mentions or ranked against them. SUFFICIENT: the two periods the name's rise
+    compares in this search's scope (simple_trend.tracking_window: 2 x TRACKING_DAYS consecutive complete days)."""
     stats = stats or {}
     days = stats.get('posts_by_day') or {}
     complete = sorted(stats.get('complete_days') or [])
@@ -276,7 +303,7 @@ def observation(stats, now):
         r, p = days.get(complete[-1], 0), days.get(complete[-2], 0)
         growth = round(50 + 50 * math.tanh(math.log((r + 1) / (p + 1)) / 0.7), 1)
     hours = stats.get('observed_hours') or 0
-    sufficiency = 'SUFFICIENT' if len(complete) >= 3 else 'PARTIAL' if hours >= 24 else 'INSUFFICIENT'
+    sufficiency = 'SUFFICIENT' if consecutive_complete(stats) >= 2 * TRACKING_DAYS else 'PARTIAL' if hours >= 24 else 'INSUFFICIENT'
     return {'posts_24h': stats.get('posts_24h'), 'posts_72h': stats.get('posts_72h'), 'posts_7d': stats.get('posts_7d'),
             'daily': [{'date': d, 'posts': days[d], 'complete': d in complete} for d in sorted(days)][-8:],
             'complete_days': len(complete), 'observed_hours': round(hours, 1), 'searches': stats.get('runs_ok') or 0,
