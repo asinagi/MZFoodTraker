@@ -76,15 +76,24 @@
   homeHead.insertAdjacentHTML("afterend", '<p class="live-mode" id="live-home-mode" role="status">음식 목록을 불러오는 중…</p>');
   const lazySection = (id, title, hint) => '<section class="pad home-viz" id="' + id + '"><div class="section-head"><div class="section-title"><h2>' + title + "</h2></div></div>"
     + '<p class="hint">' + hint + '</p><div class="lazy-body" aria-live="polite"><p class="loading-caption">화면에 보이면 불러와요.</p></div></section>';
+  // Final spec F07 (2026-12-11): rising, new and popular answer different questions. 지금 뜨는 음식 lists only a confirmed
+  // increase (an approved food: growth against an earlier comparable period; a candidate: rise RISING in one constant collection
+  // scope), never a post count order; 인기 음식 is the current level, falling foods included; 새로 발견된 음식 is what the
+  // service found by itself, which is no trend for being new. A candidate row opens the candidate's own detail.
+  const homeSection = (id, title, hint, loading) => '<section class="home-trending pad" id="' + id + '" aria-live="polite"><div class="section-head"><div class="section-title"><h2>' + title + "</h2></div></div>"
+    + '<p class="hint">' + hint + '</p><div id="' + id + '-body"><p class="loading-caption">' + loading + "</p></div></section>";
   document.querySelector("#phone-home .home-menu").insertAdjacentHTML("beforebegin",
     '<section class="pad home-overview" id="live-home-overview"><div class="section-head"><div class="section-title"><h2>최근 동향</h2></div></div>'
     + '<div id="live-home-kpis" aria-live="polite"><p class="loading-caption">수집 상태를 불러오는 중…</p></div></section>'
-    + '<section class="home-trending pad" id="live-trending" aria-live="polite"><div class="section-head"><div class="section-title"><h2>지금 뜨는 음식</h2></div></div>'
-    + '<div id="live-trending-body"><p class="loading-caption">관측 순위를 불러오는 중…</p></div></section>'
+    + homeSection("live-trending", "지금 뜨는 음식", "같은 수집 범위에서 언급이 실제로 늘어난 음식만 올려요. 언급이 많은 순서가 아니에요.", "증가 근거를 불러오는 중…")
+    + homeSection("live-new", "새로 발견된 음식", "서비스가 기사·게시물에서 스스로 찾은 이름이에요. 아직 승인된 음식이 아니고, 새로 발견됐다고 뜨는 음식인 것은 아니에요.", "발견 목록을 불러오는 중…")
+    + '<section class="home-trending pad" id="live-popular" aria-live="polite"><div class="section-head"><div class="section-title"><h2>인기 음식</h2></div></div>'
+    + '<p class="hint">지금 언급이 많은 음식이에요. 늘고 있는지와는 다른 질문이라 줄어드는 음식도 들어가요.</p>'
+    + '<h3 class="live-sub">승인 음식 <small>Instagram 게시물 수</small></h3><div id="live-popular-body"><p class="loading-caption">관측 순위를 불러오는 중…</p></div>'
+    + '<div id="live-popular-candidates" hidden></div></section>'
     + '<section class="pad home-viz" id="live-rank-change"><div class="section-head"><div class="section-title"><h2>순위 변화</h2></div></div>'
     + '<div id="live-rank-change-body" aria-live="polite"><p class="loading-caption">순위를 불러오는 중…</p></div></section>'
-    + "<!-- slots for feat/trend-upgrade (mz-6b): popular, rising, new candidates, sustained, resurgent. Hidden until that branch fills them. -->"
-    + '<div class="trend-slots" id="home-trend-slots" hidden>' + ["popular", "rising", "new-candidates", "sustained", "resurgent"].map((k) => '<section class="pad trend-slot" data-slot="' + k + '" hidden></section>').join("") + "</div>"
+    + homeSection("live-tracked", "직접 추적 중인 후보", "서비스가 Instagram에서 이 이름의 해시태그를 직접 검색하며 지켜보는 후보예요. 직접 검색한 결과는 늘고 줄었는지 판단에 쓰지 않아요.", "추적 목록을 불러오는 중…")
     + lazySection("live-market-map", "관심과 제품화", "가로는 Instagram 7일 확인 게시물, 세로는 식품안전나라 신고 제품 수예요. 서로 다른 지표라 합치지 않고 위치만 비교해요. 가운데 선은 각 축의 중앙값이에요.")
     + lazySection("live-food-network", "함께 확인되는 음식", "같은 Instagram 게시물에서 함께 확인된 승인 음식끼리 이었어요(최근 30일). 선이 굵을수록 함께 나온 게시물이 많아요."));
   grid.insertAdjacentHTML("afterend", '<button type="button" class="secondary-button live-more" id="live-home-more" hidden>음식 더 보기</button>');
@@ -105,10 +114,11 @@
       $("live-home-mode").innerHTML = modeLine(body.meta) + " · 승인 음식 " + esc(body.page?.total_items ?? "?") + "개 중 " + state.homeFoods.length + "개 표시 (최근 관측순)";
       grid.innerHTML = state.homeFoods.length ? state.homeFoods.map(card).join("") : '<p class="empty-data">승인된 음식이 아직 없어요.</p>';
       app.renderGlobal();
-      if (!more) { state.rankingReady = loadTrending(state.homeFoods); lazy("live-market-map", loadMarketMap); lazy("live-food-network", loadFoodNetwork);  loadTrendSlots(seq); }
+      if (!more) { state.rankingReady = loadTrending(state.homeFoods); lazy("live-market-map", loadMarketMap); lazy("live-food-network", loadFoodNetwork); loadTrendLists(seq); }
     } catch (error) {
       if (seq !== state.homeSeq) return;
-      $("live-trending-body").innerHTML = '<p class="empty-data">음식 목록을 불러오지 못해 순위를 만들 수 없어요.</p>';
+      $("live-popular-body").innerHTML = '<p class="empty-data">음식 목록을 불러오지 못해 순위를 만들 수 없어요.</p>';
+      loadTrendLists(seq);  // the trend lists do not depend on the food list
       $("live-home-mode").textContent = "음식 목록을 불러오지 못했어요. 예시 메뉴로 대신 보여주지 않습니다.";
       grid.innerHTML = errorBlock(error, "home");
       $("live-home-more").hidden = true;
@@ -116,13 +126,13 @@
   }
   $("live-home-more").onclick = () => loadHome(true);
 
-  // ---- "지금 뜨는 음식": Instagram observations only (one source, never summed with others).
-  // 1) the 7-day ranking when foods were observed on every day of the week; 2) otherwise each food's latest observed day.
-  const trendRow = (rank, food, main, sub) => '<button class="search-result live-trend" data-open-detail="' + esc(food.food_id) + '"><span class="menu-initial live-rank" aria-hidden="true">'
-    + rank + "</span><span><strong>" + esc(food.canonical_name) + "</strong><small>" + main + "</small><small>" + sub + "</small></span>"
+  // ---- 인기 음식 · 승인 음식: Instagram observations only (one source, never summed with others). The current level, not a
+  // rise: 1) the 7-day ranking when foods were observed on every day of the week; 2) otherwise each food's latest observed day.
+  const trendRow = (rank, food, main, sub, tag = "") => '<button class="search-result live-trend" data-open-detail="' + esc(food.food_id) + '"><span class="menu-initial live-rank" aria-hidden="true">'
+    + rank + "</span><span><strong>" + esc(food.canonical_name) + tag + "</strong><small>" + main + "</small>" + (sub ? "<small>" + sub + "</small>" : "") + "</span>"
     + '<svg class="icon"><use href="#i-next"></use></svg></button>';
   async function loadTrending(foods) {
-    const body = $("live-trending-body"), seq = state.homeSeq;
+    const body = $("live-popular-body"), seq = state.homeSeq;
     try {
       const ranking = await get("/api/v1/trends/rankings?" + new URLSearchParams({source: "instagram_graph", period: "7d", limit: "10"}));
       if (seq !== state.homeSeq) return;
@@ -322,6 +332,8 @@
   const selectHtml = (id, label, options, selected) => '<label class="live-period"><span class="sr-only">' + label + '</span><select id="' + id + '" aria-label="' + label + '">'
     + Object.entries(options).map(([k, v]) => '<option value="' + k + '"' + (k === selected ? " selected" : "") + ">" + v + "</option>").join("") + "</select></label>";
   function renderDetail(id) {
+    if (CANDIDATE_ID.test(id)) { renderCandidate(id); return; }
+    $("phone-detail").classList.remove("is-candidate");
     const seq = ++state.detailSeq;
     state.detail = {id, food: null, timeline: null, metrics: null, supply: null, insights: null, meta: null};
     // FE-P1-09: name, one mode line (Mock badge kept), then the latest value of each source; aliases folded, sources in the sheet
@@ -395,6 +407,7 @@
       $("live-detail-mode").innerHTML = modeBadge(body.meta);
       $("live-aliases-summary").textContent = "검색 별칭 " + food.aliases.length + "개";
       $("live-aliases").textContent = food.aliases.map((a) => a.text).join(" · ") || "없음";
+      if (state.detail.timeline) renderSummary(id);
       app.renderGlobal();
     } catch (error) {
       if (state.detail.id !== id) return;
@@ -454,6 +467,9 @@
           + esc(last.start_date.slice(5).replace("-", "/")) + " 관측" + (last.complete ? "" : " · 진행 중") + "</small>"
         : "<strong>미관측</strong><small>" + esc(PERIODS[state.period]) + " 동안 관측 없음</small>") + "</li>";
     });
+    // final spec F07 (2026-12-11): how long the service has followed this food (registration as an approved food)
+    const days = d.food?.created_at ? kstDays(d.food.created_at, state.meta?.generated_at) : null;
+    if (days !== null) rows.unshift("<li><span>추적 기간</span><strong>" + (days + 1) + "일째</strong><small>" + esc(dayText(d.food.created_at)) + " 승인 음식으로 등록</small></li>");
     const sv = d.supply?.view;
     if (sv) rows.push("<li><span>공공데이터 신고 제품</span>" + (sv.collected
       ? "<strong>" + esc(sv.counts.products) + (sv.capped ? "건 이상" : "건") + "</strong><small>판매량 아님</small>" : "<strong>조회 전</strong><small>0건과 다름</small>") + "</li>");
@@ -955,6 +971,7 @@
   }
 
   function sourceSheet(id) {
+    if (CANDIDATE_ID.test(id)) return candidateSheet(id);
     const d = state.detail.id === id ? state.detail : {};
     const series = d.timeline?.data.series || [];
     const supply = d.supply?.view;
@@ -970,11 +987,6 @@
 
   // TREND-UPGRADE (feat/trend-upgrade): the multi-source trend scores the trend worker computed (/trends/lists,
   // /foods/{id}/trend). Server values only: null means "not computed" (never 0), no example numbers, no LLM verdicts.
-  const TREND_SLOTS = [["popular", "popular", "인기 음식", "지금 많이 언급되는 승인 음식이에요."],
-    ["rising", "rising", "급상승 음식", "최근 7일 관심이 그 앞 23일보다 빠르게 는 음식이에요. 많이 언급되는 순서가 아니에요."],
-    ["new-candidates", "new_candidates", "새로 발견된 음식명", "기사·검색어에서 새로 찾은 이름이에요. 아직 승인된 음식이 아니에요."],
-    ["sustained", "sustained", "꾸준한 관심", "한 달 동안 꾸준히 언급된 음식이에요."],
-    ["resurgent", "resurgent", "다시 뜨는 음식", "한동안 잠잠했다가 다시 늘어난 음식이에요."]];
   const LIFECYCLE_TEXT = {NEW: "새로 등장", EMERGING: "막 뜨는 중", RISING: "상승 중", HOT: "유행 중", PEAKING: "정점 부근", SUSTAINED: "관심 지속",
     COOLING: "식는 중", DECLINING: "하락 중", DORMANT: "잠잠함", RESURGENT: "다시 상승", INSUFFICIENT_DATA: "자료 부족"};
   const CONFIDENCE_TEXT = {HIGH: "근거 충분", MEDIUM: "근거 보통", LOW: "근거 적음", INSUFFICIENT: "근거 부족"};
@@ -987,31 +999,256 @@
   const pressLinks = (links) => (links || []).length
     ? '<ul class="trend-links">' + links.map((l) => '<li><a href="' + esc(l.url) + '" target="_blank" rel="noopener noreferrer">' + esc(l.outlet || "기사") + "</a> · " + esc(when(l.published_at)) + "</li>").join("") + "</ul>"
     : "";
-  async function loadTrendSlots(seq) {
-    const wrap = $("home-trend-slots");
-    if (!wrap) return;
-    const settled = await settleLimited(TREND_SLOTS, ([, type]) => get("/api/v1/trends/lists?" + new URLSearchParams({type, limit: "5"})), 3);
+  // ---- trend lists on the home screen (/trends/lists). Server values only: null is "—" (never 0), no example numbers, no LLM
+  // verdicts. A list the server cannot give (Mock, trend worker not deployed) hides the candidate sections; 지금 뜨는 음식 then
+  // says so instead of falling back to a post count order.
+  const LISTS = {candidate_rising: 10, rising: 10, resurgent: 5, sustained: 5, candidate_popular: 30, new_candidates: 30, candidate_tracked: 10};
+  const CANDIDATE_ID = /^TERM_[A-Za-z0-9_-]{1,123}$/;
+  const RISE_TEXT = {RISING: "증가 확인", EARLY_SIGNAL: "초기 신호(확정 전)", STEADY: "비슷한 수준", FALLING: "줄어드는 중", UNKNOWN: "판단 보류"};
+  const RISE_REASON_TEXT = {INCREASE_WITH_EVIDENCE: "두 기간 모두 언급이 충분하고 최근 기간이 늘었어요.",
+    NO_BASELINE: "비교할 이전 기간 언급이 거의 없어 증가를 확정하지 않았어요.", FEW_MENTIONS: "최근 언급이 아직 적어 증가를 확정하지 않았어요.",
+    ONE_DAY: "언급이 하루에 몰려 있어 증가를 확정하지 않았어요.", DECREASE_WITH_EVIDENCE: "이전 기간보다 언급이 뚜렷하게 줄었어요.",
+    SMALL_CHANGE: "이전 기간과 비슷한 수준이에요.", NO_INCREASE: "최근 기간이 늘지 않았어요.", TOO_FEW_EVENTS: "언급이 너무 적어 판단하지 않았어요.",
+    WINDOW_NOT_OBSERVED: "비교할 기간이 아직 관측되지 않았어요.", NO_RECENT_EVIDENCE: "최근 언급이 없어요."};
+  const WINDOW_TEXT = {"24h": "24시간", "72h": "72시간", "7d": "7일"};
+  const SUFFICIENCY_TEXT = {INSUFFICIENT: "자료 부족", PARTIAL: "일부 자료", SUFFICIENT: "자료 충분"};
+  const RELEASE_TEXT = {ROTATED: "관측이 충분해 다른 후보에게 검색 자리를 넘겼어요", LOW_ACTIVITY: "게시물이 적어 멈췄어요", MAX_DURATION: "최대 추적 기간이 끝났어요",
+    HASHTAG_NOT_FOUND: "해시태그를 찾지 못해 멈췄어요", NOT_FOOD: "음식 이름이 아니라고 판정돼 멈췄어요", TERM_RESOLVED: "이름이 정리돼 멈췄어요",
+    TERM_MERGED_INTO_ENTITY: "다른 이름과 합쳐져 멈췄어요", DISABLED: "추적 기능이 꺼져 있어요"};
+  // KST calendar days between two moments (the API's clock, never the device's): 0 = the same day
+  const kstDays = (from, to) => { const a = Date.parse(from), b = Date.parse(to); return Number.isFinite(a) && Number.isFinite(b)
+    ? Math.round((Date.parse(core.kstToday(new Date(b))) - Date.parse(core.kstToday(new Date(a)))) / 86400000) : null; };
+  const dayText = (iso) => (iso ? when(iso).replace(/\s\d{1,2}:\d{2}$/, "") : "기록 없음");
+  const signed = (v) => (v > 0 ? "+" : "") + v.toLocaleString("ko-KR");
+  function riseCounts(r, withChange) {
+    if (!r || !WINDOW_TEXT[r.window] || typeof r.recent !== "number") return "";
+    const w = WINDOW_TEXT[r.window];
+    return "최근 " + w + " " + r.recent + "건 · 그 전 " + w + " " + (r.previous ?? 0) + "건"
+      + (withChange && typeof r.change_pct === "number" ? " (" + signed(r.change_pct) + "%)" : "")
+      + (typeof r.active_days === "number" ? " · 언급 있는 날 " + r.active_days + "일" : "");
+  }
+  // how long a confirmed rise has held: rise.since is when the current status began (carried while it holds)
+  function riseSince(r) {
+    const d = kstDays(r?.since, state.meta?.generated_at);
+    return d === null ? "" : (d < 1 ? "오늘 상승 확인" : "상승 확인 " + (d + 1) + "일째") + " (" + dayText(r.since) + "부터)";
+  }
+  const firstSeen = (t) => (t?.first_observed_at ? "처음 관측 " + dayText(t.first_observed_at) + (typeof t.age_days === "number" ? " (" + t.age_days + "일 전)" : "") : "");
+  const riseState = (i) => (i.rise ? "증감: " + RISE_TEXT[i.rise.status] + (typeof i.rise.mentions_7d === "number" ? " · 최근 7일 언급 " + i.rise.mentions_7d + "건" : "")
+    : i.lifecycle_state ? LIFECYCLE_TEXT[i.lifecycle_state] || "" : "");
+  function candidateRow(i, lines) {
+    const ok = CANDIDATE_ID.test(i.candidate_id || "");
+    if (ok) app.registerMenu(i.candidate_id, {name: i.name, photo: "", description: "승인 전 후보", keywords: ""});
+    const inner = '<span class="menu-initial live-rank" aria-hidden="true">' + esc(plainName(i.name).slice(0, 1)) + "</span><span><strong>" + esc(i.name)
+      + ' <span class="live-tag">승인 전 후보</span></strong>' + lines.filter(Boolean).map((l) => "<small>" + esc(l) + "</small>").join("") + "</span>";
+    return ok ? '<button class="search-result live-trend is-candidate" data-open-detail="' + esc(i.candidate_id) + '">' + inner + '<svg class="icon"><use href="#i-next"></use></svg></button>'
+      : '<div class="search-result live-trend is-candidate">' + inner + "</div>";
+  }
+  const moreRows = (rows, n) => rows.slice(0, n).join("") + (rows.length > n
+    ? '<details class="live-more-list"><summary>' + (rows.length - n) + "개 더 보기</summary>" + rows.slice(n).join("") + "</details>" : "");
+  const listNote = (d) => (d ? '<p class="hint">' + esc(d.basis) + (d.calculated_at ? " · 계산 " + esc(when(d.calculated_at)) : " · 아직 계산 전") + "</p>" : "");
+  async function loadTrendLists(seq) {
+    const names = Object.keys(LISTS), fetchList = (type) => get("/api/v1/trends/lists?" + new URLSearchParams({type, limit: String(LISTS[type])}));
+    // one list first: where the server has no trend lists at all (Mock, not deployed) the other six are not asked
+    const first = await settleLimited(names.slice(0, 1), fetchList, 1);
     if (seq !== state.homeSeq) return;
-    if (settled.every((x) => x.status === "rejected" && trendUnavailable(x.reason))) { wrap.hidden = true; return; }
-    TREND_SLOTS.forEach(([slot, , title, hint], n) => {
-      const box = wrap.querySelector('[data-slot="' + slot + '"]'), x = settled[n];
-      const head = '<div class="section-head"><div class="section-title"><h2>' + title + "</h2></div></div>";
-      if (x.status === "rejected") { box.innerHTML = head + errorBlock(x.reason, "trend-slots"); box.hidden = false; return; }
-      const d = x.value.data, items = d.items || [];
-      box.innerHTML = head + '<p class="hint">' + esc(hint) + "</p>"
-        + (items.length
-          ? items.map((i) => {
-            const sub = (i.lifecycle_state ? esc(LIFECYCLE_TEXT[i.lifecycle_state] || i.lifecycle_state) + " · " : "") + esc(CONFIDENCE_TEXT[i.evidence_confidence] || "") + (movement(i) ? " · " + esc(movement(i)) : "");
-            return i.food_id
-              ? trendRow(i.rank, {food_id: i.food_id, canonical_name: i.name}, "점수 " + scoreText(i.score), sub)
-              : '<div class="search-result live-trend is-candidate"><span class="menu-initial live-rank" aria-hidden="true">' + esc(i.rank) + "</span><span><strong>" + esc(i.name)
-                + "</strong><small>발견 점수 " + scoreText(i.score) + " · 승인 전 후보</small>" + pressLinks(i.links) + "</span></div>";
-          }).join("")
-          : '<p class="empty-data">아직 기준을 충족한 항목이 없어요. 점수는 서버가 6시간마다 다시 계산해요.</p>')
-        + '<p class="hint">' + esc(d.basis) + (d.calculated_at ? " · 계산 " + esc(when(d.calculated_at)) : "") + "</p>";
-      box.hidden = false;
+    const settled = first[0].status === "rejected" && trendUnavailable(first[0].reason) ? names.map(() => first[0])
+      : first.concat(await settleLimited(names.slice(1), fetchList, 3));
+    if (seq !== state.homeSeq) return;
+    const got = {}, errs = {};
+    names.forEach((n, k) => { if (settled[k].status === "fulfilled") got[n] = settled[k].value.data; else errs[n] = settled[k].reason; });
+    const off = !Object.keys(got).length && Object.values(errs).every(trendUnavailable);
+    $("live-new").hidden = $("live-tracked").hidden = off;
+    renderRising(got, errs, off);
+    renderNew(got, errs, off);
+    renderPopularCandidates(got, errs, off);
+    renderTracked(got, errs, off);
+  }
+  function renderRising(got, errs, off) {
+    const body = $("live-trending-body");
+    if (off) {
+      body.innerHTML = '<p class="empty-data">이 데이터 모드에서는 증가 판정을 제공하지 않아요.</p><p class="hint">증가 판정은 운영 서버의 계산 결과로만 보여줘요. 게시물 수 순위를 대신 보여주지 않아요. 관측 순위는 아래 ‘인기 음식’에 있어요.</p>';
+      return;
+    }
+    if (!got.rising && !got.candidate_rising) { body.innerHTML = errorBlock(errs.candidate_rising || errs.rising, "trend-lists"); return; }
+    const seen = new Set(), foods = [];
+    for (const [type, label] of [["rising", "상승"], ["resurgent", "다시 상승"]]) for (const i of got[type]?.items || []) {
+      if (!i.food_id || seen.has(i.food_id)) continue;
+      seen.add(i.food_id);
+      foods.push(trendRow(esc(plainName(i.name).slice(0, 1)), {food_id: i.food_id, canonical_name: i.name},
+        esc(label + " · 성장률 " + scoreText(i.components?.growth) + "/100 (50=변화 없음, 최근 7일과 그 앞 23일 비교)"),
+        esc([LIFECYCLE_TEXT[i.lifecycle_state], CONFIDENCE_TEXT[i.evidence_confidence]].filter(Boolean).join(" · ")), ' <span class="live-tag is-food">승인 음식</span>'));
+    }
+    const cands = (got.candidate_rising?.items || []).filter((i) => i.rise?.status === "RISING")
+      .map((i) => candidateRow(i, ["늘어남 확인 · " + riseCounts(i.rise, true), [riseSince(i.rise), firstSeen(i.timeline)].filter(Boolean).join(" · ")]));
+    const rows = foods.concat(cands), early = earlySignals(got);
+    body.innerHTML = (rows.length ? moreRows(rows, 5)
+      : '<p class="empty-data">지금은 증가가 확인된 음식이 없어요.</p><p class="hint">승인 음식은 비교할 이전 기간 관측이 쌓여야, 발견된 후보는 두 기간 모두 언급이 충분해야 증가로 판정해요. 언급이 많은 순서를 대신 보여주지 않아요.</p>')
+      + listNote(got.candidate_rising)
+      + (early.length ? '<div class="live-early"><h3 class="live-sub">초기 관심 신호 <small>아직 증가로 확정하지 않음</small></h3>'
+        + '<p class="hint">언급이 늘어난 듯하지만 비교할 이전 기록이 없거나 언급이 적어 확정하지 않은 후보예요. 증가율을 붙이지 않아요.</p>' + moreRows(early, 3) + "</div>" : "")
+      + (errs.rising || errs.candidate_rising ? '<p class="data-error">일부 목록을 불러오지 못했어요.</p>' : "");
+  }
+  function earlySignals(got) {
+    const seen = new Set(), out = [];
+    for (const type of ["candidate_popular", "new_candidates", "candidate_tracked"]) for (const i of got[type]?.items || []) {
+      if (i.rise?.status !== "EARLY_SIGNAL" || seen.has(i.candidate_id)) continue;
+      seen.add(i.candidate_id);
+      out.push(candidateRow(i, [RISE_REASON_TEXT[i.rise.reason] || "증가를 확정하지 않았어요.", riseCounts(i.rise, false), firstSeen(i.timeline)]));
+    }
+    return out;
+  }
+  function renderNew(got, errs, off) {
+    if (off) return;
+    const body = $("live-new-body"), d = got.new_candidates;
+    if (!d) { body.innerHTML = errorBlock(errs.new_candidates, "trend-lists"); return; }
+    const rows = d.items.map((i) => candidateRow(i, [[firstSeen(i.timeline), i.timeline?.discovered_at ? "이름 발견 " + dayText(i.timeline.discovered_at) : ""].filter(Boolean).join(" · "), riseState(i)]));
+    body.innerHTML = (rows.length ? moreRows(rows, 5) : '<p class="empty-data">최근 새로 발견된 이름이 없어요.</p>') + listNote(d);
+  }
+  function renderPopularCandidates(got, errs, off) {
+    const box = $("live-popular-candidates"), d = got.candidate_popular;
+    box.hidden = off;
+    if (off) return;
+    const head = '<h3 class="live-sub">발견된 후보 <small>그 이름이 주제인 언급 수</small></h3>';
+    if (!d) { box.innerHTML = head + errorBlock(errs.candidate_popular, "trend-lists"); return; }
+    const rows = d.items.map((i) => candidateRow(i, [
+      (typeof i.rise?.mentions_7d === "number" ? "최근 7일 언급 " + i.rise.mentions_7d + "건 · " : "") + "인기도 " + scoreText(i.score) + "/100",
+      i.rise ? "증감: " + RISE_TEXT[i.rise.status] : ""]));
+    const sustained = (got.sustained?.items || []).filter((i) => i.food_id).map((i) => trendRow(esc(plainName(i.name).slice(0, 1)), {food_id: i.food_id, canonical_name: i.name},
+      "꾸준한 관심 · 점수 " + esc(scoreText(i.score)), esc(LIFECYCLE_TEXT[i.lifecycle_state] || ""), ' <span class="live-tag is-food">승인 음식</span>'));
+    box.innerHTML = head + (rows.length ? moreRows(rows, 5) : '<p class="empty-data">기준을 넘는 후보가 아직 없어요.</p>') + listNote(d)
+      + (sustained.length ? '<h3 class="live-sub">꾸준한 관심 <small>한 달 동안 꾸준히 언급된 승인 음식</small></h3>' + sustained.join("") + listNote(got.sustained) : "");
+  }
+  function renderTracked(got, errs, off) {
+    if (off) return;
+    const body = $("live-tracked-body"), d = got.candidate_tracked;
+    if (!d) { body.innerHTML = errorBlock(errs.candidate_tracked, "trend-lists"); return; }
+    const rows = d.items.map((i) => {
+      const at = i.active_tracking, o = at?.observation;
+      if (!at) return candidateRow(i, [riseState(i)]);
+      return candidateRow(i, [
+        (at.status === "ACTIVE" ? "직접 검색 " + dayText(at.started_at) + "부터" : "직접 검색 종료 " + dayText(at.released_at) + " · " + (RELEASE_TEXT[at.release_reason] || "")),
+        o ? "최근 24시간 게시물 " + (o.posts_24h ?? "—") + (o.lower_bound ? "건 이상" : "건") + " · 완결 관측일 " + o.complete_days + "일 · " + SUFFICIENCY_TEXT[o.sufficiency] : ""]);
     });
-    wrap.hidden = false;
+    body.innerHTML = (rows.length ? moreRows(rows, 5) : '<p class="empty-data">지금 직접 추적 중인 후보가 없어요.</p>') + listNote(d);
+  }
+
+  // ---- candidate detail (final spec F05/F07, 2026-12-11): GET /trends/candidates/{id}. A name the service found by itself, not
+  // an approved food: no save, no products. Its rise read in one constant collection scope, the times the service recorded, its
+  // own mentions per source family by day (never added together; a day without a record is "—", not 0) and its own Instagram
+  // search when one runs.
+  const CANDIDATE_TYPE_TEXT = {DISH: "요리", GENERIC_DISH: "일반 요리명", FOOD_PRODUCT: "식품 제품", INGREDIENT: "재료", BRAND: "브랜드", STORE: "매장", FOOD_RELATED: "음식 관련"};
+  const LIST_TEXT = {new_candidates: "새로 발견된 음식", early_candidates: "초기 후보", candidate_rising: "지금 뜨는 음식", candidate_popular: "인기 음식 · 발견된 후보", candidate_tracked: "직접 추적 중인 후보"};
+  const FAMILY_TEXT = {press: "언론 기사", google_trends_rss: "Google 트렌드 급상승 검색어", instagram_cotag: "Instagram · 승인 음식 검색에서 함께 쓰인 해시태그",
+    instagram_probe: "Instagram · 이 후보를 직접 검색한 결과", trends_explore_related: "Google 트렌드 관련 검색어", foodsafety_reports: "식품안전나라 품목제조보고"};
+  const FOUND_TEXT = {INDEPENDENT: "기사 등 다른 출처에서 독립적으로 발견", APPROVED_FOOD_INSTAGRAM: "승인 음식 Instagram 검색에서 함께 발견", PROBE_COTAG: "다른 후보 검색에서 함께 발견", OTHER: "기타 경로"};
+  function renderCandidate(id) {
+    const seq = ++state.detailSeq;
+    state.detail = {id, candidate: null, meta: null};
+    $("phone-detail").classList.add("is-candidate");
+    ["live-extra", "live-relations"].forEach((x) => document.getElementById(x)?.remove());
+    document.querySelector("#phone-detail .menu-heading").innerHTML = '<div class="eyebrow" id="live-kind">승인 전 후보</div><h1 id="detail-menu-name">' + esc(app.menuName(id))
+      + '</h1><p class="live-mode" id="live-detail-mode">불러오는 중…</p><div class="live-summary" id="live-summary" aria-live="polite"><p class="loading-caption">후보 정보를 불러오는 중…</p></div>';
+    document.querySelector("#phone-detail .section-tabs").innerHTML = [["interest", "관심 흐름"], ["products", "근거"]].map(([anchor, label]) => '<a href="#' + anchor + '" data-anchor="' + anchor + '">' + label + "</a>").join("");
+    $("interest").innerHTML = head("관심 흐름", "doc") + '<p class="hint">서비스가 이 이름을 처음 찾은 뒤 모은 언급이에요. 판매량이 아니며, 출처마다 수집 범위가 달라 서로 더하지 않아요.</p>'
+      + '<div id="cand-interest" aria-live="polite"><p class="loading-caption">불러오는 중…</p></div>'
+      + '<button class="source-link" data-source="" style="width:100%"><span><svg class="icon tiny"><use href="#i-info"></use></svg>자료 출처 · 조회 조건</span><svg class="icon"><use href="#i-next"></use></svg></button>';
+    $("products").innerHTML = head("근거", "search") + '<div id="cand-evidence" aria-live="polite"><p class="loading-caption">불러오는 중…</p></div>';
+    loadCandidate(id, seq);
+  }
+  async function loadCandidate(id, seq) {
+    try {
+      const body = await get("/api/v1/trends/candidates/" + encodeURIComponent(id));
+      if (!current(id, seq)) return;
+      const c = body.data;
+      state.detail.candidate = c; state.detail.meta = body.meta;
+      app.registerMenu(id, {name: c.name, photo: "", description: "승인 전 후보", keywords: ""});
+      $("detail-menu-name").textContent = c.name;
+      $("live-kind").textContent = "승인 전 후보" + (CANDIDATE_TYPE_TEXT[c.candidate_type] ? " · " + CANDIDATE_TYPE_TEXT[c.candidate_type] : "");
+      $("live-detail-mode").innerHTML = modeBadge(body.meta) + " · 계산 " + esc(when(c.calculated_at));
+      $("live-summary").innerHTML = candidateSummary(c, body.meta);
+      $("cand-interest").innerHTML = candidateInterest(c, body.meta);
+      $("cand-evidence").innerHTML = candidateEvidence(c);
+      app.renderGlobal();
+    } catch (error) {
+      if (!current(id, seq)) return;
+      $("live-detail-mode").textContent = "";
+      $("live-summary").innerHTML = error.status === 404
+        ? '<p class="empty-data">최근 30일 동안 공개 후보 목록에 오른 적이 없는 이름이에요. 목록에서 내려간 지 오래됐거나 잘못된 주소예요.</p>'
+        : errorBlock(error, "candidate");
+      $("cand-interest").innerHTML = ""; $("cand-evidence").innerHTML = "";
+    }
+  }
+  function candidateSummary(c, meta) {
+    const r = c.interest.rise, t = c.timeline || {};
+    const li = (label, value, sub) => "<li><span>" + esc(label) + "</span><strong>" + esc(value) + "</strong>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</li>";
+    const days = kstDays(r?.since, meta?.generated_at);
+    return '<p class="live-summary-title">지금 상태 · 승인되지 않은 이름</p><ul class="live-summary-list">'
+      + li("늘고 있나요", r ? RISE_TEXT[r.status] : "판정 기록 없음", r ? [RISE_REASON_TEXT[r.reason], riseCounts(r, r.status === "RISING")].filter(Boolean).join(" ") : "2026-12-11 전에 계산된 기록이에요.")
+      + li("최근 7일 언급", typeof c.interest.mentions_7d === "number" ? c.interest.mentions_7d + "건" : "—",
+        "그 이름이 주제인 언급 · 인기도 " + scoreText(c.interest.popularity) + "/100 (수집한 표본 안의 상대 수준)")
+      + li("상승 기간", r?.status === "RISING" && days !== null ? (days < 1 ? "오늘 확인" : (days + 1) + "일째") : "확인된 상승 없음",
+        r?.status === "RISING" ? dayText(r.since) + "부터 증가가 이어지고 있어요." : t.first_rising_at ? "처음 상승 확인 " + dayText(t.first_rising_at) + " · 지금은 " + (r ? RISE_TEXT[r.status] : "판정 전") : "증가가 확인되면 그날부터 기간을 세요.")
+      + li("처음 관측", dayText(t.first_observed_at), (typeof t.age_days === "number" ? t.age_days + "일 전 · " : "") + "서비스가 수집을 시작한 2026년 11월 전 언급은 알 수 없어요")
+      + li("마지막 관측", when(t.last_observed_at), "판단에 쓸 자료: " + (SUFFICIENCY_TEXT[c.interest.sufficiency] || "확인 필요"))
+      + "</ul>";
+  }
+  function candidateInterest(c, meta) {
+    const r = c.interest.rise, t = c.timeline || {}, today = core.serverToday(meta);
+    let html = '<h3 class="live-sub">증감 판정 <small>같은 수집 범위의 두 기간</small></h3>';
+    html += r
+      ? "<p><strong>" + esc(RISE_TEXT[r.status]) + "</strong> · " + esc(RISE_REASON_TEXT[r.reason] || "") + "</p>"
+        + (riseCounts(r, true) ? '<p class="hint">' + esc(riseCounts(r, r.status === "RISING" || r.status === "FALLING")) + ". 변화율은 그 전 기간 언급이 3건 이상이고 증가나 감소가 확인될 때만 붙여요.</p>" : "")
+        + '<p class="hint">서비스가 이 이름을 직접 검색해 찾은 게시물은 넣지 않아요. 검색을 시작하면 보이는 양만 늘기 때문이에요. 이 상태는 ' + esc(dayText(r.since)) + "부터예요.</p>"
+      : '<p class="empty-data">이 기록은 증감 판정을 하기 전에 계산됐어요. 다음 계산(6시간마다)부터 보여요.</p>';
+    html += '<h3 class="live-sub">시간 정보</h3><dl class="live-provenance">'
+      + [["처음 관측", t.first_observed_at, "수집된 자료에서 처음 언급된 시각이며 유행의 시작이 아니에요"], ["이름 발견", t.discovered_at, "서비스가 이 이름을 처음 뽑아낸 시각"],
+        ["처음 상승 확인", t.first_rising_at, "증가가 처음 확인된 시각(2026-12-11부터 기록)"], ["직접 추적 시작", t.tracking_started_at, ""], ["마지막 관측", t.last_observed_at, ""]]
+        .map(([k, v, note]) => "<div><dt>" + esc(k) + "</dt><dd>" + (v ? esc(when(v)) : "기록 없음") + (note && v ? " <small>· " + esc(note) + "</small>" : "") + "</dd></div>").join("") + "</dl>";
+    // per-family daily mentions: one axis from the first listed day (within the API's 30 days) to today
+    const listed = c.series.flatMap((s) => s.daily.map((d) => d.date)).sort();
+    const start = listed[0] && listed[0] < today ? listed[0] : today, days = [];
+    for (let d = new Date(start + "T00:00:00Z"); d.toISOString().slice(0, 10) <= today; d.setUTCDate(d.getUTCDate() + 1)) days.push(d.toISOString().slice(0, 10));
+    html += '<h3 class="live-sub">출처별 일별 언급 <small>최근 30일 · 출처끼리 더하지 않음</small></h3>';
+    html += c.series.length ? c.series.map((s) => {
+      const by = new Map(s.daily.map((d) => [d.date, d.count])), stat = (c.interest.by_source || []).find((b) => b.source === s.source) || {};
+      return '<article class="live-source-card"><header><h3>' + esc(FAMILY_TEXT[s.source] || s.source) + '</h3><span class="source-mode">' + (s.complete ? "수집일 모두 기록" : "언급 있는 날만 기록") + "</span></header>"
+        + '<p class="live-metric"><strong>' + (typeof stat.last_7d === "number" ? stat.last_7d + "건" : "—") + "</strong> 최근 7일"
+        + (typeof stat.previous_7d === "number" ? " <small>· 그 전 7일 " + stat.previous_7d + "건" + (typeof stat.change_pct === "number" ? " (" + esc(signed(stat.change_pct)) + "%)" : "") + "</small>" : "") + "</p>"
+        + core.chartHtml(days.map((day) => {
+          const v = by.has(day) ? by.get(day) : null;
+          return {date: day.slice(5), full: day, value: v, text: v === null ? "—" : String(v), progress: day === today,
+            tip: day.slice(5) + " · " + (v === null ? (s.complete ? "수집 안 된 날" : "기록 없음(0건이거나 관측 안 됨)") : v + "건") + (day === today ? " (오늘, 진행 중)" : "")};
+        }), {label: (FAMILY_TEXT[s.source] || s.source) + " 일별 언급 막대그래프. —는 기록 없음"})
+        + '<p class="hint">' + esc(s.unit) + "</p></article>";
+    }).join("") : '<p class="empty-data">최근 30일 동안 기록된 언급이 없어요.</p>';
+    // its own Instagram search: posts per KST day; a day the search did not run all day is partial
+    const at = c.active_tracking;
+    html += '<h3 class="live-sub">직접 추적 <small>Instagram 해시태그 직접 검색</small></h3>';
+    if (!at) return html + '<p class="empty-data">이 이름은 직접 검색하고 있지 않아요. 검색 자리는 한정돼 있어 후보마다 차례로 돌아가요.</p>';
+    const o = at.observation || {};
+    html += "<p><strong>" + (at.status === "ACTIVE" ? "추적 중" : "추적 종료") + "</strong> · " + esc(when(at.started_at)) + " 시작"
+      + (at.status !== "ACTIVE" ? " · " + esc(when(at.released_at)) + " 종료 · " + esc(RELEASE_TEXT[at.release_reason] || "") : "")
+      + (FOUND_TEXT[at.found_path] ? '</p><p class="hint">찾은 경로: ' + esc(FOUND_TEXT[at.found_path]) : "") + "</p>";
+    if (o.daily?.length) html += core.chartHtml(o.daily.map((d) => ({date: d.date.slice(5), full: d.date, value: d.posts, text: String(d.posts), progress: !d.complete,
+      tip: d.date.slice(5) + " · 게시물 " + d.posts + (o.lower_bound ? "건 이상" : "건") + (d.complete ? "" : " (하루 전체를 관측하지 못함)")})), {label: "직접 검색으로 확인한 일별 게시물"});
+    return html + '<p class="hint">최근 24시간 ' + (o.posts_24h ?? "—") + "건 · 72시간 " + (o.posts_72h ?? "—") + "건 · 하루 전체를 관측한 날 " + (o.complete_days || 0) + "일 · 관측 "
+      + (o.observed_hours || 0) + "시간 · 검색 " + (o.searches || 0) + "회(실패 " + (o.failed_searches || 0) + "회) · " + esc(SUFFICIENCY_TEXT[o.sufficiency] || "")
+      + (o.lower_bound ? " · “이상”은 수집 쪽수 상한에 걸려 실제보다 작을 수 있다는 뜻" : "") + ". 이 숫자는 검색을 시작한 뒤의 관측이라 증감 판정에 쓰지 않아요.</p>";
+  }
+  function candidateEvidence(c) {
+    return '<h3 class="live-sub">지금 실린 목록</h3>'
+      + (c.lists.length ? '<ul class="live-status-list">' + c.lists.map((l) => "<li>" + esc(LIST_TEXT[l.type] || l.type) + " · " + esc(l.rank) + "위</li>").join("") + "</ul>"
+        : '<p class="empty-data">지금은 어느 후보 목록에도 없어요. 최근 30일 안에 실린 적이 있어 상세를 보여줘요.</p>')
+      + '<h3 class="live-sub">언론 근거 <small>매체·날짜·원문 링크</small></h3>' + (c.links.length ? pressLinks(c.links) : '<p class="empty-data">연결된 기사가 없어요.</p>')
+      + (c.canonical_name && c.canonical_name !== c.name ? '<p class="hint">대표 표기: ' + esc(c.canonical_name) + "</p>" : "")
+      + '<h3 class="live-sub">읽을 때 주의</h3><ul class="live-status-list">' + c.notes.map((n) => "<li>" + esc(n) + "</li>").join("") + "</ul>";
+  }
+  function candidateSheet(id) {
+    const d = state.detail.id === id ? state.detail : {}, c = d.candidate;
+    return {title: "자료 출처와 조회 조건", html: "<p><strong>이 후보</strong><br>" + esc(c ? c.name : "불러오는 중") + " · 승인 전 후보<br><small>후보 ID " + esc(id) + "</small></p>"
+      + "<p><strong>후보 상세 (데이터 서버)</strong><br>" + esc(d.meta ? core.modeLabel(d.meta) : "아직 불러오지 않음") + " · 응답 " + esc(when(d.meta?.generated_at))
+      + (c ? " · 계산 " + esc(when(c.calculated_at)) : "") + "</p><ul>" + (c ? c.series.map((s) => "<li>" + esc(FAMILY_TEXT[s.source] || s.source) + ": " + esc(s.unit) + "</li>").join("") : "") + "</ul>"
+      + "<p>출처마다 수집 범위가 달라 서로 더하지 않아요. 증감 판정은 같은 수집 범위의 두 기간만 비교하고, 서비스가 이 이름을 직접 검색해 찾은 게시물은 넣지 않아요.</p>"};
   }
   async function loadTrend(id, seq) {
     const score = $("slot-score-breakdown"), life = $("slot-lifecycle"), backfill = $("slot-backfilled-interest");
@@ -1042,6 +1279,8 @@
           ? "<p><strong>" + esc(LIFECYCLE_TEXT[lc.state] || lc.state) + "</strong>" + (lc.since ? " · " + esc(when(lc.since)) + "부터" : "")
             + (lc.previous_state ? " · 이전 " + esc(LIFECYCLE_TEXT[lc.previous_state] || lc.previous_state) : "") + "</p>"
           : '<p class="empty-data">아직 판정하지 않았어요.</p>')
+        + "<p>" + (typeof c.growth === "number" ? "증감: 성장률 " + esc(scoreText(c.growth)) + "/100 (50=변화 없음, 최근 7일과 그 앞 23일" + (d.basis?.growth_bound === "LOWER" ? ", 수집 상한 때문에 최소값" : "") + ")"
+          : "증감: 아직 판정하지 않았어요. 같은 출처의 비교할 이전 기간 관측이 쌓이면 판정해요.") + "</p>"
         + '<p class="hint">관측된 상태를 나타낼 뿐 앞으로를 예측하지 않아요.</p>';
       life.hidden = false;
       const jobs = d.search_backfill || [];
@@ -1074,7 +1313,8 @@
     else if (id && what === "insights") loadInsights(id);
     else if (id && what === "explore") loadExplore(id);
     else if (id && what === "search-trends") loadSearchTrends(id);
-    else if (what === "trend-slots") loadTrendSlots(state.homeSeq);
+    else if (what === "trend-lists") loadTrendLists(state.homeSeq);
+    else if (id && what === "candidate") renderDetail(id);
     else if (id && what === "trend") loadTrend(id, state.detailSeq);
   });
   window.MZLive = {enabled: true, placeholder, renderDetail, search, sourceSheet, reloadHome: () => loadHome()};

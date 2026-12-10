@@ -50,10 +50,11 @@ class ServerTest(unittest.TestCase):
     def test_rankings_path_is_allowed(self):self.assertEqual(self.get('/api/v1/trends/rankings?source=instagram_graph&period=7d')[0],503)
     def test_new_detail_paths_are_allowed(self):
         for path in ('/api/v1/foods/FOOD_A/instagram-insights', '/api/v1/foods/FOOD_A/trends-explore', '/api/v1/foods/FOOD_A/trend', '/api/v1/foods/FOOD_A/search-trends',
-                     '/api/v1/trends/lists?type=rising&limit=5'):
+                     '/api/v1/trends/lists?type=rising&limit=5', '/api/v1/trends/candidates/TERM_0123456789abcdef0123456789abcdef'):
             self.assertEqual(self.get(path)[0], 503, path)  # allowed, the API is just not running in this test
         for path in ('/api/trends-explore', '/api/gt/status', '/api/v1/foods/FOOD_A/search-trends/x', '/api/v1/foods/FOOD_A/trends-explore/x', '/api/v1/foods/FOOD_A/trend/x', '/api/v1/trends/lists/x',
-                     '/api/trend-admin/overview'):
+                     '/api/trend-admin/overview', '/api/v1/trends/candidates', '/api/v1/trends/candidates/TERM_A/x', '/api/v1/trends/candidates/' + 'x' * 129,
+                     '/api/v1/trends/candidates/TERM%2F..'):
             self.assertEqual(self.get(path)[0], 404, path)
     def test_public_data_paths_are_allowed(self):
         for path in ('/api/v1/public-data/products?food_id=FOOD_A&match=core', '/api/v1/public-data/products/20200280351531',

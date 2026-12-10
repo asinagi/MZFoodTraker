@@ -91,3 +91,10 @@
 .mobile-app .resume-evidence-list li small{display:block;font-size:11px;color:var(--muted,#5b625b);margin-top:2px}
 .mobile-app .live-summary-list li.is-off{padding:6px 10px;color:var(--muted,#5b625b)}
 .mobile-app .live-summary-list li.is-off strong{font-weight:400;font-size:12px}
+/* Final spec F07 (2026-12-11): candidate tag, folded list rows, candidate detail without save and products */
+.mobile-app .live-tag{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;font-size:10px;font-weight:600;line-height:1.6;vertical-align:middle;color:#4a5a2a;background:#eef2e4;border:1px solid #d5dcc4;white-space:nowrap}
+.mobile-app .live-tag.is-food{color:#1f2a1a;background:#fff;border-color:var(--line,#dfe3dc)}
+.mobile-app .live-more-list{margin:2px 0 0}
+.mobile-app .live-more-list summary{cursor:pointer;font-size:12px;color:var(--muted,#5b625b);padding:8px 0}
+.mobile-app .live-trend.is-candidate small+small{color:var(--muted,#5b625b)}
+.mobile-app #phone-detail.is-candidate .detail-footer,.mobile-app #phone-detail.is-candidate .appbar [data-save],.mobile-app #phone-detail.is-candidate .app-data-link,.mobile-app #phone-detail.is-candidate #checks,.mobile-app #phone-detail.is-candidate #detail-save-error{display:none}

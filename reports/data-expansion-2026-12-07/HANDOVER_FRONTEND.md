@@ -410,6 +410,12 @@ API에 필드가 더 필요하면 해당 담당 세션에 요청하세요. 앱 A
 - 후보 항목에 `candidate_id`와 `timeline`이 붙습니다. 승인 음식 항목은 둘 다 `null`입니다.
 - 새 경로 23번 `GET /api/v1/trends/candidates/{candidate_id}`가 생겼습니다. 최근 30일 안에 후보 목록에 오른 이름만 조회되고, 그 밖은 `404 FOOD_NOT_FOUND`, 형식 오류는 `400 INVALID_PARAMETER`입니다.
 
+> **2026-12-11 갱신(최종 기능명세 F04·F07 재검수).** 아래 16.2의 1~3은 이 저장소에서 직접 연동했습니다(프론트엔드 수정 허용, 다른 프론트엔드 세션 없음 확인).
+> - 허용 경로 두 곳에 후보 상세를 넣었습니다.
+> - 홈(`live-menus.js`) 구성: **지금 뜨는 음식**(증가가 확인된 승인 음식·후보만, 근거 수치와 "상승 확인 n일째"; 아래에 "초기 관심 신호"를 증가율 없이 따로), **새로 발견된 음식**, **인기 음식**(승인 음식의 Instagram 7일 관측 순위와 발견된 후보), 순위 변화, **직접 추적 중인 후보**. 숨겨 두던 홈 칸 5개(`#home-trend-slots`)는 없앴습니다.
+> - 후보 행은 `#/menus/TERM_…`로 후보 상세를 엽니다(저장·제품 화면 없음, `#phone-detail.is-candidate`).
+> - 목록 항목의 `rise`(README 3-1절)를 기준으로 상승·초기 신호를 나눕니다. 테스트는 `frontend/tests/live-dom.cjs`의 trend 모드에 있습니다.
+
 ### 16.2 프론트엔드에서 해야 하는 일
 
 1. **허용 경로 추가(필수).** 운영 게이트웨이는 `frontend/serve.py`의 `API_PATH`를 그대로 씁니다. 그래서 23번 경로는 지금 공개 주소에서 `404 {"error": {"message": "Unsupported read endpoint"}}`입니다. 앱 API 자체는 200·404·400으로 정상 응답합니다(12-10 운영 확인). [TEAM_WORKFLOW.md](../../docs/handoff/TEAM_WORKFLOW.md) 1장에 따라 다음 두 곳에 `trends/candidates/[A-Za-z0-9_-]{1,128}`을 넣어 주세요.

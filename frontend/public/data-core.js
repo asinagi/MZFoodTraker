@@ -57,7 +57,7 @@
     return "출처 확인 필요";
   }
   function validEndpoint(path) {
-    return /^\/api\/v1\/(health|foods(?:\/[A-Za-z0-9_-]{1,128}(?:\/(?:timeline|metrics|public-supply|videos|search-interest|instagram-insights|trends-explore|search-trends|trend))?)?|sources\/status|trends\/(?:rankings|lists)|public-data\/(?:products(?:\/[0-9]{1,20})?|ingredients|makers|food-types|status|foods\/[A-Za-z0-9_-]{1,128}\/analysis))(?:\?[^#]*)?$/.test(
+    return /^\/api\/v1\/(health|foods(?:\/[A-Za-z0-9_-]{1,128}(?:\/(?:timeline|metrics|public-supply|videos|search-interest|instagram-insights|trends-explore|search-trends|trend))?)?|sources\/status|trends\/(?:rankings|lists|candidates\/[A-Za-z0-9_-]{1,128})|public-data\/(?:products(?:\/[0-9]{1,20})?|ingredients|makers|food-types|status|foods\/[A-Za-z0-9_-]{1,128}\/analysis))(?:\?[^#]*)?$/.test(
       path,
     );
   }

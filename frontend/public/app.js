@@ -77,6 +77,7 @@ function renderAccount(){
 function syncSaveButton(){const r=record(selectedMenu),b=detailPhone.querySelector('.detail-footer .primary');b.querySelector('span').textContent=r?'검토 이어보기':'내 검토에 담기';b.toggleAttribute('data-saved',!!r);detailPhone.querySelector('[data-save].icon-button').setAttribute('aria-label',r?'검토 이어보기':'검토에 담기')}
 function renderGlobal(){renderHome();renderSaved();renderAccount();syncSaveButton();persistMobile();$('preview-session').textContent=auth?'로그인 상태 · '+auth.email:'비회원 상태'}
 function openDetail(key,opts={}){
+ detailPhone.classList.remove('is-candidate');
  if(!menuData[key]){if(window.MZLive&&FOOD_KEY.test(key))window.MZLive.placeholder(key,records()[key]?.name);else key='butter'}
  if(!opts.preserveOrigin)detailOrigin=currentView==='search'?'search':'home';
  selectedMenu=key;const d=menuData[key],live=!!d.live;

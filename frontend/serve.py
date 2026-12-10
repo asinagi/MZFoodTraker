@@ -9,7 +9,7 @@ from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHand
 from urllib.error import HTTPError, URLError
 
 ROOT = Path(__file__).resolve().parent / "public"
-API_PATH = re.compile(r'^/api/v1/(health|foods(?:/[A-Za-z0-9_-]{1,128}(?:/(?:timeline|metrics|public-supply|videos|search-interest|instagram-insights|trends-explore|search-trends|trend))?)?|sources/status|trends/(?:rankings|lists)|public-data/(?:products(?:/[0-9]{1,20})?|ingredients|makers|food-types|status|foods/[A-Za-z0-9_-]{1,128}/analysis))$')
+API_PATH = re.compile(r'^/api/v1/(health|foods(?:/[A-Za-z0-9_-]{1,128}(?:/(?:timeline|metrics|public-supply|videos|search-interest|instagram-insights|trends-explore|search-trends|trend))?)?|sources/status|trends/(?:rankings|lists|candidates/[A-Za-z0-9_-]{1,128})|public-data/(?:products(?:/[0-9]{1,20})?|ingredients|makers|food-types|status|foods/[A-Za-z0-9_-]{1,128}/analysis))$')
 ERROR_BODY_LIMIT = 64 * 1024
 
 
