@@ -1010,6 +1010,8 @@
     ONE_DAY: "언급이 하루에 몰려 있어 증가를 확정하지 않았어요.", DECREASE_WITH_EVIDENCE: "이전 기간보다 언급이 뚜렷하게 줄었어요.",
     SMALL_CHANGE: "이전 기간과 비슷한 수준이에요.", NO_INCREASE: "최근 기간이 늘지 않았어요.", TOO_FEW_EVENTS: "언급이 너무 적어 판단하지 않았어요.",
     WINDOW_NOT_OBSERVED: "비교할 기간이 아직 관측되지 않았어요.", NO_RECENT_EVIDENCE: "최근 언급이 없어요."};
+  // STEADY covers a small change and a decrease too small to call: the second one is "늘지 않음", never "비슷한 수준"
+  const riseLabel = (r) => (r.status === "STEADY" && r.reason === "NO_INCREASE" ? "늘지 않음" : RISE_TEXT[r.status] || "판단 보류");
   const WINDOW_TEXT = {"24h": "24시간", "72h": "72시간", "7d": "7일"};
   const SUFFICIENCY_TEXT = {INSUFFICIENT: "자료 부족", PARTIAL: "일부 자료", SUFFICIENT: "자료 충분"};
   const RELEASE_TEXT = {ROTATED: "관측이 충분해 다른 후보에게 검색 자리를 넘겼어요", LOW_ACTIVITY: "게시물이 적어 멈췄어요", MAX_DURATION: "최대 추적 기간이 끝났어요",
@@ -1033,7 +1035,7 @@
     return d === null ? "" : (d < 1 ? "오늘 상승 확인" : "상승 확인 " + (d + 1) + "일째") + " (" + dayText(r.since) + "부터)";
   }
   const firstSeen = (t) => (t?.first_observed_at ? "처음 관측 " + dayText(t.first_observed_at) + (typeof t.age_days === "number" ? " (" + t.age_days + "일 전)" : "") : "");
-  const riseState = (i) => (i.rise ? "증감: " + RISE_TEXT[i.rise.status] + (typeof i.rise.mentions_7d === "number" ? " · 최근 7일 언급 " + i.rise.mentions_7d + "건" : "")
+  const riseState = (i) => (i.rise ? "증감: " + riseLabel(i.rise) + (typeof i.rise.mentions_7d === "number" ? " · 최근 7일 언급 " + i.rise.mentions_7d + "건" : "")
     : i.lifecycle_state ? LIFECYCLE_TEXT[i.lifecycle_state] || "" : "");
   function candidateRow(i, lines) {
     const ok = CANDIDATE_ID.test(i.candidate_id || "");
@@ -1045,7 +1047,9 @@
   }
   const moreRows = (rows, n) => rows.slice(0, n).join("") + (rows.length > n
     ? '<details class="live-more-list"><summary>' + (rows.length - n) + "개 더 보기</summary>" + rows.slice(n).join("") + "</details>" : "");
-  const listNote = (d) => (d ? '<p class="hint">' + esc(d.basis) + (d.calculated_at ? " · 계산 " + esc(when(d.calculated_at)) : " · 아직 계산 전") + "</p>" : "");
+  // the server's rule text is long and exact: folded, with the calculation time on the summary line
+  const listNote = (d) => (d ? '<details class="live-more-list live-basis"><summary>판정 기준 · ' + (d.calculated_at ? "계산 " + esc(when(d.calculated_at)) : "아직 계산 전")
+    + '</summary><p class="hint">' + esc(d.basis) + "</p></details>" : "");
   async function loadTrendLists(seq) {
     const names = Object.keys(LISTS), fetchList = (type) => get("/api/v1/trends/lists?" + new URLSearchParams({type, limit: String(LISTS[type])}));
     // one list first: where the server has no trend lists at all (Mock, not deployed) the other six are not asked
@@ -1088,14 +1092,17 @@
         + '<p class="hint">언급이 늘어난 듯하지만 비교할 이전 기록이 없거나 언급이 적어 확정하지 않은 후보예요. 증가율을 붙이지 않아요.</p>' + moreRows(early, 3) + "</div>" : "")
       + (errs.rising || errs.candidate_rising ? '<p class="data-error">일부 목록을 불러오지 못했어요.</p>' : "");
   }
+  // early signals: specific food names only (new and tracked names; an everyday word on the popular list is no early
+  // trend), the most recent mentions first
   function earlySignals(got) {
-    const seen = new Set(), out = [];
-    for (const type of ["candidate_popular", "new_candidates", "candidate_tracked"]) for (const i of got[type]?.items || []) {
+    const seen = new Set(), pick = [];
+    for (const type of ["new_candidates", "candidate_tracked"]) for (const i of got[type]?.items || []) {
       if (i.rise?.status !== "EARLY_SIGNAL" || seen.has(i.candidate_id)) continue;
       seen.add(i.candidate_id);
-      out.push(candidateRow(i, [RISE_REASON_TEXT[i.rise.reason] || "증가를 확정하지 않았어요.", riseCounts(i.rise, false), firstSeen(i.timeline)]));
+      pick.push(i);
     }
-    return out;
+    return pick.sort((a, b) => (b.rise.recent || 0) - (a.rise.recent || 0))
+      .map((i) => candidateRow(i, [RISE_REASON_TEXT[i.rise.reason] || "증가를 확정하지 않았어요.", riseCounts(i.rise, false), firstSeen(i.timeline)]));
   }
   function renderNew(got, errs, off) {
     if (off) return;
@@ -1112,7 +1119,7 @@
     if (!d) { box.innerHTML = head + errorBlock(errs.candidate_popular, "trend-lists"); return; }
     const rows = d.items.map((i) => candidateRow(i, [
       (typeof i.rise?.mentions_7d === "number" ? "최근 7일 언급 " + i.rise.mentions_7d + "건 · " : "") + "인기도 " + scoreText(i.score) + "/100",
-      i.rise ? "증감: " + RISE_TEXT[i.rise.status] : ""]));
+      i.rise ? "증감: " + riseLabel(i.rise) : ""]));
     const sustained = (got.sustained?.items || []).filter((i) => i.food_id).map((i) => trendRow(esc(plainName(i.name).slice(0, 1)), {food_id: i.food_id, canonical_name: i.name},
       "꾸준한 관심 · 점수 " + esc(scoreText(i.score)), esc(LIFECYCLE_TEXT[i.lifecycle_state] || ""), ' <span class="live-tag is-food">승인 음식</span>'));
     box.innerHTML = head + (rows.length ? moreRows(rows, 5) : '<p class="empty-data">기준을 넘는 후보가 아직 없어요.</p>') + listNote(d)
@@ -1183,11 +1190,11 @@
     const li = (label, value, sub) => "<li><span>" + esc(label) + "</span><strong>" + esc(value) + "</strong>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</li>";
     const days = kstDays(r?.since, meta?.generated_at);
     return '<p class="live-summary-title">지금 상태 · 승인되지 않은 이름</p><ul class="live-summary-list">'
-      + li("늘고 있나요", r ? RISE_TEXT[r.status] : "판정 기록 없음", r ? [RISE_REASON_TEXT[r.reason], riseCounts(r, r.status === "RISING")].filter(Boolean).join(" ") : "2026-12-11 전에 계산된 기록이에요.")
+      + li("늘고 있나요", r ? riseLabel(r) : "판정 기록 없음", r ? [RISE_REASON_TEXT[r.reason], riseCounts(r, r.status === "RISING")].filter(Boolean).join(" ") : "2026-12-11 전에 계산된 기록이에요.")
       + li("최근 7일 언급", typeof c.interest.mentions_7d === "number" ? c.interest.mentions_7d + "건" : "—",
         "그 이름이 주제인 언급 · 인기도 " + scoreText(c.interest.popularity) + "/100 (수집한 표본 안의 상대 수준)")
       + li("상승 기간", r?.status === "RISING" && days !== null ? (days < 1 ? "오늘 확인" : (days + 1) + "일째") : "확인된 상승 없음",
-        r?.status === "RISING" ? dayText(r.since) + "부터 증가가 이어지고 있어요." : t.first_rising_at ? "처음 상승 확인 " + dayText(t.first_rising_at) + " · 지금은 " + (r ? RISE_TEXT[r.status] : "판정 전") : "증가가 확인되면 그날부터 기간을 세요.")
+        r?.status === "RISING" ? dayText(r.since) + "부터 증가가 이어지고 있어요." : t.first_rising_at ? "처음 상승 확인 " + dayText(t.first_rising_at) + " · 지금은 " + (r ? riseLabel(r) : "판정 전") : "증가가 확인되면 그날부터 기간을 세요.")
       + li("처음 관측", dayText(t.first_observed_at), (typeof t.age_days === "number" ? t.age_days + "일 전 · " : "") + "서비스가 수집을 시작한 2026년 11월 전 언급은 알 수 없어요")
       + li("마지막 관측", when(t.last_observed_at), "판단에 쓸 자료: " + (SUFFICIENCY_TEXT[c.interest.sufficiency] || "확인 필요"))
       + "</ul>";
@@ -1196,7 +1203,7 @@
     const r = c.interest.rise, t = c.timeline || {}, today = core.serverToday(meta);
     let html = '<h3 class="live-sub">증감 판정 <small>같은 수집 범위의 두 기간</small></h3>';
     html += r
-      ? "<p><strong>" + esc(RISE_TEXT[r.status]) + "</strong> · " + esc(RISE_REASON_TEXT[r.reason] || "") + "</p>"
+      ? "<p><strong>" + esc(riseLabel(r)) + "</strong> · " + esc(RISE_REASON_TEXT[r.reason] || "") + "</p>"
         + (riseCounts(r, true) ? '<p class="hint">' + esc(riseCounts(r, r.status === "RISING" || r.status === "FALLING")) + ". 변화율은 그 전 기간 언급이 3건 이상이고 증가나 감소가 확인될 때만 붙여요.</p>" : "")
         + '<p class="hint">서비스가 이 이름을 직접 검색해 찾은 게시물은 넣지 않아요. 검색을 시작하면 보이는 양만 늘기 때문이에요. 이 상태는 ' + esc(dayText(r.since)) + "부터예요.</p>"
       : '<p class="empty-data">이 기록은 증감 판정을 하기 전에 계산됐어요. 다음 계산(6시간마다)부터 보여요.</p>';

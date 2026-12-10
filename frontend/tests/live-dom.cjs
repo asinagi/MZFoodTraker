@@ -138,10 +138,16 @@ const CANDIDATES = {
   BUTTER: {candidate_id: "TERM_TEST_BUTTERTTEOK", name: "[TEST] 버터떡", score: 77, lifecycle_state: "SUSTAINED", evidence_confidence: "LOW", components: {},
     rise: {status: "STEADY", reason: "SMALL_CHANGE", window: "7d", recent: 12, previous: 11, active_days: 5, change_pct: 9.1, momentum: 53, mentions_7d: 12, since: "2026-11-01T00:00:00Z"},
     timeline: tl("2026-10-30T01:00:00Z"), active_tracking: null},
+  DROP: {candidate_id: "TERM_TEST_DROP", name: "[TEST] 초코모찌", score: 55, lifecycle_state: "DECLINING", evidence_confidence: "LOW", components: {},
+    rise: {status: "STEADY", reason: "NO_INCREASE", window: "72h", recent: 0, previous: 8, active_days: 0, change_pct: -100, momentum: 20, mentions_7d: 12, since: "2026-11-03T00:00:00Z"},
+    timeline: tl("2026-10-30T01:00:00Z"), active_tracking: null},
+  WORD: {candidate_id: "TERM_TEST_WORD", name: "[TEST] 커피", score: 40, lifecycle_state: "NEW", evidence_confidence: "LOW", components: {},
+    rise: {status: "EARLY_SIGNAL", reason: "NO_BASELINE", window: "24h", recent: 3, previous: 0, active_days: 1, change_pct: null, momentum: 99, mentions_7d: 4, since: "2026-11-03T00:00:00Z"},
+    timeline: tl("2026-10-30T01:00:00Z"), active_tracking: null},
   OLD: {candidate_id: "TERM_TEST_OLDSNAPSHOT", name: "[TEST] 예전기록", score: 99, lifecycle_state: "EMERGING", evidence_confidence: "LOW", components: {}, rise: null,
     timeline: tl("2026-11-02T01:00:00Z"), active_tracking: null},
 };
-const CANDIDATE_LISTS = {candidate_rising: ["FRUIT", "OLD"], candidate_popular: ["BUTTER", "FRUIT", "MERINGUE"], new_candidates: ["BUTTER", "MERINGUE"], candidate_tracked: ["MERINGUE"]};
+const CANDIDATE_LISTS = {candidate_rising: ["FRUIT", "OLD"], candidate_popular: ["BUTTER", "FRUIT", "MERINGUE", "DROP", "WORD"], new_candidates: ["BUTTER", "MERINGUE"], candidate_tracked: ["MERINGUE"]};
 
 async function boot(hash, {mode = "ok", storage = {}} = {}) {
   const vc = new VirtualConsole(); vc.on("jsdomError", (e) => errors.push(e.message));
@@ -523,6 +529,8 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   const early = [...rising.querySelectorAll(".live-trend")].find((x) => x.dataset.openDetail === "TERM_TEST_MERINGUEROLL");
   assert.ok(early && /비교할 이전 기간 언급이 거의 없어/.test(early.textContent) && !/%/.test(early.textContent), "early signal: reason, counts, no rate");
   assert.match(rising.textContent, /초기 관심 신호/);
+  assert.equal(rising.querySelector('[data-open-detail="TERM_TEST_WORD"]'), null, "an everyday word on the popular list is no early signal");
+  assert.match(d.querySelector('#live-popular-candidates [data-open-detail="TERM_TEST_DROP"]').textContent, /증감: 늘지 않음/, "8 -> 0 is not 비슷한 수준");
   assert.match(d.getElementById("live-new-body").textContent, /\[TEST\] 버터떡.*처음 관측.*이름 발견.*증감: 비슷한 수준/s);
   assert.match(d.getElementById("live-popular-candidates").textContent, /\[TEST\] 버터떡.*최근 7일 언급 12건 · 인기도 77\/100/s);
   assert.match(d.getElementById("live-tracked-body").textContent, /머랭롤.*직접 검색 (2026년 )?11월 2일부터.*최근 24시간 게시물 40건 · 완결 관측일 0일 · 자료 부족/s);

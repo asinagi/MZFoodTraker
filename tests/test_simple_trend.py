@@ -357,6 +357,24 @@ class Lists(unittest.TestCase):
         public = {'TREND_LLM_OUTPUT_PUBLIC': 'true', 'TREND_ENVIRONMENT': 'isolated-test'}
         self.assertEqual(_entries([], rows, settings(), public, set())['new_candidates'], [])
 
+    def test_a_list_that_came_out_empty_is_empty_not_its_older_rows(self):
+        # 2026-12-11: a scores step writes no row for an empty list; the public list is then empty as of that step, and a
+        # candidate's detail no longer says it is on the list
+        from food_trends.trend_public import TrendPublic
+        w = World(use_kiwi=False)
+        self.addCleanup(w.close)
+        with w.store.tx() as t:
+            for snap, at, types in (('SNAP_A', NOW - timedelta(hours=6), ('candidate_rising', 'candidate_tracked')), ('SNAP_B', NOW, ('candidate_tracked',))):
+                for rank_type in types:
+                    t.insert('tr_rank_history', dict(entry_id='RANK_%s_%s' % (snap, rank_type), snapshot_id=snap, calculated_at=at, rank_type=rank_type,
+                                                     subject_kind='TERM', subject_id='TERM_X', subject_name='머랭롤', rank_no=1, previous_rank=None,
+                                                     rank_change=None, movement='NEW', score=70.0, components_json={}, evidence_confidence='LOW',
+                                                     lifecycle_state='NEW', verified=0, algorithm_version='semantic-rules-v2'))
+        public = TrendPublic(w.store.db)
+        rising, tracked = public.lists('candidate_rising', 10), public.lists('candidate_tracked', 10)
+        self.assertEqual((rising['items'], rising['calculated_at'], rising['algorithm_version']), ([], tracked['calculated_at'], None))
+        self.assertEqual([i['name'] for i in tracked['items']], ['머랭롤'])
+
     def test_settings_are_editable_and_checked(self):
         from food_trends.trend_settings import SettingsError, TrendSettings
         w = World(use_kiwi=False)

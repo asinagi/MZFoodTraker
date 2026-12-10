@@ -226,10 +226,27 @@ class TrendPublic:
                 'first_rising_at': when(block.get('first_rising_at')), 'tracking_started_at': when(block.get('tracking_started_at')),
                 'last_observed_at': when(block.get('last_observed_at')), 'age_days': int(age) if isinstance(age, (int, float)) else None}
 
+    @staticmethod
+    def _current(t):
+        """calculated_at of the newest snapshot. Every list of one scores step shares it, and a list that came out empty writes
+        no row: its newest rows are then an older step's, which is not what the list holds now (2026-12-11)."""
+        from .trend_store import aware, utc
+        marks = {'b_k%d' % n: v for n, v in enumerate(TYPES)}
+        r = t.one('SELECT max(calculated_at) m FROM tr_rank_history WHERE rank_type IN (%s)' % ','.join(':' + k for k in marks), marks)
+        v = (r or {}).get('m')
+        return None if v is None else aware(v) if isinstance(v, datetime) else utc(v)
+
+    @classmethod
+    def _last(cls, t, rank_type, current):
+        """The list's snapshot row (snapshot_id, calculated_at) if the newest snapshot holds the list, else None (empty now)."""
+        last = t.one('SELECT snapshot_id, calculated_at FROM tr_rank_history WHERE rank_type=:b_r ORDER BY calculated_at DESC' + t.limit(1),
+                     {'b_r': rank_type}, 'tr_rank_history')
+        return last if last and (current is None or last['calculated_at'] >= current) else None
+
     def lists(self, rank_type, limit):
         with self._read() as t:
-            last = t.one('SELECT snapshot_id, calculated_at FROM tr_rank_history WHERE rank_type=:b_r ORDER BY calculated_at DESC' + t.limit(1),
-                         {'b_r': rank_type}, 'tr_rank_history')
+            current = self._current(t)
+            last = self._last(t, rank_type, current)
             rows = []
             if last:
                 rows = t.rows('SELECT * FROM tr_rank_history WHERE snapshot_id=:b_s AND rank_type=:b_r ORDER BY rank_no' + t.limit(limit),
@@ -252,7 +269,8 @@ class TrendPublic:
                               'rise': None if food else self._rise(r),
                               'links': [] if food else self._links(t, 'm.term_id=:b_t', {'b_t': r['subject_id']}, 3)})
         version = rows[0]['algorithm_version'] if rows else None
-        return {'type': rank_type, 'calculated_at': stamp(last['calculated_at']) if last else None,
+        at = last['calculated_at'] if last else current   # an empty list is empty as of the newest snapshot
+        return {'type': rank_type, 'calculated_at': stamp(at) if at else None,
                 'algorithm_version': version, 'basis': BASIS_BY_VERSION.get((rank_type, version), BASIS[rank_type]),
                 'notes': list(NOTES), 'items': items}
 
@@ -310,10 +328,9 @@ class TrendPublic:
                 raise CandidateNotFound(term_id)
             row = t.one("SELECT * FROM tr_rank_history WHERE snapshot_id=:b_s AND rank_type=:b_r AND subject_kind='TERM' AND subject_id=:b_t",
                         {'b_s': seen[0]['snapshot_id'], 'b_r': seen[0]['rank_type'], 'b_t': term_id}, 'tr_rank_history')
-            current = []
+            current, newest = [], self._current(t)
             for rank_type in CANDIDATE_LISTS:
-                last = t.one('SELECT snapshot_id, calculated_at FROM tr_rank_history WHERE rank_type=:b_r ORDER BY calculated_at DESC' + t.limit(1),
-                             {'b_r': rank_type}, 'tr_rank_history')
+                last = self._last(t, rank_type, newest)
                 hit = next((r for r in seen if last and r['snapshot_id'] == last['snapshot_id'] and r['rank_type'] == rank_type), None)
                 if hit:
                     current.append({'type': rank_type, 'rank': hit['rank_no'], 'score': _num(hit['score']), 'calculated_at': stamp(hit['calculated_at'])})
