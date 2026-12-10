@@ -1192,7 +1192,7 @@
     return '<p class="live-summary-title">지금 상태 · 승인되지 않은 이름</p><ul class="live-summary-list">'
       + li("늘고 있나요", r ? riseLabel(r) : "판정 기록 없음", r ? [RISE_REASON_TEXT[r.reason], riseCounts(r, r.status === "RISING")].filter(Boolean).join(" ") : "2026-12-11 전에 계산된 기록이에요.")
       + li("최근 7일 언급", typeof c.interest.mentions_7d === "number" ? c.interest.mentions_7d + "건" : "—",
-        "그 이름이 주제인 언급 · 인기도 " + scoreText(c.interest.popularity) + "/100 (수집한 표본 안의 상대 수준)")
+        "지금부터 거꾸로 7일 · 그 이름이 주제인 언급(직접 검색 결과 제외) · 인기도 " + scoreText(c.interest.popularity) + "/100 (수집한 표본 안의 상대 수준)")
       + li("상승 기간", r?.status === "RISING" && days !== null ? (days < 1 ? "오늘 확인" : (days + 1) + "일째") : "확인된 상승 없음",
         r?.status === "RISING" ? dayText(r.since) + "부터 증가가 이어지고 있어요." : t.first_rising_at ? "처음 상승 확인 " + dayText(t.first_rising_at) + " · 지금은 " + (r ? riseLabel(r) : "판정 전") : "증가가 확인되면 그날부터 기간을 세요.")
       + li("처음 관측", dayText(t.first_observed_at), (typeof t.age_days === "number" ? t.age_days + "일 전 · " : "") + "서비스가 수집을 시작한 2026년 11월 전 언급은 알 수 없어요")
@@ -1214,12 +1214,14 @@
     // per-family daily mentions: one axis from the first listed day (within the API's 30 days) to today
     const listed = c.series.flatMap((s) => s.daily.map((d) => d.date)).sort();
     const start = listed[0] && listed[0] < today ? listed[0] : today, days = [];
+    const weekStart = new Date(Date.parse(today + "T00:00:00Z") - 6 * 864e5).toISOString().slice(0, 10);  // per-source counts are by KST date
+    const md = (iso) => Number(iso.slice(5, 7)) + "월 " + Number(iso.slice(8, 10)) + "일";
     for (let d = new Date(start + "T00:00:00Z"); d.toISOString().slice(0, 10) <= today; d.setUTCDate(d.getUTCDate() + 1)) days.push(d.toISOString().slice(0, 10));
     html += '<h3 class="live-sub">출처별 일별 언급 <small>최근 30일 · 출처끼리 더하지 않음</small></h3>';
     html += c.series.length ? c.series.map((s) => {
       const by = new Map(s.daily.map((d) => [d.date, d.count])), stat = (c.interest.by_source || []).find((b) => b.source === s.source) || {};
       return '<article class="live-source-card"><header><h3>' + esc(FAMILY_TEXT[s.source] || s.source) + '</h3><span class="source-mode">' + (s.complete ? "수집일 모두 기록" : "언급 있는 날만 기록") + "</span></header>"
-        + '<p class="live-metric"><strong>' + (typeof stat.last_7d === "number" ? stat.last_7d + "건" : "—") + "</strong> 최근 7일"
+        + '<p class="live-metric"><strong>' + (typeof stat.last_7d === "number" ? stat.last_7d + "건" : "—") + "</strong> " + esc(md(weekStart)) + "~오늘 (날짜 기준 7일)"
         + (typeof stat.previous_7d === "number" ? " <small>· 그 전 7일 " + stat.previous_7d + "건" + (typeof stat.change_pct === "number" ? " (" + esc(signed(stat.change_pct)) + "%)" : "") + "</small>" : "") + "</p>"
         + core.chartHtml(days.map((day) => {
           const v = by.has(day) ? by.get(day) : null;

@@ -550,7 +550,8 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   const tips = (card) => [...card.querySelectorAll(".live-column")].map((c) => c.dataset.tip);
   assert.deepEqual(tips(cards[0]), ["10-31 · 0건", "11-01 · 1건", "11-02 · 수집 안 된 날", "11-03 · 2건 (오늘, 진행 중)"], "press: collected days, an uncollected day is not 0");
   assert.deepEqual(tips(cards[1]), ["10-31 · 기록 없음(0건이거나 관측 안 됨)", "11-01 · 4건", "11-02 · 12건", "11-03 · 기록 없음(0건이거나 관측 안 됨) (오늘, 진행 중)"]);
-  assert.match(cards[0].textContent, /3건 최근 7일 · 그 전 7일 1건 \(\+200%\)/);
+  assert.match(cards[0].textContent, /3건 10월 28일~오늘 \(날짜 기준 7일\) · 그 전 7일 1건 \(\+200%\)/, "a source's week is by date, not the rolling 7 days of the summary");
+  assert.match(sum, /최근 7일 언급\d+건지금부터 거꾸로 7일 · 그 이름이 주제인 언급\(직접 검색 결과 제외\)/);
   assert.match(d.getElementById("cand-interest").textContent, /이 이름은 직접 검색하고 있지 않아요/);
   assert.equal(d.querySelector("#cand-evidence .trend-links a").getAttribute("href"), "https://example.invalid/a1");
   assert.match(d.getElementById("cand-evidence").textContent, /지금 뜨는 음식 · 1위/);
