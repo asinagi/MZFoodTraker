@@ -47,7 +47,7 @@ from datetime import datetime, timedelta
 
 from . import discovery
 from . import food_lexicon as lex
-from .trend_scoring import momentum_events, window_change
+from .trend_scoring import kst_day, momentum_events, window_change
 from .trend_settings import DEFAULTS as SETTINGS
 
 VERSION = 'simple-v1'
@@ -254,6 +254,9 @@ def evaluate(norm, verdict, filt, agg, coverage, now, s, lexicon_category=None, 
         w = ss['weights']
         score = round(w['popularity'] * pop + w['momentum'] * mom, 1)
     sources_7d = sorted({src for src, at, key in events if 0 <= (now - at).total_seconds() < 7 * 86400})
+    # KST days with a mention in each momentum window (rise_view: a rise spread over days, not one day's burst)
+    active_days = {label: len({kst_day(at) for src, at, key in events if 0 <= (now - at).total_seconds() < hours * 3600})
+                   for label, hours in WINDOWS}
     rel = relevance or rule_relevance(norm, verdict, filt, lexicon_category, override, strict=ss['strict_relevance'],
                                       min_confidence=(s.get('watchlist') or {}).get('min_food_confidence', 60))
     tier = tier_of(rel, n30, n7, mom, ss)
@@ -273,7 +276,7 @@ def evaluate(norm, verdict, filt, agg, coverage, now, s, lexicon_category=None, 
            'excluded_mentions': len(unfiltered) - len(events), 'held_by_filter': held,
            'mentions_7d': n7, 'sources_7d': sources_7d, 'popularity': pop, 'momentum': mom, 'momentum_basis': basis,
            'windows': {k: {x: v.get(x) for x in ('value', 'reason', 'recent', 'previous', 'sources')} for k, v in windows.items()},
-           'score': score, 'rising': mom is not None and mom > 50, 'tier': tier,
+           'active_days': active_days, 'score': score, 'rising': mom is not None and mom > 50, 'tier': tier,
            'tier_since': previous.get('tier_since') if previous.get('tier') == tier and previous.get('tier_since') else now.isoformat()}
     out['rank_since'] = (previous.get('rank_since') or now.isoformat()) if tier == 'RANK' else None
     gates = s.get('auto_approval_gates') or {}
@@ -327,16 +330,75 @@ def entry_value(own):
     return own.get('score') if own.get('score') is not None else own.get('popularity')
 
 
+RISE_STATES = ('RISING', 'EARLY_SIGNAL', 'STEADY', 'FALLING', 'UNKNOWN')
+
+
+def rise_view(o, previous, now, s):
+    """Is interest in the name rising, read from one constant-scope evaluation `o` (evaluate() over the name's own mentions
+    that every window pair observed alike: the candidate probes' own searches left out, since a search that starts or stops
+    changes how much is seen, not how much is posted). 2026-12-11, final spec F04 re-check: a high momentum on a handful of
+    mentions is no rise. One status, its reason and the numbers it was read from:
+      RISING        momentum >= lifecycle.rising_growth (65: about +25 % in the window against the one before), with
+                    >= rise_min_previous mentions in the earlier window (a baseline exists), >= rise_min_recent in the later
+                    one and mentions on >= rise_min_days KST days of it
+      EARLY_SIGNAL  the same increase without that evidence: NO_BASELINE (a first appearance: no rate to compute),
+                    FEW_MENTIONS, ONE_DAY (a single day's burst)
+      FALLING       momentum <= 100 - rising_growth with >= rise_min_recent mentions in the earlier window
+      STEADY        a known momentum in between (SMALL_CHANGE when above 50)
+      UNKNOWN       no momentum: the windows were not both observed or held too few mentions (the window's reason)
+    `previous`: the name's rise of the last cycle; `since` is when the current status began (carried while it holds)."""
+    ss = settings_of(s)
+    level = float((s.get('lifecycle') or SETTINGS['lifecycle'])['rising_growth'])
+    m, label = o.get('momentum'), o.get('momentum_basis')
+    windows = o.get('windows') or {}
+    w = windows.get(label or '') or {}
+    recent, before = w.get('recent'), w.get('previous')
+    days = (o.get('active_days') or {}).get(label) if label else None
+    out = {'status': 'UNKNOWN', 'reason': None, 'window': label, 'recent': recent, 'previous': before, 'active_days': days,
+           'momentum': m, 'change_pct': None, 'mentions_7d': o.get('mentions_7d'), 'since': None}
+    if m is None:
+        why = sorted({v.get('reason') for v in windows.values() if v.get('reason')})
+        out['reason'] = 'TOO_FEW_EVENTS' if 'TOO_FEW_EVENTS' in why else 'WINDOW_NOT_OBSERVED' if why else 'NO_RECENT_EVIDENCE'
+    elif m >= level:
+        if (before or 0) < ss['rise_min_previous']:
+            out.update(status='EARLY_SIGNAL', reason='NO_BASELINE')
+        elif (recent or 0) < ss['rise_min_recent']:
+            out.update(status='EARLY_SIGNAL', reason='FEW_MENTIONS')
+        elif (days or 0) < ss['rise_min_days']:
+            out.update(status='EARLY_SIGNAL', reason='ONE_DAY')
+        else:
+            out.update(status='RISING', reason='INCREASE_WITH_EVIDENCE')
+    elif m <= 100 - level and (before or 0) >= ss['rise_min_recent']:
+        out.update(status='FALLING', reason='DECREASE_WITH_EVIDENCE')
+    else:
+        out.update(status='STEADY', reason='SMALL_CHANGE' if m > 50 else 'NO_INCREASE')
+    if recent is not None and before and before >= ss['rise_min_previous']:
+        out['change_pct'] = round(100.0 * (recent - before) / before, 1)
+    previous = previous or {}
+    out['since'] = previous.get('since') if previous.get('status') == out['status'] and previous.get('since') else now.isoformat()
+    return out
+
+
+def _view(own):
+    """The values a candidate list reads: the constant-scope ones ('base', since 2026-12-11) where the record has them."""
+    own = own or {}
+    base = own.get('base')
+    return base if isinstance(base, dict) else own
+
+
 def candidate_value(parts, kind, s=None):
     """Candidate lists of names that are not approved foods (v2, 2026-12-09; public only with simple.semantic_public).
     Read from the name's OWN evidence (semantic record 'own': documents where it is the subject), never from documents
     where it is a component, a brand beside a product or a homonym; for an everyday name (GENERIC) only its mentions that
-    do not come through the approved foods' own Instagram searches (a co-tag there is background, not interest in it):
+    do not come through the approved foods' own Instagram searches (a co-tag there is background, not interest in it).
+    Since 2026-12-11 (final spec F04 re-check) both lists read the constant-scope view of those mentions (own 'base': the
+    candidate probes' own searches left out, so a name is not lifted by being searched) and its rise (own 'rise'):
       rising   KEEP or GENERIC (an everyday dish, an ingredient or a brand may trend again: being common never excludes a
-               name, request §2 of the defect round) with >= rank_min_docs own mentions in 7 days and own momentum > 50
-               (an increase was observed); ranked by own momentum
-      popular  KEEP, or GENERIC with interest of its own (own momentum > 50, a trending query with food news, a quoted
-               trend article), with >= rank_min_docs own mentions in 7 days; ranked by own popularity
+               name, request §2 of the defect round) whose rise is RISING (an increase seen with enough mentions on both
+               sides, simple_trend.rise_view); ranked by its momentum. An increase on a handful of mentions is an early
+               signal (rise EARLY_SIGNAL), shown with the name on the other lists, never ranked here
+      popular  KEEP, or GENERIC with interest of its own (a rise, a trending query with food news, a quoted trend
+               article), with >= rank_min_docs own mentions in 7 days; ranked by own popularity
     Returns the value to rank by, or None."""
     sem, ss = _semantic_on(parts, s)
     if sem is None or sem.get('decision') not in ('KEEP', 'GENERIC'):
@@ -344,13 +406,14 @@ def candidate_value(parts, kind, s=None):
     if sem['decision'] == 'GENERIC' and not sem.get('interest'):   # an everyday name needs interest of its own
         return None
     own = sem.get('own') or {}
-    if (own.get('mentions_7d') or 0) < ss['rank_min_docs']:
+    view = _view(own)
+    if (view.get('mentions_7d') or 0) < ss['rank_min_docs']:
         return None
     if kind == 'rising':
-        m = own.get('momentum')
-        return m if m is not None and m > 50 else None
+        rise = own.get('rise') or {}
+        return rise.get('momentum') if rise.get('status') == 'RISING' else None
     if kind == 'popular':
-        return own.get('popularity')
+        return view.get('popularity')
     raise ValueError(kind)
 
 

@@ -144,7 +144,16 @@ def entity_merge(aggregates, members):
     out['events'] = sorted(first.values(), key=lambda e: (e[1], e[0], str(e[2])))
     out['found_by'] = set().union(*(a.get('found_by') or set() for a in have))
     out['srows'] = [r for a in have for r in a.get('srows') or ()]
+    out['probe_keys'] = set().union(*(a.get('probe_keys') or set() for a in have))
     return out
+
+
+def constant_scope(agg):
+    """The aggregate as the collection that ran alike before and after: the candidate probes' searches left out of found_by
+    (their posts are left out of the mentions by the caller, through probe_keys)."""
+    if not agg:
+        return agg
+    return dict(agg, found_by={f for f in agg.get('found_by') or () if not str(f).startswith(PROBE_KEY)})
 
 
 RELEVANCE_ORDER = {True: 2, None: 1, False: 0}
@@ -584,7 +593,7 @@ class DiscoveryEngine:
         terms = defaultdict(lambda: {'events': [], 'sources': set(), 'clusters': set(), 'docs': set(), 'outlets': set(), 'quoted_docs': 0,
                                      'contexts': defaultdict(int), 'brands': set(), 'promo_docs': 0, 'parts': 0, 'mentions': 0,
                                      'proper_noun': False, 'reports': 0, 'makers': 0, 'last': None, 'found_by': set(), 'outlet_events': [],
-                                     'srows': []})
+                                     'srows': [], 'probe_keys': set()})
         for r in rows:
             a = terms[r['term_id']]
             ctx = _json(r['context_json'])
@@ -621,6 +630,10 @@ class DiscoveryEngine:
             a['proper_noun'] = a['proper_noun'] or bool(ctx.get('proper_noun'))
             a['found_by'].update(ctx.get('found_by_foods') or [])
             a['found_by'].update(PROBE_KEY + x for x in ctx.get('found_by_probes') or [])   # a candidate probe's search (round 4)
+            if ctx.get('found_by_probes') and not ctx.get('found_by_foods'):
+                # a post only a candidate probe's search found: how much is seen changes when a probe starts or stops, so
+                # the constant-scope view (own 'base', rise) leaves it out (2026-12-11, final spec F04 re-check)
+                a['probe_keys'].add(key)
         return terms
 
     def _keyword_cues(self, now, days=31):
@@ -796,8 +809,18 @@ class DiscoveryEngine:
                                                       only=own if sem['decision'] == 'KEEP' else own_independent)
                             sem['own'] = {k: o.get(k) for k in ('mentions_7d', 'mentions_30d', 'popularity', 'momentum', 'momentum_basis', 'score')}
                             sem['own']['window'] = (o.get('windows') or {}).get(o.get('momentum_basis') or '', {})
+                            # the same mentions as the collection that ran alike before and after (2026-12-11, final spec F04
+                            # re-check): a candidate probe's own search shows more of a name the moment it starts, which is no
+                            # new interest, so the lists' level and rise leave those posts out
+                            base_agg = constant_scope(entity_agg)
+                            b = simple_trend.evaluate(term['normalized_form'], verdict, parts['filter'], base_agg, simple_cov, now, settings,
+                                                      parts['lexicon'], memo=simple_memo, exclude=unrelated, relevance=entity_rel,
+                                                      only=(own if sem['decision'] == 'KEEP' else own_independent) - set((base_agg or {}).get('probe_keys') or ()))
+                            sem['own']['base'] = {k: b.get(k) for k in ('mentions_7d', 'mentions_30d', 'popularity', 'momentum', 'momentum_basis')}
+                            prev_own = (((_json(term.get('discovery_parts_json')) or {}).get('semantic') or {}).get('own') or {})
+                            sem['own']['rise'] = simple_trend.rise_view(b, prev_own.get('rise'), now, settings)
                             # an everyday name, an ingredient or a brand with growing interest of its own may trend again
-                            if (sem['own']['momentum'] or 0) > 50 and (sem['own']['mentions_7d'] or 0) >= ss['rank_min_docs']:
+                            if (b.get('momentum') or 0) > 50 and (b.get('mentions_7d') or 0) >= ss['rank_min_docs']:
                                 sem['interest'] = True
                         parts['semantic'] = sem
                         semantic_counts[sem['decision']] += 1

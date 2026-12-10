@@ -28,8 +28,13 @@
   candidate_rising   (semantic-rules-v2, 2026-12-09, with simple.semantic_public only) names that are not approved foods whose
                  own mentions are rising: a specific name (KEEP), or an everyday name, ingredient or brand (GENERIC) with
                  interest of its own (its mentions outside the approved foods' Instagram searches), >= 3 own mentions in 7
-                 days and own momentum > 50; by own momentum (simple_trend.candidate_value)
-  candidate_popular  the same names by own popularity (a specific name without a rise is on it too)
+                 days and a confirmed rise (since 2026-12-11: simple_trend.rise_view RISING, read without the candidate
+                 probes' own searches, with enough mentions on both sides; an increase on a handful of mentions is an early
+                 signal and stays off this list); by its momentum (simple_trend.candidate_value)
+  candidate_popular  the same names by own popularity (a specific name without a rise is on it too), read without the
+                 candidate probes' own searches since 2026-12-11 (a searched name is not lifted by being searched)
+  Every candidate item carries its rise (status, reason, the window's counts) so a screen can tell a confirmed rise, an
+  early signal and no rise apart.
   With simple.semantic_public off these two are empty and new_candidates is simple-v1: the semantic lists are then
   computed as a shadow, and only their first entries are recorded (discovery ledger, below).
   candidate_tracked  (probe-v1, round 4, 2026-12-09) the names the service is actively searching on Instagram right now
@@ -165,7 +170,11 @@ def _path(parts):
 def ledger(store, lists, shadow, now, s):
     """The discovery ledger: one DISCOVERY event the first time (in 90 days) a term enters a candidate list, public or shadow
     (reason 'new_candidates' or 'shadow:new_candidates'). Returns {list: new entries}."""
-    wanted = [(k, False, lists.get(k) or []) for k in CANDIDATE_LISTS] + [('shadow:' + k, True, v) for k, v in shadow.items()]
+    # candidate_rising holds confirmed rises only since 2026-12-11 (simple_trend.rise_view): its entries are recorded under
+    # their own reason, so a name that entered under the earlier rule (momentum > 50 on any count) is recorded again when its
+    # rise is first confirmed, and the timeline's first_rising_at reads these only
+    wanted = [(LEDGER_REASON.get(k, k), False, lists.get(k) or []) for k in CANDIDATE_LISTS] + \
+        [('shadow:' + k, True, v) for k, v in shadow.items()]
     if not any(items for _, _, items in wanted):
         return {}
     out = {}
@@ -181,8 +190,9 @@ def ledger(store, lists, shadow, now, s):
                 parts = (r['info'] or {}).get('discovery_parts') or {}
                 simple, sem = parts.get('simple') or {}, parts.get('semantic') or {}
                 store.event(t, 'TERM', r['subject_id'], 'DISCOVERY', 'trend-ranking', name, details={
-                    'list': name.split(':')[-1], 'public': not is_shadow, 'rank': n, 'score': round(score, 1),
-                    'algorithm_version': SEMANTIC_VERSION if is_shadow else list_version(name, s),
+                    'list': LIST_OF_REASON.get(name, name.split(':')[-1]), 'public': not is_shadow, 'rank': n, 'score': round(score, 1),
+                    'algorithm_version': SEMANTIC_VERSION if is_shadow else list_version(LIST_OF_REASON.get(name, name), s),
+                    'rise': ((sem.get('own') or {}).get('rise') or {}).get('status'),
                     'mentions_7d': simple.get('mentions_7d'), 'momentum': simple.get('momentum'), 'sources_7d': simple.get('sources_7d'),
                     'own': sem.get('own') and {k: sem['own'].get(k) for k in ('mentions_7d', 'momentum', 'score')},
                     'decision': sem.get('decision'), 'reason': sem.get('reason') or simple.get('reason'), 'type': simple.get('type'),
@@ -218,7 +228,11 @@ def tracked(store, term_rows, now):
     return items, blocks
 
 
-RISING_EVENTS = ('candidate_rising', 'shadow:candidate_rising')
+LEDGER_REASON = {'candidate_rising': 'candidate_rising_confirmed'}   # list -> ledger reason, where they differ
+LIST_OF_REASON = {v: k for k, v in LEDGER_REASON.items()}
+# first_rising_at: the first confirmed rise (2026-12-11 rule). Entries of candidate_rising before it (momentum > 50 on any
+# number of mentions, reasons 'candidate_rising' and 'shadow:candidate_rising') stay in the ledger and are not read here.
+RISING_EVENTS = ('candidate_rising_confirmed', 'candidate_rising_confirmed')
 
 
 def timelines(store, term_ids, now, rising_now=()):
@@ -232,7 +246,8 @@ def timeline_rows(t, term_ids, now, rising_now=()):
     service first and last saw a mention of the name in its sources (tr_evidence, excluded evidence left out; the source's
     own time: publication or post time), when it first extracted the name (tr_terms.first_seen_at), when the name first
     entered the rising candidate list (the discovery ledger, public or shadow, recorded since 2026-12-09; a name entering it
-    in this snapshot: now) and when its active Instagram search started (tr_probes). Stored facts only: a time nobody
+    in this snapshot: now; since 2026-12-11 only a confirmed rise, simple_trend.rise_view) and when its active Instagram
+    search started (tr_probes). Stored facts only: a time nobody
     recorded is null, never estimated. No mention before the service's collection began is known, so first_observed_at
     is the first mention in the collected data, not the start of a trend."""
     ids = sorted(set(term_ids))

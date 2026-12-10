@@ -281,6 +281,26 @@ class TrendLoop(unittest.TestCase):
                          (4, 'INSUFFICIENT', None))
         self.assertEqual(item['score'], 23.3)                        # 100 * log1p(4) / log1p(1000)
 
+    def test_what_a_candidate_search_finds_never_lifts_a_level_or_a_rise(self):
+        # 2026-12-11 (final spec F04 re-check): the co-tags of a probe's own search are evidence (a discovery, the next probe),
+        # but a search that starts shows more of a name at once; the lists' level and rise compare the collection that ran
+        # alike before and after, and the detail keeps those posts in a series of their own
+        from food_trends.trend_public import TrendPublic
+        w = self.w
+        self.cycle(NOW, ingest=False)
+        self.core(Posts(NOW, '#머랭롤 #딸기크림떡 #두바이초콜릿 오늘')).tick()
+        w.clock.advance(minutes=10)
+        _, _, rows = self.cycle(w.clock())
+        own = rows['딸기크림떡']['info']['discovery_parts']['semantic']['own']
+        self.assertEqual((own['mentions_7d'], own['base']['mentions_7d']), (4, 0))
+        self.assertEqual(own['rise']['status'], 'UNKNOWN')
+        detail = TrendPublic(w.store.db).candidate(rows['딸기크림떡']['subject_id'], w.clock())
+        series = {x['source']: x for x in detail['series']}
+        self.assertNotIn('instagram_cotag', series)
+        self.assertEqual((sum(d['count'] for d in series['instagram_probe']['daily']), series['instagram_probe']['complete']), (4, False))
+        self.assertEqual(detail['interest']['rise']['status'], 'UNKNOWN')
+        self.assertEqual((detail['interest']['mentions_7d'], detail['interest']['momentum']), (0, None), 'level from the constant scope')
+
     def test_a_full_set_of_slots_rotates_the_longest_searched_sufficient_probe(self):
         # 2026-12-10 (final service spec F03): five slots taken, a name waiting -> the longest-searched probe with three
         # complete days gives its slot up (ROTATED), one per cycle; a probe without a sufficient observation keeps its slot

@@ -89,7 +89,10 @@ DEFAULTS = {
     'simple': {'public_lists': True, 'strict_relevance': True, 'observe_min_docs': 2, 'rank_min_docs': 3, 'rank_min_momentum': 50,
                'popularity_reference_docs': 100, 'public_stores': False, 'semantic': True,
                'semantic_public': True, 'entity_merge': True, 'context_filter': True, 'momentum_alpha': None,
-               'momentum_min_events': None},
+               'momentum_min_events': None,
+               # rise evidence (2026-12-11, final spec F04 re-check): a candidate's increase counts as RISING only with enough
+               # of its own mentions on both sides of the comparison (simple_trend.rise_view); fewer is an early signal
+               'rise_min_recent': 10, 'rise_min_previous': 3, 'rise_min_days': 2},
     'simple_weights': {'popularity': 0.5, 'momentum': 0.5},
     # limited active tracking of new candidates (candidate_probe, round 4: owner decision 2026-12-09, real Instagram searches of
     # rule-chosen names; 3 -> 5 slots with rotation on 2026-12-10, final service spec F03; enabled=false releases every probe and

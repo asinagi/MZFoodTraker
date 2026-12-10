@@ -227,6 +227,89 @@ class TermLifecycle(unittest.TestCase):
         self.assertEqual(term_lifecycle({'simple': {'momentum': 20.0, 'popularity': 40.0}}, 20), 'DECLINING')
 
 
+class RiseEvidence(unittest.TestCase):
+    """2026-12-11 (final spec F04 re-check): a rise is an increase seen with enough of the name's own mentions on both sides
+    of the comparison, spread over days; fewer is an early signal, never a rise. The candidate lists and the lifecycle read
+    it, and the level and the rise come from the collection that ran alike before and after (no candidate probe posts)."""
+
+    def rise(self, *hours, previous=None):
+        from food_trends.simple_trend import evaluate, fresh_coverage, rise_view
+        s = settings()
+        o = evaluate('머랭롤', judged(), {'noise': None, 'food_signal': True}, agg(*hours), fresh_coverage({SRC: runs()}, NOW, s), NOW, s)
+        return rise_view(o, previous, NOW, s)
+
+    def test_an_increase_with_enough_mentions_on_both_sides_and_days_is_a_rise(self):
+        r = self.rise(2, 5, 10, 20, 26, 30, 35, 40, 50, 55, 60, 70, 80, 100, 120, 140)   # 12 in the last 72 h, 4 in the 72 h before
+        self.assertEqual((r['status'], r['reason'], r['window'], r['recent'], r['previous']), ('RISING', 'INCREASE_WITH_EVIDENCE', '72h', 12, 4))
+        self.assertEqual(r['change_pct'], 200.0)
+        self.assertGreaterEqual(r['active_days'], 2)
+        self.assertGreaterEqual(r['momentum'], 65)
+        self.assertEqual(r['since'], NOW.isoformat())
+
+    def test_an_increase_without_that_evidence_is_an_early_signal(self):
+        first = self.rise(*range(2, 62, 5), 100)                                      # 12 against 1: a first appearance
+        self.assertEqual((first['status'], first['reason'], first['change_pct']), ('EARLY_SIGNAL', 'NO_BASELINE', None))
+        few = self.rise(2, 10, 20, 30, 40, 50, 80, 100, 120)                          # 6 against 3
+        self.assertEqual((few['status'], few['reason'], few['change_pct']), ('EARLY_SIGNAL', 'FEW_MENTIONS', 100.0))
+        burst = self.rise(*[0.1 * n for n in range(1, 13)], 80, 100, 120, 140)        # 12 within 1.2 hours
+        self.assertEqual((burst['status'], burst['reason'], burst['active_days']), ('EARLY_SIGNAL', 'ONE_DAY', 1))
+
+    def test_falling_steady_and_unknown(self):
+        fall = self.rise(2, 30, *range(80, 140, 5))                                   # 2 against 12
+        self.assertEqual((fall['status'], fall['reason']), ('FALLING', 'DECREASE_WITH_EVIDENCE'))
+        same = self.rise(*range(2, 72, 7), *range(75, 145, 7))                        # 10 against 10
+        self.assertEqual((same['status'], same['reason']), ('STEADY', 'NO_INCREASE'))
+        small = self.rise(*range(2, 72, 6), *range(75, 145, 7))                       # 12 against 10: below the rising level
+        self.assertEqual((small['status'], small['reason']), ('STEADY', 'SMALL_CHANGE'))
+        unknown = self.rise(5)
+        self.assertEqual((unknown['status'], unknown['reason'], unknown['momentum']), ('UNKNOWN', 'TOO_FEW_EVENTS', None))
+
+    def test_the_status_keeps_its_start_while_it_holds(self):
+        hours = (2, 5, 10, 20, 26, 30, 35, 40, 50, 55, 60, 70, 80, 100, 120, 140)
+        earlier = (NOW - timedelta(hours=30)).isoformat()
+        self.assertEqual(self.rise(*hours, previous={'status': 'RISING', 'since': earlier})['since'], earlier)
+        self.assertEqual(self.rise(*hours, previous={'status': 'EARLY_SIGNAL', 'since': earlier})['since'], NOW.isoformat())
+
+    def test_the_candidate_lists_read_the_rise_and_the_constant_scope_view(self):
+        from food_trends.trend_ranking import _entries
+
+        def row(tid, status, base_popularity, base_mentions=12):
+            parts = {'clusters': 3, 'filter': {'high_recall': True}, 'simple': {'version': 'simple-v1', 'tier': 'RANK', 'score': 80.0},
+                     'semantic': {'decision': 'KEEP', 'own': {
+                         'mentions_7d': 40, 'popularity': 90.0, 'momentum': 99.0, 'score': 94.5,
+                         'base': {'mentions_7d': base_mentions, 'popularity': base_popularity, 'momentum': 80.0},
+                         'rise': {'status': status, 'momentum': 80.0 if status == 'RISING' else 99.0}}}}
+            return {'subject_kind': 'TERM', 'subject_id': tid, 'subject_name': tid, 'confidence': 'LOW', 'lifecycle': 'NEW',
+                    'components': {'discovery_score': 60.0, 'early_discovery_score': 71.0, 'rule_confidence': 75},
+                    'info': {'term_class': 'FOOD', 'state': 'NLP_FILTERED', 'discovery_parts': parts}}
+        rows = [row('UP', 'RISING', 40.0), row('EARLY', 'EARLY_SIGNAL', 60.0), row('SEARCHED', 'UNKNOWN', 20.0, base_mentions=2)]
+        lists = _entries([], rows, settings(), {}, set())
+        self.assertEqual([(r['subject_id'], v) for r, v in lists['candidate_rising']], [('UP', 80.0)])
+        # popular: the level without the probes' own posts; a name seen mostly through its own search is not lifted by it
+        self.assertEqual(sorted((r['subject_id'], v) for r, v in lists['candidate_popular']), [('EARLY', 60.0), ('UP', 40.0)])
+        # new discoveries still read every own mention (a name found by a probe is a discovery)
+        self.assertEqual(sorted(r['subject_id'] for r, _ in lists['new_candidates']), ['EARLY', 'SEARCHED', 'UP'])
+
+    def test_the_lifecycle_follows_the_rise(self):
+        from food_trends.trend_scoring import term_lifecycle
+        own = {'mentions_7d': 5, 'mentions_30d': 5, 'popularity': 35.0, 'momentum': 99.0}
+        self.assertEqual(term_lifecycle({'semantic': {'own': own}}, 3), 'EMERGING')                # a record without a rise
+        early = dict(own, base={'mentions_7d': 5, 'popularity': 35.0}, rise={'status': 'EARLY_SIGNAL', 'momentum': 99.0})
+        self.assertEqual(term_lifecycle({'semantic': {'own': early}}, 3), 'NEW')                   # early, never "rising"
+        self.assertEqual(term_lifecycle({'semantic': {'own': early}}, 40), 'INSUFFICIENT_DATA')
+        up = dict(own, base={'mentions_7d': 30, 'mentions_30d': 40, 'popularity': 50.0}, rise={'status': 'RISING', 'momentum': 80.0})
+        self.assertEqual(term_lifecycle({'semantic': {'own': up}}, 20), 'RISING')
+        down = dict(own, base={'mentions_7d': 30, 'mentions_30d': 40, 'popularity': 50.0}, rise={'status': 'FALLING', 'momentum': 20.0})
+        self.assertEqual(term_lifecycle({'semantic': {'own': down}}, 20), 'DECLINING')
+
+    def test_a_post_only_a_candidate_search_found_is_its_own_series(self):
+        from food_trends.trend_public import family_of
+        self.assertEqual(family_of('instagram_cotag', {'found_by_probes': ['T1']}), 'instagram_probe')
+        self.assertEqual(family_of('instagram_cotag', {'found_by_foods': ['F1'], 'found_by_probes': ['T1']}), 'instagram_cotag')
+        self.assertEqual(family_of('instagram_cotag', {'found_by_foods': ['F1']}), 'instagram_cotag')
+        self.assertEqual(family_of('press_thinkfood', None), 'press')
+
+
 class Lists(unittest.TestCase):
     def row(self, tid, simple=None, cls='FOOD', **info):
         parts = {'clusters': 3, 'filter': {'high_recall': True}}
@@ -340,9 +423,15 @@ class Engine(unittest.TestCase):
         # the discovery ledger: the first entry of each candidate list, public and shadow, once
         self.assertEqual(report['discoveries'].get('new_candidates'), 2)
         self.assertEqual(report['discoveries'].get('shadow:new_candidates'), 1)
-        # a known brand with its own rising press mentions (outside the approved foods' searches) may trend again (rising,
-        # popular), never as a new discovery
-        self.assertEqual(report['shadow'], {'new_candidates': 1, 'candidate_rising': 2, 'candidate_popular': 2})
+        # a known brand with its own press mentions (outside the approved foods' searches) is popular now, never a new
+        # discovery; three mentions against none in the window before are an early signal (no baseline, no rate), never a
+        # rise (2026-12-11, final spec F04 re-check), so neither name is on candidate_rising
+        self.assertEqual(report['shadow'], {'new_candidates': 1, 'candidate_rising': 0, 'candidate_popular': 2})
+        for name in ('머랭롤', '스타벅스'):
+            rise = rows[name]['info']['discovery_parts']['semantic']['own']['rise']
+            self.assertEqual((rise['status'], rise['reason'], rise['window'], rise['recent'], rise['previous']),
+                             ('EARLY_SIGNAL', 'NO_BASELINE', '72h', 3, 0), name)
+            self.assertEqual(rows[name]['components']['semantic']['own']['rise']['status'], 'EARLY_SIGNAL')
         with w.store.tx() as t:
             ledger = t.rows("SELECT subject_id, reason, details_json FROM tr_events WHERE action='DISCOVERY'", table='tr_events')
         shadow = [e for e in ledger if e['reason'] == 'shadow:new_candidates']
@@ -370,7 +459,13 @@ class Engine(unittest.TestCase):
         public = TrendPublic(w.store.db)
         item = public.lists('new_candidates', 10)['items'][0]
         self.assertEqual((item['canonical_name'], item['entity_type'], item['related_brand']), ('머랭롤', 'FOOD', None))
-        self.assertEqual(sorted(i['name'] for i in public.lists('candidate_rising', 10)['items']), ['머랭롤', '스타벅스'])
+        # three mentions against none: early signals, shown with their rise on the popular list, never on the rising one
+        self.assertEqual(public.lists('candidate_rising', 10)['items'], [])
+        popular = {i['name']: i for i in public.lists('candidate_popular', 10)['items']}
+        self.assertEqual(sorted(popular), ['머랭롤', '스타벅스'])
+        self.assertEqual({(i['rise']['status'], i['rise']['reason'], i['rise']['recent'], i['rise']['previous']) for i in popular.values()},
+                         {('EARLY_SIGNAL', 'NO_BASELINE', 3, 0)})
+        self.assertEqual(popular['머랭롤']['lifecycle_state'], 'NEW')
         self.assertEqual(public.lists('candidate_popular', 10)['algorithm_version'], 'semantic-rules-v2')
         self.assertNotIn('스타벅스', [i['subject_name'] for i in latest(w.store, 'early_candidates')['items']])
         admin = trend_admin.TrendAdmin(w.store, clock=w.clock, environ=w.env)

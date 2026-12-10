@@ -615,6 +615,14 @@ def term_lifecycle(parts, age_days, s=None):
         from .trend_settings import DEFAULTS as s
     own = (parts.get('semantic') or {}).get('own') or (parts.get('simple') or {})
     P, G = own.get('popularity'), own.get('momentum')
+    rise = own.get('rise')
+    if isinstance(rise, dict):
+        # 2026-12-11 (final spec F04 re-check): the constant-scope view and its rise. An increase without enough mentions
+        # (EARLY_SIGNAL) or no comparison (UNKNOWN) is no momentum: the name is early or short of data, never "rising"
+        base = own.get('base') or {}
+        P = base.get('popularity', P)
+        G = rise.get('momentum') if rise.get('status') in ('RISING', 'STEADY', 'FALLING') else None
+        own = dict(own, mentions_7d=base.get('mentions_7d', own.get('mentions_7d')), mentions_30d=base.get('mentions_30d', own.get('mentions_30d')))
     if G is None:
         return 'NEW' if age_days <= s['lifecycle']['new_days'] else 'INSUFFICIENT_DATA'
     n7, n30 = own.get('mentions_7d') or 0, own.get('mentions_30d')
@@ -942,6 +950,9 @@ def term_rows(store, now, environ=None):
             c['semantic']['interest'] = bool(sem.get('interest'))
             if sem.get('own'):   # v2: the name's own evidence (the semantic lists rank by these)
                 c['semantic']['own'] = {k: sem['own'].get(k) for k in ('mentions_7d', 'popularity', 'momentum', 'score')}
+                if isinstance(sem['own'].get('rise'), dict):   # 2026-12-11: the constant-scope rise (simple_trend.rise_view)
+                    c['semantic']['own']['rise'] = dict(sem['own']['rise'])
+                    c['semantic']['own']['base_popularity'] = (sem['own'].get('base') or {}).get('popularity')
         if simple.get('version') and simple.get('momentum') is None:
             why = sorted({w.get('reason') for w in (simple.get('windows') or {}).values() if w.get('reason')})
             missing['mention_momentum'] = missing['candidate_score'] = (

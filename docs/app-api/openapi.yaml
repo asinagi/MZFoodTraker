@@ -10468,6 +10468,7 @@ components:
         - "rank"
         - "rank_change"
         - "related_brand"
+        - "rise"
         - "score"
         - "subject"
         - "timeline"
@@ -10647,7 +10648,7 @@ components:
             first_rising_at:
               type: "string"
               format: "date-time"
-              description: "급상승 후보 조건(자기 언급 모멘텀 50 초과, 상위 30)을 처음 만족한 시각. 기록은 2026-12-09부터이며 한 번도 만족하지 않았으면 null. UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
+              description: "자기 언급 증가가 처음 확인되어(rise.status=RISING) 급상승 후보 목록에 오른 시각. 이 기준의 기록은 2026-12-11부터이며 (그 전 기준의 진입은 포함하지 않음) 한 번도 확인되지 않았으면 null. UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
               nullable: true
             tracking_started_at:
               type: "string"
@@ -10665,6 +10666,91 @@ components:
               description: "first_observed_at부터 계산 시각까지 지난 일수(관측 범위 안의 지속 기간)"
               nullable: true
           description: "후보의 시간 정보(2026-12-10부터 계산된 스냅숏). 음식 항목·그 전 스냅숏이면 null"
+          nullable: true
+        rise:
+          type: "object"
+          required:
+            - "active_days"
+            - "change_pct"
+            - "mentions_7d"
+            - "momentum"
+            - "previous"
+            - "reason"
+            - "recent"
+            - "since"
+            - "status"
+            - "window"
+          properties:
+            status:
+              type: "string"
+              enum:
+                - "RISING"
+                - "EARLY_SIGNAL"
+                - "STEADY"
+                - "FALLING"
+                - "UNKNOWN"
+              description: "RISING=증가 확인(직전 창보다 약 25% 이상, 양쪽 창 근거 충분), EARLY_SIGNAL=증가가 보이지만 근거 부족(초기 신호), STEADY=뚜렷한 변화 없음, FALLING=감소 확인, UNKNOWN=비교할 수 없음"
+            reason:
+              type: "string"
+              enum:
+                - "INCREASE_WITH_EVIDENCE"
+                - "NO_BASELINE"
+                - "FEW_MENTIONS"
+                - "ONE_DAY"
+                - "DECREASE_WITH_EVIDENCE"
+                - "SMALL_CHANGE"
+                - "NO_INCREASE"
+                - "TOO_FEW_EVENTS"
+                - "WINDOW_NOT_OBSERVED"
+                - "NO_RECENT_EVIDENCE"
+                - null
+              description: "NO_BASELINE=직전 창 언급 3건 미만(처음 나타나 증가율 계산 불가), FEW_MENTIONS=최근 창 언급 10건 미만, ONE_DAY=최근 창 언급이 하루에 몰림, SMALL_CHANGE·NO_INCREASE=증가 기준 미만, TOO_FEW_EVENTS·WINDOW_NOT_OBSERVED·NO_RECENT_EVIDENCE=비교 불가 이유"
+              nullable: true
+            window:
+              type: "string"
+              enum:
+                - "24h"
+                - "72h"
+                - "7d"
+                - null
+              description: "비교한 창 길이(최근 창 대 그 직전 같은 길이 창)"
+              nullable: true
+            recent:
+              type: "integer"
+              minimum: 0
+              description: "최근 창의 자기 언급 수"
+              nullable: true
+            previous:
+              type: "integer"
+              minimum: 0
+              description: "직전 창의 자기 언급 수"
+              nullable: true
+            active_days:
+              type: "integer"
+              minimum: 0
+              description: "최근 창에서 언급이 있던 KST 날 수"
+              nullable: true
+            change_pct:
+              type: "number"
+              description: "직전 창 대비 변화율(%). 직전 창이 3건 이상일 때만, 아니면 null"
+              nullable: true
+            momentum:
+              type: "number"
+              minimum: 0
+              maximum: 100
+              description: "모멘텀(50=변화 없음)"
+              nullable: true
+            mentions_7d:
+              type: "integer"
+              minimum: 0
+              description: "같은 수집 범위의 최근 7일 자기 언급 수"
+              nullable: true
+            since:
+              type: "string"
+              format: "date-time"
+              description: "이 상태가 시작된 계산 시각(상태가 이어지는 동안 유지). UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
+              nullable: true
+          description: "후보의 증가 판정(2026-12-11부터 계산된 스냅숏). 음식 항목·그 전 스냅숏이면 null"
           nullable: true
         links:
           type: "array"
@@ -10835,7 +10921,7 @@ components:
         first_rising_at:
           type: "string"
           format: "date-time"
-          description: "급상승 후보 조건(자기 언급 모멘텀 50 초과, 상위 30)을 처음 만족한 시각. 기록은 2026-12-09부터이며 한 번도 만족하지 않았으면 null. UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
+          description: "자기 언급 증가가 처음 확인되어(rise.status=RISING) 급상승 후보 목록에 오른 시각. 이 기준의 기록은 2026-12-11부터이며 (그 전 기준의 진입은 포함하지 않음) 한 번도 확인되지 않았으면 null. UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
           nullable: true
         tracking_started_at:
           type: "string"
@@ -10863,7 +10949,7 @@ components:
       properties:
         source:
           type: "string"
-          description: "출처 묶음: press(언론), google_trends_rss, instagram_cotag, trends_explore_related, foodsafety_reports"
+          description: "출처 묶음: press(언론), google_trends_rss, instagram_cotag(승인 음식 검색의 공동 해시태그), instagram_probe(서비스가 후보를 직접 검색한 결과의 공동 해시태그, 2026-12-11부터 분리), trends_explore_related, foodsafety_reports"
         unit:
           type: "string"
           description: "세는 단위 설명"
@@ -10974,24 +11060,25 @@ components:
             - "mentions_7d"
             - "momentum"
             - "popularity"
+            - "rise"
             - "sufficiency"
           properties:
             popularity:
               type: "number"
               minimum: 0
               maximum: 100
-              description: "자기 언급 인기도(최근 7일 그 이름이 주제인 독립 언급 수의 로그 척도, 100건=100; 수집한 표본 안의 상대 수준)"
+              description: "자기 언급 인기도(최근 7일 그 이름이 주제인 독립 언급 수의 로그 척도, 100건=100; 수집한 표본 안의 상대 수준). 2026-12-11부터 같은 수집 범위(서비스가 그 후보를 직접 검색해 찾은 게시물 제외)"
               nullable: true
             momentum:
               type: "number"
               minimum: 0
               maximum: 100
-              description: "자기 언급 모멘텀(최근 창 대 직전 창, 50=변화 없음). 두 창이 모두 관측되지 않았으면 null"
+              description: "자기 언급 모멘텀(최근 창 대 직전 창, 50=변화 없음). rise가 있으면 rise.status가 RISING·STEADY·FALLING일 때의 rise.momentum, 아니면 null(초기 신호는 증가율을 내지 않음)"
               nullable: true
             mentions_7d:
               type: "integer"
               minimum: 0
-              description: "그 이름이 주제인 최근 7일 독립 언급 수(의미 정제 기록이 있을 때)"
+              description: "그 이름이 주제인 최근 7일 독립 언급 수(의미 정제 기록이 있을 때; 2026-12-11부터 같은 수집 범위)"
               nullable: true
             by_source:
               type: "array"
@@ -11033,6 +11120,91 @@ components:
                 - "PARTIAL"
                 - "SUFFICIENT"
               description: "SUFFICIENT=모멘텀이 있고 첫 언급 후 7일 이상, PARTIAL=인기도만 있음, INSUFFICIENT=그 외"
+            rise:
+              type: "object"
+              required:
+                - "active_days"
+                - "change_pct"
+                - "mentions_7d"
+                - "momentum"
+                - "previous"
+                - "reason"
+                - "recent"
+                - "since"
+                - "status"
+                - "window"
+              properties:
+                status:
+                  type: "string"
+                  enum:
+                    - "RISING"
+                    - "EARLY_SIGNAL"
+                    - "STEADY"
+                    - "FALLING"
+                    - "UNKNOWN"
+                  description: "RISING=증가 확인(직전 창보다 약 25% 이상, 양쪽 창 근거 충분), EARLY_SIGNAL=증가가 보이지만 근거 부족(초기 신호), STEADY=뚜렷한 변화 없음, FALLING=감소 확인, UNKNOWN=비교할 수 없음"
+                reason:
+                  type: "string"
+                  enum:
+                    - "INCREASE_WITH_EVIDENCE"
+                    - "NO_BASELINE"
+                    - "FEW_MENTIONS"
+                    - "ONE_DAY"
+                    - "DECREASE_WITH_EVIDENCE"
+                    - "SMALL_CHANGE"
+                    - "NO_INCREASE"
+                    - "TOO_FEW_EVENTS"
+                    - "WINDOW_NOT_OBSERVED"
+                    - "NO_RECENT_EVIDENCE"
+                    - null
+                  description: "NO_BASELINE=직전 창 언급 3건 미만(처음 나타나 증가율 계산 불가), FEW_MENTIONS=최근 창 언급 10건 미만, ONE_DAY=최근 창 언급이 하루에 몰림, SMALL_CHANGE·NO_INCREASE=증가 기준 미만, TOO_FEW_EVENTS·WINDOW_NOT_OBSERVED·NO_RECENT_EVIDENCE=비교 불가 이유"
+                  nullable: true
+                window:
+                  type: "string"
+                  enum:
+                    - "24h"
+                    - "72h"
+                    - "7d"
+                    - null
+                  description: "비교한 창 길이(최근 창 대 그 직전 같은 길이 창)"
+                  nullable: true
+                recent:
+                  type: "integer"
+                  minimum: 0
+                  description: "최근 창의 자기 언급 수"
+                  nullable: true
+                previous:
+                  type: "integer"
+                  minimum: 0
+                  description: "직전 창의 자기 언급 수"
+                  nullable: true
+                active_days:
+                  type: "integer"
+                  minimum: 0
+                  description: "최근 창에서 언급이 있던 KST 날 수"
+                  nullable: true
+                change_pct:
+                  type: "number"
+                  description: "직전 창 대비 변화율(%). 직전 창이 3건 이상일 때만, 아니면 null"
+                  nullable: true
+                momentum:
+                  type: "number"
+                  minimum: 0
+                  maximum: 100
+                  description: "모멘텀(50=변화 없음)"
+                  nullable: true
+                mentions_7d:
+                  type: "integer"
+                  minimum: 0
+                  description: "같은 수집 범위의 최근 7일 자기 언급 수"
+                  nullable: true
+                since:
+                  type: "string"
+                  format: "date-time"
+                  description: "이 상태가 시작된 계산 시각(상태가 이어지는 동안 유지). UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
+                  nullable: true
+              description: "증가 판정(같은 수집 범위의 두 창). 2026-12-11 전 스냅숏이면 null"
+              nullable: true
           description: "현재 관심도와 변화."
         series:
           type: "array"
@@ -11135,6 +11307,90 @@ components:
             type: "string"
           description: "해석 주의 문구"
       description: "후보 하나의 상세: 시간 정보·현재 관심도·일별 언급."
+    TrendRise:
+      type: "object"
+      required:
+        - "active_days"
+        - "change_pct"
+        - "mentions_7d"
+        - "momentum"
+        - "previous"
+        - "reason"
+        - "recent"
+        - "since"
+        - "status"
+        - "window"
+      properties:
+        status:
+          type: "string"
+          enum:
+            - "RISING"
+            - "EARLY_SIGNAL"
+            - "STEADY"
+            - "FALLING"
+            - "UNKNOWN"
+          description: "RISING=증가 확인(직전 창보다 약 25% 이상, 양쪽 창 근거 충분), EARLY_SIGNAL=증가가 보이지만 근거 부족(초기 신호), STEADY=뚜렷한 변화 없음, FALLING=감소 확인, UNKNOWN=비교할 수 없음"
+        reason:
+          type: "string"
+          enum:
+            - "INCREASE_WITH_EVIDENCE"
+            - "NO_BASELINE"
+            - "FEW_MENTIONS"
+            - "ONE_DAY"
+            - "DECREASE_WITH_EVIDENCE"
+            - "SMALL_CHANGE"
+            - "NO_INCREASE"
+            - "TOO_FEW_EVENTS"
+            - "WINDOW_NOT_OBSERVED"
+            - "NO_RECENT_EVIDENCE"
+            - null
+          description: "NO_BASELINE=직전 창 언급 3건 미만(처음 나타나 증가율 계산 불가), FEW_MENTIONS=최근 창 언급 10건 미만, ONE_DAY=최근 창 언급이 하루에 몰림, SMALL_CHANGE·NO_INCREASE=증가 기준 미만, TOO_FEW_EVENTS·WINDOW_NOT_OBSERVED·NO_RECENT_EVIDENCE=비교 불가 이유"
+          nullable: true
+        window:
+          type: "string"
+          enum:
+            - "24h"
+            - "72h"
+            - "7d"
+            - null
+          description: "비교한 창 길이(최근 창 대 그 직전 같은 길이 창)"
+          nullable: true
+        recent:
+          type: "integer"
+          minimum: 0
+          description: "최근 창의 자기 언급 수"
+          nullable: true
+        previous:
+          type: "integer"
+          minimum: 0
+          description: "직전 창의 자기 언급 수"
+          nullable: true
+        active_days:
+          type: "integer"
+          minimum: 0
+          description: "최근 창에서 언급이 있던 KST 날 수"
+          nullable: true
+        change_pct:
+          type: "number"
+          description: "직전 창 대비 변화율(%). 직전 창이 3건 이상일 때만, 아니면 null"
+          nullable: true
+        momentum:
+          type: "number"
+          minimum: 0
+          maximum: 100
+          description: "모멘텀(50=변화 없음)"
+          nullable: true
+        mentions_7d:
+          type: "integer"
+          minimum: 0
+          description: "같은 수집 범위의 최근 7일 자기 언급 수"
+          nullable: true
+        since:
+          type: "string"
+          format: "date-time"
+          description: "이 상태가 시작된 계산 시각(상태가 이어지는 동안 유지). UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
+          nullable: true
+      description: "자기 언급의 증가 판정(2026-12-11). 서비스가 후보를 직접 검색한 게시물은 빼고(검색 시작·종료로 보이는 양이 달라짐) 같은 수집 범위의 두 창을 비교합니다. 언급이 적거나 처음 나타난 이름의 증가는 초기 신호이며 상승으로 표시하지 않습니다."
     TrendCandidateResponse:
       type: "object"
       required:
