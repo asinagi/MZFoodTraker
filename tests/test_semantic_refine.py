@@ -214,15 +214,18 @@ class Decisions(unittest.TestCase):
         for n in range(4):   # more mentions than the plain name: still never the representative
             d.add('s%d' % n, '#서울가나다롤 %d' % n, [('B', '서울가나다롤', None)], source='instagram_cotag')
         d.add('b1', '부산가나다롤 맛집', [('C', '부산가나다롤', None)])
+        d.add('t1', '#남원가나다롤', [('T', '남원가나다롤', None)], source='instagram_cotag')     # a smaller city
+        d.add('w1', '사천가나다롤 출시', [('W', '사천가나다롤', None)])   # 사천 is also Sichuan (a style): not a region prefix
         d.add('r1', '춘천닭갈비 맛집', [('R', '춘천닭갈비', None)]).add('r2', '닭갈비 가격', [('G', '닭갈비', None)])
         d.add('f1', '뉴욕가나다롤 출시', [('N', '뉴욕가나다롤', None)])
         d.add('x1', '서울시장 발표', [('X', '서울시장', None)]).add('x2', '시장 동향', [('Y', '시장', None)])
         d.add('u1', '서울우유 신제품', [('U', '서울우유', None)]).add('u2', '우유 가격', [('M', '우유', None)])
         groups = sr.entity_groups(d.rows, sr.Names(d.forms, {}, d.lexicon))
-        self.assertEqual({t: groups[t]['rep'] for t in 'ABC'}, {'A': 'A', 'B': 'A', 'C': 'A'})
+        self.assertEqual({t: groups[t]['rep'] for t in 'ABCT'}, {'A': 'A', 'B': 'A', 'C': 'A', 'T': 'A'})
         self.assertEqual({l['why'] for l in groups['A']['links']}, {'PLACE_PREFIX'})
         self.assertNotIn('R', groups)   # a regional dish of the public lexicon stays itself
         self.assertNotIn('N', groups)   # a foreign place names a style
+        self.assertNotIn('W', groups)
         self.assertNotIn('X', groups)   # the rest is no food name
         self.assertNotIn('U', groups)   # a brand named after a place is the brand, not milk in that city
         alias = d.refine('B', FOOD, entity=groups['B'])
