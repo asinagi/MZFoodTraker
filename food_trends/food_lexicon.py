@@ -46,6 +46,9 @@ INGREDIENTS = (
     '땅콩', '코코넛', '요거트', '연유', '설탕', '소금', '마늘', '고추', '마라', '트러플', '명란', '김치', '불닭', '와사비', '로제', '갈릭',
     '허니', '블루베리', '라즈베리', '체리', '복숭아', '사과', '배', '귤', '한라봉', '샤인머스캣', '포도', '자몽', '오렌지', '무화과', '석류',
     '쌀', '찹쌀', '밀가루', '오트', '귀리', '카카오', '헤이즐넛', '마카다미아', '캐슈넛', '피칸', '단호박', '옥수수', '토마토', '아보카도',
+    # food-material category words (2026-12-10): a dish named by one (fruit + mochi) is built like one named by a fruit
+    # (strawberry + mochi); alone, each is a common ingredient (GENERIC), never a new food name
+    '과일', '채소', '야채', '견과', '곡물', '해산물',
 )
 # Brands, chains, convenience stores and makers: a name that is only one of these is a BRAND, not a dish.
 BRANDS = (

@@ -33,6 +33,7 @@ from collections import Counter, defaultdict
 from datetime import timedelta
 
 from . import food_lexicon as lex
+from .discovery import PLACES as _DOMESTIC_PLACES
 
 VERSION = 'semantic-rules-v2'
 DECISIONS = ('KEEP', 'GENERIC', 'MERGE', 'EXCLUDE', 'UNCERTAIN')
@@ -74,6 +75,10 @@ SPELLING = {'케익': '케이크', '도너츠': '도넛', '크로와상': '크�
 # documents name the item both ways (CO_NAMED, identity_evidence); a spelling variant is the same word and always merges.
 HEAD_SYNONYMS = {'모찌': '찹쌀떡'}
 CO_NAMED_MIN_SHARE = 0.1   # shared documents >= max(1, 10 % of the smaller name's documents)
+# A domestic region before a food name (a city + 머랭롤): an area's hashtag for the same food, not another food (final spec
+# F02, 2026-12-10). A name of the public food lexicon (a regional dish) stays itself, and a foreign place is left alone (there
+# the place names a style).
+DOMESTIC_PLACES = tuple(sorted({lex._flat(p) for p in _DOMESTIC_PLACES}, key=len, reverse=True))
 STORE_SUFFIXES = tuple(sorted({w for w in lex.STORE_WORDS if len(w) > 1} | {'방앗간', '떡공방', '공방', '제과점', '빵앗간'}, key=len, reverse=True))
 
 
@@ -236,6 +241,9 @@ def identity_partners(form, existing_forms):
         for x, y in ((a, b), (b, a)):
             if form.endswith(x) and len(form) > len(x):
                 out.append((form[:-len(x)] + y, 'HEAD_SYNONYM'))
+    for p in DOMESTIC_PLACES:
+        if form.startswith(p) and len(form) > len(p) + 1:
+            out.append((form[len(p):], 'PLACE_PREFIX'))
     seen = set()
     return [(f, why) for f, why in out if f != form and f in existing_forms and not (f in seen or seen.add(f))]
 
@@ -244,12 +252,14 @@ def entity_groups(rows_by_term, names, blocked=()):
     """Names that are one food entity (v2): {term_id: {'rep', 'members', 'links'}} for each member of a group of two or more
     names with evidence (rows_by_term: {term_id: [agg_row()]}). A spelling variant is the same word. A head synonym
     (모찌 / 찹쌀떡) is the same item only when documents name it both ways (CO_NAMED): shared documents >= max(1,
-    CO_NAMED_MIN_SHARE of the smaller name's documents); otherwise the two stay separate entities. Names in `blocked` (an
-    admin decision on them) are never grouped. The representative is the member with the most independent non-promotional
-    mentions (ties: the shorter form, then the form), so the entity keeps one record whichever of its names leads."""
+    CO_NAMED_MIN_SHARE of the smaller name's documents); otherwise the two stay separate entities. A domestic region before
+    a food name with evidence of its own is the same food (PLACE_PREFIX), unless the whole name is a food of the public
+    lexicon. Names in `blocked` (an admin decision on them) are never grouped. The representative is the member with the
+    most independent non-promotional mentions (ties: the shorter form, then the form), never a region-prefixed name while
+    the plain one is a member, so the entity keeps one record whichever of its names leads."""
     docs = {tid: {r[0] for r in rows} for tid, rows in rows_by_term.items()}
     mentions = {tid: len({r[4] for r in rows if not r[5]}) for tid, rows in rows_by_term.items()}
-    parent, links, pairs = {}, [], set()
+    parent, links, pairs, prefixed = {}, [], set(), set()
 
     def find(x):
         while parent.get(x, x) != x:
@@ -268,12 +278,17 @@ def entity_groups(rows_by_term, names, blocked=()):
             shared = len(docs[tid] & docs[oid])
             if why == 'HEAD_SYNONYM' and shared < max(1, math.ceil(CO_NAMED_MIN_SHARE * min(len(docs[tid]), len(docs[oid])))):
                 continue
+            if why == 'PLACE_PREFIX':
+                if (not names.food_like(other, oid) or names.brand(form, tid)
+                        or lex.LEXICON_CLASS.get(names.lexicon.get(form), (None,))[0]):
+                    continue   # the rest is no food name, or the whole name is a brand or a regional dish the lexicon lists
+                prefixed.add(tid)
             ra, rb = find(tid), find(oid)
             parent.setdefault(tid, tid)
             parent.setdefault(oid, oid)
             if ra != rb:
                 parent[find(tid)] = find(oid)
-            links.append({'a': form, 'b': other, 'why': 'SPELLING' if why == 'SPELLING' else 'CO_NAMED', 'shared_docs': shared})
+            links.append({'a': form, 'b': other, 'why': why if why in ('SPELLING', 'PLACE_PREFIX') else 'CO_NAMED', 'shared_docs': shared})
     groups = defaultdict(list)
     for tid in parent:
         groups[find(tid)].append(tid)
@@ -282,7 +297,7 @@ def entity_groups(rows_by_term, names, blocked=()):
         if len(members) < 2:
             continue
         forms = {m: names.forms.get(m) or '' for m in members}
-        rep = max(members, key=lambda m: (mentions.get(m, 0), -len(forms[m]), forms[m]))
+        rep = max(members, key=lambda m: (m not in prefixed, mentions.get(m, 0), -len(forms[m]), forms[m]))
         mine = [l for l in links if l['a'] in forms.values() and l['b'] in forms.values()]
         g = {'rep': rep, 'members': sorted(members), 'links': mine}
         for m in members:
@@ -467,7 +482,8 @@ def refine(term, verdict, relevance, agg_rows, index, names, now, lexicon_catego
         return done('EXCLUDE', 'NO_FOOD_CONTEXT', 'NON_FOOD')
     if entity and entity['rep'] != tid:
         rec['canonical_name'] = names.forms.get(entity['rep']) or rec['canonical_name']
-        why = 'SPELLING' if all(l['why'] == 'SPELLING' for l in entity['links']) else 'CO_NAMED'
+        whys = {l['why'] for l in entity['links'] if form in (l['a'], l['b'])} or {l['why'] for l in entity['links']}
+        why = next(iter(whys)) if len(whys) == 1 else 'CO_NAMED'
         return done('MERGE', 'SAME_ENTITY:' + why, 'FOOD' if rel else (rtype or 'UNKNOWN'))
     if rel is None:
         got = structural_food(form, quoted_product, rare)

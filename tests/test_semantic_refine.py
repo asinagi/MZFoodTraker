@@ -160,6 +160,20 @@ class Decisions(unittest.TestCase):
         self.assertEqual((milk['decision'], milk['specificity']), ('GENERIC', 'BROAD'))
         self.assertEqual((mala['decision'], mala['reason']), ('GENERIC', 'EVERYDAY_DISH'))
 
+    def test_a_dish_named_by_a_food_material_word_is_built_like_one_named_by_an_ingredient(self):
+        # 과일모찌 (a case of the final spec, 2026-12-10): '과일' was no modifier, so the name sat 10 points below a fruit + 모찌
+        # name and under the rule's food bar on production (55 < 60, UNCERTAIN) while those were kept
+        from food_trends import food_judge
+        from food_trends.term_extract import flat
+        judge = lambda t: food_judge.judge({'normalized': flat(t), 'surface': t})  # noqa: E731
+        for named, like in (('과일모찌', '유자모찌'), ('해산물파스타', '명란파스타')):
+            self.assertEqual(judge(named)['food_confidence'], judge(like)['food_confidence'])
+            self.assertIn('재료·맛 수식어 + 음식 머리말', judge(named)['reasons'])
+        d = Docs().add('k1', '과일 가격', [('F', '과일', None)])
+        fruit = d.refine('F', {'relevant': True, 'type': 'INGREDIENT', 'reason': 'RULE_CLASS_INGREDIENT'}, judge('과일'))
+        self.assertEqual((judge('과일')['term_class'], fruit['decision']), ('INGREDIENT', 'GENERIC'))   # alone: never a new food
+        self.assertEqual(judge('과일가게')['term_class'], judge('유자가게')['term_class'])                 # no dish head: unchanged
+
     def test_an_uncommon_dish_kiwi_does_not_know_is_specific(self):
         d = Docs().add('k1', '파블로바 디저트', [('P', '파블로바', None)])
         rec = d.refine('P', {'relevant': True, 'type': 'GENERIC_DISH', 'reason': 'RULE_CLASS_FOOD'},
@@ -191,6 +205,28 @@ class Decisions(unittest.TestCase):
         self.assertNotIn('D', groups)
         self.assertEqual(d.refine('C', FOOD)['decision'], 'KEEP')
         self.assertEqual(d.refine('D', FOOD)['decision'], 'KEEP')
+
+    def test_a_domestic_region_before_a_food_name_is_the_same_food(self):
+        # final spec F02 (2026-12-10): city + dessert hashtags were listed as new foods beside the dessert itself
+        d = Docs(lexicon={'춘천닭갈비': 'GENERAL_FOOD', '우유': 'GENERAL_FOOD'})
+        for n in range(3):
+            d.add('m%d' % n, '#가나다롤 %d' % n, [('A', '가나다롤', None)], source='instagram_cotag')
+        for n in range(4):   # more mentions than the plain name: still never the representative
+            d.add('s%d' % n, '#서울가나다롤 %d' % n, [('B', '서울가나다롤', None)], source='instagram_cotag')
+        d.add('b1', '부산가나다롤 맛집', [('C', '부산가나다롤', None)])
+        d.add('r1', '춘천닭갈비 맛집', [('R', '춘천닭갈비', None)]).add('r2', '닭갈비 가격', [('G', '닭갈비', None)])
+        d.add('f1', '뉴욕가나다롤 출시', [('N', '뉴욕가나다롤', None)])
+        d.add('x1', '서울시장 발표', [('X', '서울시장', None)]).add('x2', '시장 동향', [('Y', '시장', None)])
+        d.add('u1', '서울우유 신제품', [('U', '서울우유', None)]).add('u2', '우유 가격', [('M', '우유', None)])
+        groups = sr.entity_groups(d.rows, sr.Names(d.forms, {}, d.lexicon))
+        self.assertEqual({t: groups[t]['rep'] for t in 'ABC'}, {'A': 'A', 'B': 'A', 'C': 'A'})
+        self.assertEqual({l['why'] for l in groups['A']['links']}, {'PLACE_PREFIX'})
+        self.assertNotIn('R', groups)   # a regional dish of the public lexicon stays itself
+        self.assertNotIn('N', groups)   # a foreign place names a style
+        self.assertNotIn('X', groups)   # the rest is no food name
+        self.assertNotIn('U', groups)   # a brand named after a place is the brand, not milk in that city
+        alias = d.refine('B', FOOD, entity=groups['B'])
+        self.assertEqual((alias['decision'], alias['reason'], alias['canonical_name']), ('MERGE', 'SAME_ENTITY:PLACE_PREFIX', '가나다롤'))
 
     def test_an_admin_decision_keeps_a_name_out_of_any_group(self):
         d = Docs().add('k1', '과일모찌 과일찹쌀떡', [('A', '과일모찌', None), ('B', '과일찹쌀떡', None)])

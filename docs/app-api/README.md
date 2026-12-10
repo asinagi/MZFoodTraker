@@ -85,7 +85,7 @@ python3.12 -m food_trends.app_mock
 - 원시 수치를 출처끼리 더하지 않습니다. 각 항목(인기도·성장률·가속도·확산도·최근성·지속성)을 규칙대로 0~100으로 만든 뒤, 유행 점수는 여섯 항목이 모두 있을 때만 가중합으로 계산합니다(`null`은 관측 부족으로 계산하지 않은 값이며 0이 아님). 식과 가중치는 `algorithm_version`으로 구분하며 `reports/trend-upgrade/SCORING_ALGORITHM.md`에 있습니다.
 - 앱에서 출처별 순위를 직접 합쳐 점수를 만들지 말고, 이 경로의 값과 `components`·`basis`를 그대로 보여 주세요.
 - `new_candidates`는 아직 승인되지 않은 이름 후보입니다(`subject: CANDIDATE`, `food_id: null`). 확정된 음식으로 표시하지 마세요. 언론 근거는 매체명·날짜·링크만 있습니다(제목 없음).
-  - `algorithm_version`이 `semantic-rules-v2`(2026-12-10부터 기본)이면 규칙 기반 의미 정제로 고른 구체적인 새 음식 이름입니다(일상 음식명·흔한 재료·대형 브랜드·지명·국가명 제외, 같은 음식의 다른 표기는 하나로 묶음). 정렬은 그 이름 자체의 언급 점수(인기도 0.5 + 모멘텀 0.5)이고, 막 나타나 모멘텀이 아직 없는 이름은 자기 언급 인기도로 정렬합니다. 항목의 `canonical_name`·`entity_type`·`aliases`가 채워집니다.
+  - `algorithm_version`이 `semantic-rules-v2`(2026-12-10부터 기본)이면 규칙 기반 의미 정제로 고른 구체적인 새 음식 이름입니다(일상 음식명·흔한 재료·대형 브랜드·지명·국가명 제외, 같은 음식의 다른 표기와 국내 지역명만 앞에 붙인 같은 음식 이름은 하나로 묶음). 정렬은 그 이름 자체의 언급 점수(인기도 0.5 + 모멘텀 0.5)이고, 막 나타나 모멘텀이 아직 없는 이름은 자기 언급 인기도로 정렬합니다. 항목의 `canonical_name`·`entity_type`·`aliases`가 채워집니다.
   - `algorithm_version`이 `simple-v1`(2026-12-08~12-10)이면 이 목록은 언급이 늘고 있는 음식 관련 이름을 `candidate_score` 순으로 정렬한 것입니다. 유행 판정이 아닙니다.
   - 항목의 `candidate_type`은 이름의 종류입니다(규칙 판정, 일상 음식명·재료·식품 브랜드 포함; 음식점·카페는 기본으로 목록에서 빠짐). 정의는 `reports/trend-upgrade/SIMPLE_ALGORITHM.md`에 있습니다.
 - `candidate_tracked`(2026-12-09부터, `algorithm_version: probe-v1`)는 서비스가 지금 Instagram 해시태그로 직접 검색하며 관측 중인 승인 전 후보입니다.
