@@ -204,7 +204,7 @@
       + '<text class="viz-axis" x="' + (L - 4) + '" y="' + (T + 8) + '" text-anchor="end">' + esc(yf(yMax)) + '</text><text class="viz-axis" x="' + (L - 4) + '" y="' + (H - B) + '" text-anchor="end">' + esc(yMin < 0 ? yf(yMin) : "0") + "</text>"
       + '<text class="viz-axis" x="' + (W - Rp) + '" y="' + (H - 8) + '" text-anchor="end">' + esc(fmt(xMax)) + '</text><text class="viz-axis" x="' + L + '" y="' + (H - 8) + '">0</text>'
       + '<text class="viz-axis-title" x="' + ((L + W - Rp) / 2).toFixed(0) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(o.xName) + "</text>"
-      + '<text class="viz-axis-title" x="' + (L + 6) + '" y="' + (T + 8) + '">' + esc(o.yName) + "</text>"
+      + '<text class="viz-axis-title" x="11" y="' + ((T + H - B) / 2).toFixed(0) + '" transform="rotate(-90 11 ' + ((T + H - B) / 2).toFixed(0) + ')" text-anchor="middle">' + esc(o.yName) + "</text>"
       + (() => { const labels = quadrantLabels(points.map((p) => ({x: X(p.x), y: Y(p.y), label: p.label})), W, H - B);
         return points.map((p, i) => '<g data-viz-cell data-tip="' + esc(p.tip) + '"><circle class="viz-node viz-ring" cx="' + X(p.x).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="5"></circle><circle class="viz-hit-dot" cx="' + X(p.x).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="13"></circle>'
           + (labels[i] ? '<text x="' + labels[i].x.toFixed(1) + '" y="' + labels[i].y.toFixed(1) + '">' + esc(labels[i].text) + "</text>" : "") + "</g>").join(""); })()
