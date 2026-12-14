@@ -29,6 +29,27 @@ collection lifecycle (PROVISIONAL = a candidate probe; ACTIVE / COOLING / DORMAN
 completed KST day with hysteresis; a day without a popularity value is UNKNOWN and breaks every streak) and public status
 (RISING / SUSTAINED / NONE / UNKNOWN). Every evaluated day is a row of tr_food_days; the state, its streaks and episode are
 tr_food_state, written in the same transaction (idempotent: a day already evaluated is skipped; restart-safe).
+
+trend-v2.3 (2026-12-15, owner request "유행 탐지 알고리즘 단순화"): the rising list is the union of two independent detectors
+and needs no composite score (D, acceleration and sustain are still computed and shown to the admin, never required):
+  A emergence (rising_basis NEW_INTEREST)  the last new_min_days days read whole with >= new_min_posts_3d posts on
+        >= new_min_active_days of them, AND the name was absent or rare before: the posts found by the service's OTHER
+        Instagram searches that mention it (the background; never its own hashtag, so starting to search a name never makes it
+        new) number <= emerge_max_prior in the emerge_prior_days ending emerge_gap_days before the day (>= emerge_min_prior_
+        observed_days of them read), AND it spreads: >= emerge_min_spread background posts in the last 7 days, or a press or
+        Google Trends RSS mention. No growth rate is made up (growth_rate stays the 3-day comparison or null).
+  B surge (rising_basis GROWTH)  for a window of 24 h, 72 h or 7 days ending the day, all read whole: its posts against the
+        usual level (the mean of the read days in the surge_baseline_days before the window, >= surge_min_baseline_days; a read
+        day with 0 posts is 0, an unread day is left out) -- at least a minimum count, a minimum absolute increase and a
+        minimum ratio (+1 smoothed, so a baseline of 0 or a few posts still compares while the absolute floors keep a handful
+        of posts from looking like a surge).
+  Either one makes the subject RISING (B named when both). Brands and stores use both detectors too; their own steady volume
+  is handled by the baselines (A needs absence before, B a rise over their usual level), and they need food context: >=
+  brand_min_food_context background posts (posts of other food searches naming them) in the last 7 days. The rising list is
+  ordered by rising_score = mean(ratio score, recent-scale P); at most rising_max_brand_store brands and stores.
+  Sustained: P (the absolute level) and persistence; P >= 60 (~62 posts in 7 days) for 3 days in a row enters, the list keeps
+  it while P >= 50 (~31 posts) and >= 30 posts in 7 days, and it leaves the first day below; a negative growth rate never
+  removes it. Past days are never deleted.
 """
 import json
 import math
@@ -38,11 +59,11 @@ from datetime import datetime, time, timedelta, timezone
 
 from .trend_store import digest, new_id
 
-POLICY_VERSION = 'trend-v2.2'   # 2026-12-15: v2.1 (new-interest rising, early sustained entry, pre-approval runs of the same
-                                # query) + entity type metadata: brands and stores rise only on a measured rise, capped per list
+POLICY_VERSION = 'trend-v2.3'   # 2026-12-15: rising = A emergence (absent before, by the background) or B surge (over the usual
+                                # level, 24 h / 72 h / 7 days); no D gate; brands use both; sustained keep P 50 (was 40)
 # What a tracked subject is (metadata, never a reason to leave it out): the trend layer's own type, kept on the approval
 # (tr_terms.override_json.entity_type, else the LLM's or the rule judge's type) or, for a food approved in the core, from
-# its core kind. BRAND and STORE are the subjects with a steady volume of their own (v2.new_interest_brand_store).
+# its core kind. BRAND and STORE are the subjects with a steady volume of their own (trend-v2.3: food context, list cap).
 ENTITY_TYPES = ('FOOD', 'FOOD_PRODUCT', 'INGREDIENT', 'BRAND', 'STORE', 'FOOD_TYPE', 'RECIPE', 'METHOD')
 BRAND_STORE = ('BRAND', 'STORE')
 CORE_KIND_TYPE = {'DISH': 'FOOD', 'PRODUCT': 'FOOD_PRODUCT', 'INGREDIENT': 'INGREDIENT', 'FOOD_CONCEPT': 'FOOD_TYPE'}
@@ -287,47 +308,115 @@ def combine(c, weights, keys=COMPONENTS):
     return round(sum(weights[k] * c[k] for k in keys) / total, 1)
 
 
-def rising_gate(c, info, v, verified):
-    """Every condition of a public RISING (F03): a verified food, a baseline (>= rising_min_previous posts in the previous
-    72 h), enough recent posts, an increase of >= rising_min_increase, spread over >= rising_min_days of the 3 recent days
-    (each above the previous window's daily mean: one day's burst is no rise), and D >= rising_min_detection."""
-    g = info.get('growth') or {}
-    prev, recent = g.get('previous_72h'), g.get('recent_72h')
-    days_up = sum(1 for x in g.get('recent_days') or () if prev is not None and x > prev / 3.0)
-    D = c.get('detection')
-    checks = {'verified': bool(verified),
-              'detection_known': D is not None,
-              'previous': prev is not None and prev >= v['rising_min_previous'],
-              'recent': recent is not None and recent >= v['rising_min_recent'],
-              'increase': prev is not None and recent is not None and recent > prev and recent >= prev * (1 + v['rising_min_increase']),
-              'days': days_up >= v['rising_min_days'],
-              'detection': D is not None and D >= v['rising_min_detection']}
-    return all(checks.values()), dict(checks, days_up=days_up)
+SURGE_WINDOWS = ((1, '24h'), (3, '72h'), (7, '7d'))
 
 
-def new_interest_gate(c, info, v, verified):
-    """trend-v2.1: a food whose 6-day comparison is not possible yet (new, or back after days not read whole) can rise on its
-    new-interest scale alone: its last new_min_days days read whole, >= new_min_posts_3d posts on them, posts on
-    >= new_min_active_days of them, R >= new_min_recency and the new-interest score (P on those days, B, R; the detection
-    weights) >= rising_min_detection. A growth window that can be compared never takes this path."""
-    g = info.get('growth') or {}
+def baseline(days_map, start, v):
+    """The usual daily posts before the window that starts on `start`: the mean of the days read whole among the
+    surge_baseline_days before it (a read day with 0 posts is 0; a LIMITED or unread day is left out, never 0). None under
+    surge_min_baseline_days such days."""
+    recs = [days_map.get(start - timedelta(days=i)) for i in range(1, v['surge_baseline_days'] + 1)]
+    comp = [r for r in recs if r and r['state'] == 'COMPLETE']
+    if len(comp) < v['surge_min_baseline_days']:
+        return None
+    return {'mean': sum(r['posts'] for r in comp) / float(len(comp)), 'days': len(comp), 'queries': {tuple(r['queries']) for r in comp}}
+
+
+def surge(days_map, d, v):
+    """B (trend-v2.3): a rise over the subject's usual level. For each window of 24 h, 72 h and 7 days ending d, all read whole
+    by the same searches as its baseline: c its posts, e = the window's days x the baseline mean. The window fires when
+    c >= surge_min_recent_<w>, c - e >= surge_min_increase_<w> and (c+1)/(e+1) >= surge_min_ratio_<w>."""
+    out = {'windows': {}, 'fired': [], 'best_ratio': None}
+    for w, label in SURGE_WINDOWS:
+        recs = _window(days_map, d, w)
+        if not _complete(recs):
+            out['windows'][label] = {'reason': 'INCOMPLETE_WINDOW'}
+            continue
+        base = baseline(days_map, d - timedelta(days=w - 1), v)
+        if base is None:
+            out['windows'][label] = {'reason': 'NO_BASELINE'}
+            continue
+        if len(base['queries'] | {tuple(r['queries']) for r in recs}) != 1:
+            out['windows'][label] = {'reason': 'QUERY_SET_CHANGED'}
+            continue
+        c = sum(r['posts'] for r in recs)
+        e = base['mean'] * w
+        ratio = (c + 1.0) / (e + 1.0)
+        fired = (c >= v['surge_min_recent_' + label] and c - e >= v['surge_min_increase_' + label]
+                 and ratio >= v['surge_min_ratio_' + label])
+        out['windows'][label] = {'recent': c, 'expected': round(e, 1), 'baseline_days': base['days'], 'ratio': round(ratio, 3), 'fired': fired}
+        if fired:
+            out['fired'].append(label)
+            out['best_ratio'] = round(max(out['best_ratio'] or 0.0, ratio), 3)
+    return bool(out['fired']), out
+
+
+def _iso(v):
+    return v.isoformat() if hasattr(v, 'isoformat') else v
+
+
+def novelty(bg, observed, d, ctx, v, horizon):
+    """A's "it was not there before" (trend-v2.3) from the background (load_background): posts that mention the subject and
+    were found by the service's other Instagram searches, by publication KST day. prior = those of the emerge_prior_days
+    ending emerge_gap_days before d; recent_background = those of the 7 days ending d; spread = recent_background >=
+    emerge_min_spread or a press / Google Trends RSS mention in those 7 days. (None, info) when the prior days were not read
+    (fewer than emerge_min_prior_observed_days with any Instagram search) or reach past the data kept (horizon)."""
+    days = (bg or {}).get('days') or {}
+    seven = [d - timedelta(days=i) for i in range(7)]
+    recent = sum(days.get(x, 0) for x in seven)
+    press = any((ctx.get('press') or {}).get(x, 0) > 0 for x in seven)
+    rss = any((ctx.get('rss') or {}).get(x, 0) > 0 for x in seven)
+    info = {'recent_background': recent if bg is not None else None, 'press_7d': press, 'rss_7d': rss,
+            'spread': (bg is not None and recent >= v['emerge_min_spread']) or press or rss,
+            'first_published_at': _iso((bg or {}).get('first_published')), 'first_collected_at': _iso((bg or {}).get('first_collected')),
+            'first_discovered_at': _iso((bg or {}).get('first_discovered'))}
+    if bg is None or observed is None:
+        return None, dict(info, reason='NO_BACKGROUND')
+    last = d - timedelta(days=v['emerge_gap_days'])
+    prior_days = [last - timedelta(days=i) for i in range(v['emerge_prior_days'])]
+    if horizon is not None and min(prior_days) < horizon:
+        return None, dict(info, reason='BEYOND_RETENTION')
+    read = sum(1 for x in prior_days if x in observed)
+    if read < v['emerge_min_prior_observed_days']:
+        return None, dict(info, reason='PRIOR_NOT_READ', prior_read_days=read)
+    prior = sum(days.get(x, 0) for x in prior_days)
+    return prior <= v['emerge_max_prior'], dict(info, prior=prior, prior_read_days=read, prior_from=min(prior_days).isoformat(),
+                                                 prior_to=last.isoformat())
+
+
+def emergence(c, info, novel, v):
+    """A (trend-v2.3): the recent scale (the last new_min_days days read whole, >= new_min_posts_3d posts on >=
+    new_min_active_days of them), absent or rare before (novelty) and spreading. (passed, checks)."""
     n = info.get('popularity_new') or {}
-    R, S = c.get('recency'), c.get('detection_new')
-    checks = {'verified': bool(verified),
-              'no_comparison': c.get('growth') is None and g.get('reason') in ('INCOMPLETE_WINDOW', 'QUERY_SET_CHANGED'),
-              # new or returning: fewer than 6 of the last 9 days read whole (an established food with one day not read whole
-              # keeps the growth rule)
-              'new_or_returning': n.get('complete_days_9') is not None and n['complete_days_9'] < 6,
-              'days': c.get('popularity_new') is not None,
+    checks = {'recent_days_read': c.get('popularity_new') is not None,
               'posts': (n.get('posts_sum') or 0) >= v['new_min_posts_3d'],
               'active_days': (n.get('active_days') or 0) >= v['new_min_active_days'],
-              'recency': R is not None and R >= v['new_min_recency'],
-              'detection': S is not None and S >= v['rising_min_detection']}
+              'absent_before': novel is True,
+              'spread': bool((info.get('novelty') or {}).get('spread'))}
     return all(checks.values()), checks
 
 
-def evaluate_day(days_map, d, ctx, post_times, s, verified=True):
-    """Every component, D, T and the rising gate of one food as of the end of KST day d (data read so far)."""
+def rising_score(c, info, v, surged, emerged):
+    """The rising list's order (trend-v2.3): the mean of a ratio score -- 50+50*tanh(ln(ratio)/growth_scale) of the surge's best
+    window, or for an emergence of its background in the last 7 days against the prior rate -- and the recent-scale P (the
+    last 3 days read whole, else the 7-day P). None when neither detector fired."""
+    scale = v['growth_scale']
+    if surged:
+        rel = 50 + 50 * math.tanh(math.log(info['surge']['best_ratio']) / scale)
+    elif emerged:
+        nov = info['novelty']
+        prior7 = nov['prior'] * 7.0 / v['emerge_prior_days']
+        rel = 50 + 50 * math.tanh(math.log((nov['recent_background'] + 1.0) / (prior7 + 1.0)) / scale)
+    else:
+        return None
+    size = c.get('popularity_new') if c.get('popularity_new') is not None else c.get('popularity')
+    parts = [rel] + ([size] if size is not None else [])
+    return clamp(sum(parts) / len(parts))
+
+
+def evaluate_day(days_map, d, ctx, post_times, s, verified=True, bg=None, observed=None, horizon=None, entity_type='FOOD'):
+    """Every component, D, T and the two rising detectors of one food as of the end of KST day d (data read so far). bg,
+    observed, horizon: the background of load_background (A needs it; without it A cannot fire)."""
     v = s['v2']
     c, info = {}, {}
     c['popularity'], info['popularity'] = popularity(days_map, d, v)
@@ -345,12 +434,25 @@ def evaluate_day(days_map, d, ctx, post_times, s, verified=True):
     missing = [k for k in COMPONENTS if c[k] is None]
     if missing:
         info['missing'] = missing
-    ok, gate = rising_gate(c, info, v, verified)
-    new_ok, new_gate = new_interest_gate(c, info, v, verified)
+    surged, info['surge'] = surge(days_map, d, v)
+    novel, info['novelty'] = novelty(bg, observed, d, ctx, v, horizon)
+    emerged, new_gate = emergence(c, info, novel, v)
+    gate = {'verified': bool(verified), 'surge': surged, 'surge_windows': info['surge']['fired'], 'emergence': emerged}
+    if entity_type in BRAND_STORE:
+        # a brand or a store rises only where food posts name it (posts of the other food searches), whichever detector fired
+        food_ctx = (info['novelty'] or {}).get('recent_background')
+        gate['brand_food_context'] = food_ctx is not None and food_ctx >= v['brand_min_food_context']
+        surged, emerged = surged and gate['brand_food_context'], emerged and gate['brand_food_context']
+    surged, emerged = surged and bool(verified), emerged and bool(verified)
+    gate['failed'] = ([] if surged or emerged else
+                      ['surge:' + ','.join('%s=%s' % (k, w.get('reason') or 'below') for k, w in info['surge']['windows'].items())] +
+                      ['emergence:' + ','.join(k for k, ok in new_gate.items() if not ok)] +
+                      (['brand_food_context'] if gate.get('brand_food_context') is False else []))
+    c['rising_score'] = rising_score(c, info, v, surged, emerged)
     rec = days_map.get(d) or {'state': 'NOT_OBSERVED', 'posts': None}
     return {'day': d.isoformat(), 'day_state': rec['state'], 'posts': rec.get('posts'), 'lower_bound': rec.get('lower_bound'),
-            'posts_7d': (info['popularity'] or {}).get('posts_7d'), 'components': c, 'info': info, 'rising': ok, 'gate': gate,
-            'new_interest': new_ok and not ok, 'new_interest_gate': new_gate}
+            'posts_7d': (info['popularity'] or {}).get('posts_7d'), 'components': c, 'info': info, 'rising': surged, 'gate': gate,
+            'new_interest': emerged and not surged, 'new_interest_gate': new_gate, 'entity_type': entity_type}
 
 
 # ---------------------------------------------------------------- lifecycle and public status (F04/F05)
@@ -434,18 +536,18 @@ def advance(state, row, s):
         if not st['sustained'] and k['sustain'] >= L['sustained_enter_days']:
             st['sustained'] = True
             events.append({'axis': 'SUSTAINED', 'from': False, 'to': True, 'reason': 'EARLY_ENTER_%d_DAYS' % L['sustained_enter_days']})
+    # trend-v2.3: either detector makes it RISING (B surge: rising_basis GROWTH; A emergence: NEW_INTEREST, never a growth
+    # claim), ahead of SUSTAINED; nothing waits for D or for a long history
     if row.get('rising'):
         status = 'RISING'
-    elif row.get('new_interest') and not st['sustained'] and st['lifecycle'] != 'DORMANT':
-        status = 'RISING'     # trend-v2.1: on its new-interest scale (rising_basis NEW_INTEREST), never a growth claim
+    elif row.get('new_interest') and st['lifecycle'] != 'DORMANT':
+        status = 'RISING'
     elif not known and not (early and st['sustained']):
         status = 'UNKNOWN'
     elif st['lifecycle'] == 'DORMANT':
         status = 'NONE'
     elif st['sustained']:
         status = 'SUSTAINED'
-    elif c.get('detection') is None:
-        status = 'UNKNOWN'    # not sustained, and a rise could not be judged
     else:
         status = 'NONE'
     if status != st['public_status']:
@@ -465,12 +567,10 @@ def cadence_seconds(lifecycle, s):
 # ---------------------------------------------------------------- public lists (F06)
 
 def _key_rising(it):
-    """A confirmed rise (GROWTH, by D) before a new interest (NEW_INTEREST, by its new-interest score): the two scores are
-    never compared with each other."""
+    """trend-v2.3: both detectors by rising_score (a ratio score and the recent scale), ties by the recent-scale P, then id."""
     c = it['components']
-    if it.get('rising_basis') == 'NEW_INTEREST':
-        return (1, -(c.get('detection_new') or 0), -(c.get('popularity_new') or 0), it['food_id'])
-    return (0, -(c.get('detection') or 0), -(c.get('popularity') or 0), it['food_id'])
+    size = c.get('popularity_new') if c.get('popularity_new') is not None else c.get('popularity')
+    return (-(c.get('rising_score') or 0), -(size or 0), it['food_id'])
 
 
 def _key_sustained(it):
@@ -495,13 +595,13 @@ def _capped(ranked, max_brand_store):
 
 def build_lists(items, previous=None, limit=TOP_LIMIT, max_brand_store=None):
     """The two public lists from one evaluation of every verified food (items: food_id, name, public_status, components,
-    sparkline, ...). rising: status RISING by D (ties: P, then food_id); sustained: status SUSTAINED by P (ties: T, then
+    sparkline, ...). rising: status RISING by rising_score (ties: P, then food_id); sustained: status SUSTAINED by P (ties: T, then
     food_id). At most `limit`, never padded, at most max_brand_store brands and stores in the rising list (trend-v2.2).
     A list's status: OK, EMPTY (foods were evaluated, none qualified) or INSUFFICIENT_DATA (no food had the score the list
     ranks by). previous: the last snapshot's {list: {food_id: rank}}."""
     previous = previous or {}
     out = {}
-    for name, status, key, score in (('rising', 'RISING', _key_rising, 'detection'), ('sustained', 'SUSTAINED', _key_sustained, 'popularity')):
+    for name, status, key, score in (('rising', 'RISING', _key_rising, 'rising_score'), ('sustained', 'SUSTAINED', _key_sustained, 'popularity')):
         ranked = sorted((it for it in items if it['public_status'] == status), key=key)
         chosen = (_capped(ranked, max_brand_store) if name == 'rising' else ranked)[:limit]
         before = previous.get(name) or {}
@@ -510,8 +610,9 @@ def build_lists(items, previous=None, limit=TOP_LIMIT, max_brand_store=None):
             was = before.get(it['food_id'])
             rows.append(dict(it, rank=n, previous_rank=was, rank_change=(was - n) if was else None,
                              movement='NEW' if was is None else 'UP' if was > n else 'DOWN' if was < n else 'SAME'))
-        evaluable = any(it['components'].get(score) is not None or (name == 'rising' and it['components'].get('detection_new') is not None)
-                        for it in items)
+        # rising: a food with a recent day read whole could be judged by either detector; sustained: one with a P
+        evaluable = any(it['components'].get('popularity') is not None or it['components'].get('popularity_new') is not None
+                        if name == 'rising' else it['components'].get(score) is not None for it in items)
         out[name] = {'status': 'OK' if rows else ('EMPTY' if evaluable else 'INSUFFICIENT_DATA'), 'items': rows,
                      'ranked_by': score, 'tie_break': ['popularity' if name == 'rising' else 'tracking', 'food_id']}
     return out
@@ -618,6 +719,65 @@ def load_observations(store, since):
         if r['run_id'] in reused.get(r['food_id'], ()):
             out[r['food_id']]['posts'].append((r['item_key'], aware(r['published_at']), r['query_id']))
     return dict(out)
+
+
+def load_background(store, since):
+    """trend-v2.3 A: ({food_id: {'days': {KST day: posts}, 'first_published', 'first_collected', 'first_discovered'}},
+    observed days). 'days' counts the distinct posts that mention the subject and were returned by an Instagram search other
+    than its own (a query no run of its own used; a probe of its own hashtag before approval has the same query, so it is its
+    own too), by publication KST day. observed: the KST days some successful Instagram search read (a day without one is
+    unknown, never 0). The first dates tell apart when a post naming it was first published, when the service first collected
+    one, and when the name was first discovered as a candidate. ({}, None) without the core tables."""
+    out = {}
+    try:
+        with store.tx() as t:
+            own = defaultdict(set)
+            for r in _rows(t, "SELECT DISTINCT mo.food_id AS food_id, g.query_id AS query_id FROM metric_observations mo "
+                              "JOIN ingest_runs g ON g.ingest_run_id=mo.ingest_run_id WHERE mo.source_code='instagram_graph' "
+                              "AND mo.metric_code='instagram.observed_posts' AND mo.subject_kind='FOOD'"):
+                own[r['food_id']].add(r['query_id'])
+            rows = _rows(t, "SELECT m.food_id AS food_id, m.item_key AS item_key, g.query_id AS query_id, MIN(s.published_at) AS published_at "
+                            "FROM food_mentions m JOIN source_items s ON s.item_key=m.item_key JOIN run_items ri ON ri.item_key=m.item_key "
+                            "JOIN ingest_runs g ON g.ingest_run_id=ri.ingest_run_id WHERE m.source_code='instagram_graph' "
+                            "AND m.status IN ('ACTIVE','EXPIRED') AND g.source_code='instagram_graph' AND s.published_at>=:b_s "
+                            "GROUP BY m.food_id, m.item_key, g.query_id", {'b_s': since})
+            runs = _rows(t, "SELECT observed_at FROM ingest_runs WHERE source_code='instagram_graph' AND observed_at>=:b_s "
+                            "AND coverage IN ('COMPLETE','PARTIAL','LIMITED')", {'b_s': since})
+            firsts = _rows(t, "SELECT m.food_id AS food_id, MIN(s.published_at) AS first_published, MIN(s.first_seen) AS first_collected "
+                              "FROM food_mentions m JOIN source_items s ON s.item_key=m.item_key WHERE m.source_code='instagram_graph' "
+                              "GROUP BY m.food_id")
+            found = _rows(t, "SELECT food_id, MIN(first_seen_at) AS first_at FROM tr_terms WHERE food_id IS NOT NULL GROUP BY food_id")
+    except Exception:
+        try:
+            with store.tx() as t:
+                core = store._exists(t, 'metric_observations')
+        except Exception:
+            core = True
+        if core:
+            raise
+        return {}, None
+    items = defaultdict(dict)
+    for r in rows:
+        at = aware(r['published_at'])
+        if at is None or r['query_id'] in own.get(r['food_id'], ()):
+            continue
+        seen = items[r['food_id']].get(r['item_key'])
+        items[r['food_id']][r['item_key']] = at if seen is None else min(seen, at)
+    for fid, posts in items.items():
+        days = defaultdict(int)
+        for at in posts.values():
+            days[kst_day(at)] += 1
+        out[fid] = {'days': dict(days)}
+    for r in firsts:
+        out.setdefault(r['food_id'], {'days': {}}).update(first_published=aware(r['first_published']), first_collected=aware(r['first_collected']))
+    for r in found:
+        out.setdefault(r['food_id'], {'days': {}})['first_discovered'] = aware(r['first_at'])
+    observed = set()
+    for r in runs:
+        at = aware(r['observed_at'])
+        if at is not None:
+            observed |= {kst_day(at), kst_day(at - timedelta(hours=READ_HOURS) + timedelta(seconds=1))}
+    return out, observed
 
 
 def pending_entity_foods(store, now):
@@ -764,6 +924,11 @@ class TrendV2:
         trace = settings_trace(self.store, s)
         waiting = pending_entity_foods(self.store, now)
         types = entity_types(self.store, {f: self.kinds.get(f) for f in foods})
+        # trend-v2.3 A: the background, read back to the Instagram retention (older days have no background to compare)
+        from .contracts import SOURCES
+        keep = int(SOURCES['instagram_graph']['policy']['retention_days'] or 30)
+        horizon_bg = kst_day(now) - timedelta(days=keep - 1)
+        background, observed = load_background(self.store, day_bounds(horizon_bg)[0])
         counts = defaultdict(int)
         for fid, name in sorted(foods.items()):
             if fid in waiting:
@@ -793,15 +958,12 @@ class TrendV2:
             post_times = sorted(p[1] for p in data['posts'] if p[1] is not None)
             state = (row['state_json'] if isinstance(row['state_json'], dict) else json.loads(row['state_json'])) if row and not replay else new_state()
             counts['replayed'] += 1 if replay else 0
+            bg = background.get(fid) or ({'days': {}} if observed is not None else None)
             d = start
             while d <= last_final:
-                ev = evaluate_day(days_map, d, ctx, post_times, s, verified=True)
+                ev = evaluate_day(days_map, d, ctx, post_times, s, verified=True, bg=bg, observed=observed, horizon=horizon_bg,
+                                  entity_type=types.get(fid, 'FOOD'))
                 ev['max_read_posts'] = max_read_posts(data['runs'], data['posts'], d)
-                # trend-v2.2: a brand or a store rises only on a measured rise (its new-interest scale is its usual volume)
-                ev['entity_type'] = types.get(fid, 'FOOD')
-                if ev['entity_type'] in BRAND_STORE and not v['new_interest_brand_store']:
-                    ev['new_interest_gate']['entity_type'] = False
-                    ev['new_interest'] = False
                 state, events = advance(state, ev, s)
                 ev['rising_basis'] = 'GROWTH' if ev['rising'] else 'NEW_INTEREST' if state['public_status'] == 'RISING' else None
                 ev['sustained_basis'] = ('EARLY' if ev['components'].get('popularity') is None else 'SEVEN_DAY') if state['sustained'] else None
@@ -895,7 +1057,8 @@ class TrendV2:
                               'entity_type': et,
                               'brand_context': contexts.get(fid),
                               'components': {k: (ev.get('components') or {}).get(k) for k in COMPONENTS + ('detection', 'tracking', 'popularity_new',
-                                                                                                          'detection_new')},
+                                                                                                          'detection_new', 'rising_score')},
+                              'surge_windows': (((ev.get('info') or {}).get('surge') or {}).get('fired')) or None,
                               'rising_basis': ev.get('rising_basis'), 'sustained_basis': ev.get('sustained_basis'),
                               'posts_recent': (((ev.get('info') or {}).get('popularity_new') or {}).get('posts_sum')),
                               'posts_7d': day['posts_7d'], 'estimated_7d': ((ev.get('info') or {}).get('popularity') or {}).get('estimated'),

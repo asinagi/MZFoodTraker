@@ -31,20 +31,21 @@ V2_LIST_STATUS = ('OK', 'EMPTY', 'INSUFFICIENT_DATA')
 V2_PUBLIC = ('RISING', 'SUSTAINED', 'NONE', 'UNKNOWN')
 V2_LIFECYCLE = ('PROVISIONAL', 'ACTIVE', 'COOLING', 'DORMANT')
 V2_DAY_STATES = ('COMPLETE', 'LIMITED', 'NOT_OBSERVED')
+# trend-v2.3 (2026-12-15): rising = two independent detectors (A new emergence, B surge over the usual level); sustained = the
+# absolute level and its persistence. The tracked subject may be a food, a product, a brand, a store, an ingredient, a food
+# type, a recipe or a way of eating (entity_type, metadata only).
 TOP_BASIS = {
-    'rising': '지금 뜨는 음식: 승인된 음식 중 최근 3일 게시물이 그 앞 3일보다 25% 이상(직전 3일 3건 이상·최근 3일 10건 이상, 2일 이상에 걸쳐) '
-              '늘고 탐지 점수(D) 60 이상인 음식(rising_basis GROWTH)을 D 순으로(같으면 인기도 P, 음식 ID 순)먼저, 그다음 비교할 앞 3일을 '
-              '아직 다 읽지 못한 새·복귀 음식 중 최근 3일을 모두 읽고 게시물 30건 이상(2일 이상)·신규 관심 점수 60 이상인 음식'
-              '(rising_basis NEW_INTEREST: 성장이 확인된 것이 아니라 새 관심의 규모, growth_rate null)을 그 점수 순으로. 최대 10개, 채우지 않음',
-    'sustained': '유행이 지속되는 음식: 승인된 음식 중 인기도(P) 60 이상·최근 7일 게시물 20건 이상이 3일 연속이면 들어오고, P 40 이상·'
-                 '7일 10건 이상이면 유지되는 음식을 P 순으로(같으면 추적 점수 T, 음식 ID 순). 읽은 날이 5일이 안 된 새 음식은 최근 3일(모두 '
-                 '읽은 날)의 가운데 날 기준으로 같은 진입 조건을 3일 연속 만족하면 들어옴(sustained_basis EARLY, 하루 급증만으로는 들어오지 않음). '
-                 '지금 뜨는 음식과 겹치지 않음. 최대 10개'}
-# trend-v2.2 (2026-12-15): the tracked subject may be a food, a product, a brand, a store, an ingredient, a food type, a recipe or
-# a way of eating (entity_type, metadata only). A brand or a store enters the rising list only on a measured rise (GROWTH, never
-# NEW_INTEREST) and at most 3 of them per list.
-TOP_BASIS = {k: v + ('. 추적 대상은 음식·상품·브랜드·판매점·재료·음식 유형·레시피·먹는 방식일 수 있으며(entity_type) 브랜드·판매점은 '
-                     '증가가 확인된 경우(GROWTH)만 최대 3개' if k == 'rising' else '') for k, v in TOP_BASIS.items()}
+    'rising': '지금 뜨는 음식: 승인된 대상 중 두 탐지 중 하나를 만족한 것. (A 신규 등장, rising_basis NEW_INTEREST) 최근 3일을 모두 읽고 '
+              '게시물 30건 이상(2일 이상)이며, 이 대상 자체 검색이 아닌 다른 검색의 게시물에서 그 이름이 그 7일 전까지 21일 동안 5건 이하였고 '
+              '최근 7일 다른 검색 게시물 3건 이상 또는 기사·Google 트렌드에 나온 것(처음 추적을 시작한 것만으로는 신규가 아님, 증가율은 만들지 않음). '
+              '(B 관심 급증, rising_basis GROWTH) 최근 24시간·72시간·7일 중 하나가 그 앞 14일 동안 읽은 날의 평소 수준보다 '
+              '24시간 10건·+8건·2배, 72시간 15건·+10건·1.5배, 7일 25건·+15건·1.3배 이상 늘어난 것(평소 0건이어도 비교, 읽지 못한 날은 제외). '
+              '상승 점수(rising_score: 증가 비율 점수와 최근 규모 P의 평균) 순, 최대 10개, 채우지 않음. 브랜드·판매점도 같은 탐지를 쓰되 '
+              '다른 음식 검색 게시물에 최근 7일 3건 이상 나와야 하고 최대 3개',
+    'sustained': '꾸준한 인기 음식: 승인된 대상 중 인기도(P, 최근 7일 게시물의 로그 척도) 60 이상(7일 약 62건)이 3일 연속이면 들어오고, '
+                 'P 50 이상(7일 약 31건)·7일 30건 이상인 동안 유지되며 처음 그 아래로 내려간 날 빠지는 것을 P 순으로(같으면 추적 점수 T, '
+                 'ID 순). 증가율이 음수여도 수준이 높으면 유지. 읽은 날이 5일이 안 된 새 대상은 최근 3일(모두 읽은 날)의 가운데 날 기준으로 '
+                 '같은 진입 조건을 3일 연속 만족하면 들어옴(sustained_basis EARLY). 지금 뜨는 음식과 겹치지 않음. 최대 10개'}
 V2_ENTITY_TYPES = ('FOOD', 'FOOD_PRODUCT', 'INGREDIENT', 'BRAND', 'STORE', 'FOOD_TYPE', 'RECIPE', 'METHOD')
 TOP_NOTES = ('게시물 수는 서비스가 그 음식 해시태그를 직접 검색해 읽은 Instagram 게시물(게시 시각, KST 하루 단위)이며 전체 게시물 수가 아닙니다.',
              '하루 전체를 읽지 못한 날은 값이 없으며(null) 0과 다릅니다. 오늘은 끝나지 않은 날이라 넣지 않습니다.',
@@ -327,6 +328,8 @@ class TrendPublic:
                 'rising_basis': it.get('rising_basis') if it.get('public_status') == 'RISING' else None,
                 'sustained_basis': it.get('sustained_basis') if it.get('public_status') == 'SUSTAINED' else None,
                 'new_interest_score': _num(c.get('detection_new')), 'posts_3d': it.get('posts_recent'),
+                'rising_score': _num(c.get('rising_score')) if it.get('public_status') == 'RISING' else None,
+                'surge_windows': it.get('surge_windows') if it.get('public_status') == 'RISING' else None,
                 'entity_type': it.get('entity_type') or 'FOOD',
                 'brand_context': it.get('brand_context') if it.get('entity_type') in ('BRAND', 'STORE') else None,
                 'sparkline': [{'date': p['date'], 'value': p['value'], 'state': p['state']} for p in it.get('sparkline') or []]}
@@ -343,7 +346,7 @@ class TrendPublic:
         for name in ('rising', 'sustained'):
             block = p.get(name) or {}
             items = [self._v2_item(it) for it in (block.get('items') or [])][:limit]
-            out[name] = {'status': block.get('status') or 'INSUFFICIENT_DATA', 'ranked_by': 'detection' if name == 'rising' else 'popularity',
+            out[name] = {'status': block.get('status') or 'INSUFFICIENT_DATA', 'ranked_by': block.get('ranked_by') or ('rising_score' if name == 'rising' else 'popularity'),
                          'basis': TOP_BASIS[name], 'items': items}
         return out
 
@@ -728,8 +731,12 @@ def contract_parts():
         'posts_7d_estimated': c.scalar('boolean', 'true=읽은 날이 7일보다 적어 하루 평균×7로 환산'),
         'recent_72h': c.scalar('integer', '최근 3일 게시물', True, minimum=0), 'previous_72h': c.scalar('integer', '그 앞 3일 게시물', True, minimum=0),
         'growth_rate': c.scalar('number', '(최근 3일-그 앞 3일)/그 앞 3일. 그 앞 3일이 0이거나 비교 기간이 없으면 null', True),
-        'rising_basis': c.enum(('GROWTH', 'NEW_INTEREST'), 'rising 목록의 근거: GROWTH=3일 대 3일 증가 확인, NEW_INTEREST=비교할 앞 기간이 '
-                               '아직 없어 최근 3일 관심 규모로 진입(성장 주장 아님). rising이 아니면 null', nullable=True),
+        'rising_basis': c.enum(('GROWTH', 'NEW_INTEREST'), 'rising 목록의 근거(trend-v2.3): GROWTH=B 관심 급증(24시간·72시간·7일 중 하나가 '
+                               '평소 수준보다 크게 늘어남), NEW_INTEREST=A 신규 등장(전에 거의 없던 이름이 충분한 규모로 퍼짐, 성장률 주장 아님). '
+                               'rising이 아니면 null', nullable=True),
+        'rising_score': c.scalar('number', '상승 점수(증가 비율 점수와 최근 규모 P의 평균, rising 정렬 기준). rising이 아니면 null', True,
+                                 minimum=0, maximum=100),
+        'surge_windows': dict(c.array(c.enum(('24h', '72h', '7d'), '창'), 'B 급증이 확인된 창. B가 아니면 null'), nullable=True),
         'sustained_basis': c.enum(('SEVEN_DAY', 'EARLY'), 'sustained 목록의 근거: SEVEN_DAY=7일 인기도, EARLY=읽은 날 5일 미만 새 음식의 '
                                   '최근 3일 가운데 날 기준 조기 진입. sustained가 아니면 null', nullable=True),
         'new_interest_score': c.scalar('number', '신규 관심 점수(최근 3일 P·B·R, D 가중치). 계산하지 못하면 null', True, minimum=0, maximum=100),
@@ -745,9 +752,9 @@ def contract_parts():
             '브랜드·판매점의 언급 문맥(entity_type BRAND·STORE만, 아니면 null)'), nullable=True),
         'sparkline': c.array(c.ref('TrendV2Day'), '최근 7일(오래된 날부터)')}, '공개 목록 항목.')
     top_list = c.obj({'status': c.enum(V2_LIST_STATUS, 'OK=항목 있음, EMPTY=평가했지만 조건을 만족한 음식 없음, INSUFFICIENT_DATA=정렬 기준 점수를 계산한 음식 없음'),
-                      'ranked_by': c.enum(('detection', 'popularity'), '정렬 기준'), 'basis': c.text('목록 기준 설명'),
+                      'ranked_by': c.enum(('rising_score', 'popularity', 'detection'), '정렬 기준(rising: rising_score, sustained: popularity; detection은 trend-v2.2 이전 스냅숏)'), 'basis': c.text('목록 기준 설명'),
                       'items': c.array(c.ref('TrendTopEntry'), '최대 10개, 채우지 않음')})
-    top = c.obj({'policy_version': c.text('알고리즘 버전(trend-v2.2)'), 'snapshot_id': c.text('스냅숏 ID', True),
+    top = c.obj({'policy_version': c.text('알고리즘 버전(trend-v2.3)'), 'snapshot_id': c.text('스냅숏 ID', True),
                  'calculated_at': c.moment('스냅숏 계산 시각. 아직 없으면 null.', nullable=True),
                  'as_of_date': c.text('평가한 KST 날짜(완료된 날). 없으면 null', True),
                  'previous_as_of_date': c.text('순위 변화 비교 기준 날짜', True), 'foods_evaluated': c.count('평가한 승인 음식 수'),

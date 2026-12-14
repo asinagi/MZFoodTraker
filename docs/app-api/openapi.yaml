@@ -11617,7 +11617,9 @@ components:
         - "rank_change"
         - "recent_72h"
         - "rising_basis"
+        - "rising_score"
         - "sparkline"
+        - "surge_windows"
         - "sustained_basis"
       properties:
         rank:
@@ -11696,7 +11698,24 @@ components:
             - "GROWTH"
             - "NEW_INTEREST"
             - null
-          description: "rising 목록의 근거: GROWTH=3일 대 3일 증가 확인, NEW_INTEREST=비교할 앞 기간이 아직 없어 최근 3일 관심 규모로 진입(성장 주장 아님). rising이 아니면 null"
+          description: "rising 목록의 근거(trend-v2.3): GROWTH=B 관심 급증(24시간·72시간·7일 중 하나가 평소 수준보다 크게 늘어남), NEW_INTEREST=A 신규 등장(전에 거의 없던 이름이 충분한 규모로 퍼짐, 성장률 주장 아님). rising이 아니면 null"
+          nullable: true
+        rising_score:
+          type: "number"
+          minimum: 0
+          maximum: 100
+          description: "상승 점수(증가 비율 점수와 최근 규모 P의 평균, rising 정렬 기준). rising이 아니면 null"
+          nullable: true
+        surge_windows:
+          type: "array"
+          items:
+            type: "string"
+            enum:
+              - "24h"
+              - "72h"
+              - "7d"
+            description: "창"
+          description: "B 급증이 확인된 창. B가 아니면 null"
           nullable: true
         sustained_basis:
           type: "string"
@@ -11801,9 +11820,10 @@ components:
         ranked_by:
           type: "string"
           enum:
-            - "detection"
+            - "rising_score"
             - "popularity"
-          description: "정렬 기준"
+            - "detection"
+          description: "정렬 기준(rising: rising_score, sustained: popularity; detection은 trend-v2.2 이전 스냅숏)"
         basis:
           type: "string"
           description: "목록 기준 설명"
@@ -11827,7 +11847,7 @@ components:
       properties:
         policy_version:
           type: "string"
-          description: "알고리즘 버전(trend-v2.2)"
+          description: "알고리즘 버전(trend-v2.3)"
         snapshot_id:
           type: "string"
           description: "스냅숏 ID"

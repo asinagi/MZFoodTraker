@@ -292,6 +292,12 @@ def snapshot(store, food_rows, term_rows, now, s, environ=None):
         probe_report = manage(store, term_rows, now, s)
     except Exception as exc:   # the probe loop never stops the lists
         probe_report = {'error': type(exc).__name__}
+    # trend-v2.3: rule-based automatic approval of probed names with the A volume (no LLM output; rule_approval)
+    try:
+        from .rule_approval import run as rule_approve
+        probe_report['rule_approval'] = rule_approve(store, term_rows, now, s)
+    except Exception as exc:   # never stops the lists
+        probe_report['rule_approval'] = {'error': type(exc).__name__}
     lists['candidate_tracked'], blocks = tracked(store, term_rows, now)
     for r in term_rows:
         if r.get('subject_kind') == 'TERM':

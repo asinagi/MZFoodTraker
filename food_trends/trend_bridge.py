@@ -8,7 +8,9 @@ derived from the decision id, so a retry after a crash or a restart replays inst
   APPROVE / MANUAL_APPROVE  trend-submit (core candidate, source trend_discovery) -> trend-review create (AUTO_APPROVAL or
                             HUMAN_APPROVAL) -> Instagram tracking when the 7-day hashtag budget keeps its reserve
                             -> backfill jobs -> term TRACKING; a failed execution sends a term without a food back to
-                            PENDING_APPROVAL for a person (reopen)
+                            PENDING_APPROVAL for a person (reopen). trend-v2.3: a rule-based approval (actor
+                            rule-auto-approval, rule_approval.py) uses the rule's entity type and the term's own name, never an
+                            LLM type, name or alias; a full budget first stops the least-interest food's search (_make_room)
   REVOKE                   tracking stop; the food entity is kept (no deletion) and hidden from trend rankings
 """
 from datetime import datetime, timezone
@@ -108,13 +110,24 @@ class TrendBridge:
         from .discovery_engine import CoreView
         term, j = self._term(d['term_id'])
         ov = term['override_json'] or {}
-        entity = ov.get('entity_type') or term['llm_entity_type'] or (term['term_class'] if term['term_class'] in KIND else 'FOOD')
+        gates = d['gates_json'] or {}
+        if isinstance(gates, str):
+            import json
+            gates = json.loads(gates)
+        rule = d['actor_ref'] == 'rule-auto-approval'
+        if rule:
+            # trend-v2.3 rule-based approval: the rule's type and the term's own name only -- no LLM type, name or alias
+            entity = gates.get('entity_type') or (term['term_class'] if term['term_class'] in KIND else 'FOOD')
+            canonical, model, manual = term['surface_form'], [], []
+            summary = '유행 탐지 rule: 규칙 기반 자동 편입(LLM 미사용), 결정 %s' % d['decision_id']
+        else:
+            entity = ov.get('entity_type') or term['llm_entity_type'] or (term['term_class'] if term['term_class'] in KIND else 'FOOD')
+            canonical, model, manual = approval_names(term, j)
+            summary = '유행 탐지 %s: 발견 점수 %s, LLM 음식 확신 %s, 결정 %s' % (
+                'automatic' if d['outcome'] == 'APPROVE' else 'manual', term['discovery_score'], term['llm_food_confidence'], d['decision_id'])
         kind = KIND.get(entity)
         if kind is None:
             raise ValueError('NOT_A_FOOD_TYPE')
-        canonical, model, manual = approval_names(term, j)
-        summary ='유행 탐지 %s: 발견 점수 %s, LLM 음식 확신 %s, 결정 %s' % (
-            'automatic' if d['outcome'] == 'APPROVE' else 'manual', term['discovery_score'], term['llm_food_confidence'], d['decision_id'])
         # one key per decision: the payload names the decision, so a per-term key made a second approval after a failed one a
         # request-key conflict; the core still keeps one candidate per name (candidate_key), so nothing is duplicated
         sub = self.foods.trend_command('trend-submit', {'request_key': 'trend-submit:%s:%s' % (term['term_id'], d['decision_id']),
@@ -167,8 +180,11 @@ class TrendBridge:
             return {'status': 'NO_LIVE_ACCOUNT'}
         with self.store.tx() as t:
             active = t.scalar("SELECT count(*) n FROM tracking_targets WHERE source_id='instagram_graph' AND status='ACTIVE'")
+        made_room = None
         if active > IG_SOFT_LIMIT - int(s.get('min_free_hashtags', 6)):
-            return {'status': 'DEFERRED_HASHTAG_BUDGET', 'active_targets': active, 'reserve': s.get('min_free_hashtags')}
+            made_room = self._make_room(d, food_id)
+            if made_room is None:
+                return {'status': 'DEFERRED_HASHTAG_BUDGET', 'active_targets': active, 'reserve': s.get('min_free_hashtags')}
         meta = {'actor_ref': d['actor_ref'][:100], 'reason': '유행 탐지 승인과 함께 Instagram 추적 시작'}
         target = self.tracking.command('register', dict(meta, request_key='trend-track:%s:register' % d['decision_id'], food_id=food_id,
                                                         source_id='instagram_graph', account_scope=accounts[0].account_scope,
@@ -176,7 +192,34 @@ class TrendBridge:
         if target.get('status') == 'PENDING':
             target = self.tracking.command('activate', dict(meta, request_key='trend-track:%s:activate' % d['decision_id'],
                                                             target_id=target['target_id'], expected_revision=target['revision'], approved=True))
-        return {'status': target.get('status'), 'target_id': target.get('target_id')}
+        out = {'status': target.get('status'), 'target_id': target.get('target_id')}
+        if made_room:
+            out['made_room'] = made_room
+        return out
+
+    def _make_room(self, d, food_id):
+        """trend-v2.3 (owner request §5: when the collection budget is short, re-prioritize): the active Instagram targets are at
+        the budget, so the approved food with the least current interest gives its search up for the new subject -- one that
+        trend_v2 rates DORMANT, else COOLING, and that is in neither public list, lowest popularity first. Its target is
+        stopped, never deleted: the food, its aliases and its whole history stay, and an admin can track it again. None when
+        no such food exists (the new subject's tracking is deferred, as before)."""
+        with self.store.tx() as t:
+            rows = [dict(r) for r in t.rows(
+                "SELECT t.target_id, t.revision, t.food_id, s.lifecycle FROM tracking_targets t JOIN tr_food_state s ON s.food_id=t.food_id "
+                "WHERE t.source_id='instagram_graph' AND t.status='ACTIVE' AND s.lifecycle IN ('DORMANT','COOLING') "
+                "AND s.public_status NOT IN ('RISING','SUSTAINED') AND t.food_id<>:b_f", {'b_f': food_id})]
+            for r in rows:
+                r['p'] = t.scalar("SELECT popularity FROM tr_food_days WHERE food_id=:b_f AND popularity IS NOT NULL "
+                                  "ORDER BY day_key DESC" + t.limit(1), {'b_f': r['food_id']})
+        if not rows:
+            return None
+        rows.sort(key=lambda r: (0 if r['lifecycle'] == 'DORMANT' else 1, r['p'] if r['p'] is not None else -1, r['food_id']))
+        victim = rows[0]
+        self.tracking.command('stop', {'request_key': 'trend-room:%s:%s' % (d['decision_id'], victim['target_id']),
+                                       'target_id': victim['target_id'], 'expected_revision': victim['revision'],
+                                       'actor_ref': d['actor_ref'][:100],
+                                       'reason': '해시태그 예산이 차서 관심도가 낮은 추적(%s)을 새 승인 대상에 양보' % victim['lifecycle']})
+        return {'stopped_target_id': victim['target_id'], 'food_id': victim['food_id'], 'lifecycle': victim['lifecycle'], 'popularity': victim['p']}
 
     def _revoke(self, d, now):
         term, _ = self._term(d['term_id'])

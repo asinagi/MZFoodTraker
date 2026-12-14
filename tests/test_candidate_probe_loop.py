@@ -367,6 +367,9 @@ class TrendLoop(unittest.TestCase):
         from food_trends.discovery_engine import DiscoveryEngine
         from food_trends.trend_public import TrendPublic
         w = self.w
+        # trend-v2.3: on these counts the rule-based approval would approve the name (tests/test_rule_approval.py); this test is
+        # about the candidate's own rise scope, so the name stays a candidate here
+        self.enterContext(patch('food_trends.rule_approval.run', lambda *a, **k: {'mode': 'OFF'}))
         self.cycle(NOW, ingest=False)                                    # 머랭롤 gets its probe
         # the stats below stand for its searches (each cycle would read them again from the core's search records)
         self.enterContext(patch.object(DiscoveryEngine, 'ingest_probes', lambda engine, view, now: {'skipped': 'test'}))

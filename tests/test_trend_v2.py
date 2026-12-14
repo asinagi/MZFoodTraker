@@ -142,18 +142,36 @@ class ScoreTest(unittest.TestCase):
                       'outlets': {d - timedelta(days=1): {'a', 'b', 'c'}}, 'rss': {}, 'rss_observed': set(), 'evidence_times': []}
         return v2.evaluate_day(dm, d, ctx, times, S)
 
-    def test_rising_needs_every_gate(self):
-        ev = self.rising([4, 4, 4, 4, 4, 4, 10, 20, 40])     # accelerating, spread over 3 days, baseline 12
+    def test_surge_is_a_rise_over_the_usual_level(self):
+        # trend-v2.3 B: 24 h / 72 h / 7 days against the mean of the read days before the window
+        ev = self.rising([4, 4, 4, 4, 4, 4, 10, 20, 40])
         self.assertTrue(ev['rising'], ev['gate'])
-        self.assertGreaterEqual(ev['components']['detection'], 75)
-        low = self.rising([0, 0, 0, 0, 0, 0, 1, 1, 3])          # 1 -> 5 style: no baseline, too few
+        self.assertIn('72h', ev['info']['surge']['fired'])
+        self.assertIsNotNone(ev['components']['rising_score'])
+        low = self.rising([0, 0, 0, 0, 0, 0, 1, 1, 3])           # a handful of posts is never a surge (absolute floors)
         self.assertFalse(low['rising'])
-        self.assertFalse(low['gate']['previous'])
-        spike = self.rising([5, 5, 5, 5, 5, 5, 0, 0, 60])       # one day's burst
-        self.assertFalse(spike['gate']['days'])
-        self.assertFalse(spike['rising'])
-        drop = self.rising([4, 4, 4, 4, 10, 60, 20, 10, 5])     # spike, then decline
+        small = self.rising([0, 0, 0, 0, 0, 0, 2, 3, 4])
+        self.assertFalse(small['rising'])
+        zero = self.rising([0, 0, 0, 0, 0, 0, 5, 12, 20])        # a usual level of 0 still compares
+        self.assertTrue(zero['rising'], zero['gate'])
+        spike = self.rising([5, 5, 5, 5, 5, 5, 0, 0, 60])        # a sharp day counts in the 24-hour window
+        self.assertIn('24h', spike['info']['surge']['fired'])
+        drop = self.rising([4, 4, 4, 4, 10, 60, 20, 10, 5])      # spike, then decline: below the usual level now
         self.assertFalse(drop['rising'])
+
+    def test_surge_needs_no_acceleration_or_long_history(self):
+        ev = self.rising([4, 4, 4, 4, 10, 20, 40])                # 7 days: no acceleration, no D
+        self.assertIsNone(ev['components']['detection'])
+        self.assertTrue(ev['rising'], ev['gate'])
+
+    def test_unread_days_are_left_out_of_the_usual_level(self):
+        dm = days_map([4, 4, 4, 4, 4, 4, 30, 30, 30])
+        for i in (3, 4, 5):   # three unread days: the baseline is the three read ones, never 0
+            dm[D0 + timedelta(days=i)] = {'state': 'NOT_OBSERVED', 'posts': None, 'lower_bound': None, 'queries': []}
+        ok, info = v2.surge(dm, D0 + timedelta(days=8), S['v2'])
+        self.assertEqual(info['windows']['72h']['baseline_days'], 3)
+        self.assertEqual(info['windows']['72h']['expected'], 12.0)
+        self.assertTrue(ok)
 
     def test_growth_carries_detection_and_level_carries_tracking(self):
         # AC-F03: growth and acceleration are 60 % of D; with everything else equal, more growth is a higher D
@@ -169,6 +187,38 @@ class ScoreTest(unittest.TestCase):
         self.assertGreater(steady['components']['tracking'], spike['components']['tracking'])
         self.assertGreater(steady['components']['popularity'], spike['components']['popularity'])
         self.assertFalse(steady['rising'])
+
+    def emerging(self, prior=0, recent=6, observed=True, entity_type='FOOD', ctx=None):
+        d = D0 + timedelta(days=29)
+        start = d - timedelta(days=2)
+        dm = days_map([12, 15, 20], start=start)                  # newly searched: its last 3 days only
+        bg = {'days': {}}
+        if prior:
+            bg['days'][d - timedelta(days=10)] = prior
+        if recent:
+            bg['days'][d - timedelta(days=1)] = recent
+        seen = {d - timedelta(days=i) for i in range(30)} if observed else set()
+        times = sorted(p[1] for p in posts_by_day([12, 15, 20], start=start))
+        return v2.evaluate_day(dm, d, ctx or {}, times, S, bg=bg, observed=seen, horizon=d - timedelta(days=29), entity_type=entity_type)
+
+    def test_emergence_needs_absence_before_and_spread(self):
+        # trend-v2.3 A: a name the other searches hardly showed before, now at scale and spreading
+        ev = self.emerging()
+        self.assertTrue(ev['new_interest'], ev['gate'])
+        self.assertFalse(ev['rising'])                            # no growth claim
+        self.assertIsNotNone(ev['components']['rising_score'])
+        self.assertFalse(self.emerging(prior=12)['new_interest'])  # an old name the service saw before
+        self.assertFalse(self.emerging(recent=0)['new_interest'])  # not spreading beyond its own hashtag
+        self.assertTrue(self.emerging(recent=0, ctx={'press': {D0 + timedelta(days=28): 1}})['new_interest'])   # press counts
+        self.assertFalse(self.emerging(observed=False)['new_interest'])   # the days before were not read: unknown, not new
+        # starting to search a name never makes it new: without any other search's post, it is not an emergence
+        self.assertFalse(self.emerging(recent=0)['gate']['emergence'])
+
+    def test_brands_use_both_detectors_with_food_context(self):
+        self.assertTrue(self.emerging(recent=5, entity_type='BRAND')['new_interest'])
+        weak = self.emerging(prior=0, recent=0, entity_type='BRAND', ctx={'press': {D0 + timedelta(days=28): 1}})
+        self.assertFalse(weak['new_interest'])                    # press alone: no food posts name it
+        self.assertFalse(weak['gate']['brand_food_context'])
 
     def test_unverified_never_rises(self):
         dm = days_map([4, 4, 4, 4, 4, 4, 10, 20, 40])
@@ -240,24 +290,24 @@ class LifecycleTest(unittest.TestCase):
         self.assertIn('EPISODE', [e['axis'] for e in log[-1][2]])
 
     def test_sustained_enters_after_three_days_and_keeps_with_hysteresis(self):
-        state, _ = run_days([row(65, posts7=30)] * 2)
+        state, _ = run_days([row(65, posts7=70)] * 2)
         self.assertFalse(state['sustained'])
-        state, _ = run_days([row(65, posts7=30)], state)
+        state, _ = run_days([row(65, posts7=70)], state)
         self.assertEqual((state['sustained'], state['public_status']), (True, 'SUSTAINED'))
-        state, _ = run_days([row(45, posts7=12)] * 5, state)       # below entry, above keep
+        state, _ = run_days([row(55, posts7=40)] * 5, state)       # below entry, above keep (P 50, 30 posts)
         self.assertTrue(state['sustained'])
         state, _ = run_days([row(None)], state)                     # unknown: status UNKNOWN, flag kept
         self.assertEqual((state['sustained'], state['public_status']), (True, 'UNKNOWN'))
-        state, _ = run_days([row(35, posts7=12)], state)
+        state, _ = run_days([row(45, posts7=20)], state)            # trend-v2.3: P 40-50 (15-31 posts a week) no longer keeps it
         self.assertFalse(state['sustained'])
-        state, _ = run_days([row(65, posts7=30, rising=True)] * 3, state)
+        state, _ = run_days([row(65, posts7=70, rising=True)] * 3, state)
         self.assertEqual(state['public_status'], 'RISING')         # rising wins; the lists never repeat a food
 
     def test_sustained_food_keeps_its_place_while_growth_slows(self):
         # AC-F05: a slowdown or a fall in growth alone never removes a sustained food while P and the 7-day floor hold
-        state, _ = run_days([row(70, posts7=40, g=60)] * 3)
+        state, _ = run_days([row(70, posts7=80, g=60)] * 3)
         self.assertEqual(state['public_status'], 'SUSTAINED')
-        state, _ = run_days([row(66, posts7=35, g=g) for g in (45, 35, 25, 20)], state)
+        state, _ = run_days([row(66, posts7=70, g=g) for g in (45, 35, 25, 20)], state)
         self.assertEqual((state['lifecycle'], state['public_status']), ('ACTIVE', 'SUSTAINED'))
 
     def test_dormant_food_leaves_the_lists_and_slows_its_search(self):
@@ -296,6 +346,14 @@ class ListTest(unittest.TestCase):
         self.assertEqual((out['rising']['status'], out['sustained']['status']), ('INSUFFICIENT_DATA', 'INSUFFICIENT_DATA'))
         self.assertEqual(v2.build_lists([item('A', 'NONE', d=40, p=30)])['rising']['status'], 'EMPTY')
 
+    def test_rising_is_ordered_by_rising_score(self):
+        a = dict(item('A', 'RISING', p=40), components={'rising_score': 70.0, 'popularity': 40})
+        b = dict(item('B', 'RISING', p=90), components={'rising_score': 85.0, 'popularity': 90})
+        c = dict(item('C', 'RISING', p=95), components={'rising_score': 70.0, 'popularity': 95})
+        out = v2.build_lists([a, b, c])
+        self.assertEqual([i['food_id'] for i in out['rising']['items']], ['B', 'C', 'A'])
+        self.assertEqual(out['rising']['ranked_by'], 'rising_score')
+
     def test_rank_change_against_the_previous_snapshot(self):
         out = v2.build_lists([item('A', 'RISING', d=90), item('B', 'RISING', d=80)], previous={'rising': {'B': 1}})
         a, b = out['rising']['items']
@@ -304,12 +362,13 @@ class ListTest(unittest.TestCase):
 
 class SettingsTest(unittest.TestCase):
     def test_defaults_are_valid_and_hysteresis_is_enforced(self):
-        for k in ('v2', 'v2_lifecycle', 'v2_detection_weights', 'v2_tracking_weights'):
+        for k in ('v2', 'v2_lifecycle', 'v2_detection_weights', 'v2_tracking_weights', 'rule_auto_approval'):
             _check(k, DEFAULTS[k])
         self.assertAlmostEqual(sum(DEFAULTS['v2_detection_weights'].values()), 1.0)
         bad = ({'v2_lifecycle': {'sustained_keep_p': 70}}, {'v2_lifecycle': {'dormant_p': 40}}, {'v2_lifecycle': {'reactivate_p': 20}},
                {'v2_lifecycle': {'mode': 'MAYBE'}}, {'v2_lifecycle': {'dormant_days': 2}}, {'v2_lifecycle': {'cooling_days': 1.5}},
-               {'v2': {'rising_min_detection': 120}}, {'v2': {'x_ref_posts_7d': 1}}, {'v2': {'p_min_days': 8}},
+               {'v2': {'surge_min_ratio_72h': 0.5}}, {'v2': {'emerge_prior_days': 25}}, {'v2': {'x_ref_posts_7d': 1}},
+               {'v2': {'p_min_days': 8}}, {'rule_auto_approval': {'max_per_day': 50}},
                {'v2_detection_weights': {'growth': 0.5}})
         for b in bad:
             (key, value), = b.items()
@@ -348,7 +407,7 @@ class WorkerTest(unittest.TestCase):
         counts = [4, 4, 4, 4, 4, 4, 4, 4, 10, 20, 40]           # 12-01 .. 12-11
         runs = hourly_runs(D0 - timedelta(days=1), D0 + timedelta(days=11))
         self.obs = {'FOOD_A': {'runs': runs, 'posts': posts_by_day(counts)},
-                    'FOOD_B': {'runs': runs, 'posts': posts_by_day([30] * 11, query='Q1')}}
+                    'FOOD_B': {'runs': runs, 'posts': posts_by_day([30] * 12, query='Q1', start=D0 - timedelta(days=1))}}   # steady since its first search
         self.foods = {'FOOD_A': '가', 'FOOD_B': '나', 'FOOD_C': '다'}
 
     def run_once(self):

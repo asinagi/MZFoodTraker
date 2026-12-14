@@ -107,45 +107,62 @@ DEFAULTS = {
     'v2_tracking_weights': {'popularity': 0.40, 'growth': 0.15, 'acceleration': 0.05, 'diffusion': 0.10, 'recency': 0.10, 'sustain': 0.20},
     'v2': {'x_ref_posts_7d': 1000, 'p_min_days': 5, 'growth_scale': 0.7, 'acceleration_scale': 0.7, 'recency_half_hours': 72.0,
            'diffusion_scale': 2.5, 'sustain_days': 14, 'sustain_min_days': 7, 'sustain_min_posts': 3,
-           'rising_min_previous': 3, 'rising_min_recent': 10, 'rising_min_increase': 0.25, 'rising_min_days': 2,
-           'rising_min_detection': 60, 'grace_hours': 6, 'backfill_days': 45,
-           # trend-v2.1 (2026-12-15): a new or returning food (the 6-day comparison window not yet read whole) can enter the
-           # rising list on its new-interest scale: its last new_min_days days all read whole by the same searches, at least
-           # new_min_posts_3d posts on them, posts on new_min_active_days of them, recency R >= new_min_recency and the short
-           # detection score (P on those days, B, R) >= rising_min_detection. Never a growth claim: its growth_rate stays null.
-           'new_min_days': 3, 'new_min_posts_3d': 30, 'new_min_active_days': 2, 'new_min_recency': 50,
-           # trend-v2.2 (2026-12-15): a brand or a store (entity type metadata of the approved subject) has a steady volume of
-           # its own, so it enters the rising list only on a measured rise (GROWTH), never on its new-interest scale alone, and
-           # at most rising_max_brand_store of them per list (the rest stay evaluated, the list is never padded). Its
-           # brand_context says whether its posts are mostly about other tracked foods (PRODUCT_DRIVEN, share of its posts of
-           # the last 7 days that also mention another tracked food >= brand_product_share, at least brand_min_posts posts).
-           'new_interest_brand_store': False, 'rising_max_brand_store': 3, 'brand_product_share': 0.5, 'brand_min_posts': 5},
+           'grace_hours': 6, 'backfill_days': 45,
+           # trend-v2.3 (2026-12-15) A emergence: the recent scale (the last new_min_days days read whole, >= new_min_posts_3d
+           # posts on >= new_min_active_days of them), absent before (<= emerge_max_prior background posts -- posts of the OTHER
+           # Instagram searches naming it -- in the emerge_prior_days ending emerge_gap_days before the day, >=
+           # emerge_min_prior_observed_days of them read) and spreading (>= emerge_min_spread background posts in 7 days, or a
+           # press / Google Trends RSS mention). Prior + gap stay inside the 30-day Instagram retention.
+           'new_min_days': 3, 'new_min_posts_3d': 30, 'new_min_active_days': 2,
+           'emerge_prior_days': 21, 'emerge_gap_days': 7, 'emerge_min_prior_observed_days': 14, 'emerge_max_prior': 5, 'emerge_min_spread': 3,
+           # trend-v2.3 B surge: a window of 24 h / 72 h / 7 days (all read whole) against the usual level, the mean of the read
+           # days in the surge_baseline_days before it (>= surge_min_baseline_days of them): at least min_recent posts, an
+           # absolute increase of min_increase and a ratio (c+1)/(e+1) of min_ratio
+           'surge_baseline_days': 14, 'surge_min_baseline_days': 3,
+           'surge_min_recent_24h': 10, 'surge_min_increase_24h': 8, 'surge_min_ratio_24h': 2.0,
+           'surge_min_recent_72h': 15, 'surge_min_increase_72h': 10, 'surge_min_ratio_72h': 1.5,
+           'surge_min_recent_7d': 25, 'surge_min_increase_7d': 15, 'surge_min_ratio_7d': 1.3,
+           # brands and stores (entity type metadata) use both detectors; they need >= brand_min_food_context background posts
+           # (food posts of the other searches naming them) in 7 days, and at most rising_max_brand_store of them are in the
+           # rising list (the rest stay evaluated, the list is never padded). brand_context says whether their posts are mostly
+           # about other tracked foods (PRODUCT_DRIVEN: share >= brand_product_share of >= brand_min_posts posts in 7 days).
+           'brand_min_food_context': 3, 'rising_max_brand_store': 3, 'brand_product_share': 0.5, 'brand_min_posts': 5},
     # mode ON: the worker applies the transitions and the core scheduler searches a COOLING food every cooling_hours and a
     # DORMANT one every dormant_hours (slots stay on fixed multiples); SHADOW: states are evaluated and recorded, the search
     # interval is unchanged; OFF: no evaluation.
     'v2_lifecycle': {'mode': 'ON', 'cooling_p': 30, 'cooling_days': 3, 'cooling_fast_p': 20, 'decline_max_growth': 40,
                      'reactivate_p': 30, 'reactivate_days': 3, 'dormant_p': 20, 'dormant_days': 14, 'dormant_max_posts_7d': 10,
-                     'reversal_growth': 60, 'wake_posts_24h': 3, 'sustained_enter_p': 60, 'sustained_enter_posts_7d': 20,
-                     'sustained_enter_days': 3, 'sustained_keep_p': 40, 'sustained_keep_posts_7d': 10,
+                     # trend-v2.3 (2026-12-15): P = 100*ln(1+x7)/ln(1+1000), so P 60 = 62 posts in 7 days (~9 a day) enters
+                     # (3 days in a row) and the list keeps a food while P >= 50 (31 posts, ~4.4 a day) and >= 30 posts; the
+                     # old keep level P 40 was 15 posts a week (~2 a day), too low to call it popular
+                     'reversal_growth': 60, 'wake_posts_24h': 3, 'sustained_enter_p': 60, 'sustained_enter_posts_7d': 60,
+                     'sustained_enter_days': 3, 'sustained_keep_p': 50, 'sustained_keep_posts_7d': 30,
                      'cooling_hours': 6, 'dormant_hours': 168,
                      # trend-v2.1: a new food with fewer than p_min_days read days counts a day toward the sustained entry
                      # from its last v2.new_min_days days (all read whole); still sustained_enter_days days in a row, so one
                      # viral day never enters
                      'sustained_early': True},
-    'backfill': {'enabled_kinds': ['TS_90D', 'TS_12M', 'TS_5Y', 'RELATED', 'REGION'], 'refresh_days': {'TS_90D': 1, 'TS_12M': 7, 'TS_5Y': 30,
+    # trend-v2.3 rule-based automatic approval (rule_approval.py, owner request 2026-12-15 §5): a candidate whose own probe
+    # search showed the A volume (v2.new_min_* on its last consecutive complete days) and that the rule-only semantic
+    # refinement keeps as a specific food subject is approved without any LLM output, at most max_per_day a day; its hashtag
+    # is the probe's, already inside the 7-day window, so the approval costs no new unique tag.
+    'rule_auto_approval': {'enabled': True, 'max_per_day': 3, 'max_age_days': 2},
+    'backfill': {'enabled_kinds':['TS_90D', 'TS_12M', 'TS_5Y', 'RELATED', 'REGION'], 'refresh_days': {'TS_90D': 1, 'TS_12M': 7, 'TS_5Y': 30,
                  'RELATED': 7, 'REGION': 7}, 'max_concurrency': 1, 'stop_hours_after_block': 24},
 }
 EDITABLE = ('trend_weights', 'discovery_weights', 'alpha', 'growth_scale', 'acceleration_scale', 'recency_half_hours', 'watchlist',
             'pending_approval', 'dormant_days', 'rank_entry', 'lifecycle', 'auto_track_on_approval', 'auto_approval', 'auto_approval_gates',
             'llm', 'review_hours', 'early_weights', 'early', 'momentum', 'early_gates', 'llm_queue', 'no_search_gates',
-            'early_v2', 'simple', 'simple_weights', 'candidate_probe', 'v2_detection_weights', 'v2_tracking_weights', 'v2', 'v2_lifecycle')
+            'early_v2', 'simple', 'simple_weights', 'candidate_probe', 'v2_detection_weights', 'v2_tracking_weights', 'v2', 'v2_lifecycle',
+            'rule_auto_approval')
 MODES = ('OFF', 'SHADOW', 'LIMITED', 'ON')
 V2_MODES = ('OFF', 'SHADOW', 'ON')
-_SCORE_KEYS = {'v2': ('rising_min_detection', 'new_min_recency'),
+_SCORE_KEYS = {'v2': (),
                'v2_lifecycle': ('cooling_p', 'cooling_fast_p', 'decline_max_growth', 'reactivate_p', 'dormant_p', 'reversal_growth',
                                 'sustained_enter_p', 'sustained_keep_p')}
-_INT_KEYS = {'v2': ('p_min_days', 'sustain_days', 'sustain_min_days', 'rising_min_days', 'backfill_days', 'new_min_days',
-                    'new_min_active_days', 'rising_max_brand_store', 'brand_min_posts'),
+_INT_KEYS = {'v2': ('p_min_days', 'sustain_days', 'sustain_min_days', 'backfill_days', 'new_min_days', 'new_min_active_days',
+                    'rising_max_brand_store', 'brand_min_posts', 'emerge_prior_days', 'emerge_gap_days', 'emerge_min_prior_observed_days',
+                    'surge_baseline_days', 'surge_min_baseline_days'),
              'v2_lifecycle': ('cooling_days', 'reactivate_days', 'dormant_days', 'sustained_enter_days')}
 
 
@@ -181,6 +198,10 @@ def _check(key, value):
             if merged['max_probes'] > 5 or merged['min_free_hashtags'] < 6 or merged['max_days'] < 1 or merged['not_found_runs'] < 1:
                 raise SettingsError('candidate_probe: max_probes <= 5 (the core cap query_planner.PROBE_MAX), min_free_hashtags >= 6 (the core reserve), '
                                     'max_days >= 1, not_found_runs >= 1')
+        if key == 'rule_auto_approval':
+            merged = dict(default, **value)
+            if merged['max_per_day'] > 10 or merged['max_age_days'] > 7:
+                raise SettingsError('rule_auto_approval: max_per_day <= 10, max_age_days <= 7')
         if key in ('v2', 'v2_lifecycle'):
             _check_v2(key, dict(default, **value))
         if key.endswith('_weights'):
@@ -203,10 +224,14 @@ def _check_v2(key, m):
         if m['x_ref_posts_7d'] <= 1 or m['growth_scale'] <= 0 or m['acceleration_scale'] <= 0 or m['recency_half_hours'] <= 0 \
                 or m['diffusion_scale'] <= 0:
             raise SettingsError('v2: x_ref_posts_7d > 1, 척도(scale·half) > 0')
-        if m['p_min_days'] > 7 or m['rising_min_days'] > 3 or m['sustain_min_days'] > m['sustain_days'] or m['sustain_days'] > 30:
-            raise SettingsError('v2: p_min_days <= 7, rising_min_days <= 3, sustain_min_days <= sustain_days <= 30')
-        if m['rising_min_recent'] < m['rising_min_previous'] or m['rising_min_increase'] <= 0:
-            raise SettingsError('v2: rising_min_recent >= rising_min_previous, rising_min_increase > 0')
+        if m['p_min_days'] > 7 or m['sustain_min_days'] > m['sustain_days'] or m['sustain_days'] > 30:
+            raise SettingsError('v2: p_min_days <= 7, sustain_min_days <= sustain_days <= 30')
+        if any(m['surge_min_ratio_' + w] < 1 for w in ('24h', '72h', '7d')) or m['surge_min_baseline_days'] > m['surge_baseline_days'] \
+                or m['surge_baseline_days'] > 28:
+            raise SettingsError('v2: surge_min_ratio_* >= 1, surge_min_baseline_days <= surge_baseline_days <= 28')
+        if m['emerge_prior_days'] + m['emerge_gap_days'] > 29 or m['emerge_min_prior_observed_days'] > m['emerge_prior_days']:
+            raise SettingsError('v2: emerge_prior_days + emerge_gap_days <= 29 (Instagram 보관 30일), '
+                                'emerge_min_prior_observed_days <= emerge_prior_days')
         if m['grace_hours'] > 48 or m['backfill_days'] > 90:
             raise SettingsError('v2: grace_hours <= 48, backfill_days <= 90')
         if m['new_min_days'] > 7 or m['new_min_active_days'] > m['new_min_days']:
