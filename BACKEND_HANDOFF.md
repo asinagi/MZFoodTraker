@@ -1,10 +1,10 @@
-# BACKEND_HANDOFF: applying only the backend changes (trend-v2.0 to trend-v2.1)
+# BACKEND_HANDOFF: applying only the backend changes (trend-v2.0 to trend-v2.2)
 
 This handoff is for a team member who runs their own server and wants to take only the backend changes from main.
 It covers the backend changes made after `feat/mz-news-app` branched from main at `e81a212`.
 
 - Repository: `asinagi/MZFoodTraker`
-- Backend changes up to: main `e677d03`
+- Backend changes up to: main `e65acb6` (trend-v2.2)
 - Final integrated main: the backend commits above, then the frontend integration commits `d94929a` and `1a996a0`, then this document's commit.
 - Data and the frontend are not covered here.
 - This document holds no secrets. Settings and environment variables appear by name only.
@@ -18,6 +18,7 @@ It covers the backend changes made after `feat/mz-news-app` branched from main a
 | `14ec756` | Each evaluated day records the settings it was evaluated with | `food_trends/trend_v2.py`, `tests/test_trend_v2.py` |
 | `59e37ab` (mixed) | Backend part only: the detail `v2.days` covers 30 → 90 days | `food_trends/trend_public.py`, `docs/app-api/openapi.*` (the rest is `frontend/`) |
 | `e677d03` | trend-v2.1: new foods enter quickly, the probe→approval observation fix, D 60 | `food_trends/{trend_v2,trend_settings,trend_public,food_observations,oracle_observations}.py`, `docs/app-api/openapi.*`, `tests/test_trend_v2.py` |
+| `e65acb6` | trend-v2.2: brands, stores, ingredients, food types, recipes and ways of eating can be trend subjects (entity type = metadata) | `food_trends/{trend_v2,trend_settings,trend_public,trend_admin,trend_bridge,trend_pipeline,discovery_engine,food_judge,food_lexicon}.py`, `docs/app-api/openapi.*`, `tests/test_trend_pipeline.py` |
 
 You do not need to take these:
 - `0909dc7` and `160e385`: frontend only (`frontend/`).
@@ -25,15 +26,18 @@ You do not need to take these:
 - `d94929a`: merge of the team frontend.
 - `1a996a0`: serving the team app on this service's gateway (`deploy/app/gateway.py`, `Dockerfile`, `.dockerignore`, `frontend/serve.py`) plus the `apps/mz-news` connection changes.
 
-All backend files changed from `e81a212` to `e677d03`:
+All backend files changed from `e81a212` to `e65acb6`:
 
 ```
 food_trends/api.py  food_trends/app_api.py  food_trends/food_observations.py  food_trends/oracle_execution.py
 food_trends/oracle_observations.py  food_trends/trend_admin.py  food_trends/trend_http.py  food_trends/trend_public.py
 food_trends/trend_schema.py  food_trends/trend_settings.py  food_trends/trend_v2.py  food_trends/trend_worker.py
+food_trends/trend_bridge.py  food_trends/trend_pipeline.py  food_trends/discovery_engine.py  food_trends/food_judge.py
+food_trends/food_lexicon.py
 static/index.html  static/style.css  static/trend_v2_admin.js
 docs/app-api/README.md  docs/app-api/openapi.json  docs/app-api/openapi.yaml
 tests/test_app_contract.py  tests/test_oracle_backend.py  tests/test_trend_oracle.py  tests/test_trend_v2.py  tests/test_trend_worker.py
+tests/test_trend_pipeline.py
 ```
 
 ## 2. Detection, tracking and ranking algorithms
@@ -124,6 +128,39 @@ tests/test_app_contract.py  tests/test_oracle_backend.py  tests/test_trend_oracl
 - v2.0's `tr_food_days`, snapshots and events stay as they are; the key includes `policy_version`.
 - The worker does this automatically on its first `v2` step after deploy. No manual command is needed.
 
+### trend-v2.2 (`e65acb6`, `POLICY_VERSION='trend-v2.2'`)
+
+The tracked subject may be a food, a product, a brand, a store, an ingredient, a food type, a recipe or a way of eating. The type is metadata and is never a reason to drop a subject.
+
+**1. Discovery (`food_judge` v2, `discovery_engine`, `trend_pipeline`).**
+- Food brands and specific food stores are kept as candidates (class `BRAND` / `RESTAURANT`, confidence 40) instead of being rejected by rule.
+- Still excluded as before:
+  - distribution platforms: convenience stores, marts, department stores, delivery and shopping apps (`food_lexicon.PLATFORMS`);
+  - short Latin tokens (fyp, asmr …);
+  - a place, generic word or food name plus a shop word (부산카페, 디저트카페, 머랭롤맛집).
+- A term rejected only by the old rule returns to `NLP_FILTERED` when it is now a BRAND or RESTAURANT. LLM or admin rejections stay.
+- An LLM-judged BRAND/RESTAURANT with a food category is watched (`WATCHLIST`) instead of rejected.
+
+**2. Approval (`trend_admin`, `trend_bridge`).**
+- `entity_type` accepts `FOOD, FOOD_PRODUCT, INGREDIENT, BRAND, STORE, RESTAURANT, FOOD_TYPE, RECIPE, METHOD`.
+- In the core:
+  - brand, store, food type and method become `FOOD_CONCEPT`;
+  - recipe becomes `DISH`;
+  - the finer type stays on the approval (`tr_terms.override_json.entity_type`).
+
+**3. Evaluation.**
+- Each tracked subject gets `entity_type`:
+  - from the approval's override, else the LLM's type, else the rule class;
+  - for a food approved in the core only, from its core kind.
+- A `BRAND` or `STORE` enters the rising list only on a measured rise (`GROWTH`), never on `NEW_INTEREST`. A big brand's steady volume is not a new interest.
+- At most `rising_max_brand_store` (3) brands and stores per rising list. The rest stay evaluated, and the list is never padded.
+- `brand_context`, for BRAND and STORE only:
+  - It counts the subject's Instagram posts of the last 7 KST days, each post once.
+  - It takes the share that also mention another tracked food.
+  - At ≥ `brand_product_share` (0.5), with ≥ `brand_min_posts` (5) posts, the basis is `PRODUCT_DRIVEN`: the brand is mentioned because of a product. Otherwise it is `BRAND_ITSELF`.
+  - The top three co-mentioned tracked foods are listed.
+- Everything else, including the components and the 40% G / 20% A weights, is v2.1 unchanged. The replay on policy change works as in v2.1.
+
 ## 3. DB schema and migrations
 
 - **trend-v2.0 (`TREND_SCHEMA_VERSION = 3`)**
@@ -133,6 +170,7 @@ tests/test_app_contract.py  tests/test_oracle_backend.py  tests/test_trend_oracl
 - **trend-v2.1: no DDL.**
   - Only rows change: new `tr_food_days` rows with `policy_version='trend-v2.1'`, and `tr_food_state` updated by the replay.
   - The core table changes are logic only: which runs count as probe runs, and re-linking approved alias mentions.
+- **trend-v2.2: no DDL.** New `tr_food_days` rows with `policy_version='trend-v2.2'` and the replay. The rule judge's new classes take effect on the next scoring pass (`classifier_version` `food-judge-v2`).
 - **Rollback.**
   - Deploying the previous code makes v2.0 read its own `policy_version` rows again.
   - A `tr_food_state` row already rewritten under v2.1 is replayed again from scratch under v2.0, because its `policy_version` differs.
@@ -162,6 +200,13 @@ v2.1 adds these fields; it removes and renames nothing:
 - `posts_3d`.
 
 `data.v2` gains `rising_basis` and `sustained_basis` in the same way.
+
+v2.2 adds, again without removing or renaming anything:
+- `entity_type` on each `/trends/top` item and on `data.v2`: `FOOD | FOOD_PRODUCT | INGREDIENT | BRAND | STORE | FOOD_TYPE | RECIPE | METHOD`. `data.v2.entity_type` is null before evaluation.
+- `brand_context` on `/trends/top` items:
+  - `{basis: BRAND_ITSELF|PRODUCT_DRIVEN|null, posts_7d, with_other_food_share, top_foods: [{food_id, name, posts}]}`;
+  - BRAND and STORE only, otherwise null.
+- A frontend that ignores unknown fields keeps working.
 
 **`growth_rate` units.**
 - It is a fraction: `0.42` means +42%.
@@ -193,15 +238,16 @@ Your branch (`feat/mz-news-app`) has not changed `food_trends/`, so you can brin
 
 ```bash
 git fetch origin
-git switch -c backend-trend-v2.1 feat/mz-news-app        # or your deployment branch
+git switch -c backend-trend-v2.2 feat/mz-news-app        # or your deployment branch
 # Preview what changes
-git diff --stat e81a212 e677d03 -- food_trends static docs/app-api tests
-# Bring in backend files only, at e677d03 (no frontend or deploy files)
-git checkout e677d03 -- food_trends/ static/ docs/app-api/ \
-  tests/test_trend_v2.py tests/test_trend_oracle.py tests/test_trend_worker.py tests/test_app_contract.py tests/test_oracle_backend.py
+git diff --stat e81a212 e65acb6 -- food_trends static docs/app-api tests
+# Bring in backend files only, at e65acb6 (no frontend or deploy files)
+git checkout e65acb6 -- food_trends/ static/ docs/app-api/ \
+  tests/test_trend_v2.py tests/test_trend_oracle.py tests/test_trend_worker.py tests/test_app_contract.py tests/test_oracle_backend.py \
+  tests/test_trend_pipeline.py
 # (Optional) the local proxy allowlist
 git checkout 1a996a0 -- apps/mz-news/serve.py
-git commit -m "backend: trend-v2.1 from main e677d03"
+git commit -m "backend: trend-v2.2 from main e65acb6"
 ```
 
 To keep commit-level history instead, cherry-pick in this order and resolve conflicts:
@@ -209,7 +255,7 @@ To keep commit-level history instead, cherry-pick in this order and resolve conf
 ```bash
 git cherry-pick 429d3d6 1ed607f 14ec756
 git checkout 59e37ab -- food_trends/trend_public.py docs/app-api/openapi.json docs/app-api/openapi.yaml && git commit -m "backend part of 59e37ab"
-git cherry-pick e677d03
+git cherry-pick e677d03 e65acb6
 ```
 
 **Checks after applying.** Run these on your own server:
@@ -228,6 +274,7 @@ git cherry-pick e677d03
 | Key | Values |
 |---|---|
 | `v2` | `rising_min_detection 60` (was 75), `rising_min_previous 3`, `rising_min_recent 10`, `rising_min_increase 0.25`, `rising_min_days 2`, `p_min_days 5`, `x_ref_posts_7d 1000`, `grace_hours 6`, `backfill_days 45`, **new** `new_min_days 3`, `new_min_posts_3d 30`, `new_min_active_days 2`, `new_min_recency 50` |
+| `v2` (v2.2) | **new** `new_interest_brand_store false`, `rising_max_brand_store 3`, `brand_product_share 0.5`, `brand_min_posts 5` |
 | `v2_lifecycle` | `mode ON`, `sustained_enter_p 60`, `sustained_enter_posts_7d 20`, `sustained_enter_days 3`, `sustained_keep_p 40`, `sustained_keep_posts_7d 10`, `cooling_hours 6`, `dormant_hours 168`, **new** `sustained_early true` |
 | `v2_detection_weights` | P .10, G .40, A .20, B .15, R .10, S .05 |
 | `v2_tracking_weights` | P .40, G .15, A .05, B .10, R .10, S .20 |
@@ -244,9 +291,9 @@ git cherry-pick e677d03
 1. Back up.
 2. Deploy the backend.
 3. On its first hourly `v2` step, the worker replays existing foods under v2.1.
-4. Check `GET /api/v1/trends/top`: `policy_version` is `trend-v2.1`.
+4. Check `GET /api/v1/trends/top`: `policy_version` is `trend-v2.2`.
 5. Then deploy the frontend.
 
-**Approving a new food.** If needed, use the existing admin manual approval: `POST /admin/api/trend-admin/approve` with `term_id`, `canonical_name`, `entity_type`, `actor_ref` and `reason`. Admin requests need the same-origin `Origin` header and the page's `X-MZ-Admin-Token`.
+**Approving a new subject.** If needed, use the existing admin manual approval: `POST /admin/api/trend-admin/approve` with `term_id`, `canonical_name`, `entity_type` (any trackable type above, e.g. `BRAND`), optional `aliases`, `actor_ref` and `reason`. Admin requests need the same-origin `Origin` header and the page's `X-MZ-Admin-Token`. Mind the Instagram budget: 30 unique hashtags per rolling 7 days per account (this service plans with a soft limit of 28). Each approved subject's hashtag uses one.
 
 **Case that prompted this change.** 머랭롤 was detected as a candidate and under active candidate tracking, but it was never approved. So it had no food ID and was not evaluated by v2. On 12-15, the owner requested a manual approval through the existing procedure.
