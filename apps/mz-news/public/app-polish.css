@@ -193,3 +193,9 @@ input:not([type=checkbox]):not([type=radio]),textarea,select,#header-search inpu
 .period-row b{font:1.2rem var(--serif);white-space:nowrap}
 .period-row b small{display:inline;font-size:.75rem}
 .ext-source a{color:var(--red);text-decoration:underline;text-underline-offset:3px}
+/* presentation polish (2026-12-15): rows without a photo keep the same frame; carousel list divider; source line */
+.story-thumb{display:grid;place-items:center;width:64px;height:48px;border-radius:var(--round-sm);background:#f7ede7;color:#b4867c;font:700 1.2rem var(--serif)}
+.rank-sep{flex:none!important;width:1px;height:18px;background:var(--rule);margin:0 6px}
+.source-fine{margin:6px 0 0;font-size:.72rem;line-height:1.5;color:var(--muted)}
+.ext-source,.source-note .source-fine{margin-top:4px}
+@media(max-width:700px){.story-thumb{width:58px;height:44px}.rank-sep{margin:0 2px}}

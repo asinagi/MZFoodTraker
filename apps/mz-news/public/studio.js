@@ -28,6 +28,7 @@ const back=(path,label)=>'<a class="back" href="#'+path+'">‹ '+H(label)+'</a>'
 const fail=text=>'<div class="box error" role="alert">'+H(text)+'<br><button class="btn alt" data-retry>다시 불러오기</button></div>';
 const note=text=>'<p class="note">'+H(text)+'</p>';
 const foodLink=(id,name,meta='',number='')=>validFood(id)?'<a class="row" href="#food/'+id+'"><span class="title"><strong>'+H(name)+'</strong>'+(meta?'<small>'+H(meta)+'</small>':'')+'</span>'+(number?'<span class="n">'+H(number)+'</span>':'')+tail+'</a>':'';
+const thumb=(id,name)=>PHOTO[id]?'<img src="'+PHOTO[id]+'" alt="" width="64" height="48" loading="lazy">':'<span class="story-thumb" aria-hidden="true">'+H([...String(name||'')][0]||'')+'</span>';
 const pic=f=>PHOTO[f.food_id]?'<figure><img src="'+PHOTO[f.food_id]+'" alt="" width="520" height="360" decoding="async"></figure>':'';
 let pendingRoute='', pendingBookmark='';
 const bookmarkIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z"/></svg>';
@@ -292,22 +293,23 @@ const MOVE=m=>m==='NEW'?'NEW':/^UP_\d+$/.test(m||'')?'▲'+m.slice(3):/^DOWN_\d+
 const extHref=x=>x.food_id?'#food/'+x.food_id:'#ext/'+x.id;
 const isoDay=n=>new Date(n*864e5).toISOString().slice(0,10);
 function extBadge(x){
- if(x.list==='sustained'&&x.report)return '<span class="story-trend flat" title="먹핑 인사이트 리포트 · 직전 기간 → 최근 기간 TOP10에 든 날">TOP10 '+H(x.report.prior_top10_days)+'일→'+H(x.report.recent_top10_days)+'일</span>';
- if(x.home){const m=MOVE(x.home.movement_label);return '<span class="story-trend '+(m?'up':'flat')+'" title="먹핑 메인 순위">'+H(x.home.rank)+'위'+(m?' '+H(m):'')+'</span>';}
- return '<span class="story-trend up" title="먹핑 인사이트 리포트 최근 기간 순위">리포트 '+H(x.report?.report_latest_rank??'—')+'위</span>';
+ if(x.list==='sustained'&&x.report)return '<span class="story-trend flat" title="TOP10 진입 일수 · 직전 기간 → 최근 기간">TOP10 '+H(x.report.prior_top10_days)+'일→'+H(x.report.recent_top10_days)+'일</span>';
+ if(x.home){const m=MOVE(x.home.movement_label);return '<span class="story-trend '+(m?'up':'flat')+'" title="현재 순위'+(m?' · 순위 변화':'')+'">현재 '+H(x.home.rank)+'위'+(m?' '+H(m):'')+'</span>';}
+ if(x.report)return '<span class="story-trend '+(x.list==='rising'?'up':'flat')+'" title="TOP10 진입 일수 · 직전 기간 → 최근 기간">TOP10 '+H(x.report.prior_top10_days)+'일→'+H(x.report.recent_top10_days)+'일</span>';
+ return '';
 }
 function extSummary(x,snap){
  const rep=snap.report||{}, p=rep.prior_period||{}, r=rep.recent_period||{}, h=x.home, m=h?.movement_label||'';
- const lead=h?'먹핑 메인 순위 '+h.rank+'위('+kst(snap.homepage?.as_of)+' 기준)'+(m==='NEW'?'로 새로 들어왔어요.':/^UP_\d+$/.test(m)?'로 '+m.slice(3)+'계단 올랐어요.':'예요.')
-  :x.report?'먹핑 인사이트 리포트 최근 기간 '+(x.report.report_latest_rank??'—')+'위예요.':'';
- const period=x.report?' TOP10에 든 날은 직전 기간('+shortDate(p.start)+'–'+shortDate(p.end)+') '+x.report.prior_top10_days+'일, 최근 기간('+shortDate(r.start)+'–'+shortDate(r.end)+') '+x.report.recent_top10_days+'일이에요.':'';
- return lead+period;
+ const lead=h?'현재 순위는 '+h.rank+'위('+kst(snap.homepage?.as_of)+' 기준)'+(m==='NEW'?'로, 새로 순위에 들어왔어요.':/^UP_\d+$/.test(m)?'로, 직전보다 '+m.slice(3)+'계단 올랐어요.':/^DOWN_\d+$/.test(m)?'로, 직전보다 '+m.slice(5)+'계단 내려갔어요.':'예요.')
+  :x.report?.report_latest_rank?'최근 기간 기준 순위는 '+x.report.report_latest_rank+'위예요.':'';
+ const period=x.report?' TOP10 진입 일수는 직전 기간('+shortDate(p.start)+'–'+shortDate(p.end)+') '+x.report.prior_top10_days+'일, 최근 기간('+shortDate(r.start)+'–'+shortDate(r.end)+') '+x.report.recent_top10_days+'일이에요.':'';
+ return (lead+period).trim();
 }
 function rankChart(x,snap){
  const day=d=>Date.parse(d+'T00:00:00Z')/864e5;
  const pts=(x.home?.detail_rank_history||[]).filter(p=>/^\d{4}-\d{2}-\d{2}$/.test(p.date||'')&&Number.isInteger(p.rank)).sort((a,b)=>a.date<b.date?-1:1);
  const mainDay=String(snap.homepage?.as_of||'').slice(0,10), mainRank=x.home?.rank, hasMain=Number.isInteger(mainRank)&&/^\d{4}-\d{2}-\d{2}$/.test(mainDay);
- if(!pts.length&&!hasMain)return '<p class="box">날짜별 순위 기록이 없는 메뉴예요. 아래 기간별 비교를 봐 주세요.</p>';
+ if(!pts.length&&!hasMain)return '<p class="box">날짜별 순위 기록이 없는 메뉴예요. 아래 TOP10 진입 일수를 봐 주세요.</p>';
  const all=[...pts.map(p=>day(p.date)),...(hasMain?[day(mainDay)]:[])], d0=Math.min(...all), d1=Math.max(...all);
  const W=600,HT=196,L=40,R=18,T=28,B=18;
  const X=d=>d1===d0?(L+W-R)/2:L+(d-d0)/(d1-d0)*(W-L-R), Y=r=>T+(Math.min(10,Math.max(1,r))-1)/9*(HT-T-B);
@@ -315,37 +317,35 @@ function rankChart(x,snap){
  const grid=[1,5,10].map(r=>'<path d="M'+L+' '+f(Y(r))+'H'+(W-R)+'" stroke="#dfcfca" fill="none"/><text x="'+(L-8)+'" y="'+f(Y(r)+4)+'" text-anchor="end" font-size="12" fill="#8a7570">'+r+'위</text>').join('');
  let lines='';
  for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(day(b.date)-day(a.date)===1)lines+='<path d="M'+f(X(day(a.date)))+' '+f(Y(a.rank))+'L'+f(X(day(b.date)))+' '+f(Y(b.rank))+'" stroke="#ad3047" stroke-width="2.2" fill="none"/>';}
- const dots=pts.map(p=>'<circle cx="'+f(X(day(p.date)))+'" cy="'+f(Y(p.rank))+'" r="5" fill="#ad3047"><title>'+H(p.date)+' · '+H(p.rank)+'위 (상세 페이지 기록)</title></circle><text x="'+f(X(day(p.date)))+'" y="'+f(Y(p.rank)-9)+'" text-anchor="middle" font-size="11" fill="#5c4944">'+H(p.rank)+'</text>').join('');
+ const dots=pts.map(p=>'<circle cx="'+f(X(day(p.date)))+'" cy="'+f(Y(p.rank))+'" r="5" fill="#ad3047"><title>'+H(p.date)+' · '+H(p.rank)+'위</title></circle><text x="'+f(X(day(p.date)))+'" y="'+f(Y(p.rank)-9)+'" text-anchor="middle" font-size="11" fill="#5c4944">'+H(p.rank)+'</text>').join('');
  const mx=hasMain?f(X(day(mainDay))):'', my=hasMain?f(Y(mainRank)):'';
- const mark=hasMain?'<rect x="'+f(X(day(mainDay))-7)+'" y="'+f(Y(mainRank)-7)+'" width="14" height="14" transform="rotate(45 '+mx+' '+my+')" fill="none" stroke="#1f1a17" stroke-width="1.6"><title>'+H(mainDay)+' · 메인 순위 '+H(mainRank)+'위</title></rect>':'';
- const label=pts.map(p=>p.date.slice(5)+' '+p.rank+'위').join(', ')+(hasMain?' · 메인 순위 '+mainRank+'위':'');
- return '<svg class="bar-chart rank-chart" viewBox="0 0 '+W+' '+HT+'" role="img" aria-label="'+H(x.name+' 먹핑 날짜별 순위: '+label)+'">'+grid+lines+dots+mark+'</svg><div class="chart-axis"><span>'+shortDate(isoDay(d0))+'</span><span>'+shortDate(isoDay(d1))+'</span></div><p class="chart-label">● 상세 페이지의 날짜별 순위(위쪽이 1위)'+(hasMain?' · ◇ 메인 순위 '+shortDate(mainDay):'')+' · 기록이 없는 날은 비워 둬요(순위 밖이라는 뜻 아님) · 선은 이어진 날짜만 연결</p>';
+ const mark=hasMain?'<rect x="'+f(X(day(mainDay))-7)+'" y="'+f(Y(mainRank)-7)+'" width="14" height="14" transform="rotate(45 '+mx+' '+my+')" fill="none" stroke="#1f1a17" stroke-width="1.6"><title>'+H(mainDay)+' · 현재 순위 '+H(mainRank)+'위</title></rect>':'';
+ const label=pts.map(p=>p.date.slice(5)+' '+p.rank+'위').join(', ')+(hasMain?' · 현재 순위 '+mainRank+'위':'');
+ return '<svg class="bar-chart rank-chart" viewBox="0 0 '+W+' '+HT+'" role="img" aria-label="'+H(x.name+' 날짜별 순위: '+label)+'">'+grid+lines+dots+mark+'</svg><div class="chart-axis"><span>'+shortDate(isoDay(d0))+'</span><span>'+shortDate(isoDay(d1))+'</span></div><p class="chart-label">● 날짜별 순위(위쪽이 1위)'+(hasMain?' · ◇ 현재 순위('+shortDate(mainDay)+')':'')+' · 기록이 없는 날은 비워 둠(순위 밖이라는 뜻 아님)</p>';
 }
 function periodChart(x,snap){
- if(!x.report)return '<p class="box">인사이트 리포트에 없는 메뉴예요.</p>';
+ if(!x.report)return '<p class="box">기간별 TOP10 기록이 없는 메뉴예요.</p>';
  const rep=snap.report||{};
  const rows=[['직전 기간',rep.prior_period||{},x.report.prior_top10_days],['최근 기간',rep.recent_period||{},x.report.recent_top10_days]];
  return '<div class="period-bars">'+rows.map(([label,per,n])=>{const max=per.recorded_days||0, pct=max?Math.min(100,Math.round(100*n/max)):0;
   return '<div class="period-row"><span>'+H(label)+'<small>'+shortDate(per.start)+'–'+shortDate(per.end)+'</small></span><span class="period-track" role="img" aria-label="'+H(label+' TOP10 '+n+'일 / 기록된 '+max+'일')+'"><i style="width:'+pct+'%"></i></span><b>'+H(n)+'<small>/'+H(max)+'일</small></b></div>';}).join('')+
-  '</div><p class="chart-label">먹핑 인사이트 리포트 · 기간 중 순위가 기록된 날 가운데 TOP10에 든 날 수'+(x.report.report_latest_rank?' · 리포트 최신 순위 '+H(x.report.report_latest_rank)+'위':'')+'</p>';
+  '</div><p class="chart-label">순위가 기록된 날 가운데 TOP10에 든 날 수</p>';
 }
 function extSection(x,snap){
- return '<section id="ext-rank" class="article-section"><h2>먹핑 순위 추이</h2><span class="figure-label">날짜별 순위</span>'+rankChart(x,snap)+'<span class="figure-label">기간별 TOP10 진입 일수</span>'+periodChart(x,snap)+'</section>';
+ return '<section id="ext-rank" class="article-section"><h2>순위 변동 추이</h2><span class="figure-label">날짜별 순위</span>'+rankChart(x,snap)+'<span class="figure-label">TOP10 진입 일수</span>'+periodChart(x,snap)+'</section>';
 }
-function extSource(x,snap){
+// the one place that names where the ranks come from (small print in each 데이터 출처 area)
+function extSource(snap){
  const rep=snap.report||{}, p=rep.prior_period||{}, r=rep.recent_period||{};
- const link=(url,label)=>/^https:\/\/trendplace\.co\.kr\//.test(url||'')?'<a href="'+H(url)+'" target="_blank" rel="noopener noreferrer">'+H(label)+'</a>':H(label);
- return '<div class="source-note ext-source"><strong>출처 · '+H(snap.source||'먹핑')+'</strong><p>메인 순위 '+H(kst(snap.homepage?.as_of))+' 기준('+link(snap.homepage?.source_url,'trendplace.co.kr')+') · 인사이트 리포트 직전 기간 '+shortDate(p.start)+'–'+shortDate(p.end)+', 최근 기간 '+shortDate(r.start)+'–'+shortDate(r.end)+'('+link(rep.source_url,'insights')+')'+
-  (x?.home?.detail_history_last_date?' · 날짜별 순위는 '+shortDate(x.home.detail_history_last_date)+'까지('+link(x.home.detail_url,'상세 페이지')+')':'')+' · 수집일 '+H(snap.retrieval_date)+'</p><p>외부 서비스의 순위예요. MZ제조기 점수, SNS 게시물 수, 판매량이 아니에요.</p></div>';
+ return '<p class="source-fine">순위 자료: '+H(snap.source||'')+' 공개 순위 · 현재 순위 '+H(kst(snap.homepage?.as_of))+' 기준 · 기간 '+shortDate(p.start)+'–'+shortDate(p.end)+', '+shortDate(r.start)+'–'+shortDate(r.end)+' · 수집 '+H(snap.retrieval_date)+' · 순위는 게시물 수나 판매량이 아니에요.</p>';
 }
 function extFacts(x){
  const r=x.report;
- return (x.home?'<div><strong>'+H(x.home.rank)+'<small>위</small></strong><span>먹핑 메인 순위</span></div>':'<div><strong>'+H(r?.report_latest_rank??'—')+'<small>위</small></strong><span>먹핑 리포트 순위</span></div>')+
-  (r?'<div><strong>'+H(r.recent_top10_days)+'<small>일</small></strong><span>최근 기간 TOP10</span></div>':'<div><strong>'+H(MOVE(x.home?.movement_label)||'—')+'</strong><span>순위 변동</span></div>');
+ return (x.home?'<div><strong>'+H(x.home.rank)+'<small>위</small></strong><span>현재 순위</span></div>':'<div><strong>'+H(r?.report_latest_rank??'—')+'<small>위</small></strong><span>최근 기간 순위</span></div>')+
+  (r?'<div><strong>'+H(r.recent_top10_days)+'<small>일</small></strong><span>TOP10 진입 · 최근 기간</span></div>':'<div><strong>'+H(MOVE(x.home?.movement_label)||'—')+'</strong><span>순위 변화</span></div>');
 }
 function extRow(x){
- const photo=x.food_id&&PHOTO[x.food_id];
- return '<a class="story-row" data-story-id="'+H(x.food_id||x.id)+'" href="'+H(extHref(x))+'"><span class="story-rank" aria-label="'+H(x.rank)+'위">'+H(x.rank)+'</span>'+(photo?'<img src="'+photo+'" alt="" width="64" height="48" loading="lazy">':'')+'<span class="story-row-name"><strong>'+H(x.name)+'</strong>'+extBadge(x)+'</span><svg class="story-arrow" aria-hidden="true" viewBox="0 0 20 20"><path d="m7 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>';
+ return '<a class="story-row" data-story-id="'+H(x.food_id||x.id)+'" href="'+H(extHref(x))+'"><span class="story-rank" aria-label="'+H(x.rank)+'위">'+H(x.rank)+'</span>'+thumb(x.food_id,x.name)+'<span class="story-row-name"><strong>'+H(x.name)+'</strong>'+extBadge(x)+'</span><svg class="story-arrow" aria-hidden="true" viewBox="0 0 20 20"><path d="m7 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>';
 }
 const slideOf=x=>({rank:x.rank,list:x.list,food:{food_id:x.food_id||'',canonical_name:x.name},ext:x});
 const kst=iso=>{const t=Date.parse(iso||'');if(!Number.isFinite(t))return '';const d=new Date(t+9*3600e3);return (d.getUTCMonth()+1)+'월 '+d.getUTCDate()+'일 '+String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0');};
@@ -393,7 +393,7 @@ let stopLeaderboard=()=>{};
 const leaderboardSlides=rows=>['rising','sustained'].flatMap(l=>rows.filter(x=>x.list===l&&validFood(x?.food?.food_id)).slice(0,5));
 function leaderboardMarkup(slides){
  const multi=slides.length>1;
- return '<section id="leaderboard" class="leaderboard" aria-label="이번 주 메뉴 순위" aria-roledescription="캐러셀"><div id="rank-display"></div>'+(multi?'<div class="rank-controls"><button type="button" id="rank-toggle" class="rank-toggle" aria-controls="rank-display">일시정지</button><div class="rank-pages" role="group" aria-label="순위 선택"><button type="button" class="rank-arrow" data-rank-step="-1" aria-label="이전 메뉴">‹</button>'+slides.map((slide,i)=>'<button type="button" class="rank-page" data-rank-index="'+i+'" aria-label="'+H(LIST_LABEL[slide.list]||'')+' '+H(slide.rank||i+1)+'위 '+H(slide.food.canonical_name)+'">'+H(slide.rank||i+1)+'</button>').join('')+'<button type="button" class="rank-arrow" data-rank-step="1" aria-label="다음 메뉴">›</button></div></div>':'')+'</section>';
+ return '<section id="leaderboard" class="leaderboard" aria-label="이번 주 메뉴 순위" aria-roledescription="캐러셀"><div id="rank-display"></div>'+(multi?'<div class="rank-controls"><button type="button" id="rank-toggle" class="rank-toggle" aria-controls="rank-display">일시정지</button><div class="rank-pages" role="group" aria-label="순위 선택"><button type="button" class="rank-arrow" data-rank-step="-1" aria-label="이전 메뉴">‹</button>'+slides.map((slide,i)=>(i&&slide.list!==slides[i-1].list?'<span class="rank-sep" aria-hidden="true"></span>':'')+'<button type="button" class="rank-page" data-rank-index="'+i+'" aria-label="'+H(LIST_LABEL[slide.list]||'')+' '+H(slide.rank||i+1)+'위 '+H(slide.food.canonical_name)+'">'+H(i+1)+'</button>').join('')+'<button type="button" class="rank-arrow" data-rank-step="1" aria-label="다음 메뉴">›</button></div></div>':'')+'</section>';
 }
 function setupLeaderboard(slides,token,pres=null){
  if(!slides.length)return;
@@ -471,7 +471,7 @@ function setupLeaderboard(slides,token,pres=null){
    if(focusWasInside)incoming.querySelector('h2 a')?.focus({preventScroll:true});
    carousel.querySelectorAll('[data-rank-index]').forEach(btn=>btn.setAttribute('aria-current',String(Number(btn.dataset.rankIndex)===index)));
    const valid=()=>!stopped&&token===seq&&version===serial;
-   q('#hero-chart-title').textContent=f.canonical_name+(slide.ext?' · 먹핑 날짜별 순위':' · 최근 30일 게시물');
+   q('#hero-chart-title').textContent=f.canonical_name+(slide.ext?' · 날짜별 순위':' · 최근 30일 게시물');
    q('#hero-chart').innerHTML=note('관측 기록을 불러오는 중…');
    if(!slide.ext)supply(f.food_id).then(x=>{if(valid())q('#hero-supply').innerHTML=typeof takeTotal(x)==='number'?H(count(takeTotal(x)))+'<small>건</small>':'—';}).catch(()=>{if(valid())q('#hero-supply').textContent='—';});
    if(q('#rank-evidence').open||index===0)heroChart(slide).then(html=>{if(valid())q('#hero-chart').innerHTML=html;}).catch(()=>{if(valid())q('#hero-chart').innerHTML=note('관측 기록을 불러오지 못했어요.');});
@@ -531,10 +531,10 @@ const rankEvidence='<details class="evidence-fold" id="rank-evidence"><summary>�
 function storyRow(f,r){
  if(!validFood(f.food_id))return '';
  const number=r?'<span class="story-rank" aria-label="'+H(r.rank)+'위">'+H(r.rank)+'</span>':'';
- return '<a class="story-row" data-story-id="'+H(f.food_id)+'" href="#food/'+H(f.food_id)+'">'+number+(PHOTO[f.food_id]?'<img src="'+PHOTO[f.food_id]+'" alt="" width="64" height="48" loading="lazy">':'')+'<span class="story-row-name"><strong>'+H(f.canonical_name)+'</strong>'+delta(r)+'</span><svg class="story-arrow" aria-hidden="true" viewBox="0 0 20 20"><path d="m7 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>';
+ return '<a class="story-row" data-story-id="'+H(f.food_id)+'" href="#food/'+H(f.food_id)+'">'+number+thumb(f.food_id,f.canonical_name)+'<span class="story-row-name"><strong>'+H(f.canonical_name)+'</strong>'+delta(r)+'</span><svg class="story-arrow" aria-hidden="true" viewBox="0 0 20 20"><path d="m7 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>';
 }
 const LIST_EMPTY={EMPTY:'오늘은 조건을 만족한 메뉴가 없어요.',INSUFFICIENT_DATA:'판단할 관측이 아직 부족해요.'};
-const presentEvidence='<details class="evidence-fold" id="rank-evidence"><summary>그래프와 출처 보기</summary><div class="evidence-inner"><section><span class="figure-label" id="hero-chart-title">날짜별 순위</span><div id="hero-chart"></div></section><aside><div class="source-note"><strong>먹핑 (trendplace.co.kr)</strong><p>2026-12-15에 공개 페이지에서 한 번 받은 순위 자료예요. 메인 순위와 인사이트 리포트는 집계 시점이 달라요. 순위를 게시물 수나 판매량으로 바꾸지 않아요.</p></div><div class="source-note"><strong>두 목록</strong><p>지금 뜨는: 최신 메인 순위에 새로 들어오거나(NEW) 오른(▲) 메뉴, 또는 직전 기간 TOP10에 없다가 최근 기간에 든 메뉴. 꾸준한 인기: 직전·최근 기간 모두 기록된 날의 절반 이상 TOP10에 든 메뉴.</p></div><div class="source-note"><strong>Instagram · 식품안전나라</strong><p>MZ제조기가 직접 추적하는 메뉴는 기사에서 자체 Instagram 관측과 등록 제품을 함께 보여 줘요.</p></div></aside></div></details>';
+const presentEvidence=snap=>'<details class="evidence-fold" id="rank-evidence"><summary>그래프와 출처 보기</summary><div class="evidence-inner"><section><span class="figure-label" id="hero-chart-title">날짜별 순위</span><div id="hero-chart"></div></section><aside><div class="source-note"><strong>두 목록</strong><p>지금 뜨는: 현재 순위에 새로 들어오거나(NEW) 오른(▲) 메뉴, 또는 직전 기간에는 TOP10에 없다가 최근 기간에 든 메뉴. 꾸준한 인기: 두 기간 모두 기록된 날의 절반 이상 TOP10에 든 메뉴. 목록 왼쪽 번호는 목록 안의 순서예요.</p></div><div class="source-note"><strong>Instagram · 식품안전나라</strong><p>기사에서 메뉴별 Instagram 게시물 관측과 식품안전나라 등록 제품을 함께 볼 수 있어요.</p></div><div class="source-note"><strong>데이터 출처</strong>'+extSource(snap)+'</div></aside></div></details>';
 async function presentArticles(token){
  const header='<div class="section-head">'+title(term.trim()?'메뉴 검색':'News')+'</div>';
  view(header,token,true);
@@ -554,23 +554,23 @@ async function presentArticles(token){
  const otherHTML=others.map(f=>storyRow(f,null)).join('');
  const countAll=(p?.listed||[]).filter(x=>matches(namesOf(x))).length+others.length;
  const slides=!key&&p?['rising','sustained'].flatMap(l=>p[l].slice(0,5)).map(slideOf):[];
- const lead=slides.length?'<h2 class="news-section-title">지금 뜨는 · 꾸준한 인기</h2>'+leaderboardMarkup(slides)+presentEvidence:'';
- const head=p?'먹핑(trendplace.co.kr) 외부 순위 · 메인 '+kst(p.s.homepage?.as_of)+' 기준 · 수집 '+p.s.retrieval_date+' · 게시물 수·판매량 아님':'';
+ const lead=slides.length?'<h2 class="news-section-title">지금 뜨는 · 꾸준한 인기</h2>'+leaderboardMarkup(slides)+presentEvidence(p.s):'';
+ const head=p?kst(p.s.homepage?.as_of)+' 기준 순위 · 판매량 아님':'';
  view('<div class="section-head article-head">'+title(key?'메뉴 검색':'News')+(key?note('‘'+term+'’ · '+countAll+'건'):note(head))+'</div>'+
-  (!p&&!key?fail('외부 순위 자료를 불러오지 못했어요.'):'')+lead+
+  (!p&&!key?fail('순위 자료를 불러오지 못했어요.'):'')+lead+
   (countAll||!key?'<section class="article-index"><div class="story-feed">'+listHTML+(otherHTML?'<section class="story-others"><h2>검색 결과</h2>'+otherHTML+'</section>':'')+'</div></section>':'<p class="box">일치하는 메뉴가 없어요.</p>'),token);
  if(slides.length)setupLeaderboard(slides,token,p);
 }
 async function extDetail(id,token){
  view(back('articles','News')+title('기사를 불러오는 중…'),token,true);
  let p;
- try{p=await presentation();}catch{if(token===seq)view(back('articles','News')+fail('외부 순위 자료를 불러오지 못했어요.'),token);return;}
+ try{p=await presentation();}catch{if(token===seq)view(back('articles','News')+fail('기사를 불러오지 못했어요.'),token);return;}
  if(token!==seq)return;
  const x=validExt(id)?p.byId.get(id):null;
  if(!x){view(back('articles','News')+fail('이 메뉴는 열 수 없어요.'),token);return;}
  if(x.food_id){location.replace('#food/'+x.food_id);return;}
- view('<div class="article-layout"><nav class="toc" aria-label="기사 목차">'+back('articles','News')+'<button data-jump="ext-rank">순위 추이</button><button data-jump="references">출처</button></nav><article><header class="article-lead"><div><span class="kicker">메뉴 기사'+(x.list?' · '+H(LIST_LABEL[x.list])+' '+H(x.rank)+'위':'')+'</span><h1 tabindex="-1">'+H(x.name)+'</h1><p>'+H(extSummary(x,p.s))+'</p><div class="quick-read"><div class="facts">'+extFacts(x).replace(/<span>/g,'<small>').replace(/<\/span>/g,'</small>')+'</div></div></div></header>'+
-  extSection(x,p.s)+'<section class="article-section"><h2>자체 관측</h2>'+note('MZ제조기가 직접 추적하는 메뉴가 아니어서 Instagram 게시물과 식품안전나라 등록 제품 자료는 없어요.')+'</section><section id="references" class="article-section"><h2>출처</h2>'+extSource(x,p.s)+'</section></article></div>',token,true);
+ view('<div class="article-layout"><nav class="toc" aria-label="기사 목차">'+back('articles','News')+'<button data-jump="ext-rank">순위 변동</button><button data-jump="observed">Instagram 관측</button><button data-jump="references">출처</button></nav><article><header class="article-lead"><div><span class="kicker">메뉴 기사'+(x.list?' · '+H(LIST_LABEL[x.list])+' '+H(x.rank)+'위':'')+'</span><h1 tabindex="-1">'+H(x.name)+'</h1><p>'+H(extSummary(x,p.s))+'</p><div class="quick-read"><div class="facts">'+extFacts(x).replace(/<span>/g,'<small>').replace(/<\/span>/g,'</small>')+'</div></div></div></header>'+
+  extSection(x,p.s)+'<section id="observed" class="article-section"><h2>Instagram 관측</h2><p class="box">이 메뉴는 아직 Instagram 게시물 관측과 식품안전나라 등록 제품 자료가 없어요.</p></section><section id="references" class="article-section"><h2>데이터 출처</h2>'+extSource(p.s)+'</section></article></div>',token,true);
 }
 async function articles(token){
  if(PRESENT)return presentArticles(token);
@@ -624,8 +624,8 @@ async function detail(id,token,restore){
  const headline=named;
  const total=takeTotal(info);
  view('<div class="article-layout"><nav class="toc" aria-label="기사 목차">'+back('articles','News')+
- (px?'<button data-jump="ext-rank">먹핑 순위</button>':'')+'<button data-jump="observed">최근 동향</button><button data-jump="market">등록 제품</button><button data-jump="references">출처</button></nav><article><header class="article-lead"><div><span class="kicker">메뉴 기사'+(px?' · '+H(LIST_LABEL[px.list])+' '+H(px.rank)+'위':rank?' · '+H(LIST_LABEL[rank.list])+' '+H(rank.rank)+'위':'')+'</span><h1 tabindex="-1">'+headline+'</h1><p>'+H(summary)+'</p><div class="inline-actions"><button class="bookmark-btn" data-bookmark="'+H(id)+'" aria-pressed="false">'+bookmarkIcon+'기사 스크랩</button><button class="btn alt" data-jump="market">등록 제품 보기 ↓</button></div><div class="quick-read"><div class="facts"><div><strong>'+H(measure(own))+'</strong><small>최근 7일 게시물</small></div><div><strong>'+(typeof total==='number'?count(total)+'건':'—')+'</strong><small>식품안전나라 등록 제품</small></div></div></div></div>'+(PHOTO[id]?'<div class="article-image">'+pic({food_id:id})+'</div>':'')+'</header>'+(px?extSection(px,pres.s):'')+'<section id="observed" class="article-section"><h2>'+(px?'Instagram 자체 관측':'최근 동향')+'</h2>'+(updated?note(updated):'')+'<div class="span-pick" role="group" aria-label="기간">'+[7,30,90].map(n=>'<button type="button" class="btn alt" data-span="'+n+'" aria-pressed="'+(n===30)+'">'+n+'일</button>').join(' ')+'</div><div id="observed-chart">'+(result[3].status==='fulfilled'?chart(history,30):fail('관측 기록을 불러오지 못했어요.'))+'</div></section><section id="market" class="article-section"><h2>등록 제품 비교</h2>'+note('제품을 두 개 고르면 등록 자료에 기재된 원재료를 나란히 볼 수 있어요.')+
- (rows?'<form id="product-picks" data-food="'+H(id)+'"><fieldset style="border:0;padding:0;margin:0"><legend class="sr">비교할 제품 두 개</legend>'+rows+'</fieldset><div class="compare-tray"><span><strong id="picked-count">'+selected.size+'개 선택</strong><small id="pick-limit">최대 2개</small></span><button class="btn dark" id="compare-go" '+(selected.size===2?'':'disabled')+'>원재료 비교</button></div></form>':info?'<p class="box">표시할 등록 제품이 없어요.</p>':fail('등록 제품을 불러오지 못했어요.'))+'</section><section id="references" class="article-section"><h2>출처</h2>'+(px?extSource(px,pres.s):'')+note('Instagram 게시물은 수집된 범위의 관측치이고, 제품 수는 식품안전나라 품목제조보고 자료 기준이에요. 두 지표 모두 판매량은 아니에요.')+'</section></article></div>',token,!restore);
+ (px?'<button data-jump="ext-rank">순위 변동</button>':'')+'<button data-jump="observed">'+(px?'Instagram 관측':'최근 동향')+'</button><button data-jump="market">등록 제품</button><button data-jump="references">출처</button></nav><article><header class="article-lead"><div><span class="kicker">메뉴 기사'+(px?' · '+H(LIST_LABEL[px.list])+' '+H(px.rank)+'위':rank?' · '+H(LIST_LABEL[rank.list])+' '+H(rank.rank)+'위':'')+'</span><h1 tabindex="-1">'+headline+'</h1><p>'+H(summary)+'</p><div class="inline-actions"><button class="bookmark-btn" data-bookmark="'+H(id)+'" aria-pressed="false">'+bookmarkIcon+'기사 스크랩</button><button class="btn alt" data-jump="market">등록 제품 보기 ↓</button></div><div class="quick-read"><div class="facts"><div><strong>'+H(measure(own))+'</strong><small>최근 7일 게시물</small></div><div><strong>'+(typeof total==='number'?count(total)+'건':'—')+'</strong><small>식품안전나라 등록 제품</small></div></div></div></div>'+(PHOTO[id]?'<div class="article-image">'+pic({food_id:id})+'</div>':'')+'</header>'+(px?extSection(px,pres.s):'')+'<section id="observed" class="article-section"><h2>'+(px?'Instagram 관측':'최근 동향')+'</h2>'+(updated?note(updated):'')+'<div class="span-pick" role="group" aria-label="기간">'+[7,30,90].map(n=>'<button type="button" class="btn alt" data-span="'+n+'" aria-pressed="'+(n===30)+'">'+n+'일</button>').join(' ')+'</div><div id="observed-chart">'+(result[3].status==='fulfilled'?chart(history,30):fail('관측 기록을 불러오지 못했어요.'))+'</div></section><section id="market" class="article-section"><h2>등록 제품 비교</h2>'+note('제품을 두 개 고르면 등록 자료에 기재된 원재료를 나란히 볼 수 있어요.')+
+ (rows?'<form id="product-picks" data-food="'+H(id)+'"><fieldset style="border:0;padding:0;margin:0"><legend class="sr">비교할 제품 두 개</legend>'+rows+'</fieldset><div class="compare-tray"><span><strong id="picked-count">'+selected.size+'개 선택</strong><small id="pick-limit">최대 2개</small></span><button class="btn dark" id="compare-go" '+(selected.size===2?'':'disabled')+'>원재료 비교</button></div></form>':info?'<p class="box">표시할 등록 제품이 없어요.</p>':fail('등록 제품을 불러오지 못했어요.'))+'</section><section id="references" class="article-section"><h2>데이터 출처</h2>'+note('Instagram 게시물은 수집된 범위의 관측치이고, 제품 수는 식품안전나라 품목제조보고 자료 기준이에요. 두 지표 모두 판매량은 아니에요.')+(px?extSource(pres.s):'')+'</section></article></div>',token,!restore);
  if(restore&&q('#market'))q('#market').scrollIntoView({block:'start'});
  accountApi('bookmarks').then(ids=>{if(token===seq&&q('[data-bookmark]'))bookmarkText(q('[data-bookmark]'),ids.includes(id));}).catch(()=>{});
  q('.span-pick')?.addEventListener('click',e=>{const b=e.target.closest('[data-span]');if(!b||token!==seq)return;q('.span-pick').querySelectorAll('[data-span]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));q('#observed-chart').innerHTML=history?chart(history,Number(b.dataset.span)):fail('관측 기록을 불러오지 못했어요.');});
