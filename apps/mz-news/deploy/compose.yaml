@@ -1,0 +1,44 @@
+name: mz-web
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    command:
+      - --bind
+      - 0.0.0.0
+      - --port
+      - "8114"
+      - --public-origin
+      - "https://${MZ_DOMAIN:?Set MZ_DOMAIN to your DNS hostname}"
+      - --db
+      - /data/mz.sqlite3
+    environment:
+      MZ_SMTP_HOST: "${MZ_SMTP_HOST:?SMTP hostname required}"
+      MZ_SMTP_PORT: "${MZ_SMTP_PORT:?SMTP TLS port required}"
+      MZ_SMTP_USER: "${MZ_SMTP_USER:?SMTP user required}"
+      MZ_SMTP_PASSWORD: "${MZ_SMTP_PASSWORD:?SMTP password required}"
+      MZ_SMTP_FROM: "${MZ_SMTP_FROM:?Verified sender required}"
+    volumes:
+      - accounts:/data
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      MZ_DOMAIN: "${MZ_DOMAIN:?Set MZ_DOMAIN to your DNS hostname}"
+    depends_on: [app]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - config:/config
+    restart: unless-stopped
+volumes:
+  accounts:
+  certificates:
+  config:

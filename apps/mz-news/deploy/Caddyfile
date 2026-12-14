@@ -1,0 +1,11 @@
+{$MZ_DOMAIN} {
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        Referrer-Policy strict-origin-when-cross-origin
+    }
+    encode gzip
+    reverse_proxy app:8114 {
+        header_up X-MZ-Client-IP {remote_host}
+    }
+}

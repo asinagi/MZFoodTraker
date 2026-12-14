@@ -1,0 +1,8 @@
+<resources>
+    <style name="MzTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">#FFFDFB</item>
+        <item name="android:statusBarColor">#FFFDFB</item>
+        <item name="android:navigationBarColor">#282828</item>
+    </style>
+</resources>

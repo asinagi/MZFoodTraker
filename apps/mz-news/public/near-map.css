@@ -1,0 +1,23 @@
+.mz-near{margin:20px 0 44px}
+.mz-near header,.mz-near .mz-row{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.mz-near header{border-top:2px solid var(--ink);padding:14px 0}
+.mz-near h2{font-size:1.3rem}
+.mz-near button{background:none;border:none;padding:0;color:inherit}
+.mz-near [data-fit],.mz-near .mz-row a{color:var(--red);font-weight:600;font-size:13px;white-space:nowrap;padding:11px 0}
+.mz-chart{position:relative;isolation:isolate;z-index:0;background:#efe8df}
+.mz-geo{height:clamp(275px,38vh,420px);width:100%;scroll-margin-top:80px}
+.mz-hint{position:absolute;z-index:1001;top:50%;left:50%;transform:translate(-50%,-50%);font-size:14px;text-align:center;min-width:55%;padding:10px;background:white;pointer-events:none}
+.mz-near [hidden]{display:none!important}
+.mz-near .mz-row{border-bottom:1px solid var(--rule)}
+.mz-near [data-pin]{display:flex;align-items:center;gap:12px;text-align:left;flex:1;padding:14px 0;font-size:16px;font-weight:700;letter-spacing:-.035em}
+.mz-near [data-pin] small{display:block;color:var(--muted);font-weight:400;font-size:13px}
+.mz-near [data-pin] b,.mz-near .mz-pin b{display:grid;place-items:center;border-radius:50%;width:26px;height:26px;flex-shrink:0;color:white;background:var(--ink);font:700 14px/1 sans-serif}
+.mz-near [aria-pressed=true]{color:var(--red)}
+.mz-near [aria-pressed=true] b,.mz-near .mz-active b{background:var(--red)}
+.mz-near .mz-pin{display:grid;place-items:center}
+.mz-near .mz-pin:before{content:"";position:absolute;inset:0;border-radius:50% 50% 50% 2px;rotate:-45deg;background:white;box-shadow:0 2px 6px #22191744}
+.mz-near .mz-pin b{position:relative}
+.mz-near>p{font-size:13px;margin:12px 0 24px;color:var(--muted);word-break:keep-all}
+.mz-near #nearby{border-top:1px solid var(--ink);padding-top:16px}
+.mz-near .leaflet-control-attribution{font-size:10px}
+@media(min-width:900px){.mz-sheet{display:grid;grid-template-columns:1.5fr 1fr;align-items:start;gap:24px}.mz-index{min-width:0}.mz-near [data-pin]{padding:22px 0}}

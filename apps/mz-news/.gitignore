@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+*.db*
+*.sqlite*
+*.pem
+*.p12
+*.jks
+*.keystore
+/android/tools
+/android/build/
+/android/web/
+*.apk
+*.aab
+.DS_Store
