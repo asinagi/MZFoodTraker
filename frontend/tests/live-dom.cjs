@@ -129,13 +129,23 @@ const V2_FOOD = {policy_version: "trend-v2.0", state: "EVALUATED", as_of_date: "
   missing: ["acceleration", "diffusion"], public_status: "SUSTAINED", lifecycle: "ACTIVE", lifecycle_since: "2026-10-24T15:00:00Z", sustained: true, episode_no: 1,
   posts_7d: 390, recent_72h: 182, previous_72h: 146, growth_rate: 0.25, days: V2_DAYS};
 
+// mode "database" / "database-unseen": the food detail answers as the deployed server does (data_mode database, live_api), with
+// or without freshness.last_observed_at (the detail's "최근 업데이트" line carries that time, or is left out)
+async function databaseMeta(url, mode, res) {
+  if (!mode.startsWith("database") || !/^\/api\/v1\/foods\/[^/?]+$/.test(url)) return res;
+  const body = await res.json();
+  body.meta = {...body.meta, data_mode: "database", observation_origin: "live_api"};
+  if (body.data) body.data.freshness = {last_observed_at: mode === "database" ? "2026-11-03T02:01:00Z" : null, reprocessing_pending: false};
+  return {ok: res.ok, status: res.status, json: async () => body};
+}
+
 async function boot(hash, {mode = "ok", storage = {}} = {}) {
   const vc = new VirtualConsole(); vc.on("jsdomError", (e) => errors.push(e.message));
   const dom = new JSDOM(fs.readFileSync(path.join(root, "index.html"), "utf8"), {
     url: "http://localhost/" + hash, runScripts: "outside-only", pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
       w.HTMLElement.prototype.scrollIntoView = function () {}; w.HTMLElement.prototype.scrollTo = function () {};
-      w.fetch = async (url) => String(url).startsWith("/api/") ? fakeApi(String(url), mode)
+      w.fetch = async (url) => String(url).startsWith("/api/") ? databaseMeta(String(url), mode, fakeApi(String(url), mode.startsWith("database") ? "ok" : mode))
         : {ok: true, status: 200, json: async () => JSON.parse(fs.readFileSync(path.join(root, String(url)), "utf8"))};
       for (const [k, v] of Object.entries(storage)) w.localStorage.setItem(k, v);
     },
@@ -653,6 +663,16 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.deepEqual([...longChart.querySelectorAll(".in-progress")].map((c) => c.dataset.i), ["23"], "only the month of the lookup (KST) is open");
   assert.match(longBox.textContent, /2001년부터의 전체 흐름은 위 누적 제품화에서 볼 수 있어요/);
   assert.equal(longBox.querySelectorAll(".viz-cumulative .viz-col").length, 2026 - 2001 + 1, "누적 제품화 by year, 2001..2026");
+  dom.window.close();
+
+  // deployed server (data_mode database): "최근 업데이트" always with this food's last observation time, never a bare label
+  dom = await boot("#/menus/FOOD_MOCK_DUJJONKU", {mode: "database"}); w = dom.window; d = w.document;
+  await until(() => d.getElementById("detail-menu-name").textContent === "[MOCK] 두쫀쿠", "detail (database)");
+  assert.equal(d.getElementById("live-detail-mode").textContent, "최근 업데이트 11월 3일 11:01");
+  dom.window.close();
+  dom = await boot("#/menus/FOOD_MOCK_DUJJONKU", {mode: "database-unseen"}); w = dom.window; d = w.document;
+  await until(() => d.getElementById("detail-menu-name").textContent === "[MOCK] 두쫀쿠", "detail (database, never observed)");
+  assert.equal(d.getElementById("live-detail-mode").textContent, "", "no time, no label");
   dom.window.close();
 
   assert.deepEqual(errors, []);

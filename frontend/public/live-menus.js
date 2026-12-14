@@ -890,7 +890,12 @@
       $("live-kind").textContent = kindText(food.entity_kind);
       document.querySelector("#phone-detail .menu-heading").dataset.foodId =
         food.food_id; // for tests and support; not shown
-      $("live-detail-mode").innerHTML = modeBadge(body.meta);
+      // FE v2 copy: "최근 업데이트" always carries its time (this food's last observation); no time, no label
+      const seen = food.freshness?.last_observed_at;
+      $("live-detail-mode").innerHTML =
+        core.modeLabel(body.meta) === "최근 업데이트"
+          ? seen ? "최근 업데이트 " + esc(when(seen)) : ""
+          : modeBadge(body.meta);
       $("live-aliases-summary").textContent =
         "검색 별칭 " + food.aliases.length + "개";
       $("live-aliases").textContent =
