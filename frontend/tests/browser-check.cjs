@@ -443,8 +443,40 @@ const expect = (ok, message) => { if (!ok) throw Error(message); };
       await page.locator('#top-rising-body .top-row').first().waitFor({timeout: 20000});
       const o = await overflow(page);
       await page.screenshot({path: path.join(out, '390-v2-long-name.png'), fullPage: true});
+      // design audit F10: the detail title wraps inside its box (a clipping ancestor would hide an overflow from the check above)
+      await page.locator('#top-rising-body .top-item').first().click();
+      await page.locator('#v2-hero .hero-plot').waitFor({timeout: 20000});
+      const title = await page.locator('#detail-menu-name').evaluate((el) => ({scroll: el.scrollWidth, client: el.clientWidth,
+        scroller: document.getElementById('detail-scroll') ? document.getElementById('detail-scroll').scrollWidth - document.getElementById('detail-scroll').clientWidth : 0}));
+      await page.screenshot({path: path.join(out, '390-v2-long-name-detail.png')});
       await context.close();
       expect(o.pageScrollWidth <= o.viewport + 1 && !o.sticking.length, JSON.stringify(o));
+      expect(title.scroll <= title.client + 1 && title.scroller <= 1, 'detail title overflows its box: ' + JSON.stringify(title));
+      return title;
+    });
+    await step('390px data guide opens on the home screen as a dialog; Esc closes it and focus returns (design audit F1)', async () => {
+      const {context, page} = await open(390, 844, null);
+      await routeTrend(page);
+      await page.goto(base + '/#/home');
+      await page.locator('#top-rising-body .top-row').first().waitFor({timeout: 20000});
+      const hash = await page.evaluate(() => location.hash);
+      await page.locator('#top-info').click();
+      const dlg = page.locator('#top-info-dialog');
+      await dlg.waitFor({state: 'visible', timeout: 5000});
+      const box = await dlg.boundingBox();
+      const after = await page.evaluate(() => location.hash);
+      const modal = await dlg.evaluate((el) => el.matches(':modal'));
+      await page.screenshot({path: path.join(out, '390-v2-data-guide.png')});
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(200);
+      const closed = await dlg.evaluate((el) => !el.open);
+      const focus = await page.evaluate(() => document.activeElement && document.activeElement.id);
+      await context.close();
+      expect(box && box.width > 200 && box.height > 120, 'dialog visible ' + JSON.stringify(box));
+      expect(modal, 'opened as a modal dialog');
+      expect(after === hash, 'route changed: ' + hash + ' -> ' + after);
+      expect(closed && focus === 'top-info', 'closed=' + closed + ' focus=' + focus);
+      return {hash: after, width: Math.round(box.width)};
     });
   }
 

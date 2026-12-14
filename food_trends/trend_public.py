@@ -334,11 +334,11 @@ class TrendPublic:
 
     @staticmethod
     def _v2_food(t, fid):
-        """The food's trend-v2.0 evaluation: its state and the last 30 evaluated days (null = not computed, never 0)."""
+        """The food's trend-v2.0 evaluation: its state and the last 90 evaluated days (null = not computed, never 0)."""
         from .trend_v2 import POLICY_VERSION
         try:
             state = t.one('SELECT * FROM tr_food_state WHERE food_id=:b_f', {'b_f': fid}, 'tr_food_state')
-            days = t.rows('SELECT * FROM tr_food_days WHERE food_id=:b_f AND policy_version=:b_p ORDER BY day_key DESC' + t.limit(30),
+            days = t.rows('SELECT * FROM tr_food_days WHERE food_id=:b_f AND policy_version=:b_p ORDER BY day_key DESC' + t.limit(90),
                           {'b_f': fid, 'b_p': POLICY_VERSION}, 'tr_food_days')
         except Exception:
             return None
@@ -730,7 +730,7 @@ def contract_parts():
                     'days': c.array(c.obj({'date': c.text('KST 날짜'), 'state': c.enum(V2_DAY_STATES, '그날 관측 상태'),
                                            'posts': c.scalar('integer', '게시물 수. COMPLETE=그날 전체, LIMITED=일부만 읽은 하한, NOT_OBSERVED=null', True, minimum=0),
                                            'popularity': v2score('그날 기준 P'), 'detection': v2score('그날 기준 D'), 'tracking': v2score('그날 기준 T'),
-                                           'public_status': c.enum(V2_PUBLIC, '그날 공개 상태')}), '최근 30일 평가(오래된 날부터)')},
+                                           'public_status': c.enum(V2_PUBLIC, '그날 공개 상태')}), '최근 90일 평가(오래된 날부터, 7/30/90일 차트용)')},
                    'trend-v2.0 평가. 평가 전이면 state=NOT_EVALUATED, 저장소 준비 전이면 null.')
     food_trend['properties']['v2'] = dict(v2food, nullable=True)
     food_trend['required'] = sorted(set(food_trend.get('required', [])) | {'v2'})

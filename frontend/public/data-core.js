@@ -605,9 +605,15 @@
         INTERNAL_ERROR: "서버에서 문제가 생겼어요. 잠시 후 다시 시도해 주세요.",
       }[e?.code];
     // FE-P1-05: the code stays on error.code (for a title attribute or logs), never in the sentence the user reads.
+    // design audit F14: a gateway or proxy failure (5xx without a known code) never shows its internal wording
+    // ("B8 서버에 …"); the server's text goes to the console only.
+    if (!known && status >= 500 && e?.message && typeof console !== "undefined")
+      console.warn("[MZ] 서버 오류:", status, e.message);
     const message =
       known ||
-      e?.message ||
+      (status >= 500
+        ? "서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요."
+        : e?.message) ||
       "조회하지 못했어요 (HTTP " + status + "). 잠시 후 다시 시도해 주세요.";
     const error = Error(message);
     error.status = status;

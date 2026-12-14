@@ -72,3 +72,33 @@
 
 @media(min-width:768px){.top-item{grid-template-columns:40px minmax(0,1fr) auto 16px}.hero-svg{height:220px}}
 @media(prefers-reduced-motion:reduce){.top-item,.hero-seg button{transition:none}}
+
+/* independent design audit fixes (2026-12-14, reports/frontend-redesign/DESIGN.md section 7) */
+/* F1: the home data guide is a native dialog in the top layer */
+.v2-dialog{width:calc(100vw - 32px);max-width:400px;border:0;border-radius:12px;padding:0;background:var(--v2-surface);color:var(--v2-ink);box-shadow:0 8px 32px rgba(23,32,27,.25)}
+.v2-dialog::backdrop{background:rgba(23,32,27,.45)}
+.v2-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px 6px}
+.v2-dialog-head h2{font-size:18px;line-height:1.35;margin:0;color:var(--v2-ink)}
+.v2-dialog-close{min-height:44px;min-width:56px;padding:0 12px;border:1px solid var(--v2-line);border-radius:8px;background:var(--v2-surface);color:var(--v2-ink);font-size:15px;font-weight:600;cursor:pointer}
+.v2-dialog-close:focus-visible{outline:2px solid var(--v2-green);outline-offset:2px}
+.v2-dialog-body{padding:0 16px 16px;font-size:15px;line-height:1.6;max-height:70vh;overflow:auto}
+.v2-dialog-body p{margin:0 0 10px}
+/* F4: old bar-chart date labels and the missing mark meet AA (#626960: 4.86:1 on #EEEEE6) */
+.fit-chart.live-chart .live-column>span{font-size:12px;color:#626960}
+.fit-chart.dense.live-chart .live-column>span{font-size:11px}
+.fit-chart.live-chart .missing-mark,.fit-chart.dense .missing-mark{font-size:11px;color:#626960}
+/* F5: the median guides are dashed as the hint says, 3.65:1 against the page */
+.viz-median{stroke:#7A8274;stroke-width:1;stroke-dasharray:4 3}
+/* F10: a long unbroken name wraps inside the title */
+#detail-menu-name{overflow-wrap:anywhere}
+/* F11: a number never parts from its unit */
+.top-part{white-space:nowrap}
+/* F12: no first-letter squares in the menu and search rows */
+.search-result .menu-initial{display:none!important}
+/* F13: one clear control in the search box */
+input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
+/* F15: disclosure and period controls are 44 px targets */
+#live-home-overview summary,#phone-detail details:not(.hero-table)>summary{min-height:44px;padding-top:11px;padding-bottom:11px;box-sizing:border-box}
+#live-period{min-height:44px;font-size:14px}
+/* F19: axis text 12 px */
+.hero-tick{font-size:12px}

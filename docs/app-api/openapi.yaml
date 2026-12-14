@@ -11465,7 +11465,7 @@ components:
                       - "NONE"
                       - "UNKNOWN"
                     description: "그날 공개 상태"
-              description: "최근 30일 평가(오래된 날부터)"
+              description: "최근 90일 평가(오래된 날부터, 7/30/90일 차트용)"
           description: "trend-v2.0 평가. 평가 전이면 state=NOT_EVALUATED, 저장소 준비 전이면 null."
           nullable: true
     FoodTrendResponse:

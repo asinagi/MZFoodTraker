@@ -244,7 +244,7 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.equal(supplyChart.querySelectorAll(".live-column").length, months.length);
   assert.ok(![...supplyChart.querySelectorAll(".live-column")].at(-1).querySelector("span").classList.contains("label-hidden"), "latest month labelled");
   assert.match(supplyChart.querySelector(".chart-readout").textContent, new RegExp("최근 " + months.at(-1).month));
-  assert.match(supplyChart.previousElementSibling.textContent, /^월별 신고 건수 \(\d{4}-\d\d ~ \d{4}-\d\d, \d+개월 · 신고 없는 달은 0\)$/);
+  assert.match(supplyChart.previousElementSibling.textContent, /^월별 등록 건수 \(\d{4}-\d\d ~ \d{4}-\d\d, \d+개월 · 등록 없는 달은 0\)$/);
   assert.ok(calls.includes("/api/v1/foods/FOOD_MOCK_DUJJONKU/public-supply"));
   // 3a. redesign: 시장 제품화 (KPI tiles, cumulative step area, makers treemap that sums to the whole, types, production),
   //     연관 관계 (ingredient network, frequency with "함량 아님", food hashtags), 최근 동향 KPIs and the posting-time heatmap
@@ -476,7 +476,7 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   // FE-P1-03/04/06/09: detail first screen = name, one Mock badge, per-source summary; no codes, no UTC, no internal names
   await route(w, "#/menus/FOOD_MOCK_DUJJONKU");
   await until(() => d.querySelectorAll("#live-summary li").length === 6 && d.querySelector("#live-detail-mode .live-mock-badge"), "summary");
-  assert.match(d.querySelector("#live-summary li").textContent, /^추적 기간\d+일째(2026년 )?5월 1일 승인 음식으로 등록$/, "how long the food has been followed (15:00Z is the next KST day)");
+  assert.match(d.querySelector("#live-summary li").textContent, /^추적 기간\d+일째(2026년 )?5월 1일 서비스에 등록$/, "how long the food has been followed (15:00Z is the next KST day)");
   assert.match(d.getElementById("live-summary").textContent, /Instagram/); assert.match(d.getElementById("live-summary").textContent, /공공데이터 등록 제품24건/);
   assert.equal(d.getElementById("live-kind").textContent, "제품", "the FOOD_ID moved to the sources sheet");
   for (const sel of ["#phone-detail .menu-heading", "#interest", "#live-videos", "#live-naver", ".section-tabs"]) {
@@ -509,11 +509,11 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   // FE-P2-06: more results than one page -> "n개 중 m개 표시" and a "더 보기" that follows next_cursor
   dom = await boot("#/search", {mode: "paged"}); w = dom.window; d = w.document;
   await until(() => d.querySelectorAll("#search-result-list .search-result").length === 3, "first page");
-  assert.match(d.getElementById("search-count").textContent, /승인된 음식 8개 중 3개 표시/);
+  assert.match(d.getElementById("search-count").textContent, /음식 8개 중 3개 표시/);
   d.getElementById("live-search-more").click();
   await until(() => d.querySelectorAll("#search-result-list .search-result").length === 8, "second page");
   assert.equal(d.getElementById("live-search-more"), null, "no more pages");
-  assert.equal(d.getElementById("search-count").textContent, "승인된 음식 8개");
+  assert.equal(d.getElementById("search-count").textContent, "음식 8개");
   assert.ok(calls.some((c) => c.includes("cursor=PAGE2")));
   await until(() => d.querySelector("#live-status .live-status-list") && d.querySelector("#top-rising-body .empty-data, #top-rising-body .live-error")
     && d.querySelector("#top-sustained-body .empty-data, #top-sustained-body .live-error"), "settled");
@@ -549,9 +549,21 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.equal(new Set(listed).size, listed.length, "a food is in one list only");
   assert.ok(listed.every((id) => /^FOOD_/.test(id)), "verified foods only");
   assert.match(d.getElementById("top-basis").textContent, /^11월 2일 기준 · SNS 관심도 · 직접 언급\(Instagram\) · 최근 업데이트 /);
+  // the data guide opens as a dialog on the home screen (design audit F1): the route and the detail sheet are untouched
+  const hashBefore = w.location.hash;
   d.getElementById("top-info").click();
-  await until(() => /7일 1,000건 = 100점/.test(d.getElementById("source-content").textContent), "data sheet");
-  assert.match(d.getElementById("source-content").textContent, /두 목록에 같은 음식이 동시에 나오지 않아요/);
+  const guide = d.getElementById("top-info-dialog");
+  assert.ok(guide && guide.hasAttribute("open"), "the guide dialog is open");
+  assert.equal(guide.getAttribute("aria-labelledby"), "top-info-title");
+  assert.match(guide.textContent, /7일 1,000건 = 100점/);
+  assert.match(guide.textContent, /두 목록에 같은 음식이 동시에 나오지 않아요/);
+  assert.match(guide.textContent, /상승 점수/);
+  assert.ok(!/탐지 점수/.test(guide.textContent), "no internal term");
+  assert.equal(w.location.hash, hashBefore, "the route is unchanged");
+  assert.ok(!/7일 1,000건/.test(d.getElementById("source-content").textContent), "not the detail sheet");
+  guide.querySelector("[data-close-dialog]").click();
+  assert.ok(!guide.hasAttribute("open"), "closed");
+  assert.equal(d.activeElement, d.getElementById("top-info"), "focus back on the button");
   // an old public candidate address: home, 유행 음식 tab, a notice; no candidate request
   await route(w, "#/menus/TERM_TEST_FRUITMOCHI");
   await until(() => w.location.hash === "#/home", "candidate address redirected");
@@ -590,12 +602,18 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.equal(hero.querySelectorAll(".hero-table tbody tr").length, 7);
   assert.ok(!/NaN|undefined/.test(hero.innerHTML), "no broken values");
   await until(() => !d.getElementById("slot-score-breakdown").hidden && !d.getElementById("slot-backfilled-interest").hidden, "trend detail");
+  // one judgement on the public detail (design audit F2): no old trend-score tiles, no second "인기도", the v2 lifecycle
   const score = d.getElementById("slot-score-breakdown").textContent;
-  assert.match(score, /유행 점수—/);
-  assert.match(score, /계산 안 함: 가속도/);
-  assert.match(score, /인기도72/);
-  assert.match(d.getElementById("slot-lifecycle").textContent, /상승 중.*이전 새로 등장/s);
-  assert.match(d.getElementById("slot-lifecycle").textContent, /증감: 성장률 81\/100 \(50=변화 없음, 최근 7일과 그 앞 23일\)/);
+  assert.match(score, /^언론 관심/);
+  assert.match(score, /한국외식신문/);
+  assert.ok(!/유행 점수|인기도72|계산 안 함/.test(score), "no old score tiles");
+  const life = d.getElementById("slot-lifecycle").textContent;
+  assert.match(life, /관심 흐름관심이 이어지는 중 · .*부터/);
+  assert.ok(!/상승 중|성장률 81/.test(life), "no old lifecycle");
+  assert.deepEqual([...new Set([...d.querySelectorAll("#phone-detail .viz-tile-label")].filter((x) => !x.closest("#products")).map((x) => x.closest("[id]").id))].sort(),
+    ["gt-panel", "live-kpis"], "tiles only for observation counts and the Google Trends file panel, none for the old score");
+  assert.equal(hero.querySelector(".hero-chart-title").tagName, "H2", "the chart title follows the H1 (audit F20)");
+  assert.ok(!hero.querySelector('[role="img"] .hero-readout'), "the readout is outside role=img (audit F8)");
   assert.match(d.getElementById("slot-backfilled-interest").textContent, /최근 90일 · 자동 제공처 승인 대기/);
   dom.window.close();
 
@@ -620,7 +638,7 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.deepEqual([...gapChart.querySelectorAll(".live-column")].map((c) => c.dataset.tip), ["2026-06 · 신고 2건", "2026-07 · 신고 0건", "2026-08 · 신고 15건", "2026-09 · 신고 0건", "2026-10 · 신고 7건"]);
   assert.equal(gapChart.querySelectorAll(".is-missing").length, 0);
   assert.equal(gapChart.querySelectorAll(".in-progress").length, 0, "16:30 UTC on 10-31 is November in KST: October is complete");
-  assert.equal(gapChart.previousElementSibling.textContent, "월별 신고 건수 (2026-06 ~ 2026-10, 5개월 · 신고 없는 달은 0)");
+  assert.equal(gapChart.previousElementSibling.textContent, "월별 등록 건수 (2026-06 ~ 2026-10, 5개월 · 등록 없는 달은 0)");
   assert.equal(allActive.querySelectorAll(".viz-cumulative .viz-col").length, 5, "same span as 누적 제품화");
   dom.window.close();
 
@@ -628,7 +646,7 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   dom = await boot("#/menus/FOOD_MOCK_DUJJONKU", {mode: "longspan"}); w = dom.window; d = w.document;
   await until(() => d.querySelector("#live-supply .supply-months"), "supply (long span)");
   const longBox = d.getElementById("live-supply"), longChart = longBox.querySelector(".supply-months[data-chart]");
-  assert.equal(longChart.previousElementSibling.textContent, "월별 신고 건수 (최근 24개월: 2024-11 ~ 2026-10 · 신고 없는 달은 0)");
+  assert.equal(longChart.previousElementSibling.textContent, "월별 등록 건수 (최근 24개월: 2024-11 ~ 2026-10 · 등록 없는 달은 0)");
   const longTips = [...longChart.querySelectorAll(".live-column")].map((c) => c.dataset.tip);
   assert.equal(longTips.length, 24);
   assert.deepEqual([longTips[0], longTips[7], longTips[23]], ["2024-11 · 신고 0건", "2025-06 · 신고 3건", "2026-10 · 신고 7건 (31일 조회까지, 진행 중)"]);

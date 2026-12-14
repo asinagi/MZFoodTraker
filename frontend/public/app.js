@@ -705,7 +705,7 @@ function renderLinkedEvidence(key, r) {
       ? '<ul class="resume-evidence-list">' +
         items.map(row).join("") +
         '</ul><a class="app-evidence-link" href="#/evidence-reviews">근거 자세히 보기·메모 수정</a>'
-      : '<p class="hint">이 메뉴로 저장한 관측 스냅숏이나 제품 후보가 아직 없어요. 상세의 “이 메뉴의 관측 기록 보기”나 “제품 자료로 후보 비교하기”에서 저장할 수 있어요.</p>');
+      : '<p class="hint">이 메뉴로 저장한 관측 스냅숏이나 제품 후보가 아직 없어요. 상세의 “이 메뉴의 관측 기록 보기”나 “제품 자료로 비교하기”에서 저장할 수 있어요.</p>');
 }
 function setFilter(filter) {
   activeFilter = filter;

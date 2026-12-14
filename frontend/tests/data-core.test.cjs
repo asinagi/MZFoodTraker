@@ -373,3 +373,17 @@ test("사분면: 같은 자리의 점은 이름표 하나를 함께 쓰고, 이�
   const overlaps = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((c) => a.l < c.r && a.r > c.l && a.t < c.b && a.b > c.t));
   assert.equal(overlaps.length, 0, "no two labels overlap");
 });
+
+test("5xx without a known code shows the consumer sentence, not the server's wording (design audit F14)", () => {
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const e = core.apiError(502, { error: { message: "B8 서버에 연결하지 못했습니다. 같은 PC의 API 실행 상태를 확인하세요." } });
+    assert.equal(e.message, "서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    assert.equal(e.status, 502);
+    const v = core.apiError(400, { error: { code: "SOMETHING", message: "검색어를 확인해 주세요." } });
+    assert.equal(v.message, "검색어를 확인해 주세요.", "a 4xx keeps the API's own sentence");
+  } finally {
+    console.warn = warn;
+  }
+});

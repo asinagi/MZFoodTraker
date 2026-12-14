@@ -112,7 +112,7 @@
       ? '<span class="live-mock-badge">Mock · 가상 데이터</span> 실제 유행 분석 결과가 아니에요'
       : esc(core.modeLabel(meta));
   const errorBlock = (error, retry) =>
-    '<div class="block-state live-error" role="alert"' +
+    '<div class="block-state live-error" role="status"' +
     (error.code ? ' title="' + esc(error.code) + '"' : "") +
     "><p>" +
     esc(error.message) +
@@ -263,7 +263,7 @@
     '<button type="button" class="secondary-button live-more" id="live-home-more" hidden>음식 더 보기</button>',
   );
   document.querySelector("#phone-home .catalog-source").innerHTML =
-    "<summary>자료 안내</summary><p>메뉴 목록은 데이터 서버에 승인된 음식입니다. " +
+    "<summary>자료 안내</summary><p>메뉴 목록은 서비스가 확인한 음식이에요. " +
     "사진 자료가 없어 이름 카드로 표시합니다. 상세 화면에서 출처별 관측 기록과 식품안전나라 등록 제품을 따로 확인할 수 있어요. 데이터 모드와 응답 시각은 목록 위에 표시됩니다.</p>";
   async function loadHome(more = false) {
     const seq = ++state.homeSeq;
@@ -288,7 +288,7 @@
       $("live-home-mode").innerHTML = core.modeLabel(body.meta) === "최근 업데이트" ? "" : modeBadge(body.meta);
       grid.innerHTML = state.homeFoods.length
         ? state.homeFoods.map(card).join("")
-        : '<p class="empty-data">승인된 음식이 아직 없어요.</p>';
+        : '<p class="empty-data">표시할 음식이 아직 없어요.</p>';
       app.renderGlobal();
       if (!more) {
         state.rankingReady = loadTrending();
@@ -625,7 +625,7 @@
       $("search-loading").hidden = true;
       $("search-results").hidden = false;
       $("search-count").textContent =
-        (query ? "“" + query + "” 검색 결과 " : "승인된 음식 ") +
+        (query ? "“" + query + "” 검색 결과 " : "음식 ") +
         total +
         "개" +
         (state.searchItems.length < total
@@ -901,8 +901,13 @@
       if (state.detail.id !== id) return;
       $("live-detail-mode").innerHTML = errorBlock(error, "detail");
       if ($("live-summary")) $("live-summary").innerHTML = "";
-      if (error.code === "FOOD_NOT_FOUND")
-        $("detail-menu-name").textContent = "음식을 찾을 수 없어요";
+      // audit F3: a failed read never leaves "불러오는 중…" in the title and the top bar
+      const failedTitle = error.code === "FOOD_NOT_FOUND" ? "음식을 찾을 수 없어요" : "음식 정보를 불러오지 못했어요";
+      if (error.code === "FOOD_NOT_FOUND" || state.detail.food?.food_id !== id) {
+        $("detail-menu-name").textContent = failedTitle;
+        placeholder(id, failedTitle);
+        app.renderGlobal();
+      }
     }
   }
   async function loadObservations(id, seq) {
@@ -1054,7 +1059,7 @@
           (days + 1) +
           "일째</strong><small>" +
           esc(dayText(d.food.created_at)) +
-          " 승인 음식으로 등록</small></li>",
+          " 서비스에 등록</small></li>",
       );
     const sv = d.supply?.view;
     if (sv)
@@ -1609,7 +1614,7 @@
         );
       });
   }
-  // 월별 신고 건수: one bar per calendar month up to the last reported month, a month without a report drawn as 0 (API
+  // 월별 등록 건수: one bar per calendar month up to the last reported month, a month without a report drawn as 0 (API
   // contract: monthly_permits lists reported months only; dropping the rest made the axis uneven, 8 bars for 11 months).
   // A span over 48 months shows its last 24 months: the whole history is 누적 제품화's (by year there), so the two
   // charts do not repeat one another. Fitted to the width with the latest bar labelled. The month of the lookup (KST) is
@@ -1623,13 +1628,13 @@
       list = recent ? all.slice(-24) : all,
       n = list.length;
     return (
-      '<h3 class="live-sub">월별 신고 건수 <small>(' +
+      '<h3 class="live-sub">월별 등록 건수 <small>(' +
       (recent ? "최근 24개월: " : "") +
       esc(list[0].key) +
       " ~ " +
       esc(list[n - 1].key) +
       (recent ? "" : ", " + n + "개월") +
-      " · 신고 없는 달은 0)</small></h3>" +
+      " · 등록 없는 달은 0)</small></h3>" +
       core.chartHtml(
         list.map((p) => ({
           date: p.key.slice(2),
@@ -1649,7 +1654,7 @@
         {
           className: "supply-months",
           label:
-            "월별 신고 건수 " +
+            "월별 등록 건수 " +
             n +
             "개월" +
             (recent ? "(마지막 신고 달까지 최근 24개월)" : "") +
@@ -3307,12 +3312,12 @@
         typeof it.growth_rate === "number" && it.previous_72h
           ? "최근 3일 " + pctText(it.growth_rate)
           : "변화 확인 중",
-      sub = kind === "rising" ? change + " · " + size : size + " · " + change,
+      sub = (kind === "rising" ? [change, size] : [size, change]).map((p) => '<span class="top-part">' + esc(p) + "</span>").join(" · "),
       spark = sparkSvg(it.sparkline || [], it.name + " 최근 7일 일별 게시물 추이");
     return (
       '<li class="top-row"' + (hidden ? " hidden" : "") + '><button type="button" class="top-item" data-open-detail="' + esc(it.food_id) +
       '"><span class="top-rank">' + esc(it.rank) + '</span><span class="top-main"><strong class="top-name">' + esc(it.name) +
-      "</strong>" + movementHtml(it) + '<small class="top-sub">' + esc(sub) + "</small></span>" + spark +
+      "</strong>" + movementHtml(it) + '<small class="top-sub">' + sub + "</small></span>" + spark +
       '<svg class="icon top-chev" aria-hidden="true"><use href="#i-next"></use></svg></button></li>'
     );
   }
@@ -3343,12 +3348,43 @@
   }
   const TOP_INFO =
     "<p><b>지금 뜨는 음식</b>은 최근 3일 게시물이 그 앞 3일보다 25% 이상(그 앞 3일 3건 이상, 최근 3일 10건 이상, 2일 이상에 걸쳐) 늘고 " +
-    "탐지 점수가 75점 이상인 음식이에요. 탐지 점수가 높은 순서로 보여줘요.</p>" +
+    "상승 점수(성장 중심, 0~100)가 75점 이상인 음식이에요. 상승 점수가 높은 순서로 보여줘요.</p>" +
     "<p><b>유행이 지속되는 음식</b>은 인기도 60점 이상·최근 7일 게시물 20건 이상이 3일 이어지면 들어오고, 인기도 40점·7일 10건 아래로 내려가면 빠져요. " +
     "인기도가 높은 순서예요. 두 목록에 같은 음식이 동시에 나오지 않아요.</p>" +
     "<p>게시물 수는 서비스가 음식 해시태그를 직접 검색해 읽은 Instagram 게시물을 게시 시각(한국 시간) 하루 단위로 센 값이에요. " +
     "전체 게시물 수가 아니고 판매량도 아니에요. 하루 전체를 읽지 못한 날은 비워 두고, 끝나지 않은 오늘은 넣지 않아요.</p>" +
     "<p>인기도는 고정 척도예요(7일 1,000건 = 100점, 10배마다 약 33점). 다른 음식과의 상대 점수가 아니에요. 확인된(승인된) 음식만 순위에 나와요.</p>";
+  // FE v2 / audit F1: a native dialog in the top layer (Esc closes, focus returns to the button), so the guide opens on
+  // the home screen without touching the route or the detail view's sheet.
+  function openTopInfo(opener) {
+    let dlg = document.getElementById("top-info-dialog");
+    if (!dlg) {
+      dlg = document.createElement("dialog");
+      dlg.id = "top-info-dialog";
+      dlg.className = "v2-dialog";
+      dlg.setAttribute("aria-labelledby", "top-info-title");
+      dlg.innerHTML =
+        '<div class="v2-dialog-head"><h2 id="top-info-title">데이터 안내</h2>' +
+        '<button type="button" class="v2-dialog-close" data-close-dialog>닫기</button></div>' +
+        '<div class="v2-dialog-body">' + TOP_INFO + "</div>";
+      const shut = () => {
+        if (typeof dlg.close === "function") dlg.close();
+        else {
+          dlg.removeAttribute("open");
+          dlg.dispatchEvent(new Event("close"));
+        }
+      };
+      dlg.addEventListener("click", (ev) => {
+        if (ev.target === dlg || ev.target.closest("[data-close-dialog]")) shut();
+      });
+      dlg.addEventListener("close", () => dlg.opener?.focus());
+      document.body.appendChild(dlg);
+    }
+    dlg.opener = opener;
+    if (typeof dlg.showModal === "function") dlg.showModal();
+    else dlg.setAttribute("open", "");
+    dlg.querySelector("[data-close-dialog]").focus();
+  }
   async function loadTop(seq) {
     const basis = $("top-basis");
     try {
@@ -3382,36 +3418,36 @@
       more.textContent = open ? "접기" : "TOP " + more.closest("section").querySelectorAll(".top-row").length + " 모두 보기";
       return;
     }
-    if (e.target.closest("#top-info")) app.compareSheet("데이터 안내", TOP_INFO);
+    const info = e.target.closest("#top-info");
+    if (info) openTopInfo(info);
   });
 
   // ---- detail hero (FE v2 §5 음식 상세): the headline number and the main chart are one unit, from the food's trend-v2.0
   // evaluation (/foods/{id}/trend → v2). The metric switch swaps the chart, never overlays units.
+  const V2_LIFE_TEXT = { ACTIVE: "관심이 이어지는 중", COOLING: "관심이 줄어드는 중", DORMANT: "관심이 거의 없음(휴면)", PROVISIONAL: "확인 중" };
   const HERO_STATUS = { RISING: "지금 뜨는 음식", SUSTAINED: "유행 지속", UNKNOWN: "확인 중" };
   const HERO_METRICS = [
     ["posts", "게시물 수", "건", "SNS 관심도 · 직접 언급 · 일별 게시물"],
     ["popularity", "인기도", "점", "인기도(0~100, 7일 게시물의 고정 척도)"],
-    ["detection", "탐지 점수", "점", "탐지 점수(0~100, 성장 중심)"],
+    ["detection", "상승 점수", "점", "상승 점수(0~100, 성장 중심)"],
   ];
-  // axis step 1, 2 or 5 x 10^k with at most five intervals (207 -> 50 up to 250, 66 -> 20 up to 80)
+  // axis step 1, 2 or 5 x 10^k with at most four intervals (207 -> 100 up to 300, 66 -> 20 up to 80)
   const niceStep = (top) => {
     for (let mag = 1; ; mag *= 10)
-      for (const m of [1, 2, 5]) if (Math.ceil(Math.max(top, 1) / (m * mag)) <= 5) return m * mag;
+      for (const m of [1, 2, 5]) if (Math.ceil(Math.max(top, 1) / (m * mag)) <= 4) return m * mag;
   };
-  function heroChart(days, metric, span) {
+  function heroChart(days, metric, span, W = 340, H = 200) {
     const rows = days.slice(-span),
       meta = HERO_METRICS.find((m) => m[0] === metric),
       vals = rows.map((d) => (typeof d[metric] === "number" && (metric !== "posts" || d.state === "COMPLETE") ? d[metric] : null)),
       known = vals.filter((v) => v !== null);
     if (!known.length) return '<p class="empty-data">이 기간에는 표시할 값이 없어요.</p>';
-    const W = 340,
-      H = 200,
-      L = 34,
+    const L = 34,
       R = 12,
       T = 14,
       B = 26,
       top = metric === "posts" ? Math.max(...known) : 100,
-      tickStep = metric === "posts" ? niceStep(top) : 25,
+      tickStep = metric === "posts" ? niceStep(top) : 50,
       nice = metric === "posts" ? Math.max(1, Math.ceil(top / tickStep)) * tickStep : 100,
       x = (i) => L + (rows.length === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (rows.length - 1)),
       y = (v) => T + (1 - v / nice) * (H - T - B);
@@ -3440,12 +3476,14 @@
       gaps = vals.filter((v) => v === null).length,
       summary = meta[1] + " 최근 " + rows.length + "일, 마지막 " + shortDate(rows[li].date) + " " + last + meta[2] + ", 최고 " + Math.max(...known) + meta[2] + (gaps ? ", 값이 없는 날 " + gaps + "일" : "");
     return (
-      '<div class="hero-plot" tabindex="0" role="img" aria-label="' + esc(summary) + '" data-hero-plot>' +
+      '<div class="hero-plot" tabindex="0" role="img" aria-roledescription="차트" aria-label="' + esc(summary) +
+      '" aria-describedby="hero-plot-help" data-hero-plot>' +
       '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" class="hero-svg" aria-hidden="true">' + grid +
       '<path d="' + path + '" class="hero-line"/>' + dots +
       '<circle cx="' + x(li).toFixed(1) + '" cy="' + y(last).toFixed(1) + '" r="5" class="hero-last"/>' + ticks +
-      '<line class="hero-cursor" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '" hidden/></svg>' +
-      '<p class="hero-readout" aria-live="polite">' + esc(shortDate(rows[li].date) + " · " + last + meta[2]) + "</p></div>" +
+      '<line class="hero-cursor" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '" hidden/></svg></div>' +
+      '<p class="hero-readout" aria-live="polite">' + esc(shortDate(rows[li].date) + " · " + last + meta[2]) + "</p>" +
+      '<p class="sr-only" id="hero-plot-help">차트에서 좌우 화살표로 날짜를 옮기면 그날 값을 읽어 줘요.</p>' +
       (gaps ? '<p class="hint hero-gap-note">끊긴 구간은 하루 전체를 읽지 못한 날이에요(0이 아니에요).</p>' : "") +
       '<details class="hero-table"><summary>날짜별 값 보기</summary><table><thead><tr><th scope="col">날짜</th><th scope="col">' + meta[1] +
       "</th></tr></thead><tbody>" +
@@ -3453,19 +3491,19 @@
       "</tbody></table></details>"
     );
   }
-  function bindHeroPlot(box, days, metric, span) {
+  function bindHeroPlot(box, days, metric, span, W = 340) {
     const plot = box.querySelector("[data-hero-plot]");
     if (!plot) return;
     const rows = days.slice(-span),
       meta = HERO_METRICS.find((m) => m[0] === metric),
-      out = plot.querySelector(".hero-readout"),
+      out = box.querySelector(".hero-readout"),
       cursor = plot.querySelector(".hero-cursor");
     let at = rows.length - 1;
     const show = (i) => {
       at = Math.max(0, Math.min(rows.length - 1, i));
       const d = rows[at],
         v = typeof d[metric] === "number" && (metric !== "posts" || d.state === "COMPLETE") ? d[metric] : null,
-        xx = 34 + (rows.length === 1 ? 147 : (at * (340 - 46)) / (rows.length - 1));
+        xx = 34 + (rows.length === 1 ? (W - 46) / 2 : (at * (W - 46)) / (rows.length - 1));
       cursor.removeAttribute("hidden");
       cursor.setAttribute("x1", xx);
       cursor.setAttribute("x2", xx);
@@ -3480,7 +3518,7 @@
     const fromPointer = (e) => {
       const r = plot.getBoundingClientRect(),
         rel = (e.clientX - r.left) / r.width,
-        i = Math.round(((rel * 340 - 34) / (340 - 46)) * (rows.length - 1));
+        i = Math.round(((rel * W - 34) / (W - 46)) * (rows.length - 1));
       show(i);
     };
     plot.addEventListener("pointermove", fromPointer);
@@ -3502,25 +3540,39 @@
           : "변화 확인 중";
     const state0 = { metric: "posts", span: Math.min(30, days.length) };
     const draw = () => {
-      box.querySelector(".hero-chart").innerHTML = heroChart(days, state0.metric, state0.span);
-      box.querySelectorAll("[data-hero-metric]").forEach((b) => b.setAttribute("aria-checked", b.dataset.heroMetric === state0.metric ? "true" : "false"));
-      box.querySelectorAll("[data-hero-span]").forEach((b) => b.setAttribute("aria-checked", Number(b.dataset.heroSpan) === state0.span ? "true" : "false"));
+      const holder = box.querySelector(".hero-chart"),
+        W = Math.max(280, Math.round(holder.clientWidth || 340)),
+        H = window.matchMedia?.("(min-width:768px)").matches ? 220 : 200; // the CSS height of .hero-svg
+      holder.innerHTML = heroChart(days, state0.metric, state0.span, W, H);
+      // F8: radio groups with a roving tabindex (Tab reaches the checked one, arrows move within the group)
+      box.querySelectorAll("[data-hero-metric]").forEach((b) => {
+        const on = b.dataset.heroMetric === state0.metric;
+        b.setAttribute("aria-checked", on ? "true" : "false");
+        b.tabIndex = on ? 0 : -1;
+      });
+      box.querySelectorAll("[data-hero-span]").forEach((b) => {
+        const on = Number(b.dataset.heroSpan) === state0.span;
+        b.setAttribute("aria-checked", on ? "true" : "false");
+        b.tabIndex = on ? 0 : -1;
+      });
       box.querySelector(".hero-chart-title").textContent = HERO_METRICS.find((m) => m[0] === state0.metric)[3];
-      bindHeroPlot(box, days, state0.metric, state0.span);
+      bindHeroPlot(box, days, state0.metric, state0.span, W);
     };
     const seg = (attr, opts) =>
       '<div class="hero-seg" role="radiogroup" aria-label="' + (attr === "metric" ? "지표" : "기간") + '">' +
       opts.map(([k, label]) => '<button type="button" role="radio" aria-checked="false" data-hero-' + attr + '="' + k + '">' + label + "</button>").join("") +
       "</div>";
-    const spans = [[7, "7일"]].concat(days.length > 7 ? [[Math.min(30, days.length), Math.min(30, days.length) + "일"]] : []);
-    state0.span = spans[spans.length - 1][0];
+    const spans = [[7, "7일"]]
+      .concat(days.length > 7 ? [[Math.min(30, days.length), Math.min(30, days.length) + "일"]] : [])
+      .concat(days.length > 30 ? [[Math.min(90, days.length), Math.min(90, days.length) + "일"]] : []);
+    state0.span = spans[Math.min(1, spans.length - 1)][0];
     box.innerHTML =
       (status ? '<span class="hero-status hero-' + esc(v2.public_status.toLowerCase()) + '">' + esc(status) + "</span>" : "") +
       '<p class="hero-number"><span class="hero-value">' + (posts === null ? "—" : posts.toLocaleString("ko-KR")) + '</span><span class="hero-unit">건</span></p>' +
       '<p class="hero-label">최근 7일 게시물' + (v2.posts_7d_estimated ? "(추정)" : "") + " · " + esc(shortDate(v2.as_of_date)) + " 기준</p>" +
       '<p class="hero-change">' + esc(change) + "</p>" +
       '<div class="hero-controls">' + seg("metric", HERO_METRICS.map((m) => [m[0], m[1]])) + seg("span", spans) + "</div>" +
-      '<h3 class="hero-chart-title"></h3><div class="hero-chart"></div>' +
+      '<h2 class="hero-chart-title"></h2><div class="hero-chart"></div>' +
       '<p class="hint">Instagram에서 이 음식 해시태그를 직접 검색해 읽은 게시물만 세요. 전체 게시물 수나 판매량이 아니에요.</p>';
     box.addEventListener("click", (e) => {
       const m = e.target.closest("[data-hero-metric]"),
@@ -3528,6 +3580,15 @@
       if (m) state0.metric = m.dataset.heroMetric;
       if (sp) state0.span = Number(sp.dataset.heroSpan);
       if (m || sp) draw();
+    });
+    box.addEventListener("keydown", (e) => {
+      const b = e.target.closest('.hero-seg [role="radio"]');
+      if (!b || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+      e.preventDefault();
+      const group = [...b.parentElement.querySelectorAll('[role="radio"]')],
+        next = group[(group.indexOf(b) + (e.key === "ArrowLeft" || e.key === "ArrowUp" ? group.length - 1 : 1)) % group.length];
+      next.click();
+      next.focus();
     });
     draw();
   }
@@ -3543,87 +3604,23 @@
       const d = r.data,
         c = d.components || {};
       renderHero(d.v2);
-      if (d.state !== "SCORED") {
-        score.innerHTML =
-          '<h3 class="live-sub">유행 점수</h3><p class="empty-data">아직 이 음식의 유행 점수를 계산하지 않았어요. 서버가 6시간마다 계산해요.</p>';
-      } else {
-        const missing = (d.basis.missing_components || []).map(
-          (k) => (PARTS.find((p) => p[0] === k) || [k, k])[1],
-        );
-        score.innerHTML =
-          '<h3 class="live-sub">유행 점수 <small>' +
-          esc(CONFIDENCE_TEXT[d.evidence_confidence] || "") +
-          "</small></h3>" +
-          viz.tiles(
-            [
-              viz.tile({
-                label: "유행 점수",
-                value: scoreText(c.trend_score),
-                unit: "/100",
-                sub:
-                  typeof c.trend_score === "number"
-                    ? "6개 항목 가중합"
-                    : "계산 안 함: " + (missing.join("·") || "항목 부족"),
-                spark: (d.history || []).map((h) => h.trend_score),
-                sparkLabel: "유행 점수 추이",
-              }),
-            ].concat(
-              PARTS.map(([k, label]) =>
-                viz.tile({
-                  label,
-                  value: scoreText(c[k]),
-                  unit: typeof c[k] === "number" ? "/100" : "",
-                }),
-              ),
-            ),
-          ) +
-          '<p class="hint">성장률·가속도는 50이 변화 없음이에요.<br>—는 관측이 부족해 계산하지 않은 값으로 0이 아니에요.<br>' +
-          "성장률 기준: " +
-          esc(
-            {
-              search_interest: "검색어 트렌드",
-              instagram_graph: "Instagram",
-              press: "언론 언급",
-            }[d.basis.growth_basis] || "없음",
-          ) +
-          " · 최근 7일 언급 출처 " +
-          esc((d.basis.diffusion_sources || []).length) +
-          "곳, 언론 매체 " +
-          esc(d.basis.press_outlets) +
-          "곳" +
-          (d.calculated_at ? " · 계산 " + esc(when(d.calculated_at)) : "") +
-          "</p>" +
-          (d.press_links?.length
-            ? '<h3 class="live-sub">언론 근거 <small>매체·날짜·원문 링크</small></h3>' +
-              pressLinks(d.press_links)
-            : "");
-      }
-      score.hidden = false;
-      const lc = d.lifecycle || {};
+      // audit F2: the public detail shows one judgement, trend-v2.0 (hero + lifecycle below). The old trend-score tiles
+      // (a second "인기도" on another formula) and the old lifecycle stay in the admin only.
+      const v2 = d.v2 || {};
+      score.innerHTML = d.press_links?.length
+        ? '<h3 class="live-sub">언론 관심 <small>매체·날짜·원문 링크</small></h3>' + pressLinks(d.press_links)
+        : "";
+      score.hidden = !d.press_links?.length;
       life.innerHTML =
         '<h3 class="live-sub">관심 흐름</h3>' +
-        (lc.state
+        (v2.state === "EVALUATED" && v2.lifecycle
           ? "<p><strong>" +
-            esc(LIFECYCLE_TEXT[lc.state] || lc.state) +
+            esc(V2_LIFE_TEXT[v2.lifecycle] || "확인 중") +
             "</strong>" +
-            (lc.since ? " · " + esc(when(lc.since)) + "부터" : "") +
-            (lc.previous_state
-              ? " · 이전 " +
-                esc(LIFECYCLE_TEXT[lc.previous_state] || lc.previous_state)
-              : "") +
+            (v2.lifecycle_since ? " · " + esc(when(v2.lifecycle_since)) + "부터" : "") +
+            (v2.episode_no > 1 ? " · 다시 늘어난 " + esc(v2.episode_no) + "번째 흐름" : "") +
             "</p>"
-          : '<p class="empty-data">아직 판정하지 않았어요.</p>') +
-        "<p>" +
-        (typeof c.growth === "number"
-          ? "증감: 성장률 " +
-            esc(scoreText(c.growth)) +
-            "/100 (50=변화 없음, 최근 7일과 그 앞 23일" +
-            (d.basis?.growth_bound === "LOWER"
-              ? ", 수집 상한 때문에 최소값"
-              : "") +
-            ")"
-          : "증감: 변화 확인 중 · 같은 출처의 이전 기간 관측이 쌓이면 판정해요.") +
-        "</p>" +
+          : '<p class="empty-data">아직 판정할 만큼 관측이 쌓이지 않았어요.</p>') +
         '<p class="hint">관측된 상태를 나타낼 뿐 앞으로를 예측하지 않아요.</p>';
       life.hidden = false;
       const jobs = d.search_backfill || [];
@@ -3658,11 +3655,7 @@
         $("v2-hero").innerHTML = trendUnavailable(error)
           ? '<p class="hint">이 데이터 모드에서는 유행 추이를 제공하지 않아요.</p>'
           : errorBlock(error, "trend");
-      if (seq !== state.detailSeq) return;
-      if (trendUnavailable(error)) return;
-      score.innerHTML =
-        '<h3 class="live-sub">유행 점수</h3>' + errorBlock(error, "trend");
-      score.hidden = false;
+      // the hero above already shows this error once (audit F3: no second block)
     }
   }
 

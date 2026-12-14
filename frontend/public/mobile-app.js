@@ -134,7 +134,7 @@
   verifyNote.textContent += ' 체험 확인 코드: 123456.';
   const resetButton = document.createElement('button');resetButton.className='secondary-button app-auth-continue';resetButton.textContent='체험용 재설정 링크 열기';
   resetButton.onclick=()=>app.setView('reset-new');document.querySelector('#phone-reset-confirm .auth-content').append(resetButton);
-  const productLink=document.createElement('button');productLink.dataset.appProducts='';productLink.textContent='제품 자료로 후보 비교하기 ↗';
+  const productLink=document.createElement('button');productLink.dataset.appProducts='';productLink.textContent='제품 자료로 비교하기 ↗';
   document.querySelector('.app-data-link').append(productLink);
   document.querySelector('#phone-saved #saved-member').insertAdjacentHTML('beforeend','<a class="app-evidence-link" href="#/evidence-reviews">저장한 데이터 근거 보기 <span>↗</span></a>');
   document.querySelector('#account-identity .identity-note').textContent = '검토 기록은 현재 브라우저에 저장됩니다. 다른 기기와 동기화되지 않습니다.';
