@@ -207,7 +207,8 @@ class ScoreTest(unittest.TestCase):
         self.assertTrue(ev['new_interest'], ev['gate'])
         self.assertFalse(ev['rising'])                            # no growth claim
         self.assertIsNotNone(ev['components']['rising_score'])
-        self.assertFalse(self.emerging(prior=12)['new_interest'])  # an old name the service saw before
+        self.assertFalse(self.emerging(prior=12)['new_interest'])  # an old name the service saw before (> 0.25 a read day)
+        self.assertTrue(self.emerging(prior=3)['new_interest'])    # 3 posts over 21 read days: rare before
         self.assertFalse(self.emerging(recent=0)['new_interest'])  # not spreading beyond its own hashtag
         self.assertTrue(self.emerging(recent=0, ctx={'press': {D0 + timedelta(days=28): 1}})['new_interest'])   # press counts
         self.assertFalse(self.emerging(observed=False)['new_interest'])   # the days before were not read: unknown, not new

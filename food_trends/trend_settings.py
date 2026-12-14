@@ -109,12 +109,13 @@ DEFAULTS = {
            'diffusion_scale': 2.5, 'sustain_days': 14, 'sustain_min_days': 7, 'sustain_min_posts': 3,
            'grace_hours': 6, 'backfill_days': 45,
            # trend-v2.3 (2026-12-15) A emergence: the recent scale (the last new_min_days days read whole, >= new_min_posts_3d
-           # posts on >= new_min_active_days of them), absent before (<= emerge_max_prior background posts -- posts of the OTHER
-           # Instagram searches naming it -- in the emerge_prior_days ending emerge_gap_days before the day, >=
-           # emerge_min_prior_observed_days of them read) and spreading (>= emerge_min_spread background posts in 7 days, or a
-           # press / Google Trends RSS mention). Prior + gap stay inside the 30-day Instagram retention.
+           # posts on >= new_min_active_days of them), absent before (background posts -- posts of the OTHER Instagram searches
+           # naming it -- <= emerge_max_prior_per_day per read day over the read days among the emerge_prior_days ending
+           # emerge_gap_days before the day, cut at the 30-day Instagram retention; >= emerge_min_prior_observed_days read days)
+           # and spreading (>= emerge_min_spread background posts in 7 days, or a press / Google Trends RSS mention)
            'new_min_days': 3, 'new_min_posts_3d': 30, 'new_min_active_days': 2,
-           'emerge_prior_days': 21, 'emerge_gap_days': 7, 'emerge_min_prior_observed_days': 14, 'emerge_max_prior': 5, 'emerge_min_spread': 3,
+           'emerge_prior_days': 21, 'emerge_gap_days': 7, 'emerge_min_prior_observed_days': 5, 'emerge_max_prior_per_day': 0.25,
+           'emerge_min_spread': 3,
            # trend-v2.3 B surge: a window of 24 h / 72 h / 7 days (all read whole) against the usual level, the mean of the read
            # days in the surge_baseline_days before it (>= surge_min_baseline_days of them): at least min_recent posts, an
            # absolute increase of min_increase and a ratio (c+1)/(e+1) of min_ratio

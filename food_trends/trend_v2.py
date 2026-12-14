@@ -35,8 +35,8 @@ and needs no composite score (D, acceleration and sustain are still computed and
   A emergence (rising_basis NEW_INTEREST)  the last new_min_days days read whole with >= new_min_posts_3d posts on
         >= new_min_active_days of them, AND the name was absent or rare before: the posts found by the service's OTHER
         Instagram searches that mention it (the background; never its own hashtag, so starting to search a name never makes it
-        new) number <= emerge_max_prior in the emerge_prior_days ending emerge_gap_days before the day (>= emerge_min_prior_
-        observed_days of them read), AND it spreads: >= emerge_min_spread background posts in the last 7 days, or a press or
+        new) number <= emerge_max_prior_per_day per read day over the read days of the emerge_prior_days ending
+        emerge_gap_days before the day (>= emerge_min_prior_observed_days read; an unread day is never 0), AND it spreads: >= emerge_min_spread background posts in the last 7 days, or a press or
         Google Trends RSS mention. No growth rate is made up (growth_rate stays the 3-day comparison or null).
   B surge (rising_basis GROWTH)  for a window of 24 h, 72 h or 7 days ending the day, all read whole: its posts against the
         usual level (the mean of the read days in the surge_baseline_days before the window, >= surge_min_baseline_days; a read
@@ -357,10 +357,11 @@ def _iso(v):
 
 def novelty(bg, observed, d, ctx, v, horizon):
     """A's "it was not there before" (trend-v2.3) from the background (load_background): posts that mention the subject and
-    were found by the service's other Instagram searches, by publication KST day. prior = those of the emerge_prior_days
-    ending emerge_gap_days before d; recent_background = those of the 7 days ending d; spread = recent_background >=
-    emerge_min_spread or a press / Google Trends RSS mention in those 7 days. (None, info) when the prior days were not read
-    (fewer than emerge_min_prior_observed_days with any Instagram search) or reach past the data kept (horizon)."""
+    were found by the service's other Instagram searches, by publication KST day. prior = those of the read days among the
+    emerge_prior_days ending emerge_gap_days before d (cut at the data kept, horizon); absent before = prior <=
+    emerge_max_prior_per_day x those read days; recent_background = those of the 7 days ending d; spread = recent_background
+    >= emerge_min_spread or a press / Google Trends RSS mention in those 7 days. (None, info) when fewer than
+    emerge_min_prior_observed_days of the prior days were read by any Instagram search (an unread day is never 0)."""
     days = (bg or {}).get('days') or {}
     seven = [d - timedelta(days=i) for i in range(7)]
     recent = sum(days.get(x, 0) for x in seven)
@@ -373,15 +374,14 @@ def novelty(bg, observed, d, ctx, v, horizon):
     if bg is None or observed is None:
         return None, dict(info, reason='NO_BACKGROUND')
     last = d - timedelta(days=v['emerge_gap_days'])
-    prior_days = [last - timedelta(days=i) for i in range(v['emerge_prior_days'])]
-    if horizon is not None and min(prior_days) < horizon:
-        return None, dict(info, reason='BEYOND_RETENTION')
-    read = sum(1 for x in prior_days if x in observed)
-    if read < v['emerge_min_prior_observed_days']:
-        return None, dict(info, reason='PRIOR_NOT_READ', prior_read_days=read)
-    prior = sum(days.get(x, 0) for x in prior_days)
-    return prior <= v['emerge_max_prior'], dict(info, prior=prior, prior_read_days=read, prior_from=min(prior_days).isoformat(),
-                                                 prior_to=last.isoformat())
+    prior_days = [x for x in (last - timedelta(days=i) for i in range(v['emerge_prior_days'])) if horizon is None or x >= horizon]
+    read_days = [x for x in prior_days if x in observed]
+    if len(read_days) < v['emerge_min_prior_observed_days']:
+        return None, dict(info, reason='PRIOR_NOT_READ', prior_read_days=len(read_days))
+    prior = sum(days.get(x, 0) for x in read_days)
+    limit = v['emerge_max_prior_per_day'] * len(read_days)
+    return prior <= limit, dict(info, prior=prior, prior_limit=round(limit, 2), prior_read_days=len(read_days),
+                                prior_from=min(read_days).isoformat(), prior_to=max(read_days).isoformat())
 
 
 def emergence(c, info, novel, v):
@@ -405,7 +405,7 @@ def rising_score(c, info, v, surged, emerged):
         rel = 50 + 50 * math.tanh(math.log(info['surge']['best_ratio']) / scale)
     elif emerged:
         nov = info['novelty']
-        prior7 = nov['prior'] * 7.0 / v['emerge_prior_days']
+        prior7 = nov['prior'] * 7.0 / nov['prior_read_days']
         rel = 50 + 50 * math.tanh(math.log((nov['recent_background'] + 1.0) / (prior7 + 1.0)) / scale)
     else:
         return None
