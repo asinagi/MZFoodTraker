@@ -75,7 +75,12 @@
         data.open(pane,query.get('q') || '',query.get('src') || '');
       } else {
         data.hide();lastAppRoute = raw;
-        if (route[0] === 'menus' && MENU_KEY.test(route[1] || '')) {
+        if (route[0] === 'menus' && /^TERM_/.test(route[1] || '')) {
+          // 2026-12-14 (trend-v2.0, F06/F08): candidate pages are admin-only; an old public address lands on 유행 음식
+          history.replaceState({mz:true},'','#/home');app.setView('home');label('home');
+          if (window.MZHomeTab) window.MZHomeTab('trending', false);
+          if (app.notifyHome) app.notifyHome('후보 정보는 공개하지 않아요. 확인된 유행 음식을 보여드릴게요.');
+        } else if (route[0] === 'menus' && MENU_KEY.test(route[1] || '')) {
           app.openDetail(route[1]);
           if (route[2] === 'products' && ['dough','mix'].includes(route[3]) && route[1] === 'butter') app.openProduct(route[3]);
           if (route[2] === 'compare' && route[1] === 'butter') app.compare();

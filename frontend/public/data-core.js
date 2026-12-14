@@ -68,11 +68,11 @@
       meta?.data_mode === "database" &&
       meta?.observation_origin === "live_api"
     )
-      return "DB 관측 기록 · 실시간 조회 아님";
+      return "최근 업데이트";
     return "출처 확인 필요";
   }
   function validEndpoint(path) {
-    return /^\/api\/v1\/(health|foods(?:\/[A-Za-z0-9_-]{1,128}(?:\/(?:timeline|metrics|public-supply|videos|search-interest|instagram-insights|trends-explore|search-trends|trend))?)?|sources\/status|trends\/(?:rankings|lists|candidates\/[A-Za-z0-9_-]{1,128})|public-data\/(?:products(?:\/[0-9]{1,20})?|ingredients|makers|food-types|status|foods\/[A-Za-z0-9_-]{1,128}\/analysis))(?:\?[^#]*)?$/.test(
+    return /^\/api\/v1\/(health|foods(?:\/[A-Za-z0-9_-]{1,128}(?:\/(?:timeline|metrics|public-supply|videos|search-interest|instagram-insights|trends-explore|search-trends|trend))?)?|sources\/status|trends\/(?:rankings|lists|top)|public-data\/(?:products(?:\/[0-9]{1,20})?|ingredients|makers|food-types|status|foods\/[A-Za-z0-9_-]{1,128}\/analysis))(?:\?[^#]*)?$/.test(
       path,
     );
   }
@@ -81,7 +81,7 @@
   const CODE_LABELS = {
     coverage: {
       COMPLETE: "전체 관측",
-      LIMITED: "수집 쪽수 상한까지만 관측",
+      LIMITED: "일부 게시물만 집계",
       PARTIAL: "일부 기간만 관측",
       NONE: "관측 없음",
     },
@@ -326,7 +326,7 @@
   const validFoodId = (id) =>
     typeof id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(id);
   const SUPPLY_COUNT_LABEL =
-    "품목제조보고 신고 제품 수 · 판매량·생산량이 아닙니다";
+    "등록 제품 수(품목제조보고) · 판매량·생산량이 아닙니다";
   // One source's period value from /metrics. null stays null (미관측); 0 is an observed zero.
   function metricView(metric) {
     const current = metric?.current || {};
@@ -389,7 +389,7 @@
         ingredients: [],
         products: [],
         summary:
-          "아직 공공데이터를 조회하지 않았어요. 신고 제품 0건과 다릅니다.",
+          "아직 공공데이터를 조회하지 않았어요. 등록 제품 0건과 다릅니다.",
       };
     const c = data.counts || {};
     // market.truncated: the record compared each name's provider total_count with the rows received (true/false). Only
@@ -403,7 +403,7 @@
       collected: true,
       counts: c,
       summary:
-        "신고 제품 " +
+        "등록 제품 " +
         c.products +
         "건 (음식 자체 " +
         c.core_products +
@@ -419,7 +419,7 @@
       basis:
         data.ingredient_basis === "core"
           ? "음식 자체 제품 기준"
-          : "전체 신고 제품 기준",
+          : "전체 등록 제품 기준",
       ingredients: (data.top_ingredients || []).map((i) => ({
         name: safeText(i.ingredient),
         products: i.products,

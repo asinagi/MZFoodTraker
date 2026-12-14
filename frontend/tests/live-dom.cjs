@@ -30,44 +30,25 @@ function fakeApi(url, mode) {
     if (mode === "sparse") { doc.response.data.items = []; doc.response.data.excluded = {insufficient_coverage: 2, not_observed: 6, zero_value: 0}; }
     return reply(doc);
   }
-  // TREND-UPGRADE routes: app_mock answers 503 DATA_UNAVAILABLE not_available_in_mock (no Mock trend data); mode "trend"
-  // stands in for a deployed trend worker so the slots can be checked
-  if (p === "/api/v1/trends/lists" || /^\/api\/v1\/foods\/[^/]+\/trend$/.test(p) || p.startsWith("/api/v1/trends/candidates/")) {
+  // trend routes: app_mock answers 503 DATA_UNAVAILABLE not_available_in_mock (no Mock trend data); mode "trend" stands in for
+  // a deployed trend worker (trend-v2.0 TOP snapshot and a food's v2 evaluation). Candidate routes left the public API
+  // (2026-12-14, F06/F08): the screens must never ask for them.
+  if (p === "/api/v1/trends/top" || /^\/api\/v1\/foods\/[^/]+\/trend$/.test(p)) {
     const meta = ex("health").response.meta;
     if (mode !== "trend") return {ok: false, status: 503, json: async () => ({meta, error: {code: "DATA_UNAVAILABLE", message: "데이터 저장소를 사용할 수 없습니다.",
       details: [{parameter: null, reason: "not_available_in_mock", allowed: null}]}})};
+    if (p === "/api/v1/trends/top") return {ok: true, status: 200, json: async () => ({meta, data: structuredClone(TOP)})};
     const parts = {trend_score: null, popularity: 72.4, growth: 81.0, acceleration: null, diffusion: 63.2, recency: 90.1, persistence: 55.0, market_expansion: null, discovery_score: null};
     const link = {source_code: "press_kfoodtimes", outlet: "한국외식신문", published_at: "2026-11-02T01:00:00Z", url: "https://example.invalid/a1"};
-    if (p === "/api/v1/trends/lists") {
-      const type = q.get("type"), items = type === "rising" ? [{rank: 1, previous_rank: null, rank_change: null, movement: "NEW", subject: "FOOD", food_id: "FOOD_MOCK_DUJJONKU",
-        candidate_id: null, name: "[MOCK] 두쫀쿠", score: 81.0, components: parts, evidence_confidence: "MEDIUM", lifecycle_state: "RISING", verified: true, rise: null, timeline: null, links: []}]
-        : (CANDIDATE_LISTS[type] || []).map((key, n) => ({rank: n + 1, previous_rank: null, rank_change: null, movement: "NEW", subject: "CANDIDATE", food_id: null,
-          ...structuredClone(CANDIDATES[key]), links: key === "BUTTER" ? [link] : []}));
-      return {ok: true, status: 200, json: async () => ({meta, data: {type, calculated_at: "2026-11-03T00:00:00Z", algorithm_version: "semantic-rules-v2",
-        basis: "테스트 기준 " + type, notes: [], items}})};
-    }
-    if (p.startsWith("/api/v1/trends/candidates/")) {  // the candidate detail; a name no list held answers 404 like the app API
-      const key = Object.keys(CANDIDATES).find((k) => CANDIDATES[k].candidate_id === p.split("/").pop());
-      if (!key) return reply(ex("error-food-not-found"));
-      const c = structuredClone(CANDIDATES[key]);
-      return {ok: true, status: 200, json: async () => ({meta, data: {candidate_id: c.candidate_id, name: c.name, canonical_name: c.name, entity_type: "DISH", candidate_type: "DISH",
-        approved: false, calculated_at: "2026-11-03T00:00:00Z", lifecycle_state: c.lifecycle_state, evidence_confidence: "MEDIUM", timeline: c.timeline,
-        interest: {popularity: 40.2, momentum: c.rise?.momentum ?? null, mentions_7d: c.rise?.mentions_7d ?? null,
-          by_source: [{source: "press", last_7d: 3, previous_7d: 1, change_pct: 200}, {source: "instagram_cotag", last_7d: 16, previous_7d: null, change_pct: null}],
-          last_observed_at: c.timeline.last_observed_at, sufficiency: "PARTIAL", rise: c.rise},
-        series: [{source: "press", unit: "언론 기사 수", complete: true, daily: [{date: "2026-10-31", count: 0}, {date: "2026-11-01", count: 1}, {date: "2026-11-03", count: 2}]},
-          {source: "instagram_cotag", unit: "Instagram 게시물 수", complete: false, daily: [{date: "2026-11-01", count: 4}, {date: "2026-11-02", count: 12}]}],
-        active_tracking: c.active_tracking, lists: [{type: "candidate_rising", rank: 1, score: 74, calculated_at: "2026-11-03T00:00:00Z"}],
-        links: [link], notes: ["후보는 승인된 음식이 아닙니다."]}})};
-    }
     return {ok: true, status: 200, json: async () => ({meta, data: {food: {food_id: "FOOD_MOCK_DUJJONKU", canonical_name: "[MOCK] 두쫀쿠", entity_kind: "PRODUCT"},
       state: "SCORED", calculated_at: "2026-11-03T00:00:00Z", algorithm_version: "trend-score-v1", components: parts, evidence_confidence: "MEDIUM",
       lifecycle: {state: "RISING", since: "2026-11-01T00:00:00Z", previous_state: "NEW"},
       basis: {growth_basis: "instagram_graph", growth_bound: "EXACT", diffusion_sources: ["instagram_graph", "press"], press_outlets: 1, last_mention_at: "2026-11-02T01:00:00Z",
         missing_components: ["acceleration"]},
       history: [{calculated_at: "2026-11-02T18:00:00Z", trend_score: null, popularity: 70, growth: 80, lifecycle_state: "RISING"}],
-      search_backfill: [{job_kind: "TS_90D", status: "WAITING_PROVIDER", finished_at: null}], press_links: [link], notes: []}})};
+      search_backfill: [{job_kind: "TS_90D", status: "WAITING_PROVIDER", finished_at: null}], press_links: [link], notes: [], v2: structuredClone(V2_FOOD)}})};
   }
+  if (p.startsWith("/api/v1/trends/candidates/") || p === "/api/v1/trends/lists") return reply(ex("error-route-not-found"));
   const traits = p.match(/^\/api\/v1\/foods\/([^/]+)\/(instagram-insights|trends-explore|search-trends)$/);
   if (traits) {  // the Mock examples: 두쫀쿠 has both, every other food answers NOT_COLLECTED
     const [, fid, kind] = traits, base = kind === "instagram-insights" ? "food-instagram-insights" : kind === "search-trends" ? "food-search-trends" : "food-trends-explore";
@@ -121,41 +102,32 @@ function fakeApi(url, mode) {
   const d = ex("food-public-supply-not-collected"); d.response.data.food = ref; return reply(d);
 }
 
-// trend mode candidates (synthetic): a confirmed rise, an early signal (no baseline), a steady name, and an old snapshot
-// row (rise null) that must never be shown as rising
-const tl = (first) => ({first_observed_at: first, discovered_at: "2026-11-01T02:00:00Z", first_rising_at: null, tracking_started_at: null,
-  last_observed_at: "2026-11-03T01:00:00Z", age_days: 3});
-const CANDIDATES = {
-  FRUIT: {candidate_id: "TERM_TEST_FRUITMOCHI", name: "[TEST] 과일모찌", score: 74, lifecycle_state: "RISING", evidence_confidence: "MEDIUM", components: {},
-    rise: {status: "RISING", reason: "INCREASE_WITH_EVIDENCE", window: "72h", recent: 14, previous: 5, active_days: 3, change_pct: 180, momentum: 74, mentions_7d: 19, since: "2026-11-02T00:00:00Z"},
-    timeline: {...tl("2026-10-31T01:00:00Z"), first_rising_at: "2026-11-02T00:00:00Z"}, active_tracking: null},
-  MERINGUE: {candidate_id: "TERM_TEST_MERINGUEROLL", name: "[TEST] 머랭롤", score: 52, lifecycle_state: "NEW", evidence_confidence: "LOW", components: {},
-    rise: {status: "EARLY_SIGNAL", reason: "NO_BASELINE", window: "72h", recent: 6, previous: 0, active_days: 2, change_pct: null, momentum: 99, mentions_7d: 6, since: "2026-11-03T00:00:00Z"},
-    timeline: {...tl("2026-11-01T05:00:00Z"), tracking_started_at: "2026-11-02T01:00:00Z"},
-    active_tracking: {status: "ACTIVE", started_at: "2026-11-02T01:00:00Z", released_at: null, release_reason: null, found_path: "INDEPENDENT", source: "instagram_hashtag_recent_media",
-      observation: {posts_24h: 40, posts_72h: 55, posts_7d: 55, daily: [{date: "2026-11-02", posts: 15, complete: false}, {date: "2026-11-03", posts: 40, complete: false}],
-        complete_days: 0, observed_hours: 26, searches: 9, failed_searches: 0, last_observed_at: "2026-11-03T02:00:00Z", hashtag_found: true, lower_bound: false, growth: null, sufficiency: "INSUFFICIENT"}}},
-  BUTTER: {candidate_id: "TERM_TEST_BUTTERTTEOK", name: "[TEST] 버터떡", score: 77, lifecycle_state: "SUSTAINED", evidence_confidence: "LOW", components: {},
-    rise: {status: "STEADY", reason: "SMALL_CHANGE", window: "7d", recent: 12, previous: 11, active_days: 5, change_pct: 9.1, momentum: 53, mentions_7d: 12, since: "2026-11-01T00:00:00Z"},
-    timeline: tl("2026-10-30T01:00:00Z"), active_tracking: null},
-  DROP: {candidate_id: "TERM_TEST_DROP", name: "[TEST] 초코모찌", score: 55, lifecycle_state: "DECLINING", evidence_confidence: "LOW", components: {},
-    rise: {status: "STEADY", reason: "NO_INCREASE", window: "72h", recent: 0, previous: 8, active_days: 0, change_pct: -100, momentum: 20, mentions_7d: 12, since: "2026-11-03T00:00:00Z"},
-    timeline: tl("2026-10-30T01:00:00Z"), active_tracking: null},
-  WORD: {candidate_id: "TERM_TEST_WORD", name: "[TEST] 커피", score: 40, lifecycle_state: "NEW", evidence_confidence: "LOW", components: {},
-    rise: {status: "EARLY_SIGNAL", reason: "NO_BASELINE", window: "24h", recent: 3, previous: 0, active_days: 1, change_pct: null, momentum: 99, mentions_7d: 4, since: "2026-11-03T00:00:00Z"},
-    timeline: tl("2026-10-30T01:00:00Z"), active_tracking: null},
-  // a tracked name whose own search read two whole 3-day periods: its rise compares them (scope TRACKING, 2026-12-11)
-  PAV: {candidate_id: "TERM_TEST_PAVLOVA", name: "[TEST] 파블로바", score: 70, lifecycle_state: "RISING", evidence_confidence: "LOW", components: {},
-    rise: {status: "RISING", reason: "INCREASE_WITH_EVIDENCE", window: "72h", recent: 60, previous: 30, active_days: 3, change_pct: 100, momentum: 87.4, mentions_7d: 4,
-      since: "2026-11-03T00:00:00Z", scope: "TRACKING", periods: {previous_from: "2026-10-27", previous_to: "2026-10-29", recent_from: "2026-10-30", recent_to: "2026-11-01"}},
-    timeline: {...tl("2026-10-25T01:00:00Z"), first_rising_at: "2026-11-03T00:00:00Z", tracking_started_at: "2026-10-26T01:00:00Z"},
-    active_tracking: {status: "ACTIVE", started_at: "2026-10-26T01:00:00Z", released_at: null, release_reason: null, found_path: "INDEPENDENT", source: "instagram_hashtag_recent_media",
-      observation: {posts_24h: 21, posts_72h: 60, posts_7d: 90, daily: [{date: "2026-10-26", posts: 50, complete: false}, {date: "2026-10-27", posts: 10, complete: true}],
-        complete_days: 6, observed_hours: 170, searches: 57, failed_searches: 0, last_observed_at: "2026-11-03T02:00:00Z", hashtag_found: true, lower_bound: false, growth: 55, sufficiency: "SUFFICIENT"}}},
-  OLD: {candidate_id: "TERM_TEST_OLDSNAPSHOT", name: "[TEST] 예전기록", score: 99, lifecycle_state: "EMERGING", evidence_confidence: "LOW", components: {}, rise: null,
-    timeline: tl("2026-11-02T01:00:00Z"), active_tracking: null},
-};
-const CANDIDATE_LISTS = {candidate_rising: ["FRUIT", "PAV", "OLD"], candidate_popular: ["BUTTER", "FRUIT", "MERINGUE", "DROP", "WORD"], new_candidates: ["BUTTER", "MERINGUE"], candidate_tracked: ["MERINGUE"]};
+// trend mode (synthetic, [MOCK] names only): one TOP snapshot of trend-v2.0 — one rising food (EMPTY would also be valid),
+// seven sustained foods (more than the five shown first), a sparkline with an unread day (null) — and one food's v2 days
+const spark = (vals) => vals.map((v, i) => ({date: "2026-10-" + String(27 + i).padStart(2, "0"), value: v, state: v === null ? "LIMITED" : "COMPLETE"}));
+const topItem = (rank, food_id, name, extra = {}) => ({rank, previous_rank: null, rank_change: null, movement: "NEW", food_id, name,
+  public_status: "SUSTAINED", lifecycle: "ACTIVE", components: {popularity: 80 - rank, growth: 50, acceleration: null, diffusion: null, recency: 90, sustain: 70},
+  posts_7d: 300 - rank * 20, posts_7d_estimated: false, recent_72h: 120, previous_72h: 100, growth_rate: 0.2, sparkline: spark([40, 41, 39, 44, 42, 45, 43]), ...extra});
+const TOP = {policy_version: "trend-v2.0", snapshot_id: "SNAP_TEST", calculated_at: "2026-11-03T01:10:00Z", as_of_date: "2026-11-02", previous_as_of_date: "2026-11-01",
+  foods_evaluated: 8, notes: [],
+  rising: {status: "OK", ranked_by: "detection", basis: "", items: [topItem(1, "FOOD_MOCK_MALATANG", "[MOCK] 마라탕",
+    {public_status: "RISING", recent_72h: 60, previous_72h: 20, growth_rate: 2.0, posts_7d: 90, sparkline: spark([3, 5, null, 12, 20, 25, 30])})]},
+  sustained: {status: "OK", ranked_by: "popularity", basis: "", items: [
+    topItem(1, "FOOD_MOCK_DUJJONKU", "[MOCK] 두쫀쿠", {previous_rank: 3, rank_change: 2, movement: "UP", posts_7d: 1234}),
+    topItem(2, "FOOD_MOCK_BUTTERTTEOK", "[MOCK] 버터떡", {previous_rank: 1, rank_change: -1, movement: "DOWN"}),
+    topItem(3, "FOOD_MOCK_YAKGWA", "[MOCK] 약과", {previous_rank: 3, rank_change: 0, movement: "SAME", previous_72h: 0, growth_rate: null}),
+    topItem(4, "FOOD_MOCK_JJAPJJONKU", "[MOCK] 짭쫀쿠", {posts_7d_estimated: true}),
+    topItem(5, "FOOD_MOCK_TANGHULU", "[MOCK] 탕후루"),
+    topItem(6, "FOOD_MOCK_PISTACHIO", "[MOCK] 피스타치오 크림"),
+    topItem(7, "FOOD_MOCK_HEUGIMJA", "[MOCK] 흑임자 라떼")]}};
+// the food's last 10 evaluated days: 10-29 LIMITED (read in part: a gap, not 3) and 10-31 NOT_OBSERVED (null)
+const V2_DAYS = [[24, "COMPLETE", 40], [25, "COMPLETE", 44], [26, "COMPLETE", 41], [27, "COMPLETE", 50], [28, "COMPLETE", 52], [29, "LIMITED", 3],
+  [30, "COMPLETE", 55], [31, "NOT_OBSERVED", null], [32, "COMPLETE", 61], [33, "COMPLETE", 66]].map(([n, state, posts]) => ({
+  date: n <= 31 ? "2026-10-" + n : "2026-11-0" + (n - 31), state, posts, popularity: posts === null ? null : 60 + n / 10,
+  detection: posts === null ? null : 50 + n / 10, tracking: null, public_status: "SUSTAINED"}));
+const V2_FOOD = {policy_version: "trend-v2.0", state: "EVALUATED", as_of_date: "2026-11-02", components: {popularity: 63.3, growth: 61.0, acceleration: null, diffusion: null, recency: 90, sustain: 70},
+  missing: ["acceleration", "diffusion"], public_status: "SUSTAINED", lifecycle: "ACTIVE", lifecycle_since: "2026-10-24T15:00:00Z", sustained: true, episode_no: 1,
+  posts_7d: 390, recent_72h: 182, previous_72h: 146, growth_rate: 0.25, days: V2_DAYS};
 
 async function boot(hash, {mode = "ok", storage = {}} = {}) {
   const vc = new VirtualConsole(); vc.on("jsdomError", (e) => errors.push(e.message));
@@ -201,25 +173,34 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.match(d.getElementById("live-home-mode").textContent, /Mock/);
   assert.ok(calls.some((c) => c.startsWith("/api/v1/foods?") && c.includes("sort=-last_observed_at")));
   await until(() => d.querySelectorAll("#live-status .live-status-list li").length === 4, "source status");
-  // 1b. 인기 음식: the 7-day single-source ranking, with change vs the previous week. It is the current level, never shown as
-  //     지금 뜨는 음식: with no trend lists (Mock answers 503) that section says so instead of a post count order (final spec F07)
-  await until(() => d.querySelectorAll("#live-popular .live-trend").length === 3, "popular ranking");
-  assert.match(d.getElementById("live-popular").textContent, /7일 순위 \(\d{4}-\d\d-\d\d ~ \d{4}-\d\d-\d\d\)/, "the ranking says which 7 days");
-  assert.match(d.getElementById("live-popular").textContent, /늘고 있는지와는 다른 질문/, "popular is not rising (final spec F07)");
-  assert.match(d.querySelector("#live-popular .live-trend").textContent, /두쫀쿠.*게시물 181건.*\+39/s);
-  assert.match(d.getElementById("live-popular").textContent, /합산하지 않습니다/);
-  await until(() => /증가 판정을 제공하지 않아요/.test(d.getElementById("live-trending").textContent), "no rise in Mock");
-  assert.equal(d.querySelectorAll("#live-trending .live-trend").length, 0, "no post count order as rising");
-  assert.ok(d.getElementById("live-new").hidden && d.getElementById("live-tracked").hidden && d.getElementById("live-popular-candidates").hidden, "candidate sections need the trend worker");
+  // 1b. trend-v2.0 (2026-12-14, F06/F07): three tabs; 유행 음식 holds exactly the two public lists of /trends/top. Mock has no
+  //     trend data (503): both lists say so, nothing is ranked by post count, no candidate section, no candidate route asked
+  assert.deepEqual([...d.querySelectorAll("#home-cat-tabs [role=tab]")].map((b) => b.textContent), ["유행 음식", "시장·연관 분석", "전체 메뉴"]);
+  assert.equal(d.querySelector("#home-cat-tabs [aria-selected=true]").dataset.homeTab, "trending");
+  assert.ok(!d.getElementById("home-panel-trending").hidden && d.getElementById("home-panel-charts").hidden && d.getElementById("home-panel-all").hidden);
+  await until(() => ["top-rising-body", "top-sustained-body"].every((id) => /이 데이터 모드에서는 유행 목록을 제공하지 않아요/.test(d.getElementById(id).textContent)), "no lists in Mock");
+  assert.equal(d.querySelectorAll("#home-panel-trending section").length, 2, "exactly two public lists");
+  assert.deepEqual([...d.querySelectorAll("#home-panel-trending section h2")].map((h) => h.textContent), ["지금 뜨는 음식", "유행이 지속되는 음식"]);
+  assert.equal(d.querySelectorAll(".top-row").length, 0, "nothing ranked without the trend worker");
+  for (const gone of ["live-popular", "live-trending", "live-new", "live-tracked", "live-popular-candidates", "live-rank-change"]) assert.equal(d.getElementById(gone), null, gone + " left the public home");
+  assert.ok(calls.includes("/api/v1/trends/top"));
+  // tabs: arrow keys and Home/End move the selection and the panel with it (WAI-ARIA tabs)
+  d.getElementById("home-tab-trending").dispatchEvent(new w.KeyboardEvent("keydown", {key: "ArrowRight", bubbles: true}));
+  assert.equal(d.querySelector("#home-cat-tabs [aria-selected=true]").dataset.homeTab, "charts");
+  assert.ok(d.getElementById("home-panel-trending").hidden && !d.getElementById("home-panel-charts").hidden);
+  assert.equal(d.activeElement, d.getElementById("home-tab-charts"), "focus follows the selection");
+  d.getElementById("home-tab-charts").dispatchEvent(new w.KeyboardEvent("keydown", {key: "End", bubbles: true}));
+  assert.ok(!d.getElementById("home-panel-all").hidden && d.getElementById("home-tab-all").tabIndex === 0 && d.getElementById("home-tab-trending").tabIndex === -1);
+  d.getElementById("home-tab-charts").click();
+  assert.match(d.getElementById("live-market-map").textContent, /관심도와 제품 수/);
+  assert.match(d.getElementById("live-market-map").textContent, /세로: 등록 제품 수/);
   assert.match(d.getElementById("live-status").textContent, /마지막 성공 수집/);
   assert.match(d.getElementById("live-status").textContent, /저장하지 않으므로/);
-  // 1c. redesign: 최근 동향 KPI tiles (included sources only), 순위 변화 (previous window from the API), hidden slots,
-  //     and the two charts below the fold behind a button where the browser cannot observe visibility (jsdom)
+  // 1c. redesign: 최근 동향 KPI tiles (included sources only), hidden slots, and the two charts below the fold behind a button
+  //     where the browser cannot observe visibility (jsdom)
   const statusDoc = ex("sources-status").response.data;
   assert.equal(d.querySelectorAll("#live-home-kpis .viz-tile").length, statusDoc.sources.filter((x) => x.availability === "INCLUDED").length);
-  await until(() => d.querySelector("#live-rank-change .viz-slope"), "rank change");
   const ranked = ex("rankings-instagram-7d").response.data.items;
-  assert.equal(d.querySelectorAll("#live-rank-change .viz-slope-line").length, ranked.length);
   const lazyBefore = calls.length;
   assert.ok(d.querySelector("#live-market-map [data-lazy-go]") && d.querySelector("#live-food-network [data-lazy-go]"), "no request until asked");
   assert.equal(calls.length, lazyBefore);
@@ -273,7 +254,7 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   const prodBars = [...d.querySelectorAll("#live-supply .viz-bars")].find((b) => /생산종료여부/.test(b.getAttribute("aria-label")));
   assert.ok(prodBars && /종료 표시 없음\('아니오'\)/.test(prodBars.textContent) && /생산 종료\('예'\)/.test(prodBars.textContent));
   assert.ok(!/생산 중(?!이라는)/.test(d.getElementById("products").textContent), "'아니오' is never shown as 생산 중");
-  assert.match(d.getElementById("live-supply").textContent, /신고 제품 수 기준 제조업체 집중도/);
+  assert.match(d.getElementById("live-supply").textContent, /등록 제품 수 기준 제조업체 집중도/);
   assert.equal(d.querySelectorAll("#live-supply .viz-cumulative .viz-col").length, months.length, "one cumulative point per month from the first to the last");
   assert.match(d.querySelector("#live-supply .viz-cumulative .chart-readout").textContent, new RegExp("누적 " + market.products + "건"));
   assert.ok(d.querySelector("#products .viz-tiles.is-odd"), "three tiles: the last one may take the whole row (container query)");
@@ -430,23 +411,17 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.match(d.querySelector("#phone-verify .app-demo-note").textContent, /체험 확인 코드/);
   dom.window.close();
 
-  // 11b. no food has a full week yet: latest observed day per food, said plainly; unobserved foods are left out
+  // 11b. no food has a full week yet (the 7-day ranking is empty): the market chart says it has too few foods, never pads
   dom = await boot("#/home", {mode: "sparse"}); w = dom.window; d = w.document;
-  await until(() => d.querySelectorAll("#live-popular .live-trend").length > 0, "popular fallback");
-  assert.match(d.getElementById("live-popular").textContent, /최근 관측일 기준 \(7일 순위 아님\)/);
-  assert.match(d.getElementById("live-popular").textContent, /7일 연속 관측/);
-  // FE-P1-10: no rank numbers in the fallback list, ordered by the latest observed day, never by value
-  assert.ok([...d.querySelectorAll("#live-popular .live-rank")].every((r) => !/\d/.test(r.textContent)), "no rank numbers");
-  assert.match(d.getElementById("live-popular").textContent, /최근 관측일순/);
-  assert.match(d.getElementById("live-popular").textContent, /순위를 매기지 않아요/);
-  assert.equal(d.querySelector('#live-popular [data-open-detail="FOOD_MOCK_HEUGIMJA"]'), null, "not observed is not ranked");
+  await until(() => d.querySelectorAll("#phone-home .menu-grid [data-open-detail]").length === 8, "home list (sparse)");
+  d.querySelector("#live-market-map [data-lazy-go]").click();
+  await until(() => !/불러오는 중/.test(d.querySelector("#live-market-map .lazy-body").textContent), "market map (sparse)");
+  assert.equal(d.querySelectorAll("#live-market-map .viz-dot, #live-market-map circle").length, 0, "no points without a 7-day value");
   // end_date comes from the API clock (examples: generated_at 2026-11-03), never the device date (the mock answers 400 to later dates)
-  assert.ok(calls.some((c) => c.includes("/timeline?") && c.includes("end_date=2026-11-03")));
-  const previousEnd = ex("rankings-instagram-7d").response.data.basis.previous_period.end_date;  // 순위 변화: the API's own previous window
-  assert.ok(!calls.some((c) => c.includes("end_date=") && !c.includes("end_date=2026-11-03") && !(c.startsWith("/api/v1/trends/rankings?") && c.includes("end_date=" + previousEnd))), "every end_date is the API date");
-  d.querySelector("#live-popular .live-trend").click();
+  assert.ok(!calls.some((c) => c.includes("end_date=") && !c.includes("end_date=2026-11-03")), "every end_date is the API date");
+  d.querySelector("#phone-home .menu-grid [data-open-detail]").click();
   assert.match(w.location.hash, /^#\/menus\/FOOD_MOCK_/);
-  await until(() => d.querySelectorAll("#interest .live-source-card").length === 4 && !/불러오는 중/.test(d.getElementById("live-supply").textContent) && d.getElementById("live-aliases").textContent, "detail from trending");
+  await until(() => d.querySelectorAll("#interest .live-source-card").length === 4 && !/불러오는 중/.test(d.getElementById("live-supply").textContent) && d.getElementById("live-aliases").textContent, "detail from the list");
   // "이 메뉴의 관측 기록 보기" from an API food reads the app API, not the bundled Mock example files
   d.querySelector("[data-app-observations]").click();
   await until(() => d.querySelector("[data-food-index]"), "observations pane from an API food");
@@ -461,8 +436,8 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.match(d.getElementById("live-home-mode").textContent, /예시 메뉴로 대신 보여주지 않습니다/);
   assert.ok(d.querySelector('[data-live-retry="home"]'));
   await until(() => d.querySelector('#live-status [data-live-retry="status"]'), "status error");
-  assert.equal(d.querySelectorAll("#live-trending .live-trend, #live-popular .live-trend").length, 0);
-  await until(() => d.querySelector('#live-trending [data-live-retry="trend-lists"]'), "trend lists error");
+  assert.equal(d.querySelectorAll(".top-row").length, 0);
+  await until(() => d.querySelector('#top-rising [data-live-retry="top"]') && d.querySelector('#top-sustained [data-live-retry="top"]'), "top lists error");
   await route(w, "#/menus/FOOD_MOCK_DUJJONKU");
   await until(() => d.querySelector("#live-observations .live-error") && d.querySelector("#live-supply .live-error"), "detail errors");
   assert.equal(d.querySelector("#interest svg.chart"), null);
@@ -483,7 +458,7 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   for (const preview of ["?session=member", "?session=new", "?state=empty", "?state=resume", "?error=edit", "?sheet=save"]) {
     dom = await boot(preview + "#/reviews", {storage: {"mz-maker:mobile-demo:v1": savedRecords, "mz-maker:data-reviews:v1": evidence}}); w = dom.window; d = w.document;
     await until(() => d.getElementById("preview-notice"), "preview notice " + preview);
-    await until(() => d.querySelector("#phone-home .menu-grid [data-open-detail]") && d.querySelector("#live-status .live-status-list") && d.querySelector("#live-popular .live-trend"), "loaded " + preview);
+    await until(() => d.querySelector("#phone-home .menu-grid [data-open-detail]") && d.querySelector("#live-status .live-status-list") && d.querySelector("#top-rising-body .empty-data"), "loaded " + preview);
     assert.equal(w.localStorage.getItem("mz-maker:mobile-demo:v1"), savedRecords, "saved records untouched by " + preview);
     dom.window.close();
   }
@@ -502,7 +477,7 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   await route(w, "#/menus/FOOD_MOCK_DUJJONKU");
   await until(() => d.querySelectorAll("#live-summary li").length === 6 && d.querySelector("#live-detail-mode .live-mock-badge"), "summary");
   assert.match(d.querySelector("#live-summary li").textContent, /^추적 기간\d+일째(2026년 )?5월 1일 승인 음식으로 등록$/, "how long the food has been followed (15:00Z is the next KST day)");
-  assert.match(d.getElementById("live-summary").textContent, /Instagram/); assert.match(d.getElementById("live-summary").textContent, /공공데이터 신고 제품24건/);
+  assert.match(d.getElementById("live-summary").textContent, /Instagram/); assert.match(d.getElementById("live-summary").textContent, /공공데이터 등록 제품24건/);
   assert.equal(d.getElementById("live-kind").textContent, "제품", "the FOOD_ID moved to the sources sheet");
   for (const sel of ["#phone-detail .menu-heading", "#interest", "#live-videos", "#live-naver", ".section-tabs"]) {
     const text = d.querySelector(sel).textContent;
@@ -540,70 +515,80 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.equal(d.getElementById("live-search-more"), null, "no more pages");
   assert.equal(d.getElementById("search-count").textContent, "승인된 음식 8개");
   assert.ok(calls.some((c) => c.includes("cursor=PAGE2")));
-  await until(() => d.querySelector("#live-status .live-status-list") && d.querySelector("#live-popular .live-trend, #live-popular .empty-data, #live-popular .live-error")
-    && d.querySelector("#live-trending .empty-data, #live-trending .live-error"), "settled");
+  await until(() => d.querySelector("#live-status .live-status-list") && d.querySelector("#top-rising-body .empty-data, #top-rising-body .live-error")
+    && d.querySelector("#top-sustained-body .empty-data, #top-sustained-body .live-error"), "settled");
   dom.window.close();
 
-  // TREND-UPGRADE + final spec F07: with a trend worker the home separates rising (confirmed increase, with its evidence),
-  // early signals (no rate), new names, popular names and tracked names; a candidate opens its own detail, never a food's
+  // trend-v2.0 (2026-12-14, F06/F07): with the trend worker the home shows the two lists of one TOP snapshot: verified foods
+  // only, at most 10, five first, rank movement in words for screen readers, a 7-day sparkline whose unread day is a gap.
+  // Candidates are admin-only: an old candidate address lands on 유행 음식 with a notice and never asks a candidate route.
   dom = await boot("#/home", {mode: "trend"}); w = dom.window; d = w.document;
-  await until(() => d.querySelector("#live-trending-body .live-trend") && d.querySelector("#live-tracked-body .live-trend"), "trend sections");
-  const rising = d.getElementById("live-trending-body");
-  assert.deepEqual([...rising.querySelectorAll(":scope > .live-trend strong")].map((x) => x.textContent.replace(/\s+/g, " ").trim()),
-    ["[MOCK] 두쫀쿠 승인 음식", "[TEST] 과일모찌 승인 전 후보", "[TEST] 파블로바 승인 전 후보"], "approved rising first, then confirmed candidates; an early signal is not here");
-  assert.match(rising.querySelector('[data-open-detail="TERM_TEST_PAVLOVA"]').textContent,
-    /늘어남 확인 · 직접 검색 게시물 최근 3일\(10월 30일~11월 1일\) 60건 · 그 전 3일\(10월 27일~10월 29일\) 30건 \(\+100%\) · 게시물 있는 날 3일/,
-    "a rise read from the name's own search says so, with the two periods it compared");
-  assert.match(rising.querySelector('[data-open-detail="FOOD_MOCK_DUJJONKU"]').textContent, /성장률 81\/100 \(50=변화 없음/);
-  const fruit = rising.querySelector('[data-open-detail="TERM_TEST_FRUITMOCHI"]').textContent;
-  assert.match(fruit, /늘어남 확인 · 최근 72시간 14건 · 그 전 72시간 5건 \(\+180%\) · 언급 있는 날 3일/);
-  assert.match(fruit, /상승 확인 2일째 \((2026년 )?11월 2일부터\)/);
-  assert.match(fruit, /처음 관측 (2026년 )?10월 31일 \(3일 전\)/);
-  assert.equal(rising.querySelector('[data-open-detail="TERM_TEST_OLDSNAPSHOT"]'), null, "a row without a rise judgement is never rising");
-  const early = [...rising.querySelectorAll(".live-trend")].find((x) => x.dataset.openDetail === "TERM_TEST_MERINGUEROLL");
-  assert.ok(early && /비교할 이전 기간 언급이 거의 없어/.test(early.textContent) && !/%/.test(early.textContent), "early signal: reason, counts, no rate");
-  assert.match(rising.textContent, /초기 관심 신호/);
-  assert.match(rising.querySelector(".live-early").textContent, /아직 증가로 확정하지 않은/, "an early signal is not a confirmed rise");
-  assert.equal(rising.querySelector('[data-open-detail="TERM_TEST_WORD"]'), null, "an everyday word on the popular list is no early signal");
-  assert.match(d.querySelector('#live-popular-candidates [data-open-detail="TERM_TEST_DROP"]').textContent, /증감: 늘지 않음/, "8 -> 0 is not 비슷한 수준");
-  assert.match(d.getElementById("live-new-body").textContent, /\[TEST\] 버터떡.*처음 관측.*이름 발견.*증감: 비슷한 수준/s);
-  assert.match(d.getElementById("live-popular-candidates").textContent, /\[TEST\] 버터떡.*최근 7일 언급 12건 · 인기도 77\/100/s);
-  assert.match(d.getElementById("live-tracked-body").textContent, /머랭롤.*직접 검색 (2026년 )?11월 2일부터.*최근 24시간 게시물 40건 · 완결 관측일 0일 · 자료 부족/s);
-  // a candidate opens its own detail: rise, duration, first observed, per-source days ("—" is no record, never 0), its own search, links
-  rising.querySelector('[data-open-detail="TERM_TEST_FRUITMOCHI"]').click();
-  assert.equal(w.location.hash, "#/menus/TERM_TEST_FRUITMOCHI");
-  await until(() => d.querySelector("#cand-interest .live-source-card"), "candidate detail");
-  assert.ok(d.getElementById("phone-detail").classList.contains("is-candidate"), "no save, no products for a candidate");
-  assert.equal(d.querySelector("#phone-detail .section-tabs").textContent, "관심 흐름근거");
-  assert.match(d.getElementById("live-kind").textContent, /승인 전 후보 · 요리/);
-  const sum = d.getElementById("live-summary").textContent;
-  assert.match(sum, /늘고 있나요증가 확인/);
-  assert.match(sum, /상승 기간2일째/);
-  assert.match(sum, /처음 관측(2026년 )?10월 31일3일 전/);
-  const cards = d.querySelectorAll("#cand-interest .live-source-card");
-  assert.equal(cards.length, 2);
-  const tips = (card) => [...card.querySelectorAll(".live-column")].map((c) => c.dataset.tip);
-  assert.deepEqual(tips(cards[0]), ["10-31 · 0건", "11-01 · 1건", "11-02 · 수집 안 된 날", "11-03 · 2건 (오늘, 진행 중)"], "press: collected days, an uncollected day is not 0");
-  assert.deepEqual(tips(cards[1]), ["10-31 · 기록 없음(0건이거나 관측 안 됨)", "11-01 · 4건", "11-02 · 12건", "11-03 · 기록 없음(0건이거나 관측 안 됨) (오늘, 진행 중)"]);
-  assert.match(cards[0].textContent, /3건 10월 28일~오늘 \(날짜 기준 7일\) · 그 전 7일 1건 \(\+200%\)/, "a source's week is by date, not the rolling 7 days of the summary");
-  assert.match(sum, /최근 7일 언급\d+건지금부터 거꾸로 7일 · 그 이름이 주제인 언급\(직접 검색 결과 제외\)/);
-  assert.match(d.getElementById("cand-interest").textContent, /이 이름은 직접 검색하고 있지 않아요/);
-  assert.equal(d.querySelector("#cand-evidence .trend-links a").getAttribute("href"), "https://example.invalid/a1");
-  assert.match(d.getElementById("cand-evidence").textContent, /지금 뜨는 음식 · 1위/);
-  assert.match(d.getElementById("phone-detail").textContent, /처음 언급된 시각이며 유행의 시작이 아니에요/, "first observed is not the start of a trend");
-  await route(w, "#/menus/TERM_TEST_MERINGUEROLL");  // a tracked name: its own search by day, partial days marked
-  await until(() => /추적 중/.test(d.getElementById("cand-interest").textContent), "tracked candidate");
-  assert.match(d.getElementById("live-summary").textContent, /늘고 있나요초기 신호\(확정 전\)/);
-  assert.match(d.getElementById("cand-interest").textContent, /11-03 · 게시물 40건 \(하루 전체를 관측하지 못함\)|최근 24시간 40건/);
-  await route(w, "#/menus/TERM_TEST_PAVLOVA");  // its rise from its own search: which scope, which days, the first day left out
-  await until(() => /이 이름을 직접 검색한 게시물로 비교했어요/.test(d.getElementById("cand-interest").textContent), "tracking-scope rise");
-  assert.match(d.getElementById("live-summary").textContent, /늘고 있나요증가 확인.*직접 검색 게시물 최근 3일/s);
-  assert.match(d.getElementById("cand-interest").textContent, /일부만 읽은 검색 첫날은 빼요/);
-  await route(w, "#/menus/TERM_TEST_GONE");
-  await until(() => /공개 후보 목록에 오른 적이 없는/.test(d.getElementById("live-summary").textContent), "candidate not found");
-  await route(w, "#/home");
-  d.querySelector('#live-popular [data-open-detail="FOOD_MOCK_DUJJONKU"]').click();
+  await until(() => d.querySelectorAll("#top-sustained-body .top-row").length === 7 && d.querySelectorAll("#top-rising-body .top-row").length === 1, "top lists");
+  const sus = d.getElementById("top-sustained-body"), ris = d.getElementById("top-rising-body");
+  assert.equal(sus.querySelectorAll(".top-row:not([hidden])").length, 5, "five shown first");
+  const moreBtn = sus.querySelector("[data-top-more]");
+  assert.equal(moreBtn.textContent, "TOP 7 모두 보기");
+  moreBtn.click();
+  assert.equal(sus.querySelectorAll(".top-row:not([hidden])").length, 7);
+  assert.equal(moreBtn.getAttribute("aria-expanded"), "true");
+  moreBtn.click();
+  assert.equal(sus.querySelectorAll(".top-row:not([hidden])").length, 5, "folds back");
+  assert.equal(ris.querySelector("[data-top-more]"), null, "no toggle for one row");
+  const rows = [...sus.querySelectorAll(".top-row")];
+  assert.deepEqual(rows.map((r) => r.querySelector(".top-rank").textContent), ["1", "2", "3", "4", "5", "6", "7"]);
+  assert.match(rows[0].textContent, /\[MOCK\] 두쫀쿠▲22계단 상승최근 7일 1,234건 · 최근 3일 \+20%/);
+  assert.match(rows[1].textContent, /▼11계단 하락/);
+  assert.match(rows[2].textContent, /순위 그대로.*변화 확인 중/s, "no previous 3 days: no rate");
+  assert.match(rows[3].textContent, /\(추정\)/);
+  assert.match(rows[4].textContent, /새로 진입/);
+  assert.match(ris.textContent, /\[MOCK\] 마라탕새로 진입최근 3일 \+200% · 최근 7일 90건/, "rising leads with the change");
+  const gapPath = ris.querySelector(".top-spark path").getAttribute("d");
+  assert.equal((gapPath.match(/M/g) || []).length, 2, "the unread day breaks the sparkline");
+  assert.match(ris.querySelector(".top-spark").getAttribute("aria-label"), /최근 7일 일별 게시물 추이/);
+  const listed = [...d.querySelectorAll(".top-item")].map((b) => b.dataset.openDetail);
+  assert.equal(new Set(listed).size, listed.length, "a food is in one list only");
+  assert.ok(listed.every((id) => /^FOOD_/.test(id)), "verified foods only");
+  assert.match(d.getElementById("top-basis").textContent, /^11월 2일 기준 · SNS 관심도 · 직접 언급\(Instagram\) · 최근 업데이트 /);
+  d.getElementById("top-info").click();
+  await until(() => /7일 1,000건 = 100점/.test(d.getElementById("source-content").textContent), "data sheet");
+  assert.match(d.getElementById("source-content").textContent, /두 목록에 같은 음식이 동시에 나오지 않아요/);
+  // an old public candidate address: home, 유행 음식 tab, a notice; no candidate request
+  await route(w, "#/menus/TERM_TEST_FRUITMOCHI");
+  await until(() => w.location.hash === "#/home", "candidate address redirected");
+  assert.match(d.querySelector("#phone-home .toast").textContent, /후보 정보는 공개하지 않아요/);
+  assert.equal(d.querySelector("#home-cat-tabs [aria-selected=true]").dataset.homeTab, "trending");
+  assert.ok(!calls.some((c) => c.startsWith("/api/v1/trends/candidates") || c.startsWith("/api/v1/trends/lists")), "no candidate route asked");
+  // the detail hero: the 7-day number, its basis, the change, the main chart (gaps kept, latest point, table fallback, keyboard)
+  sus.querySelector('[data-open-detail="FOOD_MOCK_DUJJONKU"]').click();
+  assert.equal(w.location.hash, "#/menus/FOOD_MOCK_DUJJONKU");
   assert.ok(!d.getElementById("phone-detail").classList.contains("is-candidate"), "a food detail keeps save and products");
+  await until(() => d.querySelector("#v2-hero .hero-plot"), "detail hero");
+  const hero = d.getElementById("v2-hero");
+  assert.equal(hero.querySelector(".hero-status").textContent, "유행 지속");
+  assert.equal(hero.querySelector(".hero-value").textContent, "390");
+  assert.equal(hero.querySelector(".hero-label").textContent, "최근 7일 게시물 · 11월 2일 기준");
+  assert.equal(hero.querySelector(".hero-change").textContent, "최근 3일 +25% · 그 앞 3일 대비");
+  assert.deepEqual([...hero.querySelectorAll("[data-hero-span]")].map((b) => b.textContent), ["7일", "10일"], "only spans the data has");
+  assert.equal(hero.querySelector('[data-hero-span="10"]').getAttribute("aria-checked"), "true");
+  assert.equal(hero.querySelector(".hero-chart-title").textContent, "SNS 관심도 · 직접 언급 · 일별 게시물");
+  const plot = hero.querySelector(".hero-plot");
+  assert.match(plot.getAttribute("aria-label"), /게시물 수 최근 10일, 마지막 11월 2일 66건, 최고 66건, 값이 없는 날 2일/, "a LIMITED day and an unobserved day are gaps, not 3 or 0");
+  assert.equal((hero.querySelector(".hero-line").getAttribute("d").match(/M/g) || []).length, 3, "two gaps: three line pieces");
+  assert.ok(hero.querySelector(".hero-gap-note"));
+  const cells = [...hero.querySelectorAll(".hero-table tbody tr")].map((tr) => tr.lastElementChild.textContent);
+  assert.equal(cells.length, 10);
+  assert.deepEqual([cells[5], cells[7], cells[9]], ["—", "—", "66건"]);
+  assert.equal(hero.querySelector(".hero-readout").textContent, "11월 2일 · 66건", "the latest value first");
+  plot.dispatchEvent(new w.KeyboardEvent("keydown", {key: "ArrowLeft", bubbles: true}));
+  assert.equal(hero.querySelector(".hero-readout").textContent, "11월 1일 · 61건");
+  plot.dispatchEvent(new w.KeyboardEvent("keydown", {key: "ArrowLeft", bubbles: true}));
+  assert.equal(hero.querySelector(".hero-readout").textContent, "10월 31일 · 값 없음(하루 전체를 읽지 못함)");
+  hero.querySelector('[data-hero-metric="popularity"]').click();
+  assert.equal(hero.querySelector('[data-hero-metric="popularity"]').getAttribute("aria-checked"), "true");
+  assert.match(hero.querySelector(".hero-chart-title").textContent, /^인기도\(0~100/);
+  hero.querySelector('[data-hero-span="7"]').click();
+  assert.equal(hero.querySelectorAll(".hero-table tbody tr").length, 7);
+  assert.ok(!/NaN|undefined/.test(hero.innerHTML), "no broken values");
   await until(() => !d.getElementById("slot-score-breakdown").hidden && !d.getElementById("slot-backfilled-interest").hidden, "trend detail");
   const score = d.getElementById("slot-score-breakdown").textContent;
   assert.match(score, /유행 점수—/);
@@ -625,9 +610,9 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.equal([...allActive.querySelectorAll(".viz-bars")].filter((b) => /생산종료여부/.test(b.getAttribute("aria-label") || b.textContent)).length, 0, "no single-value production bars");
   assert.match(allActive.textContent, /지금 생산·판매 중임을 확인한 값이 아니에요/);
   assert.ok(!/생산 중(?!이라는)/.test(d.getElementById("products").textContent), "'아니오' is never shown as 생산 중");
-  assert.match(allActive.textContent, /신고 제품 수 기준 제조업체 집중도\(HHI\) 0\.\d{3}/);
+  assert.match(allActive.textContent, /등록 제품 수 기준 제조업체 집중도\(HHI\) 0\.\d{3}/);
   const tileLabels = [...d.querySelectorAll("#products .viz-tile .viz-tile-label")].map((x) => x.textContent);
-  assert.deepEqual(tileLabels, ["관련 신고 제품", "제조업체", "최근 12개월 신고"]);
+  assert.deepEqual(tileLabels, ["관련 등록 제품", "제조업체", "최근 12개월 신고"]);
   const recent = core12(ex("food-public-supply").response.data.monthly_permits, ex("health").response.meta.generated_at);  // same 24 in 06..10
   assert.match(d.querySelectorAll("#products .viz-tile")[2].textContent, new RegExp("최근 12개월 신고" + recent + "건"));
   // 월별 신고 건수: one bar per calendar month, a month without a report is a 0 bar (not dropped, not a missing mark)

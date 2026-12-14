@@ -30,7 +30,7 @@ const FORBIDDEN = /UTC|B8|검색 관심|serve\.py|api-port|\[(?:INVALID|FOOD|DAT
       await page.goto(base + "/#/home");
       // frontend redesign (79200ad): the approved-food list is in the 전체 메뉴 tab (hidden on first view); a row is a button
       await page.locator("#phone-home .menu-grid [data-open-detail]").first().waitFor({state: "attached", timeout: 20000});
-      await page.locator("#live-trending .live-trend, #live-trending .empty-data").first().waitFor({timeout: 20000});
+      await page.locator("#top-rising-body .top-row, #top-rising-body .empty-data, #top-rising-body .live-error").first().waitFor({timeout: 20000});
       const s = await pageScroll(page), text = await page.locator("#phone-home").innerText();
       await page.screenshot({path: path.join(out, w + "-home.png")});
       ok(s.doc <= s.win, "page scrolls sideways " + s.doc + " > " + s.win);

@@ -67,6 +67,8 @@ test("DB에 저장한 mock도 mock으로 표시한다", () =>
   ));
 test("모르는 메타데이터는 실데이터라고 주장하지 않는다", () =>
   assert.equal(core.modeLabel({}), "출처 확인 필요"));
+test("FE v2 문구: DB 관측 기록은 최근 업데이트로 표시한다", () =>
+  assert.equal(core.modeLabel({ data_mode: "database", observation_origin: "live_api" }), "최근 업데이트"));
 test("API 경로에 관리·외부 URL·상위 경로를 허용하지 않는다", () => {
   [
     "https://evil.test",
@@ -208,7 +210,7 @@ test("FE-P1-03: 알려진 코드는 모두 한국어, 모르는 값은 확인 �
     }
   for (const code of ["COMPARABLE", "NOT_COMPARABLE"]) assert.ok(core.codeLabel("changeState", code).known);
   assert.deepEqual(core.codeLabel("coverage", "NEW_FUTURE_CODE"), {text: "확인 필요", raw: "NEW_FUTURE_CODE", known: false});
-  assert.equal(core.metricView({current: {value_state: "OBSERVED", value: 3, coverage: "LIMITED"}, change: {}}).coverageLabel, "수집 쪽수 상한까지만 관측");
+  assert.equal(core.metricView({current: {value_state: "OBSERVED", value: 3, coverage: "LIMITED"}, change: {}}).coverageLabel, "일부 게시물만 집계");
 });
 test("FE-P1-04: 시각은 KST, 올해가 아니면 연도 표시, 잘못된 값은 기록 없음", () => {
   const now = new Date("2026-12-01T00:00:00Z");
@@ -258,6 +260,10 @@ test("API 오류는 코드와 상태를 보존한다", () => {
 });
 
 test("순위 경로를 허용한다", () => assert.equal(core.validEndpoint("/api/v1/trends/rankings?source=instagram_graph&period=7d"), true));
+test("trend-v2.0: 공개 TOP 목록은 허용하고 후보 경로는 막는다", () => {
+  assert.equal(core.validEndpoint("/api/v1/trends/top"), true);
+  assert.equal(core.validEndpoint("/api/v1/trends/candidates/TERM_X"), false);
+});
 test("FE-P1-10: 대체 목록은 순위가 아니다 — 완결된 최근 관측일순, 상한 값은 이상, 진행 중인 오늘은 따로", () => {
   const pt = (d, v, coverage = "COMPLETE", complete = true, state = "OBSERVED") => ({start_date: d, value: v, value_state: state, coverage, complete});
   const series = (points, availability = "INCLUDED") => ({availability, points});

@@ -1676,5 +1676,6 @@ window.MZApp = {
   compare: () => document.querySelector("[data-compare]").click(),
   compareSheet: (title, html) => showSource(title, html),
   notifyDetail: (msg) => toast(detailPhone, msg),
+  notifyHome: (msg) => toast(document.getElementById("phone-home"), msg),
   source: () => document.querySelector("[data-source]").click(),
 };

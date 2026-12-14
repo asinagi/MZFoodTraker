@@ -32,12 +32,13 @@ const expect = (ok, message) => { if (!ok) throw Error(message); };
     if (hash !== null) await page.goto(base + '/' + hash); // null: the caller installs routes first, then navigates
     return {context, page};
   }
-  // frontend redesign (79200ad): home opens on the 뜨는·인기 tab; the approved-food list (and its loading and error
+  // frontend redesign (79200ad), trend-v2.0 tabs: home opens on the 유행 음식 tab; the approved-food list (and its loading and error
   // states) sits behind the 전체 메뉴 tab, and a food row is a button with data-open-detail
   const homeCards = (page) => page.locator('#phone-home .menu-grid [data-open-detail]');
   const showAll = async (page) => { const tab = page.locator('#home-cat-tabs [data-home-tab="all"]'); await tab.waitFor({timeout: 20000}); await tab.click(); };
   const waitHome = async (page) => { await showAll(page); await homeCards(page).first().waitFor({timeout: 20000}); };
-  const popularSettled = '#live-popular-body .live-trend, #live-popular-body .empty-data, #live-popular-body .live-error';
+  // trend-v2.0: the 유행 음식 tab opens first; its 지금 뜨는 음식 list settles on rows, an empty or Mock note, or an error
+  const topSettled = '#top-rising-body .top-row, #top-rising-body .empty-data, #top-rising-body .live-error';
   // Elements that stick out of the viewport horizontally, and whether the page itself scrolls sideways.
   const overflow = (page) => page.evaluate(() => {
     const vw = document.documentElement.clientWidth, bad = [];
@@ -70,7 +71,7 @@ const expect = (ok, message) => { if (!ok) throw Error(message); };
     });
     await step(width + 'px home lists foods from the API', async () => {
       await page.locator('a.welcome-start').click();
-      await page.locator(popularSettled).first().waitFor({timeout: 25000});
+      await page.locator(topSettled).first().waitFor({timeout: 25000});
       await page.screenshot({path: path.join(out, width + '-1-home.png'), fullPage: true});
       let o = await overflow(page);
       expect(o.pageScrollWidth <= o.viewport + 1 && !o.sticking.length, 'horizontal overflow ' + JSON.stringify(o));
@@ -282,7 +283,7 @@ const expect = (ok, message) => { if (!ok) throw Error(message); };
       down = false;
       await page.locator('#phone-home .menu-grid [data-live-retry]').click();
       await waitHome(page);
-      const trending = await page.locator('#live-popular-body').innerText();
+      const trending = await page.locator('#top-rising-body').innerText();
       await page.screenshot({path: path.join(out, '390-api-recovered.png'), fullPage: true});
       await context.close();
       return {trendingAfterRetry: trending.replace(/\s+/g, ' ').slice(0, 70)};
@@ -306,7 +307,7 @@ const expect = (ok, message) => { if (!ok) throw Error(message); };
       await page.screenshot({path: path.join(out, '390-slow-loading.png')});
       const started = Date.now();
       await waitHome(page);
-      await page.locator(popularSettled).first().waitFor({state: 'attached', timeout: 40000});
+      await page.locator(topSettled).first().waitFor({state: 'attached', timeout: 40000});
       const seconds = Math.round((Date.now() - started) / 100) / 10;
       await context.close();
       return {secondsUntilListAndTrending: seconds};
@@ -326,7 +327,7 @@ const expect = (ok, message) => { if (!ok) throw Error(message); };
       await page.goto(base + '/#/home'); await showAll(page);
       await page.locator('#phone-home .menu-grid .empty-data').waitFor({timeout: 15000});
       await page.waitForTimeout(1500);
-      const trending = (await page.locator('#live-popular-body').innerText()).replace(/\s+/g, ' ');
+      const trending = (await page.locator('#top-rising-body').innerText()).replace(/\s+/g, ' ');
       await page.screenshot({path: path.join(out, '390-empty.png'), fullPage: true});
       await context.close();
       return {trending: trending.slice(0, 100)};
@@ -357,7 +358,7 @@ const expect = (ok, message) => { if (!ok) throw Error(message); };
         } catch {}
       });
       await page.goto(base + '/#/home');
-      await page.locator('#live-popular-body .live-trend').first().waitFor({timeout: 25000});
+      await page.locator(topSettled).first().waitFor({timeout: 25000});
       const homeTop = await overflow(page);
       await waitHome(page);
       const homeAll = await overflow(page);
@@ -382,6 +383,68 @@ const expect = (ok, message) => { if (!ok) throw Error(message); };
       await context.close();
       expect(kind.includes('FOOD_MOCK_TANGHULU') && name.includes('탕후루'), kind + ' / ' + name);
       return {name, supply: supply.replace(/\s+/g, ' ').slice(0, 50)};
+    });
+    // trend-v2.0 (2026-12-14, F06/F07): the two TOP lists and the detail hero need the trend worker, which the Mock server
+    // does not run (503). Synthetic [MOCK] answers stand in for it here, only in this test browser, to check layout at
+    // every width: no sideways overflow, 44px touch targets, dark text on the active tab, the main chart 180-240px high.
+    const synthMeta = {data_mode: 'mock', observation_origin: 'mock', generated_at: '2026-11-03T03:00:00Z', notice: '가상 데이터'};
+    const sparkDays = (vals) => vals.map((v, i) => ({date: '2026-10-' + String(27 + i).padStart(2, '0'), value: v, state: v === null ? 'LIMITED' : 'COMPLETE'}));
+    const synthItem = (rank, id, name, extra) => Object.assign({rank, previous_rank: rank + 1, rank_change: 1, movement: 'UP', food_id: id, name, public_status: 'SUSTAINED', lifecycle: 'ACTIVE',
+      components: {popularity: 70, growth: 55, acceleration: null, diffusion: null, recency: 90, sustain: 70}, posts_7d: 1234 - rank * 50, posts_7d_estimated: false,
+      recent_72h: 300, previous_72h: 250, growth_rate: 0.2, sparkline: sparkDays([40, 42, null, 45, 47, 50, 52])}, extra || {});
+    const synthTop = (longName) => ({meta: synthMeta, data: {policy_version: 'trend-v2.0', snapshot_id: 'SYNTH', calculated_at: '2026-11-03T01:10:00Z', as_of_date: '2026-11-02',
+      previous_as_of_date: '2026-11-01', foods_evaluated: 8, notes: [],
+      rising: {status: 'OK', ranked_by: 'detection', basis: '', items: [synthItem(1, 'FOOD_MOCK_MALATANG', longName || '[MOCK] 마라탕', {public_status: 'RISING', growth_rate: 2.0, movement: 'NEW', rank_change: null, previous_rank: null})]},
+      sustained: {status: 'OK', ranked_by: 'popularity', basis: '', items: ['DUJJONKU', 'BUTTERTTEOK', 'YAKGWA', 'JJAPJJONKU', 'TANGHULU', 'PISTACHIO', 'HEUGIMJA']
+        .map((k, i) => synthItem(i + 1, 'FOOD_MOCK_' + k, i === 0 && longName ? longName : '[MOCK] ' + k))}}});
+    const synthTrend = (id) => ({meta: synthMeta, data: {food: {food_id: id, canonical_name: '[MOCK]', entity_kind: 'DISH'}, state: 'NOT_SCORED', calculated_at: null, algorithm_version: null,
+      components: {}, missing_reasons: {}, evidence_confidence: null, lifecycle: {state: null, since: null, previous_state: null},
+      basis: {growth_basis: null, growth_bound: null, diffusion_sources: [], press_outlets: 0, last_mention_at: null, missing_components: []},
+      history: [], search_backfill: [], press_links: [], notes: [],
+      v2: {policy_version: 'trend-v2.0', state: 'EVALUATED', as_of_date: '2026-11-02', components: {popularity: 80.1, growth: 61, acceleration: null, diffusion: null, recency: 90, sustain: 70},
+        missing: [], public_status: 'SUSTAINED', lifecycle: 'ACTIVE', lifecycle_since: '2026-10-05T15:00:00Z', sustained: true, episode_no: 1, posts_7d: 1234,
+        recent_72h: 560, previous_72h: 448, growth_rate: 0.25,
+        days: Array.from({length: 30}, (_, i) => { const dt = new Date(Date.UTC(2026, 9, 4 + i)).toISOString().slice(0, 10), gap = i === 12 || i === 20;
+          return {date: dt, state: gap ? 'LIMITED' : 'COMPLETE', posts: gap ? 9 : 120 + i * 3, popularity: 70 + i / 3, detection: 50 + i / 2, tracking: 75, public_status: 'SUSTAINED'}; })}}});
+    const routeTrend = (page, longName) => page.route((u) => u.pathname === '/api/v1/trends/top' || /^\/api\/v1\/foods\/[^/]+\/trend$/.test(u.pathname), (route) => {
+      const p = new URL(route.request().url()).pathname;
+      route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(p === '/api/v1/trends/top' ? synthTop(longName) : synthTrend(p.split('/')[4]))});
+    });
+    const targets = (page, sel) => page.evaluate((s) => [...document.querySelectorAll(s)].filter((el) => el.offsetParent)
+      .map((el) => el.getBoundingClientRect()).filter((r) => r.height < 44 || r.width < 44).map((r) => Math.round(r.width) + 'x' + Math.round(r.height)), sel);
+    for (const [width, height] of WIDTHS.filter(([w]) => w !== 375)) await step(width + 'px trend-v2 lists and detail hero (synthetic answers): fit, 44px targets, contrast', async () => {
+      const {context, page} = await open(width, height, null);
+      await routeTrend(page);
+      await page.goto(base + '/#/home');
+      await page.locator('#top-sustained-body .top-row').first().waitFor({timeout: 20000});
+      const shown = await page.locator('#top-sustained-body .top-row:visible').count();
+      await page.screenshot({path: path.join(out, width + '-v2-home-lists.png'), fullPage: true});
+      const home = await overflow(page);
+      const small = await targets(page, '#home-cat-tabs [role=tab], #phone-home .top-item, #phone-home .top-more, #top-info');
+      const tab = await page.locator('#home-tab-trending').evaluate((el) => getComputedStyle(el).color);
+      await page.locator('#top-sustained-body .top-item').first().click();
+      await page.locator('#v2-hero .hero-plot').waitFor({timeout: 20000});
+      const hero = await page.locator('#v2-hero .hero-svg').evaluate((el) => Math.round(el.getBoundingClientRect().height));
+      const heroSmall = await targets(page, '#v2-hero .hero-seg button, #v2-hero .hero-table summary');
+      await page.locator('#v2-hero').screenshot({path: path.join(out, width + '-v2-detail-hero.png')});
+      const detail = await overflow(page);
+      await context.close();
+      expect(shown === 5, 'rows shown first: ' + shown);
+      expect(home.pageScrollWidth <= home.viewport + 1 && !home.sticking.length && detail.pageScrollWidth <= detail.viewport + 1 && !detail.sticking.length, JSON.stringify({home, detail}));
+      expect(!small.length && !heroSmall.length, 'targets under 44px: ' + JSON.stringify({small, heroSmall}));
+      expect(tab === 'rgb(23, 32, 27)', 'active tab text colour ' + tab);
+      expect(hero >= 180 && hero <= 240, 'main chart height ' + hero);
+      return {rowsShown: shown, heroHeight: hero, activeTab: tab};
+    });
+    await step('390px trend-v2 lists with a 60-character name stay inside the screen', async () => {
+      const {context, page} = await open(390, 844, null);
+      await routeTrend(page, '[MOCK] ' + '아주긴음식이름'.repeat(8) + 'VeryLongUnbrokenFoodNameWithoutSpaces');
+      await page.goto(base + '/#/home');
+      await page.locator('#top-rising-body .top-row').first().waitFor({timeout: 20000});
+      const o = await overflow(page);
+      await page.screenshot({path: path.join(out, '390-v2-long-name.png'), fullPage: true});
+      await context.close();
+      expect(o.pageScrollWidth <= o.viewport + 1 && !o.sticking.length, JSON.stringify(o));
     });
   }
 

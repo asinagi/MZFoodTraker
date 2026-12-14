@@ -439,7 +439,7 @@
               "</td></tr>",
           )
           .join("") +
-        '</tbody></table></div></details><p class="data-note">0은 관측 결과 0건, —는 미관측·근거 만료·관측 부족입니다. ‘일부 기간만 관측’·‘수집 쪽수 상한까지만 관측’은 전체를 관측한 수치가 아닙니다.</p>';
+        '</tbody></table></div></details><p class="data-note">0은 관측 결과 0건, —는 미관측·근거 만료·관측 부족입니다. ‘일부 기간만 관측’·‘일부 게시물만 집계’은 전체를 관측한 수치가 아닙니다.</p>';
     } catch (e) {
       if (g === generation && s === detailSequence)
         el("timeline").innerHTML =
