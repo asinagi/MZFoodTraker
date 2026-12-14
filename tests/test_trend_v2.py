@@ -434,6 +434,56 @@ class WorkerTest(unittest.TestCase):
             self.assertEqual(t.scalar("SELECT max(day_key) m FROM tr_food_days"), '2026-12-10')
 
 
+class LoadObservationsTest(unittest.TestCase):
+    """load_observations over the core B5 tables (only the columns it reads): a food's own searches, unique posts, an
+    EXPIRED mention still counts (retention policy, F02) and an INVALIDATED one does not; a missing core schema reads as
+    nothing, any other failure raises (the step then writes nothing and retries)."""
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(d.cleanup)
+        from food_trends.target_db import SQLiteTarget
+        from pathlib import Path
+        self.store = TrendStore(SQLiteTarget(Path(d.name) / 'core.sqlite3'))
+        self.store.migrate()
+
+    def core(self):
+        with self.store.tx() as t:
+            for ddl in ('CREATE TABLE ingest_runs (ingest_run_id TEXT, source_code TEXT, query_id TEXT, observed_at TEXT)',
+                        'CREATE TABLE metric_observations (food_id TEXT, ingest_run_id TEXT, observed_at TEXT, coverage TEXT, value_state TEXT, '
+                        'source_code TEXT, metric_code TEXT, subject_kind TEXT, status TEXT)',
+                        'CREATE TABLE run_items (ingest_run_id TEXT, item_key TEXT)',
+                        'CREATE TABLE source_items (item_key TEXT, published_at TEXT)',
+                        'CREATE TABLE food_mentions (food_id TEXT, item_key TEXT, source_code TEXT, status TEXT)'):
+                t.execute(ddl)
+            at = at_utc = datetime(2026, 12, 10, 3, tzinfo=timezone.utc)
+            for run, query in (('R1', 'Q1'), ('R2', 'Q1')):
+                t.execute("INSERT INTO ingest_runs VALUES (:b_r, 'instagram_graph', :b_q, :b_t)", {'b_r': run, 'b_q': query, 'b_t': at})
+                t.execute("INSERT INTO metric_observations VALUES ('FOOD_A', :b_r, :b_t, 'COMPLETE', 'OBSERVED', 'instagram_graph', "
+                          "'instagram.observed_posts', 'FOOD', 'ACTIVE')", {'b_r': run, 'b_t': at})
+                at += timedelta(hours=1)
+            for item, hours, status in (('I1', 1, 'ACTIVE'), ('I2', 2, 'EXPIRED'), ('I3', 2, 'INVALIDATED')):
+                t.execute('INSERT INTO source_items VALUES (:b_i, :b_t)', {'b_i': item, 'b_t': at_utc - timedelta(hours=hours)})
+                t.execute("INSERT INTO food_mentions VALUES ('FOOD_A', :b_i, 'instagram_graph', :b_s)", {'b_i': item, 'b_s': status})
+                for run in ('R1', 'R2'):   # read by both searches: still one post each
+                    t.execute('INSERT INTO run_items VALUES (:b_r, :b_i)', {'b_r': run, 'b_i': item})
+
+    def test_reads_unique_posts_and_keeps_expired_mentions(self):
+        self.core()
+        obs = v2.load_observations(self.store, datetime(2026, 12, 1, tzinfo=timezone.utc))
+        self.assertEqual(sorted(r['run_id'] for r in obs['FOOD_A']['runs']), ['R1', 'R2'])
+        self.assertEqual(sorted(p[0] for p in obs['FOOD_A']['posts']), ['I1', 'I2'])
+        self.assertEqual(obs['FOOD_A']['runs'][0]['oldest'], datetime(2026, 12, 10, 1, tzinfo=timezone.utc))
+
+    def test_missing_core_reads_nothing_and_a_broken_read_raises(self):
+        self.assertEqual(v2.load_observations(self.store, datetime(2026, 12, 1, tzinfo=timezone.utc)), {})
+        self.core()
+        with self.store.tx() as t:
+            t.execute('DROP TABLE source_items')
+        with self.assertRaises(Exception):
+            v2.load_observations(self.store, datetime(2026, 12, 1, tzinfo=timezone.utc))
+
+
 class CadenceTest(unittest.TestCase):
     def test_cadence_only_lengthens_and_fails_safe(self):
         self.assertEqual(v2.cadence_seconds('COOLING', S), 21600)

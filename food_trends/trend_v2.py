@@ -458,6 +458,15 @@ def load_observations(store, since):
                              "AND mo.source_code='instagram_graph' AND mo.metric_code='instagram.observed_posts' AND mo.subject_kind='FOOD' "
                              "AND mo.status='ACTIVE' AND s.published_at>=:b_p", {'b_p': since - timedelta(days=1)})
     except Exception:
+        # {} only for a store without the core tables; any other failure stops the step (nothing written, retried next
+        # hour) instead of reading as "not observed", which would break every streak and empty the public lists
+        try:
+            with store.tx() as t:
+                core = store._exists(t, 'metric_observations')
+        except Exception:
+            core = True
+        if core:
+            raise
         return {}
     for r in runs:
         out[r['food_id']]['runs'].append({'run_id': r['run_id'], 'query_id': r['query_id'], 'observed_at': aware(r['observed_at']),
