@@ -28,7 +28,7 @@ const back=(path,label)=>'<a class="back" href="#'+path+'">‹ '+H(label)+'</a>'
 const fail=text=>'<div class="box error" role="alert">'+H(text)+'<br><button class="btn alt" data-retry>다시 불러오기</button></div>';
 const note=text=>'<p class="note">'+H(text)+'</p>';
 const foodLink=(id,name,meta='',number='')=>validFood(id)?'<a class="row" href="#food/'+id+'"><span class="title"><strong>'+H(name)+'</strong>'+(meta?'<small>'+H(meta)+'</small>':'')+'</span>'+(number?'<span class="n">'+H(number)+'</span>':'')+tail+'</a>':'';
-const pic=(f,cap=true)=>PHOTO[f.food_id]?'<figure><img src="'+PHOTO[f.food_id]+'" alt="" width="520" height="360" decoding="async">'+(cap?'<figcaption class="cap">연출 이미지</figcaption>':'')+'</figure>':'';
+const pic=f=>PHOTO[f.food_id]?'<figure><img src="'+PHOTO[f.food_id]+'" alt="" width="520" height="360" decoding="async"></figure>':'';
 let pendingRoute='', pendingBookmark='';
 const bookmarkIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z"/></svg>';
 function bookmarkText(button,on){
@@ -58,7 +58,12 @@ async function accountApi(path, body){
  if(!response.ok)throw Object.assign(new Error(data.error?.message||'다시 시도해 주세요.'),{status:response.status});
  return data.data;
 }
-function accountLabel(email){q('#account-link').textContent=email?'내 계정':'로그인'}
+function accountLabel(email){
+ q('#account-link').textContent=email?'내 계정':'로그인';
+ const brand=q('.app-name');
+ brand.href=email?'#home':'#login';
+ brand.setAttribute('aria-label',email?'MZ제조기 홈':'MZ제조기 로그인');
+}
 async function session(){const result=await accountApi('session');mailEnabled=Boolean(result.mail_enabled);accountLabel(result.email);return result.email}
 function requireLogin(){
  const here=location.hash.slice(1);
@@ -69,7 +74,7 @@ function formError(form,message){form.querySelector('[role="alert"]').textConten
 let mailEnabled=false;
 function accountForm(mode,token){
  const signup=mode==='signup', label=signup?'회원가입':'로그인';
- view('<section class="simple">'+title(label)+'<form class="account-form block"><label class="field">이메일<input type="email" name="email" required maxlength="254" autocomplete="username"></label><label class="field">비밀번호<input type="password" name="password" required '+(signup?'minlength="15" ':'')+'maxlength="128" autocomplete="'+(signup?'new-password':'current-password')+'"></label>'+(signup?'<label class="field">비밀번호 확인<input type="password" name="confirmation" required minlength="15" maxlength="128" autocomplete="new-password"></label>'+note('15자 이상으로 만들어 주세요.'):'')+'<p class="form-error" role="alert"></p><button class="btn dark">'+label+'</button></form><div class="inline-actions"><a class="relation" href="#'+(signup?'login':'signup')+'">'+(signup?'로그인하기':'회원가입')+'</a>'+(!signup&&mailEnabled?'<a class="relation" href="#forgot">비밀번호 찾기</a>':'')+'</div></section>',token,true);
+ view('<section class="simple">'+title(label)+'<form class="account-form block"><label class="field">이메일<input type="email" name="email" required maxlength="254" autocomplete="username"'+(signup?'':' placeholder="email@example.com" autocapitalize="none"')+'></label><label class="field">비밀번호<input type="password" name="password" required '+(signup?'minlength="15" ':'')+'maxlength="128" autocomplete="'+(signup?'new-password':'current-password')+'"></label>'+(signup?'<label class="field">비밀번호 확인<input type="password" name="confirmation" required minlength="15" maxlength="128" autocomplete="new-password"></label>'+note('15자 이상으로 만들어 주세요.'):'')+'<p class="form-error" role="alert"></p><button class="btn dark">'+label+'</button></form><div class="inline-actions"><a class="relation" href="#'+(signup?'login':'signup')+'">'+(signup?'로그인하기':'회원가입')+'</a>'+(!signup&&mailEnabled?'<a class="relation" href="#forgot">비밀번호 찾기</a>':'')+'</div></section>',token,true);
  const form=q('.account-form');
  form.onsubmit=async e=>{
    e.preventDefault();const submit=form.querySelector('button');formError(form,'');
@@ -129,28 +134,87 @@ function recover(mode,key,token){
    finally{submit.disabled=false;}
  };
 }
+let accountNotice='';
 async function accountView(token){
  view(title('내 계정'),token,true);
  try{
   const email=await session();if(token!==seq)return;
   if(!email){accountForm('login',token);return;}
-  view('<section class="simple">'+title('내 계정')+note(email)+'<div class="inline-actions"><a class="relation" href="#saved">스크랩북</a><button class="btn alt" id="logout">로그아웃</button></div><p class="form-error" id="account-error" role="alert"></p><details class="evidence-fold"><summary>계정 삭제</summary>'+note('계정을 삭제하면 스크랩과 비교 메모도 삭제돼요.')+'<form id="account-delete"><label class="field">현재 비밀번호<input type="password" name="password" required maxlength="128" autocomplete="current-password"></label><p class="form-error" role="alert"></p><button class="btn alt">계정과 기록 삭제</button></form></details><a class="relation" href="#privacy">개인정보 안내</a></section>',token);
+  view(`<section class="account-page" aria-labelledby="account-title">
+   <h1 id="account-title" tabindex="-1">내 계정</h1>
+   <div class="account-profile">
+    <span class="account-avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg></span>
+    <div><span class="account-email-label">로그인 이메일</span><p class="account-email">${H(email)}</p></div>
+   </div>
+   <div class="account-actions">
+    <a class="account-row" href="#account/password"><span class="account-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v2"/></svg></span><span><strong>비밀번호 변경</strong></span><span class="account-next" aria-hidden="true">›</span></a>
+    <button type="button" class="account-row" id="logout"><span class="account-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4H5v16h7m4-12 4 4-4 4m4-4H9"/></svg></span><span><strong>로그아웃</strong></span><span class="account-next" aria-hidden="true">›</span></button>
+   </div>
+   <p class="form-error account-alert" id="account-error" role="alert"></p>
+   ${accountNotice?'<p class="account-success" role="status">'+H(accountNotice)+'</p>':''}
+   <a class="account-remove-link" href="#account/delete">계정 삭제 <span aria-hidden="true">›</span></a>
+  </section>`,token,true);
+  accountNotice='';
   q('#logout').onclick=async()=>{try{await accountApi('logout',{});accountLabel(null);pendingRoute='';picked.clear();if(token===seq)location.hash='home';}catch(err){if(token===seq)q('#account-error').textContent=err.message;}};
-  const form=q('#account-delete');
-  form.onsubmit=async e=>{
-   e.preventDefault();const submit=form.querySelector('button');submit.disabled=true;formError(form,'');
-   try{await accountApi('delete-account',{password:form.elements.password.value});if(token===seq){accountLabel(null);picked.clear();say('계정과 저장 기록을 삭제했어요.');location.hash='home';}}
-   catch(err){if(token===seq)formError(form,err.message);}finally{submit.disabled=false;}
-  };
  }catch{view(title('내 계정')+fail('계정 정보를 불러오지 못했어요.'),token);}
 }
+async function accountSettings(mode,token){
+ const removing=mode==='delete', label=removing?'계정 삭제':'비밀번호 변경';
+ const goBack=back('account','내 계정');
+ view('<section class="account-page">'+goBack+title(label)+'</section>',token,true);
+ try{
+  const email=await session();if(token!==seq)return;
+  if(!email){pendingRoute='account/'+mode;location.hash='login';return;}
+  view('<section class="account-page account-settings">'+goBack+title(label)+
+   '<p class="note">'+(removing?'계정을 삭제하면 저장한 기사와 비교 메모를 복구할 수 없어요.':'비밀번호를 변경하면 다른 기기에서는 다시 로그인해야 해요.')+'</p>'+
+   '<form class="account-form block" id="account-settings-form"><label class="field">현재 비밀번호<input type="password" name="current" required maxlength="128" autocomplete="current-password"></label>'+
+   (removing?'':'<label class="field">새 비밀번호<input type="password" name="next" required minlength="15" maxlength="128" autocomplete="new-password"><small>15자 이상</small></label><label class="field">새 비밀번호 확인<input type="password" name="confirm" required minlength="15" maxlength="128" autocomplete="new-password"></label>')+
+   '<p class="form-error" role="alert"></p><div class="inline-actions"><a class="btn alt" href="#account">취소</a><button type="submit" class="btn '+(removing?'account-destructive':'dark')+'">'+(removing?'계정과 기록 삭제':'비밀번호 저장')+'</button></div></form></section>',token,true);
+  const form=q('#account-settings-form');
+  form.onsubmit=async e=>{
+   e.preventDefault();
+   const {current,next,confirm}=form.elements, submit=form.querySelector('button');
+   formError(form,'');
+   if(!removing&&next.value!==confirm.value){formError(form,'새 비밀번호가 서로 달라요.');confirm.focus();return;}
+   submit.disabled=true;
+   try{
+    if(removing){
+     await accountApi('delete-account',{password:current.value});
+     accountLabel(null);pendingRoute='';pendingBookmark='';picked.clear();
+     if(token===seq){say('계정과 저장 기록을 삭제했어요.');location.hash='home';}
+    }else{
+     await accountApi('change-password',{current:current.value,password:next.value});
+     if(token===seq){accountNotice='비밀번호를 변경했어요.';say(accountNotice);location.hash='account';}
+    }
+   }catch(err){
+    if(token===seq){
+     if(err.status===401){pendingRoute='account/'+mode;location.hash='login';}
+     else formError(form,err.message);
+    }
+   }finally{submit.disabled=false;}
+  };
+ }catch{view('<section class="account-page">'+goBack+title(label)+fail('계정 정보를 불러오지 못했어요.')+'</section>',token);}
+}
 function privacy(token){
- view('<article class="simple">'+title('개인정보 안내')+'<section class="article-section"><h2>무엇을 저장하나요?</h2><p>이메일, 로그인에 필요한 정보, 본인이 저장한 기사와 제품 비교 메모를 계정별로 보관해요. 비밀번호는 원문이 아닌 해시로 저장해요.</p></section><section class="article-section"><h2>지도와 공개 데이터</h2><p>근처 가게 탭은 위치 권한을 요청하지 않아요. 지도 배경은 OpenStreetMap에서 불러오며, 다른 지도 링크를 열면 해당 서비스가 표시돼요. 식품안전나라와 메뉴 관측 자료는 팀 서비스의 공개 데이터를 조회해요.</p></section><section class="article-section"><h2>내 기록 지우기</h2><p>내 계정에서 계정을 삭제하면 로그인 정보, 기사 스크랩과 비교 메모가 함께 지워져요.</p><a class="relation" href="#account">내 계정</a></section></article>',token,true);
+ view('<article class="simple">'+title('개인정보 안내')+'<section class="article-section"><h2>무엇을 저장하나요?</h2><p>이메일, 로그인에 필요한 정보, 본인이 저장한 기사와 제품 비교 메모를 계정별로 보관해요. 비밀번호는 원문이 아닌 해시로 저장해요.</p></section><section class="article-section"><h2>지도와 공개 데이터</h2><p>근처 가게 탭은 위치 권한을 요청하지 않아요. 지도와 가게 검색은 카카오맵을 사용해요. 카카오맵을 불러오지 못하면 OpenStreetMap의 배경 지도와 기존 학교 주변 가게 목록을 표시해요. 외부 지도 링크를 누르면 해당 서비스로 이동해요. 식품안전나라와 메뉴 관측 자료는 팀 서비스의 공개 데이터를 조회해요.</p></section><section class="article-section"><h2>내 기록 지우기</h2><p>내 계정에서 계정을 삭제하면 로그인 정보, 기사 스크랩과 비교 메모가 함께 지워져요.</p><a class="relation" href="#account">내 계정</a></section></article>',token,true);
 }
 
 function selection(id){if(!picked.has(id))picked.set(id,new Set());return picked.get(id)}
 function route(){return (location.hash.slice(1)||'home').split('/')}
-function view(html,token,focus=false){if(token!==seq)return false;main.innerHTML=html;main.setAttribute('aria-busy','false');if(focus)main.querySelector('h1')?.focus();return true}
+let lastPageMotion=0;
+function view(html,token,focus=false){
+ if(token!==seq)return false;
+ main.innerHTML=html;
+ main.setAttribute('aria-busy','false');
+ if(focus)main.querySelector('h1')?.focus();
+ if(lastPageMotion!==token&&main.querySelector('.welcome,#leaderboard,.article-head,.article-lead')){
+   lastPageMotion=token;
+   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+     [...main.children].slice(0,3).forEach(el=>el.animate?.([{opacity:.72,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)'}],{duration:210,easing:'ease-out'}));
+   }
+ }
+ return true;
+}
 function title(t){return '<h1 tabindex="-1">'+H(t)+'</h1>'}
 const catalog=()=>api('foods?limit=20').then(x=>x.items||[]);
 const ranks=()=>api('trends/rankings?source=instagram_graph&period=7d&limit=5');
@@ -188,9 +252,10 @@ function rankLink(x){
  if(!validFood(x.food?.food_id))return '';
  return '<a class="rank" href="#food/'+x.food.food_id+'"><span class="index">'+H(x.rank)+'</span><span>'+H(x.food.canonical_name)+'</span><b>'+H(measure(x))+' '+delta(x)+'</b></a>';
 }
-function brief(f,x){
+function savedArticle(f){
  if(!validFood(f.food_id))return '';
- return '<a class="brief" href="#food/'+f.food_id+'">'+(PHOTO[f.food_id]?pic(f):'<span class="paper-index" aria-hidden="true">'+(x?'0'+H(x.rank):'MZ')+'</span>')+'<span class="kicker">'+(x?H(x.rank)+'면 순위 · '+H(measure(x)):'메뉴 기사')+'</span><h3>'+H(f.canonical_name)+'</h3><p class="note">관측 기록과 신고 제품 보기</p></a>';
+ const photo=PHOTO[f.food_id];
+ return '<a class="scrap-article" href="#food/'+H(f.food_id)+'"><span class="scrap-photo" aria-hidden="true">'+(photo?'<img src="'+photo+'" alt="" loading="lazy">':bookmarkIcon)+'</span><h3>'+H(f.canonical_name)+'</h3><span class="scrap-open" aria-hidden="true">›</span></a>';
 }
 function displayMeasure(x){
  return observed(x)?H(count(x.current.value))+'<small>건'+(limited(x)?' 이상':'')+'</small>':'—';
@@ -205,7 +270,20 @@ function setupLeaderboard(slides,token){
  if(!slides.length)return;
  const carousel=q('#leaderboard'), stage=q('#rank-display'), toggle=q('#rank-toggle');
  const reduce=window.matchMedia('(prefers-reduced-motion: reduce)'), supportsAuto=slides.length>1;
- let index=0, timer, serial=0, running=supportsAuto&&!reduce.matches, hover=false, touch, stopped=false;
+ const images=new Map();
+ let photoRequest=0;
+ for(const [i,slide] of slides.entries()){
+   const id=slide.food.food_id, src=PHOTO[id];
+   if(!src||images.has(id))continue;
+   const image=new Image(520,360);
+   image.alt='';
+   if(i===0)image.fetchPriority='high';
+   const photo={image,ready:false,loaded:false};
+   images.set(id,photo);
+   image.src=src;
+   photo.pending=image.decode().then(()=>{photo.loaded=true;},()=>{}).finally(()=>{photo.ready=true;});
+ }
+ let index=0, timer, serial=0, finishSlide=()=>{}, running=supportsAuto&&!reduce.matches, hover=false, touch, stopped=false;
  const schedule=()=>{
    clearTimeout(timer);
    if(!stopped&&running&&!hover&&!touch&&!document.hidden)timer=setTimeout(()=>{move(index+1);schedule();},7000);
@@ -217,11 +295,50 @@ function setupLeaderboard(slides,token){
  }
  function move(next,announce=false){
    if(stopped||seq!==token)return;
-   index=(next+slides.length)%slides.length;
+   const request=++photoRequest;
+   const photo=images.get(slides[(next+slides.length)%slides.length].food.food_id);
+   if(serial&&photo&&!photo.ready){
+     photo.pending.then(()=>{if(request===photoRequest&&!stopped)move(next,announce);});
+     return;
+   }
+   const direction=next<index?-1:1;
+   const target=(next+slides.length)%slides.length;
+   if(serial&&target===index)return;
+   finishSlide();
+   const outgoing=stage.firstElementChild;
+   const focusWasInside=outgoing?.contains(document.activeElement);
+   index=target;
    const version=++serial, slide=slides[index], f=slide.food, rank=slide.rank, name=H(f.canonical_name), link='#food/'+f.food_id;
    const rankCaption=rank?'인스타그램 관측 · '+H(rank)+'위':'이번 주 메뉴';
-   const visual=PHOTO[f.food_id]?pic(f):'<span class="rank-print" aria-hidden="true"><small>이번 주 순위</small><b>'+H(rank??'—')+'</b><span>'+name+'</span></span>';
-   stage.innerHTML='<article class="news-lead rank-slide" aria-roledescription="슬라이드" aria-label="'+H(index+1)+' / '+H(slides.length)+'"><div class="news-copy"><span class="kicker">'+rankCaption+'</span><h2><a href="'+link+'">'+name+'</a></h2><div class="scan-facts"><div><strong>'+displayMeasure(slide)+'</strong><span>인스타그램 · 7일</span></div><div><strong id="hero-supply">…</strong><span>신고 제품 · 누적</span></div></div><a class="story-link" href="'+link+'">기사 읽기 →</a></div><div class="news-cover'+(PHOTO[f.food_id]?'':' photos-unavailable')+'">'+visual+'</div></article>';
+   const hasPhoto=photo&&(!photo.ready||photo.loaded);
+   const visual=hasPhoto?'<figure></figure>':'<span class="rank-print" aria-hidden="true"><small>이번 주 순위</small><b>'+H(rank??'—')+'</b><span>'+name+'</span></span>';
+   stage.insertAdjacentHTML('beforeend','<article class="news-lead rank-slide" aria-roledescription="슬라이드" aria-label="'+H(index+1)+' / '+H(slides.length)+'"><div class="news-copy"><span class="kicker">'+rankCaption+'</span><h2><a href="'+link+'">'+name+'</a></h2><div class="scan-facts"><div><strong>'+displayMeasure(slide)+'</strong><span>인스타그램 · 7일</span></div><div><strong id="hero-supply">…</strong><span>등록 제품 · 누적</span></div></div><a class="story-link" href="'+link+'">기사 읽기 →</a></div><div class="news-cover'+(hasPhoto?'':' photos-unavailable')+'">'+visual+'</div></article>');
+   const incoming=stage.lastElementChild;
+   if(hasPhoto){
+     const frame=incoming.querySelector('.news-cover figure');
+     frame.append(photo.image);
+     photo.pending.then(()=>{
+       if(photo.loaded||!frame.isConnected)return;
+       frame.parentElement.classList.add('photos-unavailable');
+       const fallback=document.createElement('span');
+       fallback.className='rank-print';
+       fallback.textContent=f.canonical_name;
+       frame.replaceWith(fallback);
+     });
+   }
+   outgoing?.querySelector('#hero-supply')?.removeAttribute('id');
+   if(outgoing&&typeof incoming.animate==='function'&&!reduce.matches){
+     outgoing.inert=true;
+     outgoing.setAttribute('aria-hidden','true');
+     const offset=direction*100;
+     const slideOptions={duration:360,easing:'cubic-bezier(.22,.68,.26,1)',fill:'both'};
+     const enter=incoming.animate([{transform:'translateX('+offset+'%)'},{transform:'translateX(0)'}],slideOptions);
+     const exit=outgoing.animate([{transform:'translateX(0)'},{transform:'translateX('+(-offset)+'%)'}],slideOptions);
+     const clean=()=>{outgoing.remove();exit.cancel();enter.cancel();if(finishSlide===clean)finishSlide=()=>{};};
+     finishSlide=clean;
+     enter.onfinish=clean;
+   }else outgoing?.remove();
+   if(focusWasInside)incoming.querySelector('h2 a')?.focus({preventScroll:true});
    carousel.querySelectorAll('[data-rank-index]').forEach(btn=>btn.setAttribute('aria-current',String(Number(btn.dataset.rankIndex)===index)));
    const valid=()=>!stopped&&token===seq&&version===serial;
    q('#hero-chart-title').textContent=f.canonical_name+' · 최근 30일 게시물';
@@ -265,26 +382,21 @@ function setupLeaderboard(slides,token){
    },{passive:false});
    stage.addEventListener('touchcancel',()=>{touch=null;schedule();},{passive:true});
    document.addEventListener('visibilitychange',schedule);
-   const motionChange=e=>{if(e.matches)runningState(false)};
+   const motionChange=e=>{if(e.matches){finishSlide();runningState(false);}};
    reduce.addEventListener('change',motionChange);
-   stopLeaderboard=()=>{stopped=true;clearTimeout(timer);document.removeEventListener('visibilitychange',schedule);reduce.removeEventListener('change',motionChange);};
+   stopLeaderboard=()=>{stopped=true;finishSlide();clearTimeout(timer);document.removeEventListener('visibilitychange',schedule);reduce.removeEventListener('change',motionChange);};
  }
  move(0);runningState(running);
 }
 
-async function home(token){
- view('<div class="news-head">'+title('이번 주 브리핑')+'</div>'+note('메뉴를 불러오는 중…'),token);
- const [rf,rc]=await Promise.allSettled([ranks(),catalog()]);
- if(token!==seq)return;
- const ranking=rf.status==='fulfilled'?rf.value:null, all=rc.status==='fulfilled'?rc.value:[];
- if(!ranking&&!all.length){view(fail('메뉴를 불러오지 못했어요.'),token);return}
- const rows=ranking?.items||[], top=rows[0], fallback=all.find(f=>PHOTO[f.food_id])||all[0], f=top?.food||fallback, cap=periodLabel(ranking?.basis);
- const slides=leaderboardSlides(rows,f);
- const more=rows.length?rows.slice(1,3).map(x=>storyRow(x.food,x)).join(''):all.filter(x=>x.food_id!==f?.food_id).slice(0,2).map(x=>storyRow(x,null)).join('');
- view('<div class="news-head">'+title('이번 주 브리핑')+'<small>'+cap+'</small></div>'+(slides.length?leaderboardMarkup(slides):note('관측된 메뉴가 아직 없어요.'))+'<section class="quick-feed"><div class="feed-heading"><h2>다음 기사</h2><a class="story-link" href="#articles">전체 보기 →</a></div><div class="story-feed home-stories">'+more+'</div></section><details class="evidence-fold" id="rank-evidence"><summary>그래프와 출처 보기</summary><div class="evidence-inner"><section><span class="figure-label" id="hero-chart-title">최근 30일 게시물</span><div id="hero-chart"></div></section><aside><div class="source-note"><strong>Instagram</strong><p>같은 7일 동안 각 메뉴에서 확인된 게시물. 수집이 제한된 값은 ‘이상’으로 표시해요.</p></div><div class="source-note"><strong>식품안전나라</strong><p>품목 신고 건수로, 판매량이나 현재 판매 여부를 뜻하지 않아요.</p></div><div class="source-note"><strong>증감 표기</strong><p>두 기간을 비교할 수 있는 메뉴에만 붙였어요.</p></div></aside></div></details>',token);
- setupLeaderboard(slides,token);
-
+function home(token){
+ view('<section class="welcome"><p class="welcome-eyebrow">MZ제조기</p>'+title('요즘 뜨는 메뉴, 한눈에.')+'<p>어떤 메뉴가 관심을 받고 있는지 보고, 실제 등록 제품과 근처 가게까지 찾아보세요.</p></section><section class="home-guide" aria-labelledby="guide-title"><h2 id="guide-title">어디부터 볼까요?</h2><div class="guide-grid">'+[
+  ['articles','News','요즘 뜨는 메뉴가 궁금할 때','이번 주 순위와 게시물 추이, 등록 제품 원재료를 확인해요.'],
+  ['near','Store','근처에서 가게를 찾고 싶을 때','지도에서 가게 위치를 확인하고 길찾기를 열어요.'],
+  ['saved','Scrap','나중에 다시 보고 싶을 때','저장한 기사와 제품 비교 메모를 모아 봐요.']
+ ].map(([route,label,heading,copy])=>'<a class="guide-card" href="#'+route+'"><span class="guide-tab">'+label+'</span><div><h3>'+heading+'</h3><p>'+copy+'</p></div><span class="guide-next" aria-hidden="true">›</span></a>').join('')+'</div></section>',token,true);
 }
+const rankEvidence='<details class="evidence-fold" id="rank-evidence"><summary>그래프와 출처 보기</summary><div class="evidence-inner"><section><span class="figure-label" id="hero-chart-title">최근 30일 게시물</span><div id="hero-chart"></div></section><aside><div class="source-note"><strong>Instagram</strong><p>같은 7일 동안 각 메뉴에서 확인된 게시물. 수집이 제한된 값은 ‘이상’으로 표시해요.</p></div><div class="source-note"><strong>식품안전나라</strong><p>식품안전나라 품목제조보고 자료에 등록된 제품 수예요. 판매량이나 현재 판매 여부는 알 수 없어요.</p></div><div class="source-note"><strong>증감 표기</strong><p>두 기간을 비교할 수 있는 메뉴에만 붙였어요.</p></div></aside></div></details>';
 
 function storyRow(f,r){
  if(!validFood(f.food_id))return '';
@@ -292,7 +404,7 @@ function storyRow(f,r){
  return '<a class="story-row" data-story-id="'+H(f.food_id)+'" href="#food/'+H(f.food_id)+'">'+number+(PHOTO[f.food_id]?'<img src="'+PHOTO[f.food_id]+'" alt="" width="64" height="48" loading="lazy">':'')+'<span class="story-row-name"><strong>'+H(f.canonical_name)+'</strong>'+delta(r)+'</span><svg class="story-arrow" aria-hidden="true" viewBox="0 0 20 20"><path d="m7 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>';
 }
 async function articles(token){
- const header='<div class="section-head">'+title('메뉴 기사')+'</div>';
+ const header='<div class="section-head">'+title(term.trim()?'메뉴 검색':'News')+'</div>';
  view(header,token,true);
  const [a,r]=await Promise.allSettled([catalog(),ranks()]);
  if(token!==seq)return;
@@ -306,32 +418,36 @@ async function articles(token){
  const rankedHTML=ranked.map(x=>storyRow(byId.get(x.food.food_id)||x.food,x)).join('');
  const otherHTML=others.map(f=>storyRow(f,null)).join('');
  const countAll=ranked.length+others.length;
- view('<div class="section-head article-head">'+title(key?'메뉴 검색':'메뉴 기사')+(key?note('‘'+term+'’ · '+countAll+'건'):note('최근 7일 인스타그램 순위 · 전주 대비 변화'))+'</div>'+
-  (countAll?'<div class="story-feed">'+rankedHTML+(otherHTML?'<section class="story-others"><h2>다른 메뉴</h2>'+otherHTML+'</section>':'')+'</div>':'<p class="box">일치하는 메뉴가 없어요.</p>')+
+ const slides=!key?leaderboardSlides(index):[];
+ const windowLabel=periodLabel(r.status==='fulfilled'?r.value?.basis:null);
+ const lead=slides.length?'<h2 class="news-section-title">이번 주 TOP '+slides.length+'</h2>'+leaderboardMarkup(slides)+rankEvidence:'';
+ view('<div class="section-head article-head">'+title(key?'메뉴 검색':'News')+(key?note('‘'+H(term)+'’ · '+countAll+'건'):note((windowLabel?windowLabel+' · ':'')+'인스타그램 관측 순위와 전주 대비 변화'))+'</div>'+
+  lead+(countAll?'<section class="article-index">'+(!key?'<h2 class="news-section-title">전체 기사</h2>':'')+'<div class="story-feed">'+rankedHTML+(otherHTML?'<section class="story-others"><h2>다른 메뉴</h2>'+otherHTML+'</section>':'')+'</div></section>':'<p class="box">일치하는 메뉴가 없어요.</p>')+
   (key?'':'<details class="evidence-fold" id="rising-articles"><summary>최근 언급이 늘어난 메뉴</summary><div id="trend-data"></div></details>'),token);
+ if(slides.length)setupLeaderboard(slides,token);
  const rising=q('#rising-articles');
  if(rising)rising.addEventListener('toggle',()=>{if(rising.open){trend='rising';showTrend(token);}});
 }
 
 async function detail(id,token,restore){
  if(!validFood(id)){view(fail('이 메뉴는 열 수 없어요.'),token);return}
- view(back('articles','메뉴 기사')+title('기사를 불러오는 중…'),token,true);
+ view(back('articles','News')+title('기사를 불러오는 중…'),token,true);
  const result=await Promise.allSettled([catalog(),supply(id),ranks(),timeline(id)]);
  if(token!==seq)return;
  const [list,info,ranking,history]=result.map(x=>x.status==='fulfilled'?x.value:null);
  const f=list?.find(x=>x.food_id===id)||info?.food;
- if(!f){view(back('articles','메뉴 기사')+fail('기사를 불러오지 못했어요.'),token);return}
+ if(!f){view(back('articles','News')+fail('기사를 불러오지 못했어요.'),token);return}
  const rank=ranking?.items?.find(x=>x.food.food_id===id), products=(info?.recent_products||[]).filter(p=>validNo(p.report_no));
  const selected=selection(id);
  const rows=products.map(p=>'<label class="product"><input type="checkbox" data-pick="'+H(p.report_no)+'" '+(selected.has(p.report_no)?'checked':'')+'><span class="title"><strong>'+H(p.name)+'</strong><small>'+H([p.maker,p.food_type].filter(Boolean).join(' · '))+'</small></span><span class="report">'+H(p.report_no)+'</span></label>').join('');
  const increase=rank?.change;
- const summary=increase?.state==='COMPARABLE'&&Number.isFinite(increase.absolute)&&increase.absolute?'이전 7일보다 '+count(Math.abs(increase.absolute))+'건 '+(increase.absolute>0?'더 확인됐어요.':'덜 확인됐어요.'):'게시물 기록과 식품안전나라의 품목 신고를 따로 살펴볼 수 있어요.';
+ const summary=increase?.state==='COMPARABLE'&&Number.isFinite(increase.absolute)&&increase.absolute?'이전 7일보다 '+count(Math.abs(increase.absolute))+'건 '+(increase.absolute>0?'더 확인됐어요.':'덜 확인됐어요.'):'인스타그램 게시물 추이와 식품안전나라에 등록된 제품을 따로 살펴볼 수 있어요.';
  const named=H(f.canonical_name);
  const headline=named;
  const total=takeTotal(info);
- view('<div class="article-layout"><nav class="toc" aria-label="기사 목차">'+back('articles','메뉴 기사')+
- '<button data-jump="observed">최근 동향</button><button data-jump="market">신고 제품</button><button data-jump="references">출처</button></nav><article><header class="article-lead"><div><span class="kicker">메뉴 기사'+(rank?' · '+H(rank.rank)+'위':'')+'</span><h1 tabindex="-1">'+headline+'</h1><p>'+H(summary)+'</p><div class="inline-actions"><button class="bookmark-btn" data-bookmark="'+H(id)+'" aria-pressed="false">'+bookmarkIcon+'기사 스크랩</button><button class="btn alt" data-jump="market">신고 제품 보기 ↓</button></div><div class="quick-read"><div class="facts"><div><strong>'+H(measure(rank))+'</strong><small>7일 확인 게시물</small></div><div><strong>'+(typeof total==='number'?count(total)+'건':'—')+'</strong><small>식품안전나라 신고 제품</small></div></div></div></div>'+(PHOTO[id]?'<div class="article-image">'+pic({food_id:id})+'</div>':'')+'</header><section id="observed" class="article-section"><h2>최근 동향</h2>'+chart(history)+'</section><section id="market" class="article-section"><h2>신고 제품 비교</h2>'+note('제품을 두 개 고르면 신고된 원재료를 나란히 볼 수 있어요.')+
- (rows?'<form id="product-picks" data-food="'+H(id)+'"><fieldset style="border:0;padding:0;margin:0"><legend class="sr">비교할 제품 두 개</legend>'+rows+'</fieldset><div class="compare-tray"><span><strong id="picked-count">'+selected.size+'개 선택</strong><small id="pick-limit">최대 2개</small></span><button class="btn dark" id="compare-go" '+(selected.size===2?'':'disabled')+'>원재료 비교</button></div></form>':info?'<p class="box">표시할 신고 제품이 없어요.</p>':fail('신고 제품을 불러오지 못했어요.'))+'</section><section id="references" class="article-section"><h2>출처</h2>'+note('Instagram 게시물은 수집된 범위의 관측치이고, 식품안전나라 제품은 품목 신고 건수입니다. 두 지표 모두 판매량은 아니에요.')+'</section></article></div>',token,!restore);
+ view('<div class="article-layout"><nav class="toc" aria-label="기사 목차">'+back('articles','News')+
+ '<button data-jump="observed">최근 동향</button><button data-jump="market">등록 제품</button><button data-jump="references">출처</button></nav><article><header class="article-lead"><div><span class="kicker">메뉴 기사'+(rank?' · '+H(rank.rank)+'위':'')+'</span><h1 tabindex="-1">'+headline+'</h1><p>'+H(summary)+'</p><div class="inline-actions"><button class="bookmark-btn" data-bookmark="'+H(id)+'" aria-pressed="false">'+bookmarkIcon+'기사 스크랩</button><button class="btn alt" data-jump="market">등록 제품 보기 ↓</button></div><div class="quick-read"><div class="facts"><div><strong>'+H(measure(rank))+'</strong><small>7일 확인 게시물</small></div><div><strong>'+(typeof total==='number'?count(total)+'건':'—')+'</strong><small>식품안전나라 등록 제품</small></div></div></div></div>'+(PHOTO[id]?'<div class="article-image">'+pic({food_id:id})+'</div>':'')+'</header><section id="observed" class="article-section"><h2>최근 동향</h2>'+chart(history)+'</section><section id="market" class="article-section"><h2>등록 제품 비교</h2>'+note('제품을 두 개 고르면 등록 자료에 기재된 원재료를 나란히 볼 수 있어요.')+
+ (rows?'<form id="product-picks" data-food="'+H(id)+'"><fieldset style="border:0;padding:0;margin:0"><legend class="sr">비교할 제품 두 개</legend>'+rows+'</fieldset><div class="compare-tray"><span><strong id="picked-count">'+selected.size+'개 선택</strong><small id="pick-limit">최대 2개</small></span><button class="btn dark" id="compare-go" '+(selected.size===2?'':'disabled')+'>원재료 비교</button></div></form>':info?'<p class="box">표시할 등록 제품이 없어요.</p>':fail('등록 제품을 불러오지 못했어요.'))+'</section><section id="references" class="article-section"><h2>출처</h2>'+note('Instagram 게시물은 수집된 범위의 관측치이고, 제품 수는 식품안전나라 품목제조보고 자료 기준이에요. 두 지표 모두 판매량은 아니에요.')+'</section></article></div>',token,!restore);
  if(restore&&q('#market'))q('#market').scrollIntoView({block:'start'});
  accountApi('bookmarks').then(ids=>{if(token===seq&&q('[data-bookmark]'))bookmarkText(q('[data-bookmark]'),ids.includes(id));}).catch(()=>{});
 }
@@ -357,7 +473,7 @@ async function showTrend(token){
 function spec(p,no){
  if(!p)return '<article class="spec"><h2>제품 정보를 불러오지 못했어요</h2>'+note('품목보고번호 '+no)+'</article>';
  const list=p.ingredients||[];
- return '<article class="spec"><h2>'+H(p.name)+'</h2><p class="note">'+H(p.maker?.name||'제조사 미기재')+'</p><p class="note">품목번호 '+H(no)+'<br>보고일 '+H(p.reported_on||'미기재')+'</p><h3 class="block">원재료 '+(list.length?list.length+'개':'')+'</h3>'+(list.length?'<ol>'+list.map(i=>'<li>'+H(i.label)+'</li>').join('')+'</ol>':note('신고 자료에 원재료 정보가 없어요.'))+'</article>';
+ return '<article class="spec"><h2>'+H(p.name)+'</h2><p class="note">'+H(p.maker?.name||'제조사 미기재')+'</p><p class="note">품목번호 '+H(no)+'<br>보고일 '+H(p.reported_on||'미기재')+'</p><h3 class="block">원재료 '+(list.length?list.length+'개':'')+'</h3>'+(list.length?'<ol>'+list.map(i=>'<li>'+H(i.label)+'</li>').join('')+'</ol>':note('등록 자료에 원재료 정보가 없어요.'))+'</article>';
 }
 async function compare(id,a,b,token){
  if(!validFood(id)||!validNo(a)||!validNo(b)||a===b){view(fail('비교할 제품을 다시 골라 주세요.'),token);return}
@@ -369,7 +485,7 @@ async function compare(id,a,b,token){
  const keys=p=>new Set((p?.ingredients||[]).map(i=>String(i.label||'').trim()).filter(Boolean));
  const names=[...keys(docs[0])].filter(k=>keys(docs[1]).has(k));
  const healthy=docs.every(Boolean);
- view('<div class="compare-page">'+back('food/'+id+'/picks','제품 선택')+title('원재료 비교')+note('식품안전나라 · 기재된 원재료를 표시 순서대로 비교해요.')+(healthy&&names.length?'<p class="box block">같은 이름으로 기재된 재료: '+H(names.join(', '))+'</p>':'')+'<div class="compare-grid">'+docs.map((p,i)=>spec(p,ids[i])).join('')+'</div>'+note('표기는 함량·판매 여부를 뜻하지 않아요.')+(healthy?(user.failed?fail('계정 정보를 불러오지 못했어요.'):!user.email?'<p class="block"><button class="btn dark" data-review-login>로그인하고 스크랩 저장</button></p>':'<details class="save-form"><summary>스크랩북에 오리기</summary><form id="save-pair"><label class="field">이 제품을 살펴보는 이유<textarea id="why" name="why" maxlength="300" required placeholder="예: 냉동 생지로 운영할 수 있는지 확인"></textarea></label><button class="btn dark">스크랩 저장</button> <span class="form-error" role="alert"></span></form></details>'):fail('비교를 완료하려면 두 제품을 모두 불러와야 해요.'))+'</div>',token);
+ view('<div class="compare-page">'+back('food/'+id+'/picks','제품 선택')+title('원재료 비교')+note('식품안전나라 · 기재된 원재료를 표시 순서대로 비교해요.')+(healthy&&names.length?'<p class="box block">같은 이름으로 기재된 재료: '+H(names.join(', '))+'</p>':'')+'<div class="compare-grid">'+docs.map((p,i)=>spec(p,ids[i])).join('')+'</div>'+note('표기는 함량·판매 여부를 뜻하지 않아요.')+(healthy?(user.failed?fail('계정 정보를 불러오지 못했어요.'):!user.email?'<p class="block"><button class="btn dark" data-review-login>로그인하고 스크랩 저장</button></p>':'<details class="save-form"><summary>Scrap에 저장</summary><form id="save-pair"><label class="field">이 제품을 살펴보는 이유<textarea id="why" name="why" maxlength="300" required placeholder="예: 냉동 생지로 운영할 수 있는지 확인"></textarea></label><button class="btn dark">스크랩 저장</button> <span class="form-error" role="alert"></span></form></details>'):fail('비교를 완료하려면 두 제품을 모두 불러와야 해요.'))+'</div>',token);
  const form=q('#save-pair');
  if(form)form.onsubmit=async e=>{
   e.preventDefault();const reason=q('#why').value.trim();if(!reason){q('#why').focus();return;}
@@ -380,24 +496,24 @@ async function compare(id,a,b,token){
  };
 }
 async function saved(token){
- const intro='<div class="section-head">'+title('스크랩북')+note('오려 둔 제품 비교와 검토 메모')+'</div>';
+ const intro='<div class="section-head">'+title('Scrap')+note('저장한 기사와 제품 비교 메모')+'</div>';
  view(intro+note('저장한 검토를 불러오는 중…'),token,true);
  try{
   const [data,foods,bookmarks]=await Promise.all([accountApi('reviews'),catalog().catch(()=>[]),accountApi('bookmarks')]);
   if(token!==seq)return;
-  const articles=bookmarks.map(id=>foods.find(f=>f.food_id===id)).filter(Boolean).map(f=>brief(f)).join('');
-  const articlesBlock='<section class="article-section bookmarked-list"><h2>저장한 기사</h2>'+(articles?'<div class="briefs">'+articles+'</div>':note('기사에서 스크랩 버튼을 누르면 여기 보여요.'))+'</section>';
-  const clips=data.map(r=>'<article class="clip">'+(PHOTO[r.id]?pic({food_id:r.id},false):'')+'<span class="stamp">검토 메모</span><h2>'+H(foods.find(f=>f.food_id===r.id)?.canonical_name||'제품 비교')+'</h2><p class="note">'+H(r.names.join(' · '))+'</p><blockquote>“'+H(r.reason)+'”</blockquote><a class="story-link" href="#compare/'+H(r.id)+'/'+r.ids.map(H).join('/')+'">비교 다시 보기 →</a><details class="clip-remove"><summary>메모 삭제</summary><button class="btn alt" data-remove-review="'+H(r.id)+'" data-products="'+H(r.ids.join(','))+'">지우기</button></details></article>').join('');
+  const articles=bookmarks.map(id=>foods.find(f=>f.food_id===id)).filter(Boolean).map(savedArticle).join('');
+  const articlesBlock='<section class="article-section bookmarked-list"><h2>저장한 기사</h2>'+(articles?'<div class="scrap-list">'+articles+'</div>':note('기사에서 스크랩 버튼을 누르면 여기 보여요.'))+'</section>';
+  const clips=data.map(r=>'<article class="clip">'+(PHOTO[r.id]?pic({food_id:r.id}):'')+'<span class="stamp">검토 메모</span><h2>'+H(foods.find(f=>f.food_id===r.id)?.canonical_name||'제품 비교')+'</h2><p class="note">'+H(r.names.join(' · '))+'</p><blockquote>“'+H(r.reason)+'”</blockquote><a class="story-link" href="#compare/'+H(r.id)+'/'+r.ids.map(H).join('/')+'">비교 다시 보기 →</a><details class="clip-remove"><summary>메모 삭제</summary><button class="btn alt" data-remove-review="'+H(r.id)+'" data-products="'+H(r.ids.join(','))+'">지우기</button></details></article>').join('');
   view(intro+articlesBlock+'<section class="article-section"><h2>비교 메모</h2>'+(clips?'<div class="clip-grid">'+clips+'</div>':note('두 제품을 비교하고 이유를 남기면 여기 모여요.'))+'</section>',token);
  }catch(err){
   if(token!==seq)return;
-  view(intro+(err.status===401?'<div class="box"><p>로그인하면 비교와 메모를 저장할 수 있어요.</p><button class="btn dark" data-review-login>로그인</button></div>':fail('스크랩북을 불러오지 못했어요.')),token);
+  view(intro+(err.status===401?'<div class="box"><p>로그인하면 비교와 메모를 저장할 수 있어요.</p><button class="btn dark" data-review-login>로그인</button></div>':fail('Scrap을 불러오지 못했어요.')),token);
  }
 }
 
 let stopNearby=()=>{};
 function nearby(token){
- if(!view('<div class="section-head">'+title('근처 가게')+'</div><div id="near-app"></div>',token,true))return;
+ if(!view('<div class="section-head">'+title('Store')+'</div><div id="near-app"></div>',token,true))return;
  const root=q('#near-app');
  if(typeof window.mountMZNearby==='function'){
    stopNearby=window.mountMZNearby({root,escape:H,region:areaDefault})||(()=>{});
@@ -407,8 +523,9 @@ function render(){
  stopLeaderboard();stopLeaderboard=()=>{};stopNearby();stopNearby=()=>{};
  const [screen,id,a,b]=route(),t=++seq;
  main.setAttribute('aria-busy','true');window.scrollTo(0,0);updateProgress();
- document.querySelectorAll('[data-nav]').forEach(link=>link.dataset.nav===(['near','saved','articles'].includes(screen)?screen:screen==='food'||screen==='compare'?'articles':'home')?link.setAttribute('aria-current','page'):link.removeAttribute('aria-current'));
- if(screen==='food')detail(id,t,a==='picks');else if(screen==='compare')compare(id,a,b,t);else if(screen==='saved')saved(t);else if(screen==='articles')articles(t);else if(screen==='near')nearby(t);else if(screen==='account')accountView(t);else if(screen==='login'||screen==='signup'){session().catch(()=>{}).then(()=>{if(t===seq)accountForm(screen,t);});}else if(screen==='forgot'||screen==='reset')recover(screen,id,t);else if(screen==='verify')confirmEmail(id,t);else if(screen==='privacy')privacy(t);else home(t);
+ const selectedTab=['home','near','saved','articles'].includes(screen)?screen:['food','compare'].includes(screen)?'articles':null;
+ document.querySelectorAll('[data-nav]').forEach(link=>link.dataset.nav===selectedTab?link.setAttribute('aria-current','page'):link.removeAttribute('aria-current'));
+ if(screen==='food')detail(id,t,a==='picks');else if(screen==='compare')compare(id,a,b,t);else if(screen==='saved')saved(t);else if(screen==='articles')articles(t);else if(screen==='near')nearby(t);else if(screen==='account'){if(id==='password'||id==='delete')accountSettings(id,t);else accountView(t);}else if(screen==='login'||screen==='signup'){session().catch(()=>{}).then(()=>{if(t===seq)accountForm(screen,t);});}else if(screen==='forgot'||screen==='reset')recover(screen,id,t);else if(screen==='verify')confirmEmail(id,t);else if(screen==='privacy')privacy(t);else home(t);
 }
 document.querySelector('.skip').addEventListener('click',e=>{e.preventDefault();main.focus()});
 main.addEventListener('click',e=>{const t=e.target.closest('[data-trend],[data-retry],[data-review-login],[data-jump],[data-bookmark],[data-remove-review]');if(t?.dataset.removeReview){t.disabled=true;accountApi('delete-review',{id:t.dataset.removeReview,ids:t.dataset.products.split(',')}).then(()=>{if(t.isConnected){say('비교 메모를 지웠어요.');render();}}).catch(err=>{if(t.isConnected){say(err.message);t.disabled=false;}});}else if(t?.dataset.bookmark)toggleBookmark(t);else if(t?.dataset.jump)document.getElementById(t.dataset.jump)?.scrollIntoView();else if(t?.hasAttribute('data-review-login'))requireLogin();else if(t?.hasAttribute('data-retry'))render();else if(t?.dataset.trend){trend=t.dataset.trend;showTrend(seq);}});

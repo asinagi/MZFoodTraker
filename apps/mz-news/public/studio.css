@@ -25,8 +25,8 @@ h1[tabindex="-1"]:focus{outline:none}
 body{background:var(--paper)}
 .appbar{position:sticky;top:0;z-index:8;background:var(--paper);border-bottom:1px solid var(--rule)}
 .appbar-inner{display:grid;grid-template-columns:auto 1fr auto;align-items:center;min-height:66px;gap:20px}
-.app-name{display:flex;align-items:center;gap:12px;font-size:1.85rem;font-weight:900;letter-spacing:-.09em;white-space:nowrap}
-.app-name span{color:var(--red);font:italic .89rem var(--serif);letter-spacing:0}
+.app-brand{display:flex;align-items:center;gap:12px;font-size:1.85rem;font-weight:900;letter-spacing:-.09em;white-space:nowrap}
+.app-brand span{color:var(--red);font:italic .89rem var(--serif);letter-spacing:0}
 .app-tools{display:flex;align-items:center;gap:9px;white-space:nowrap}
 .app-tools button,.app-tools a{border:0;background:none;color:var(--ink);min-height:44px;min-width:44px;display:grid;place-items:center;font-size:.83rem}
 .app-tools svg,.app-tabs svg,.bookmark-btn svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
@@ -71,7 +71,7 @@ body{background:var(--paper)}
 .bookmarked-list{margin-bottom:22px}.clip .stamp{right:12px}
 .app-subtitle{color:var(--muted);font-size:.83rem;margin:3px 0 0}
 @media(max-width:700px){
-.appbar-inner{min-height:54px;gap:8px;grid-template-columns:1fr auto}.app-name{font-size:1.57rem;gap:8px}.app-name span{font-size:.74rem}.app-tools{gap:0}
+.appbar-inner{min-height:54px;gap:8px;grid-template-columns:1fr auto}.app-brand{font-size:1.57rem;gap:8px}.app-brand span{font-size:.74rem}.app-tools{gap:0}
 .app-tabs{position:fixed;z-index:9;bottom:0;inset-inline:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;background:var(--paper);border-top:1px solid var(--rule);padding-bottom:env(safe-area-inset-bottom)}
 .app-tabs a{justify-items:center;gap:3px;min-height:55px;font-size:.72rem}.app-tabs a[aria-current]::after{display:none}.app-tabs svg{display:block}.end{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
 main.shell{padding-top:14px}.news-head{margin-bottom:10px}.news-head small{font-size:.69rem}
@@ -81,13 +81,12 @@ main.shell{padding-top:14px}.news-head{margin-bottom:10px}.news-head small{font-
 .quick-feed{margin-top:16px;padding-top:9px}.feed-heading h2{font-size:1.17rem}.feed-heading .story-link{min-height:44px}.news-list,.evidence-inner{grid-template-columns:1fr}.news-row{min-height:48px}.news-row strong{font-size:.96rem}.news-row small{font-size:.67rem}.news-row .row-number{font-size:.93rem}
 .evidence-fold{margin-top:12px}.article-section{scroll-margin-top:65px}.article-lead .article-image img{aspect-ratio:1.9;max-height:180px}.article-lead h1{margin-bottom:8px}.article-lead .article-image{margin-top:3px}.quick-read{margin-top:8px}
 }
-@media(max-width:360px){.app-name span{display:none}.news-copy h2{font-size:1.68rem}.news-copy .deck{font-size:.71rem}.scan-facts span{font-size:.61rem}}
+@media(max-width:360px){.app-brand span{display:none}.news-copy h2{font-size:1.68rem}.news-copy .deck{font-size:.71rem}.scan-facts span{font-size:.61rem}}
 
 /* The card and its controls keep their space while the week’s ranks change. */
-#rank-display{touch-action:pan-y}
-.rank-slide{animation:rank-fade .24s ease-out}
-@keyframes rank-fade{from{opacity:.55}to{opacity:1}}
-@media(prefers-reduced-motion:reduce){.rank-slide{animation:none}}
+#rank-display{touch-action:pan-y;display:grid;grid-template-columns:minmax(0,1fr);overflow:hidden}
+#rank-display>.rank-slide{grid-area:1/1;min-width:0}
+#rank-display>.rank-slide[inert]{pointer-events:none}
 .rank-controls{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:1px 0}
 .rank-pages{display:flex;align-items:center;gap:0}
 .rank-controls button{box-sizing:border-box;background:none;color:var(--ink);border:0;padding:0;min-width:44px;min-height:44px;font-size:.83rem}

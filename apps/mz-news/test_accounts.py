@@ -54,6 +54,23 @@ class AccountsTest(unittest.TestCase):
         with response:
             return response.code,json.load(response),response.headers.get('Set-Cookie','')
 
+    def test_password_change_rotates_sessions_and_preserves_saved_articles(self):
+        email='change-qa@example.invalid'
+        new='replacement-test-password-2026'
+        current,other,anonymous=self.client(),self.client(),self.client()
+        self.assertEqual(self.req(current,'signup',{'email':email,'password':PASSWORD})[0],200)
+        self.assertEqual(self.req(other,'login',{'email':email,'password':PASSWORD})[0],200)
+        self.assertEqual(self.req(current,'bookmarks',{'id':FOOD,'enabled':True})[0],200)
+        payload={'current':PASSWORD,'password':new}
+        self.assertEqual(self.req(anonymous,'change-password',payload)[0],401)
+        self.assertEqual(self.req(current,'change-password',{**payload,'current':'incorrect'})[0],403)
+        self.assertEqual(self.req(current,'change-password',payload)[0],200)
+        self.assertEqual(self.req(current,'session')[1]['data']['email'],email)
+        self.assertIsNone(self.req(other,'session')[1]['data']['email'])
+        self.assertEqual(self.req(current,'bookmarks')[1]['data'],[FOOD])
+        self.assertEqual(self.req(other,'login',{'email':email,'password':PASSWORD})[0],401)
+        self.assertEqual(self.req(other,'login',{'email':email,'password':new})[0],200)
+
     def test_accounts(self):
         a,b=self.client(),self.client()
         data={'id':FOOD,'ids':PAIR,'reason':'냉동 생지 도입 검토'}

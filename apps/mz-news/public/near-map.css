@@ -21,3 +21,17 @@
 .mz-near #nearby{border-top:1px solid var(--ink);padding-top:16px}
 .mz-near .leaflet-control-attribution{font-size:10px}
 @media(min-width:900px){.mz-sheet{display:grid;grid-template-columns:1.5fr 1fr;align-items:start;gap:24px}.mz-index{min-width:0}.mz-near [data-pin]{padding:22px 0}}
+
+.mz-kakao header{align-items:center;border-top:0;padding-top:0}
+.mz-kakao header h2{margin:0}
+.mz-kakao header p{margin:4px 0 0}
+.mz-kakao header a{flex-shrink:0}
+.mz-filters{display:flex;gap:8px;margin:0 0 12px}
+.mz-kakao .mz-filters button{border:1px solid var(--rounded-line);border-radius:999px;padding:0 14px;min-height:42px;background:#fff}
+.mz-kakao .mz-filters button[aria-pressed=true]{background:#f5e5e2;color:var(--red);font-weight:700}
+.mz-result{margin:8px 0}
+.mz-live-list .mz-row{min-width:0}
+.mz-live-list [data-pin]{min-width:0}
+.mz-live-list [data-pin] span{min-width:0;overflow-wrap:anywhere}
+.mz-live-list .mz-row>a{padding-left:7px}
+.mz-popup-name{padding:6px 10px;white-space:nowrap;font-size:.87rem;line-height:1.35;margin:0}

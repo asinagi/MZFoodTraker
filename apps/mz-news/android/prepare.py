@@ -2,7 +2,8 @@ from pathlib import Path
 import shutil
 src = Path('../public')
 assets = Path('build/assets')
-shutil.copytree(src, assets)
+shutil.copytree(src, assets, ignore=shutil.ignore_patterns("kakao-local-config.js"))
+(assets / "kakao-local-config.js").write_text("window.MZ_KAKAO_JS_KEY = '';\n")
 (assets/"studio.html").rename(assets/"index.html")
 js = assets/'studio.js'
 text = js.read_text()

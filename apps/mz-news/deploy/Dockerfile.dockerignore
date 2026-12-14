@@ -6,3 +6,5 @@
 **/.*
 **/*.db*
 **/*.sqlite*
+
+public/kakao-local-config.js

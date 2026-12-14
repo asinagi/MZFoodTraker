@@ -330,6 +330,29 @@ class AccountHandler(Handler):
                 elif method=='POST' and path=='/studio-api/reset':
                     self.redeem(db,self.body(),'reset')
                     result,cookie={'reset':True},('',0)
+                elif method=='POST' and path=='/studio-api/change-password':
+                    body=self.body()
+                    user=self.member(db)
+                    if not user:
+                        raise Problem(401,'로그인이 필요해요.')
+                    uid,email=user['id'],user['email']
+                    self.rate_auth(email)
+                    record=db.execute('SELECT salt,password_hash FROM accounts WHERE id=?',(uid,)).fetchone()
+                    if not record or not secrets.compare_digest(checked_hash(body.get('current'),record['salt']),record['password_hash']):
+                        raise Problem(403,'현재 비밀번호가 맞지 않아요.')
+                    if body.get('current')==body.get('password'):
+                        raise Problem(400,'현재 비밀번호와 다른 비밀번호를 입력해 주세요.')
+                    salt=secrets.token_bytes(16)
+                    encoded=checked_hash(body.get('password'),salt,True)
+                    db.execute('BEGIN IMMEDIATE')
+                    if not self.member(db) or db.execute(
+                        'UPDATE accounts SET salt=?,password_hash=? WHERE id=? AND password_hash=?',
+                        (salt,encoded,uid,record['password_hash'])).rowcount!=1:
+                        raise Problem(401,'다시 로그인해 주세요.')
+                    db.execute('DELETE FROM sessions WHERE account_id=?',(uid,))
+                    db.execute('DELETE FROM mail_actions WHERE email=?',(email,))
+                    _, token=self.issue_session(db,email,uid)
+                    result,cookie={'changed':True},(token,TTL)
                 elif method=='POST' and path in ('/studio-api/delete-account','/studio-api/delete-review'):
                     body=self.body()
                     db.execute('BEGIN IMMEDIATE')
