@@ -15,3 +15,6 @@ __pycache__/
 *.apk
 *.aab
 .DS_Store
+
+# Share only the schema-only SQLite starter.
+!/seed/mz-sample.db
