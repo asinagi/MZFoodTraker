@@ -137,15 +137,28 @@ class Gateway(frontend.Handler):
         super().send_response(code, message)
 
     def end_headers(self):
-        if self.path.startswith(ASSET_PREFIX) and getattr(self, '_status', 200) == 200:
+        status = getattr(self, '_status', 200)
+        if self.path.startswith(ASSET_PREFIX) and status == 200:
             # Fonts and photos (3 MB of the first page) are fixed files: one download per browser for a week.
             self.send_header('Cache-Control', 'public, max-age=604800, immutable')
+        elif status in (200, 304) and self.is_frontend_file():
+            # The page, its scripts and styles change with every deploy under the same names. Without a policy a browser may
+            # keep a heuristic copy (10% of its age since Last-Modified, hours) and show an older release, or mix one
+            # release's index.html with another's scripts. no-cache: always revalidated, a 304 when unchanged.
+            self.send_header('Cache-Control', 'no-cache')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Referrer-Policy', 'same-origin')
         self.send_header('X-Frame-Options', 'DENY' if self.path.startswith(ADMIN_PREFIX) else 'SAMEORIGIN')
         if self.headers.get('X-Forwarded-Proto', '') == 'https':
             self.send_header('Strict-Transport-Security', 'max-age=1209600')
         super().end_headers()
+
+    def is_frontend_file(self):
+        """The mobile frontend's own page, scripts and styles (not the API, the admin, health or the fixed assets)."""
+        path = urlsplit(self.path).path
+        if path.startswith(('/api/', ADMIN_PREFIX + '/', ASSET_PREFIX)) or path in (ADMIN_PREFIX, HEALTH_PATH):
+            return False
+        return path.endswith('/') or path.endswith(('.html', '.js', '.css'))
 
     def log_message(self, format, *args):  # request lines can carry query text; status codes go to the log only
         pass

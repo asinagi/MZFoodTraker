@@ -116,7 +116,13 @@ class GatewayTests(unittest.TestCase):
         headers = lower(headers)
         self.assertEqual((status, headers['content-type']), (200, 'font/woff2'))
         self.assertIn('max-age=604800', headers['cache-control'])
-        self.assertNotIn('cache-control', lower(self.call('/')[1]))  # the page itself is revalidated (its API data is no-store)
+        # the page, its scripts and styles are revalidated on every load (no heuristic copy of an older release)
+        for page in ('/', '/index.html', '/app.js', '/live-menus.js', '/styles.css'):
+            status, headers, _ = self.call(page)
+            self.assertEqual((status, lower(headers).get('cache-control')), (200, 'no-cache'), page)
+        modified = lower(self.call('/live-menus.js')[1])['last-modified']
+        status, headers, _ = self.call('/live-menus.js', headers={'If-Modified-Since': modified})
+        self.assertEqual((status, lower(headers).get('cache-control')), (304, 'no-cache'))  # unchanged: a 304, no body
         status, headers, _ = self.call('/assets/asset-5.webp')
         self.assertEqual((status, lower(headers)['content-type']), (200, 'image/webp'))
         status, headers, _ = self.call('/assets/missing.png')
@@ -138,8 +144,9 @@ class GatewayTests(unittest.TestCase):
             self.assertEqual(self.call(hidden)[0], 404, hidden)
         self.assertEqual(self.call('/', method='POST', body=b'{}')[0], 405)
         self.assertEqual(self.call('/api/v1/health', headers={'Origin': 'https://evil.example'})[0], 403)
-        status, _, body = self.call('/api/v1/health', headers={'Origin': 'https://mz.example.app'})
+        status, headers, body = self.call('/api/v1/health', headers={'Origin': 'https://mz.example.app'})
         self.assertEqual((status, json.loads(body)['data']['status']), (200, 'ok'))
+        self.assertEqual(headers['Cache-Control'], 'no-store')  # API answers keep their one no-store (no page no-cache added)
         self.assertEqual(self.call('/api/v1/../../admin')[0], 404)  # only the frontend's read endpoints are proxied
 
     def test_admin_needs_basic_auth_and_locks_out_guessing(self):
