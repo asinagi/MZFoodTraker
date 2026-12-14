@@ -113,7 +113,13 @@ DEFAULTS = {
            # rising list on its new-interest scale: its last new_min_days days all read whole by the same searches, at least
            # new_min_posts_3d posts on them, posts on new_min_active_days of them, recency R >= new_min_recency and the short
            # detection score (P on those days, B, R) >= rising_min_detection. Never a growth claim: its growth_rate stays null.
-           'new_min_days': 3, 'new_min_posts_3d': 30, 'new_min_active_days': 2, 'new_min_recency': 50},
+           'new_min_days': 3, 'new_min_posts_3d': 30, 'new_min_active_days': 2, 'new_min_recency': 50,
+           # trend-v2.2 (2026-12-15): a brand or a store (entity type metadata of the approved subject) has a steady volume of
+           # its own, so it enters the rising list only on a measured rise (GROWTH), never on its new-interest scale alone, and
+           # at most rising_max_brand_store of them per list (the rest stay evaluated, the list is never padded). Its
+           # brand_context says whether its posts are mostly about other tracked foods (PRODUCT_DRIVEN, share of its posts of
+           # the last 7 days that also mention another tracked food >= brand_product_share, at least brand_min_posts posts).
+           'new_interest_brand_store': False, 'rising_max_brand_store': 3, 'brand_product_share': 0.5, 'brand_min_posts': 5},
     # mode ON: the worker applies the transitions and the core scheduler searches a COOLING food every cooling_hours and a
     # DORMANT one every dormant_hours (slots stay on fixed multiples); SHADOW: states are evaluated and recorded, the search
     # interval is unchanged; OFF: no evaluation.
@@ -139,7 +145,7 @@ _SCORE_KEYS = {'v2': ('rising_min_detection', 'new_min_recency'),
                'v2_lifecycle': ('cooling_p', 'cooling_fast_p', 'decline_max_growth', 'reactivate_p', 'dormant_p', 'reversal_growth',
                                 'sustained_enter_p', 'sustained_keep_p')}
 _INT_KEYS = {'v2': ('p_min_days', 'sustain_days', 'sustain_min_days', 'rising_min_days', 'backfill_days', 'new_min_days',
-                    'new_min_active_days'),
+                    'new_min_active_days', 'rising_max_brand_store', 'brand_min_posts'),
              'v2_lifecycle': ('cooling_days', 'reactivate_days', 'dormant_days', 'sustained_enter_days')}
 
 
@@ -205,6 +211,8 @@ def _check_v2(key, m):
             raise SettingsError('v2: grace_hours <= 48, backfill_days <= 90')
         if m['new_min_days'] > 7 or m['new_min_active_days'] > m['new_min_days']:
             raise SettingsError('v2: new_min_days <= 7, new_min_active_days <= new_min_days')
+        if not 0 < m['brand_product_share'] <= 1 or m['rising_max_brand_store'] > 10:
+            raise SettingsError('v2: 0 < brand_product_share <= 1, rising_max_brand_store <= 10')
     else:
         if not m['dormant_p'] <= m['cooling_p'] or not m['cooling_fast_p'] <= m['cooling_p'] or m['reactivate_p'] < m['cooling_p']:
             raise SettingsError('v2_lifecycle: dormant_p <= cooling_p, cooling_fast_p <= cooling_p, reactivate_p >= cooling_p')

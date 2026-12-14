@@ -10,12 +10,22 @@ dishes (두바이 초콜릿 vs 두바이 쫀득 쿠키) share no head and stay s
 import re
 
 from . import food_lexicon as lex
-from .discovery import abbreviation_of, relation_to_known
+from .discovery import PLACES, abbreviation_of, relation_to_known
 
-JUDGE_VERSION = 'food-judge-v1'
+JUDGE_VERSION = 'food-judge-v2'   # 2026-12-15: food brands and specific stores are subjects (type = metadata); platforms are not
 SCORE_BASIS = '규칙 점수 0–100; 확률 또는 보정된 신뢰도가 아님'
 FOOD_CLASSES = ('FOOD', 'FOOD_PRODUCT')
 PRODUCT_CUES = ('출시', '신제품', '신상', '한정판', '편의점', '판매', '선보', '내놓', '런칭', '론칭')
+
+
+def _store_word(flat, head):
+    """The shop word a name ends with (떡집, 카페, 본점 ...), or None. A name ending in 빵 or 떡 is a food, not a shop."""
+    if flat.endswith(('본점', '지점')):
+        return '본점' if flat.endswith('본점') else '지점'
+    if head in ('빵', '떡'):
+        return None
+    words = sorted((w for w in lex.STORE_WORDS if len(w) > 1 and flat.endswith(w)), key=len, reverse=True)
+    return words[0] if words else None
 
 
 def _contains_any(flat, words):
@@ -45,12 +55,23 @@ def judge(term, known=None, rejected=(), lexicon=None):
     if flat in lex.GENERAL_SET:
         reasons.append('일반 유행·유통 키워드(음식명 아님)')
         return out('GENERAL_KEYWORD', 5)
-    if flat in lex.BRAND_SET or (re.fullmatch(r'[a-z0-9]{1,5}', flat) and not head):
-        reasons.append('브랜드·유통사·제조사 이름')
-        return out('BRAND', 8)
-    if any(flat.endswith(w) for w in lex.STORE_WORDS if len(w) > 1) and head not in ('빵', '떡') or flat.endswith(('본점', '지점')):
-        reasons.append('매장·장소 형태')
-        return out('RESTAURANT', 8)
+    # trend-v2.2: a distribution platform (convenience store, mart, delivery or shopping app) or a short Latin token is not
+    # a food subject; a food brand or a specific food store is one, its class only metadata (never the reason to drop it)
+    if flat in lex.PLATFORM_SET or (re.fullmatch(r'[a-z0-9]{1,5}', flat) and not head and flat not in lex.BRAND_SET):
+        reasons.append('유통 플랫폼·편의점·마트·배달앱 또는 짧은 영문 토큰(식품 개체 아님)')
+        return out('GENERAL_KEYWORD', 5)
+    if flat in lex.BRAND_SET:
+        reasons.append('식품 브랜드(개체 유형은 메타데이터, 제외 사유 아님)')
+        return out('BRAND', 40)
+    store = _store_word(flat, head)
+    if store:
+        stem = flat[:-len(store)]
+        if not stem or stem in lex.GENERAL_SET or stem in PLACES or lex.dish_head(stem) or stem in lex.INGREDIENT_SET \
+                or (known and relation_to_known(stem, known)):
+            reasons.append('장소·일반어·음식명 + 매장 단어(특정 판매점 아님)')
+            return out('GENERAL_KEYWORD', 5)
+        reasons.append('식품 판매점·음식점 이름(개체 유형은 메타데이터, 제외 사유 아님)')
+        return out('RESTAURANT', 40)
     if _contains_any(flat, lex.PERSON_CUES) and not head:
         reasons.append('인물 직책·호칭 포함')
         return out('PERSON', 5)

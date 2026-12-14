@@ -346,6 +346,10 @@ class TrendPipeline:
             if d == 'MERGE_EXISTING' and got['existing_food_id'] and got['merge_grounded']:
                 state, reason = 'MERGED', 'LLM: 기존 음식과 같음(띄어쓰기·동격 제목·줄임말로 확인)'
                 changes.update(alias_of_food_id=got['existing_food_id'], merged_into=got['existing_food_id'])
+            elif got['entity_type'] in ('BRAND', 'RESTAURANT') and got['category'] not in ('OTHER', 'UNKNOWN'):
+                # trend-v2.2: a food brand or a food store (a food category) is a subject, its type metadata: watched, never
+                # rejected for being a brand; an admin approves it like any other name
+                state, reason = 'WATCHLIST', 'LLM: 식품 관련 %s(%s) → 관찰(유형은 메타데이터)' % (got['entity_type'], got['category'])
             elif not got['is_food'] or d == 'REJECT':
                 state, reason = 'REJECTED', 'LLM: 음식 아님(%s)' % got['entity_type']
             elif d in ('PROVISIONAL_TRACKING', 'WATCHLIST') and got['food_confidence'] >= gate:

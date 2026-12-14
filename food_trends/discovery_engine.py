@@ -27,6 +27,9 @@ from .trend_store import digest, new_id
 
 KST = timezone(timedelta(hours=9))
 FOODISH = ('FOOD', 'FOOD_PRODUCT', 'INGREDIENT', 'UNCERTAIN')
+# trend-v2.2 (2026-12-15): a food brand or a food store is a candidate subject too (its class is metadata); only names that are
+# no food subject at all (GENERAL_KEYWORD incl. platforms, PERSON, NON_FOOD) are rejected by rule
+SUBJECT_CLASSES = FOODISH + ('BRAND', 'RESTAURANT')
 ACTIVE_STATES = ('DISCOVERED', 'VALIDATING', 'WATCHLIST', 'REACTIVATED')
 DOC_SOURCES = source_policy.PRESS_SOURCES + ('google_trends_rss',)
 
@@ -914,10 +917,13 @@ class DiscoveryEngine:
             return 'DORMANT', '%d일 동안 새 근거 없음' % s['dormant_days'], extra
         if state in ('PROVISIONAL_TRACKING', 'WATCHLIST'):
             return state, '', extra
-        if cls not in FOODISH:
+        if cls not in SUBJECT_CLASSES:
             return 'REJECTED', '규칙 분류: %s' % cls, extra
         if info['clusters'] >= 1 and state in ('DISCOVERED', 'VALIDATING'):
             return 'NLP_FILTERED', '규칙 필터 통과(음식 후보, 근거 %d건)' % info['clusters'], extra
+        if info['clusters'] >= 1 and state == 'REJECTED' and cls in ('BRAND', 'RESTAURANT'):
+            # rejected by an earlier rule only (an LLM or admin decision returned above): a food brand or store is a subject now
+            return 'NLP_FILTERED', '규칙 재분류: 식품 관련 개체(%s, 유형은 메타데이터)' % cls, extra
         return state, '', extra
 
 

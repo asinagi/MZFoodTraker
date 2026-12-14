@@ -18,7 +18,10 @@ from .term_extract import flat
 from .trend_pipeline import approval_names, queue_backfill
 from .trend_settings import TrendSettings
 
-KIND = {'FOOD': 'DISH', 'FOOD_PRODUCT': 'PRODUCT', 'INGREDIENT': 'INGREDIENT'}
+# The core's kind of an approved subject. trend-v2.2: a brand, a store, a food type or a way of eating is a FOOD_CONCEPT in the
+# core (food-related, not one dish) and a recipe a DISH; the finer type stays with the approval (tr_terms) as metadata.
+KIND = {'FOOD': 'DISH', 'FOOD_PRODUCT': 'PRODUCT', 'INGREDIENT': 'INGREDIENT', 'BRAND': 'FOOD_CONCEPT', 'RESTAURANT': 'FOOD_CONCEPT',
+        'STORE': 'FOOD_CONCEPT', 'FOOD_TYPE': 'FOOD_CONCEPT', 'RECIPE': 'DISH', 'METHOD': 'FOOD_CONCEPT'}
 IG_SOFT_LIMIT = 28
 
 
@@ -105,8 +108,7 @@ class TrendBridge:
         from .discovery_engine import CoreView
         term, j = self._term(d['term_id'])
         ov = term['override_json'] or {}
-        entity = ov.get('entity_type') or term['llm_entity_type'] or ('FOOD_PRODUCT' if term['term_class'] == 'FOOD_PRODUCT' else
-                                                                       'INGREDIENT' if term['term_class'] == 'INGREDIENT' else 'FOOD')
+        entity = ov.get('entity_type') or term['llm_entity_type'] or (term['term_class'] if term['term_class'] in KIND else 'FOOD')
         kind = KIND.get(entity)
         if kind is None:
             raise ValueError('NOT_A_FOOD_TYPE')

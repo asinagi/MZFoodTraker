@@ -26,7 +26,12 @@ LIST_STATES = ('NLP_FILTERED', 'LLM_PENDING', 'LLM_VALIDATED', 'PROVISIONAL_TRAC
 OPEN = ('NLP_FILTERED', 'LLM_PENDING', 'LLM_VALIDATED', 'PROVISIONAL_TRACKING', 'WATCHLIST', 'PENDING_APPROVAL', 'REJECTED', 'DORMANT',
         'REACTIVATED', 'MERGED')
 APPROVED = ('AUTO_APPROVED', 'MANUALLY_APPROVED', 'TRACKING')
-ENTITY = ('FOOD', 'FOOD_PRODUCT', 'INGREDIENT', 'BRAND', 'RESTAURANT', 'GENERAL_KEYWORD', 'PERSON', 'NON_FOOD')
+ENTITY = ('FOOD', 'FOOD_PRODUCT', 'INGREDIENT', 'BRAND', 'RESTAURANT', 'STORE', 'FOOD_TYPE', 'RECIPE', 'METHOD', 'GENERAL_KEYWORD', 'PERSON',
+          'NON_FOOD')
+# trend-v2.2 (2026-12-15): what may become a tracked subject. The type is metadata kept with the approval (a brand, a store, a
+# food type, a recipe or a way of eating trends as a food does); a distribution platform, a non-food brand or an unrelated name
+# (GENERAL_KEYWORD, PERSON, NON_FOOD) is never one.
+TRACKABLE = ('FOOD', 'FOOD_PRODUCT', 'INGREDIENT', 'BRAND', 'RESTAURANT', 'STORE', 'FOOD_TYPE', 'RECIPE', 'METHOD')
 
 
 def _text(value, limit, field):
@@ -301,8 +306,8 @@ class TrendAdmin:
         if body.get('canonical_name') is not None:
             ov['canonical_name'] = _text(body['canonical_name'], 60, '대표명')
         if body.get('entity_type') is not None:
-            if body['entity_type'] not in ('FOOD', 'FOOD_PRODUCT', 'INGREDIENT'):
-                raise FoodError('승인할 음식 유형을 확인하세요.')
+            if body['entity_type'] not in TRACKABLE:
+                raise FoodError('승인할 개체 유형을 확인하세요(음식·상품·재료·브랜드·판매점·음식 유형·레시피·먹는 방식).')
             ov['entity_type'] = body['entity_type']
         if body.get('aliases') is not None:
             if not isinstance(body['aliases'], list) or len(body['aliases']) > 10:
@@ -336,7 +341,7 @@ class TrendAdmin:
         kind = body.get('entity_type')
         if kind not in ENTITY:
             raise FoodError('유형을 확인하세요.')
-        conf = body.get('food_confidence', 95 if kind in ('FOOD', 'FOOD_PRODUCT', 'INGREDIENT') else 0)
+        conf = body.get('food_confidence', 95 if kind in TRACKABLE else 0)
         if not isinstance(conf, (int, float)) or isinstance(conf, bool) or not 0 <= conf <= 100:
             raise FoodError('음식 확신은 0~100입니다.')
         ov = dict(term['override_json'] or {}, entity_type=kind, food_confidence=float(conf), by=actor, at=now.isoformat())
@@ -344,7 +349,7 @@ class TrendAdmin:
             ov['canonical_name'] = _text(body['canonical_name'], 60, '대표명')
         if body.get('trend_context') in ('POSITIVE', 'NEUTRAL', 'NEW_PRODUCT', 'PROMOTIONAL', 'RETROSPECTIVE', 'UNRELATED', 'UNKNOWN'):
             ov['trend_context'] = body['trend_context']
-        is_food = kind in ('FOOD', 'FOOD_PRODUCT', 'INGREDIENT')
+        is_food = kind in TRACKABLE
         state = term['state']
         if not is_food and state not in APPROVED:
             state = 'REJECTED'

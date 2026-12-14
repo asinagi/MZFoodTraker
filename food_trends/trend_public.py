@@ -40,6 +40,12 @@ TOP_BASIS = {
                  '7일 10건 이상이면 유지되는 음식을 P 순으로(같으면 추적 점수 T, 음식 ID 순). 읽은 날이 5일이 안 된 새 음식은 최근 3일(모두 '
                  '읽은 날)의 가운데 날 기준으로 같은 진입 조건을 3일 연속 만족하면 들어옴(sustained_basis EARLY, 하루 급증만으로는 들어오지 않음). '
                  '지금 뜨는 음식과 겹치지 않음. 최대 10개'}
+# trend-v2.2 (2026-12-15): the tracked subject may be a food, a product, a brand, a store, an ingredient, a food type, a recipe or
+# a way of eating (entity_type, metadata only). A brand or a store enters the rising list only on a measured rise (GROWTH, never
+# NEW_INTEREST) and at most 3 of them per list.
+TOP_BASIS = {k: v + ('. 추적 대상은 음식·상품·브랜드·판매점·재료·음식 유형·레시피·먹는 방식일 수 있으며(entity_type) 브랜드·판매점은 '
+                     '증가가 확인된 경우(GROWTH)만 최대 3개' if k == 'rising' else '') for k, v in TOP_BASIS.items()}
+V2_ENTITY_TYPES = ('FOOD', 'FOOD_PRODUCT', 'INGREDIENT', 'BRAND', 'STORE', 'FOOD_TYPE', 'RECIPE', 'METHOD')
 TOP_NOTES = ('게시물 수는 서비스가 그 음식 해시태그를 직접 검색해 읽은 Instagram 게시물(게시 시각, KST 하루 단위)이며 전체 게시물 수가 아닙니다.',
              '하루 전체를 읽지 못한 날은 값이 없으며(null) 0과 다릅니다. 오늘은 끝나지 않은 날이라 넣지 않습니다.',
              '점수는 고정 척도(0~100)이며 다른 음식과의 상대값이 아닙니다. 승인 전 후보는 공개 목록에 나오지 않습니다.')
@@ -321,6 +327,8 @@ class TrendPublic:
                 'rising_basis': it.get('rising_basis') if it.get('public_status') == 'RISING' else None,
                 'sustained_basis': it.get('sustained_basis') if it.get('public_status') == 'SUSTAINED' else None,
                 'new_interest_score': _num(c.get('detection_new')), 'posts_3d': it.get('posts_recent'),
+                'entity_type': it.get('entity_type') or 'FOOD',
+                'brand_context': it.get('brand_context') if it.get('entity_type') in ('BRAND', 'STORE') else None,
                 'sparkline': [{'date': p['date'], 'value': p['value'], 'state': p['state']} for p in it.get('sparkline') or []]}
 
     def top(self, limit=10):
@@ -353,7 +361,7 @@ class TrendPublic:
             return {'policy_version': POLICY_VERSION, 'state': 'NOT_EVALUATED', 'as_of_date': None, 'components': {k: None for k in V2_COMPONENTS},
                     'public_status': None, 'lifecycle': None, 'lifecycle_since': None, 'sustained': False, 'episode_no': None, 'missing': [],
                     'posts_7d': None, 'recent_72h': None, 'previous_72h': None, 'growth_rate': None, 'rising_basis': None, 'sustained_basis': None,
-                    'days': []}
+                    'entity_type': None, 'days': []}
         last = days[0] if days else None
         info = ((last or {}).get('components_json') or {}).get('info') or {}
         g = info.get('growth') or {}
@@ -366,6 +374,7 @@ class TrendPublic:
                 'growth_rate': _num(g.get('rate')),
                 'rising_basis': ((last or {}).get('components_json') or {}).get('rising_basis') if state['public_status'] == 'RISING' else None,
                 'sustained_basis': ((last or {}).get('components_json') or {}).get('sustained_basis') if state['public_status'] == 'SUSTAINED' else None,
+                'entity_type': ((last or {}).get('components_json') or {}).get('entity_type') or ('FOOD' if last else None),
                 'days': [{'date': d['day_key'], 'state': d['day_state'], 'posts': d['posts'], 'popularity': _num(d['popularity']),
                           'detection': _num(d['detection']), 'tracking': _num(d['tracking']), 'public_status': d['public_status']}
                          for d in reversed(days)]}
@@ -725,11 +734,20 @@ def contract_parts():
                                   '최근 3일 가운데 날 기준 조기 진입. sustained가 아니면 null', nullable=True),
         'new_interest_score': c.scalar('number', '신규 관심 점수(최근 3일 P·B·R, D 가중치). 계산하지 못하면 null', True, minimum=0, maximum=100),
         'posts_3d': c.scalar('integer', '최근 3일(모두 하루 전체를 읽은 날) 게시물 합. 아니면 null', True, minimum=0),
+        'entity_type': c.enum(V2_ENTITY_TYPES, '추적 대상의 개체 유형(메타데이터, 제외 조건 아님): 음식·상품·재료·브랜드·판매점·음식 유형·레시피·먹는 방식'),
+        'brand_context': dict(c.obj({
+            'basis': c.enum(('BRAND_ITSELF', 'PRODUCT_DRIVEN'), 'PRODUCT_DRIVEN=최근 7일 게시물 중 다른 추적 음식을 함께 언급한 비율이 기준 이상'
+                            '(상품 때문에 함께 언급), BRAND_ITSELF=브랜드·판매점 자체 언급. 게시물이 적으면 null', nullable=True),
+            'posts_7d': c.scalar('integer', '최근 7일 이 대상을 언급한 Instagram 게시물(게시물 1건은 1번)', minimum=0),
+            'with_other_food_share': c.scalar('number', '그중 다른 추적 음식도 언급한 비율. 게시물이 적으면 null', True, minimum=0, maximum=1),
+            'top_foods': c.array(c.obj({'food_id': c.text('함께 언급된 추적 음식 ID'), 'name': c.text('이름'),
+                                        'posts': c.scalar('integer', '함께 언급된 게시물 수', minimum=0)}), '함께 가장 많이 언급된 추적 음식(최대 3개)')},
+            '브랜드·판매점의 언급 문맥(entity_type BRAND·STORE만, 아니면 null)'), nullable=True),
         'sparkline': c.array(c.ref('TrendV2Day'), '최근 7일(오래된 날부터)')}, '공개 목록 항목.')
     top_list = c.obj({'status': c.enum(V2_LIST_STATUS, 'OK=항목 있음, EMPTY=평가했지만 조건을 만족한 음식 없음, INSUFFICIENT_DATA=정렬 기준 점수를 계산한 음식 없음'),
                       'ranked_by': c.enum(('detection', 'popularity'), '정렬 기준'), 'basis': c.text('목록 기준 설명'),
                       'items': c.array(c.ref('TrendTopEntry'), '최대 10개, 채우지 않음')})
-    top = c.obj({'policy_version': c.text('알고리즘 버전(trend-v2.1)'), 'snapshot_id': c.text('스냅숏 ID', True),
+    top = c.obj({'policy_version': c.text('알고리즘 버전(trend-v2.2)'), 'snapshot_id': c.text('스냅숏 ID', True),
                  'calculated_at': c.moment('스냅숏 계산 시각. 아직 없으면 null.', nullable=True),
                  'as_of_date': c.text('평가한 KST 날짜(완료된 날). 없으면 null', True),
                  'previous_as_of_date': c.text('순위 변화 비교 기준 날짜', True), 'foods_evaluated': c.count('평가한 승인 음식 수'),
@@ -745,6 +763,7 @@ def contract_parts():
                     'previous_72h': c.scalar('integer', '그 앞 3일 게시물', True, minimum=0), 'growth_rate': c.scalar('number', '3일 대 3일 변화율', True),
                     'rising_basis': c.enum(('GROWTH', 'NEW_INTEREST'), '지금 뜨는 근거(목록 항목과 같음). 아니면 null', nullable=True),
                     'sustained_basis': c.enum(('SEVEN_DAY', 'EARLY'), '지속 근거(목록 항목과 같음). 아니면 null', nullable=True),
+                    'entity_type': c.enum(V2_ENTITY_TYPES, '추적 대상의 개체 유형(메타데이터). 평가 전이면 null', nullable=True),
                     'days': c.array(c.obj({'date': c.text('KST 날짜'), 'state': c.enum(V2_DAY_STATES, '그날 관측 상태'),
                                            'posts': c.scalar('integer', '게시물 수. COMPLETE=그날 전체, LIMITED=일부만 읽은 하한, NOT_OBSERVED=null', True, minimum=0),
                                            'popularity': v2score('그날 기준 P'), 'detection': v2score('그날 기준 D'), 'tracking': v2score('그날 기준 T'),

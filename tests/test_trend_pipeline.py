@@ -285,7 +285,8 @@ class Judgements(unittest.TestCase):
         return w
 
     def test_non_food_is_excluded(self):
-        w = self.world({'두쫀쿠': verdict('두쫀쿠', entity_type='BRAND', is_food=False, food_confidence=10, decision='REJECT')})
+        # a brand outside any food category (trend-v2.2: a food brand, with a food category, is watched instead)
+        w = self.world({'두쫀쿠': verdict('두쫀쿠', entity_type='BRAND', is_food=False, food_confidence=10, decision='REJECT', category='OTHER')})
         headlines(w)
         w.pipeline.run(NOW)
         self.assertEqual(w.term('두쫀쿠')['state'], 'REJECTED')

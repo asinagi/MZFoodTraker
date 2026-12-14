@@ -59,6 +59,13 @@ BRANDS = (
     '청정원', '매일유업', '남양', '서울우유', 'hy', '하이트진로', '오비맥주', '아워홈', '신세계', '현대백화점', '갤러리아', '고디바', '노티드',
     '런던베이글뮤지엄', '아티장베이커스', '다이소', '올리브영', '배민', '배달의민족', '요기요', '쿠팡이츠', 'gs', 'bgf', '코레일', '미니스톱',
 )
+# trend-v2.2 (2026-12-15): distribution platforms, convenience-store and mart chains, department stores, delivery and
+# shopping apps and non-food companies: names where food is sold or ordered, never a food trend of their own. A food maker,
+# a café or bakery brand (the rest of BRANDS) is a trackable subject, its type metadata.
+PLATFORMS = (
+    'cu', 'gs25', '세븐일레븐', '이마트24', '이마트', '홈플러스', '롯데마트', '코스트코', '쿠팡', '마켓컬리', '컬리', '신세계', '현대백화점', '갤러리아',
+    '다이소', '올리브영', '배민', '배달의민족', '요기요', '쿠팡이츠', 'gs', 'bgf', '코레일', '미니스톱', '노브랜드', '이마트몰', '네이버', '카카오',
+)
 # Words that make a term about a place, shop or business rather than a dish.
 STORE_WORDS = ('점', '본점', '지점', '매장', '카페', '식당', '레스토랑', '베이커리', '빵집', '떡집', '맛집', '푸드코트', '팝업', '팝업스토어', '백화점',
                '마트', '편의점', '시장', '거리', '골목')
@@ -94,6 +101,7 @@ def _flat(text):
 HEADS_BY_LENGTH = tuple(sorted({_flat(h) for h in DISH_HEADS}, key=len, reverse=True))
 INGREDIENT_SET = {_flat(i) for i in INGREDIENTS}
 BRAND_SET = {_flat(b) for b in BRANDS}
+PLATFORM_SET = {_flat(b) for b in PLATFORMS}
 GENERAL_SET = {_flat(g) for g in GENERAL}
 
 

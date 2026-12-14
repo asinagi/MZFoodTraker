@@ -38,7 +38,15 @@ from datetime import datetime, time, timedelta, timezone
 
 from .trend_store import digest, new_id
 
-POLICY_VERSION = 'trend-v2.1'   # 2026-12-15: + new-interest rising, early sustained entry, pre-approval runs of the same query
+POLICY_VERSION = 'trend-v2.2'   # 2026-12-15: v2.1 (new-interest rising, early sustained entry, pre-approval runs of the same
+                                # query) + entity type metadata: brands and stores rise only on a measured rise, capped per list
+# What a tracked subject is (metadata, never a reason to leave it out): the trend layer's own type, kept on the approval
+# (tr_terms.override_json.entity_type, else the LLM's or the rule judge's type) or, for a food approved in the core, from
+# its core kind. BRAND and STORE are the subjects with a steady volume of their own (v2.new_interest_brand_store).
+ENTITY_TYPES = ('FOOD', 'FOOD_PRODUCT', 'INGREDIENT', 'BRAND', 'STORE', 'FOOD_TYPE', 'RECIPE', 'METHOD')
+BRAND_STORE = ('BRAND', 'STORE')
+CORE_KIND_TYPE = {'DISH': 'FOOD', 'PRODUCT': 'FOOD_PRODUCT', 'INGREDIENT': 'INGREDIENT', 'FOOD_CONCEPT': 'FOOD_TYPE'}
+TERM_TYPE = {'RESTAURANT': 'STORE', 'UNCERTAIN': None, 'GENERAL_KEYWORD': None, 'PERSON': None, 'NON_FOOD': None}
 KST = timezone(timedelta(hours=9))
 READ_HOURS = 24                      # Instagram recent media: a search reads the 24 h before it
 DAY_STATES = ('COMPLETE', 'LIMITED', 'NOT_OBSERVED')
@@ -470,15 +478,32 @@ def _key_sustained(it):
     return (-(c.get('popularity') or 0), -(c.get('tracking') if c.get('tracking') is not None else -1), it['food_id'])
 
 
-def build_lists(items, previous=None, limit=TOP_LIMIT):
+def _capped(ranked, max_brand_store):
+    """trend-v2.2: at most max_brand_store brands and stores in one list (a big brand's steady volume never fills it); the
+    others keep their order. None: no cap."""
+    if max_brand_store is None:
+        return ranked
+    out, n = [], 0
+    for it in ranked:
+        if it.get('entity_type') in BRAND_STORE:
+            n += 1
+            if n > max_brand_store:
+                continue
+        out.append(it)
+    return out
+
+
+def build_lists(items, previous=None, limit=TOP_LIMIT, max_brand_store=None):
     """The two public lists from one evaluation of every verified food (items: food_id, name, public_status, components,
     sparkline, ...). rising: status RISING by D (ties: P, then food_id); sustained: status SUSTAINED by P (ties: T, then
-    food_id). At most `limit`, never padded. A list's status: OK, EMPTY (foods were evaluated, none qualified) or
-    INSUFFICIENT_DATA (no food had the score the list ranks by). previous: the last snapshot's {list: {food_id: rank}}."""
+    food_id). At most `limit`, never padded, at most max_brand_store brands and stores in the rising list (trend-v2.2).
+    A list's status: OK, EMPTY (foods were evaluated, none qualified) or INSUFFICIENT_DATA (no food had the score the list
+    ranks by). previous: the last snapshot's {list: {food_id: rank}}."""
     previous = previous or {}
     out = {}
     for name, status, key, score in (('rising', 'RISING', _key_rising, 'detection'), ('sustained', 'SUSTAINED', _key_sustained, 'popularity')):
-        chosen = sorted((it for it in items if it['public_status'] == status), key=key)[:limit]
+        ranked = sorted((it for it in items if it['public_status'] == status), key=key)
+        chosen = (_capped(ranked, max_brand_store) if name == 'rising' else ranked)[:limit]
         before = previous.get(name) or {}
         rows = []
         for n, it in enumerate(chosen, 1):
@@ -616,6 +641,61 @@ def pending_entity_foods(store, now):
         return set()
 
 
+def entity_types(store, kinds):
+    """{food_id: entity type} of the tracked foods (kinds: {food_id: core entity_kind}). The approval's own type comes first
+    (an admin's override, else the LLM's or the rule judge's type of the term the food was approved from); a food approved
+    in the core alone takes its core kind's. Metadata only: no type ever drops a food."""
+    out = {fid: CORE_KIND_TYPE.get(k, 'FOOD') for fid, k in kinds.items()}
+    try:
+        with store.tx() as t:
+            rows = _rows(t, "SELECT food_id, term_class, llm_entity_type, override_json FROM tr_terms WHERE food_id IS NOT NULL "
+                            "AND state IN ('TRACKING','MANUALLY_APPROVED','AUTO_APPROVED')")
+    except Exception:
+        return out
+    for r in rows:
+        if r['food_id'] not in out:
+            continue
+        ov = r['override_json'] or {}
+        if isinstance(ov, str):
+            ov = json.loads(ov)
+        for cand in (ov.get('entity_type'), r['llm_entity_type'], r['term_class']):
+            cand = TERM_TYPE.get(cand, cand) if cand else None
+            if cand in ENTITY_TYPES:
+                out[r['food_id']] = cand
+                break
+    return out
+
+
+def brand_context(store, food_id, end, v, names):
+    """trend-v2.2: is a brand's or store's interest its own, or that of the foods it is mentioned with? Over the Instagram
+    posts of the last 7 KST days that mention it, the share that also mention another tracked food (each post once). None
+    under brand_min_posts posts."""
+    start = day_bounds(end - timedelta(days=6))[0]
+    stop = day_bounds(end)[1]
+    try:
+        with store.tx() as t:
+            total = t.scalar("SELECT count(DISTINCT m.item_key) n FROM food_mentions m JOIN source_items i ON i.item_key=m.item_key "
+                             "WHERE m.food_id=:b_f AND m.status='ACTIVE' AND m.source_code='instagram_graph' AND i.published_at>=:b_s "
+                             "AND i.published_at<:b_e", {'b_f': food_id, 'b_s': start, 'b_e': stop})
+            co = _rows(t, "SELECT o.food_id, count(DISTINCT m.item_key) AS n FROM food_mentions m JOIN source_items i ON i.item_key=m.item_key "
+                          "JOIN food_mentions o ON o.item_key=m.item_key AND o.food_id<>m.food_id AND o.status='ACTIVE' "
+                          "WHERE m.food_id=:b_f AND m.status='ACTIVE' AND m.source_code='instagram_graph' AND i.published_at>=:b_s "
+                          "AND i.published_at<:b_e GROUP BY o.food_id", {'b_f': food_id, 'b_s': start, 'b_e': stop})
+            shared = t.scalar("SELECT count(DISTINCT m.item_key) n FROM food_mentions m JOIN source_items i ON i.item_key=m.item_key "
+                              "WHERE m.food_id=:b_f AND m.status='ACTIVE' AND m.source_code='instagram_graph' AND i.published_at>=:b_s "
+                              "AND i.published_at<:b_e AND EXISTS (SELECT 1 FROM food_mentions o WHERE o.item_key=m.item_key "
+                              "AND o.food_id<>m.food_id AND o.status='ACTIVE')", {'b_f': food_id, 'b_s': start, 'b_e': stop})
+    except Exception:
+        return None
+    total = int(total or 0)
+    if total < v['brand_min_posts']:
+        return {'basis': None, 'posts_7d': total, 'with_other_food_share': None, 'top_foods': []}
+    share = round(int(shared or 0) / total, 2)
+    top = sorted(((int(r['n']), r['food_id']) for r in co if r['food_id'] in names), reverse=True)[:3]
+    return {'basis': 'PRODUCT_DRIVEN' if share >= v['brand_product_share'] else 'BRAND_ITSELF', 'posts_7d': total,
+            'with_other_food_share': share, 'top_foods': [{'food_id': f, 'name': names[f], 'posts': n} for n, f in top]}
+
+
 def load_context(store, analytics, settings, food_id, end):
     """Natural evidence of one food for diffusion and recency: press title mentions (full-panel days only) and Google
     Trends RSS (B8 timeline). Never part of the series."""
@@ -655,15 +735,17 @@ class TrendV2:
 
     def __init__(self, store, analytics, settings):
         self.store, self.analytics, self.settings = store, analytics, settings
+        self.kinds = {}
 
     def foods(self):
         """Approved (VERIFIED) foods: food_id, canonical name."""
         try:
             with self.store.tx() as t:
-                return {r['food_id']: r['canonical_name'] for r in
-                        t.rows("SELECT food_id, canonical_name FROM food_entities WHERE status='ACTIVE'")}
+                rows = [dict(r) for r in t.rows("SELECT food_id, canonical_name, entity_kind FROM food_entities WHERE status='ACTIVE'")]
         except Exception:
             return {}
+        self.kinds = {r['food_id']: r['entity_kind'] for r in rows}
+        return {r['food_id']: r['canonical_name'] for r in rows}
 
     def _state(self, t, food_id):
         return t.one('SELECT * FROM tr_food_state WHERE food_id=:b_f', {'b_f': food_id}, 'tr_food_state')
@@ -681,6 +763,7 @@ class TrendV2:
         obs = load_observations(self.store, since)
         trace = settings_trace(self.store, s)
         waiting = pending_entity_foods(self.store, now)
+        types = entity_types(self.store, {f: self.kinds.get(f) for f in foods})
         counts = defaultdict(int)
         for fid, name in sorted(foods.items()):
             if fid in waiting:
@@ -714,6 +797,11 @@ class TrendV2:
             while d <= last_final:
                 ev = evaluate_day(days_map, d, ctx, post_times, s, verified=True)
                 ev['max_read_posts'] = max_read_posts(data['runs'], data['posts'], d)
+                # trend-v2.2: a brand or a store rises only on a measured rise (its new-interest scale is its usual volume)
+                ev['entity_type'] = types.get(fid, 'FOOD')
+                if ev['entity_type'] in BRAND_STORE and not v['new_interest_brand_store']:
+                    ev['new_interest_gate']['entity_type'] = False
+                    ev['new_interest'] = False
                 state, events = advance(state, ev, s)
                 ev['rising_basis'] = 'GROWTH' if ev['rising'] else 'NEW_INTEREST' if state['public_status'] == 'RISING' else None
                 ev['sustained_basis'] = ('EARLY' if ev['components'].get('popularity') is None else 'SEVEN_DAY') if state['sustained'] else None
@@ -779,6 +867,13 @@ class TrendV2:
         """The public lists from the latest evaluated day of every verified food (one snapshot; written only when it differs
         from the last one)."""
         foods = foods if foods is not None else self.foods()
+        v = self.settings.load()['v2']
+        types = entity_types(self.store, {f: self.kinds.get(f) for f in foods})
+        with self.store.tx() as t:
+            keys = [r['last_day_key'] for r in t.rows('SELECT food_id, last_day_key FROM tr_food_state', table='tr_food_state')
+                    if r['food_id'] in foods]
+        end = datetime.strptime(max(keys), '%Y-%m-%d').date() if keys else None
+        contexts = {f: brand_context(self.store, f, end, v, foods) for f in foods if types.get(f) in BRAND_STORE} if end else {}
         with self.store.tx() as t:
             states = {r['food_id']: r for r in t.rows('SELECT * FROM tr_food_state', table='tr_food_state') if r['food_id'] in foods}
             if not states:
@@ -789,12 +884,16 @@ class TrendV2:
             for fid, st in sorted(states.items()):
                 day = t.one('SELECT * FROM tr_food_days WHERE food_id=:b_f AND day_key=:b_d AND policy_version=:b_p',
                             {'b_f': fid, 'b_d': as_of, 'b_p': POLICY_VERSION}, 'tr_food_days')
+                et = types.get(fid, 'FOOD')
                 if day is None:   # not evaluated for the snapshot's day: unknown, never last week's status
-                    items.append({'food_id': fid, 'name': foods[fid], 'public_status': 'UNKNOWN', 'components': {}, 'lifecycle': st['lifecycle']})
+                    items.append({'food_id': fid, 'name': foods[fid], 'public_status': 'UNKNOWN', 'components': {}, 'lifecycle': st['lifecycle'],
+                                  'entity_type': et})
                     continue
                 ev = day['components_json'] or {}
                 g = (ev.get('info') or {}).get('growth') or {}
                 items.append({'food_id': fid, 'name': foods[fid], 'public_status': day['public_status'], 'lifecycle': day['lifecycle'],
+                              'entity_type': et,
+                              'brand_context': contexts.get(fid),
                               'components': {k: (ev.get('components') or {}).get(k) for k in COMPONENTS + ('detection', 'tracking', 'popularity_new',
                                                                                                           'detection_new')},
                               'rising_basis': ev.get('rising_basis'), 'sustained_basis': ev.get('sustained_basis'),
@@ -810,7 +909,7 @@ class TrendV2:
                 previous_day = last['as_of_day']
             else:
                 previous, previous_day = lp.get('previous_ranks') or {}, lp.get('previous_as_of_day')
-            lists = build_lists(items, previous)
+            lists = build_lists(items, previous, max_brand_store=v['rising_max_brand_store'])
             payload = {'policy_version': POLICY_VERSION, 'as_of_day': as_of, 'foods_evaluated': len(items),
                        'previous_ranks': previous, 'previous_as_of_day': previous_day, **lists}
             key = digest(json.dumps(_jsonable(payload), sort_keys=True, ensure_ascii=False))
