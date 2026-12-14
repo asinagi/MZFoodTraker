@@ -108,7 +108,12 @@ DEFAULTS = {
     'v2': {'x_ref_posts_7d': 1000, 'p_min_days': 5, 'growth_scale': 0.7, 'acceleration_scale': 0.7, 'recency_half_hours': 72.0,
            'diffusion_scale': 2.5, 'sustain_days': 14, 'sustain_min_days': 7, 'sustain_min_posts': 3,
            'rising_min_previous': 3, 'rising_min_recent': 10, 'rising_min_increase': 0.25, 'rising_min_days': 2,
-           'rising_min_detection': 75, 'grace_hours': 6, 'backfill_days': 45},
+           'rising_min_detection': 60, 'grace_hours': 6, 'backfill_days': 45,
+           # trend-v2.1 (2026-12-15): a new or returning food (the 6-day comparison window not yet read whole) can enter the
+           # rising list on its new-interest scale: its last new_min_days days all read whole by the same searches, at least
+           # new_min_posts_3d posts on them, posts on new_min_active_days of them, recency R >= new_min_recency and the short
+           # detection score (P on those days, B, R) >= rising_min_detection. Never a growth claim: its growth_rate stays null.
+           'new_min_days': 3, 'new_min_posts_3d': 30, 'new_min_active_days': 2, 'new_min_recency': 50},
     # mode ON: the worker applies the transitions and the core scheduler searches a COOLING food every cooling_hours and a
     # DORMANT one every dormant_hours (slots stay on fixed multiples); SHADOW: states are evaluated and recorded, the search
     # interval is unchanged; OFF: no evaluation.
@@ -116,7 +121,11 @@ DEFAULTS = {
                      'reactivate_p': 30, 'reactivate_days': 3, 'dormant_p': 20, 'dormant_days': 14, 'dormant_max_posts_7d': 10,
                      'reversal_growth': 60, 'wake_posts_24h': 3, 'sustained_enter_p': 60, 'sustained_enter_posts_7d': 20,
                      'sustained_enter_days': 3, 'sustained_keep_p': 40, 'sustained_keep_posts_7d': 10,
-                     'cooling_hours': 6, 'dormant_hours': 168},
+                     'cooling_hours': 6, 'dormant_hours': 168,
+                     # trend-v2.1: a new food with fewer than p_min_days read days counts a day toward the sustained entry
+                     # from its last v2.new_min_days days (all read whole); still sustained_enter_days days in a row, so one
+                     # viral day never enters
+                     'sustained_early': True},
     'backfill': {'enabled_kinds': ['TS_90D', 'TS_12M', 'TS_5Y', 'RELATED', 'REGION'], 'refresh_days': {'TS_90D': 1, 'TS_12M': 7, 'TS_5Y': 30,
                  'RELATED': 7, 'REGION': 7}, 'max_concurrency': 1, 'stop_hours_after_block': 24},
 }
@@ -126,10 +135,11 @@ EDITABLE = ('trend_weights', 'discovery_weights', 'alpha', 'growth_scale', 'acce
             'early_v2', 'simple', 'simple_weights', 'candidate_probe', 'v2_detection_weights', 'v2_tracking_weights', 'v2', 'v2_lifecycle')
 MODES = ('OFF', 'SHADOW', 'LIMITED', 'ON')
 V2_MODES = ('OFF', 'SHADOW', 'ON')
-_SCORE_KEYS = {'v2': ('rising_min_detection',),
+_SCORE_KEYS = {'v2': ('rising_min_detection', 'new_min_recency'),
                'v2_lifecycle': ('cooling_p', 'cooling_fast_p', 'decline_max_growth', 'reactivate_p', 'dormant_p', 'reversal_growth',
                                 'sustained_enter_p', 'sustained_keep_p')}
-_INT_KEYS = {'v2': ('p_min_days', 'sustain_days', 'sustain_min_days', 'rising_min_days', 'backfill_days'),
+_INT_KEYS = {'v2': ('p_min_days', 'sustain_days', 'sustain_min_days', 'rising_min_days', 'backfill_days', 'new_min_days',
+                    'new_min_active_days'),
              'v2_lifecycle': ('cooling_days', 'reactivate_days', 'dormant_days', 'sustained_enter_days')}
 
 
@@ -193,6 +203,8 @@ def _check_v2(key, m):
             raise SettingsError('v2: rising_min_recent >= rising_min_previous, rising_min_increase > 0')
         if m['grace_hours'] > 48 or m['backfill_days'] > 90:
             raise SettingsError('v2: grace_hours <= 48, backfill_days <= 90')
+        if m['new_min_days'] > 7 or m['new_min_active_days'] > m['new_min_days']:
+            raise SettingsError('v2: new_min_days <= 7, new_min_active_days <= new_min_days')
     else:
         if not m['dormant_p'] <= m['cooling_p'] or not m['cooling_fast_p'] <= m['cooling_p'] or m['reactivate_p'] < m['cooling_p']:
             raise SettingsError('v2_lifecycle: dormant_p <= cooling_p, cooling_fast_p <= cooling_p, reactivate_p >= cooling_p')

@@ -116,6 +116,21 @@ class OracleObservationService(FoodObservationService):
         return {r['item_key'] for r in t.rows("SELECT item_key FROM source_items s WHERE availability='AVAILABLE' AND source_code IN (%s) "
                                               % sources + PROBE_ONLY_EXCLUSION)}
 
+    def _probe_items(self, t, tag):
+        queries = []
+        for r in t.rows("SELECT query_id, canonical_json FROM planner_queries WHERE source_id='instagram_graph' AND query_kind='PROBE'",
+                        'planner_queries'):
+            spec = r['canonical_json']
+            spec = spec if isinstance(spec, dict) else json.loads(spec)
+            if (spec.get('parameters') or {}).get('q') == tag:
+                queries.append(r['query_id'])
+        out = set()
+        for q in queries:
+            out |= {r['item_key'] for r in t.rows("SELECT DISTINCT ri.item_key FROM run_items ri JOIN ingest_runs g ON g.ingest_run_id=ri.ingest_run_id "
+                                                  "JOIN source_items s ON s.item_key=ri.item_key WHERE s.availability='AVAILABLE' AND g.query_id=:b_q",
+                                                  b_q=q)}
+        return out
+
     def _item(self, t, item_key):
         return t.one('SELECT * FROM source_items WHERE item_key=:b_k', 'source_items', b_k=item_key)
 

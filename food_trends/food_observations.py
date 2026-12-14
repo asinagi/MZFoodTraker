@@ -49,7 +49,8 @@ def mention_policy(source):
 # Instagram items seen by at least one run that is not a candidate probe's (planner_queries.query_kind PROBE); other sources pass.
 PROBE_ONLY_EXCLUSION = ("AND (s.source_code<>'instagram_graph' OR EXISTS (SELECT 1 FROM run_items r JOIN ingest_runs g ON "
                         "g.ingest_run_id=r.ingest_run_id LEFT JOIN planner_queries q ON q.query_id=g.query_id WHERE r.item_key=s.item_key "
-                        "AND (q.query_kind IS NULL OR q.query_kind<>'PROBE')))")
+                        "AND (q.query_kind IS NULL OR q.query_kind<>'PROBE' OR EXISTS (SELECT 1 FROM execution_mappings em "
+                        "WHERE em.job_id=g.job_id))))")
 
 
 class FoodObservationService:
@@ -137,8 +138,13 @@ class FoodObservationService:
 
     def _probe_run(self, db, run):
         """A candidate probe's run (query_planner.PROBE_KIND, round 4): its posts were found by an unapproved name's search, so
-        they make no food mention; an approved food's mention and metric series keep their own collection scope."""
-        return bool(run.get('query_id')) and self._query_kind(db, run['query_id']) == 'PROBE'
+        they make no food mention; an approved food's mention and metric series keep their own collection scope. One query_id
+        is one search specification (the hash leaves the kind out) and its planner_queries row keeps the kind it was first
+        planned with, so once a probed name is approved its own tracking search reuses the PROBE row: a run whose job searched
+        for a tracking target is that food's own search, never a probe run (2026-12-15)."""
+        if not (run.get('query_id') and self._query_kind(db, run['query_id']) == 'PROBE'):
+            return False
+        return not (run.get('job_id') and self._job_foods(db, run['job_id']))
 
     @staticmethod
     def _job_foods(db, job_id):
@@ -161,6 +167,17 @@ class FoodObservationService:
         # an item only candidate probes found (round 4) is never scanned for food mentions
         return {r[0] for r in db.execute("SELECT item_key FROM source_items s WHERE availability='AVAILABLE' AND source_code IN (%s) "
                                          % ','.join('?' * len(MENTION_POLICY)) + PROBE_ONLY_EXCLUSION, tuple(MENTION_POLICY))}
+
+    @staticmethod
+    def _probe_items(db, tag):
+        """Items the candidate probe search of exactly this hashtag returned (planner_queries kind PROBE, parameters.q == tag)."""
+        queries = [r[0] for r in db.execute("SELECT query_id, canonical_json FROM planner_queries WHERE source_id='instagram_graph' "
+                                            "AND query_kind='PROBE'") if (json.loads(r[1]).get('parameters') or {}).get('q') == tag]
+        if not queries:
+            return set()
+        return {r[0] for r in db.execute("SELECT DISTINCT ri.item_key FROM run_items ri JOIN ingest_runs g ON g.ingest_run_id=ri.ingest_run_id "
+                                         "JOIN source_items s ON s.item_key=ri.item_key WHERE s.availability='AVAILABLE' AND g.query_id IN (%s)"
+                                         % ','.join('?' * len(queries)), queries)}
 
     @staticmethod
     def _item(db, item_key):
@@ -324,13 +341,19 @@ class FoodObservationService:
         foods = sorted({v for v in (before.get('food_id'), after.get('food_id'), after.get('merged_into')) if v})
         with self._transaction() as db:
             aliases = self._aliases(db)
+            probe_items = set()
             if event['subject_type'] == 'alias':
                 old = self._mentioned_items(db, 'alias_id', event['subject_id'])
                 scan = after.get('status') == 'ACTIVE'
+                # 2026-12-15: an approved alias's own hashtag search is the search a candidate probe of that exact hashtag
+                # already ran (same query_id); its posts are linked by the same exact-hashtag rule, so the food's series can
+                # read its pre-approval days (trend_v2 reads them only before the food's first own run of that query)
+                tag = next((normalize_tag(a['normalized_form']) for a in aliases if a['alias_id'] == event['subject_id']), None)
+                probe_items = self._probe_items(db, tag) if scan and tag else set()
             else:
                 old = self._mentioned_items(db, 'food_id', event['subject_id'])
                 scan = False
-            keys = old | (self._mentionable_items(db) if scan else set())
+            keys = old | (self._mentionable_items(db) | probe_items if scan else set())
             created = invalidated = blocked = 0
             for key in sorted(keys):
                 item = self._item(db, key)

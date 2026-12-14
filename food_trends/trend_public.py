@@ -33,9 +33,13 @@ V2_LIFECYCLE = ('PROVISIONAL', 'ACTIVE', 'COOLING', 'DORMANT')
 V2_DAY_STATES = ('COMPLETE', 'LIMITED', 'NOT_OBSERVED')
 TOP_BASIS = {
     'rising': '지금 뜨는 음식: 승인된 음식 중 최근 3일 게시물이 그 앞 3일보다 25% 이상(직전 3일 3건 이상·최근 3일 10건 이상, 2일 이상에 걸쳐) '
-              '늘고 탐지 점수(D) 75 이상인 음식을 D 순으로(같으면 인기도 P, 음식 ID 순). 최대 10개, 채우지 않음',
+              '늘고 탐지 점수(D) 60 이상인 음식(rising_basis GROWTH)을 D 순으로(같으면 인기도 P, 음식 ID 순)먼저, 그다음 비교할 앞 3일을 '
+              '아직 다 읽지 못한 새·복귀 음식 중 최근 3일을 모두 읽고 게시물 30건 이상(2일 이상)·신규 관심 점수 60 이상인 음식'
+              '(rising_basis NEW_INTEREST: 성장이 확인된 것이 아니라 새 관심의 규모, growth_rate null)을 그 점수 순으로. 최대 10개, 채우지 않음',
     'sustained': '유행이 지속되는 음식: 승인된 음식 중 인기도(P) 60 이상·최근 7일 게시물 20건 이상이 3일 연속이면 들어오고, P 40 이상·'
-                 '7일 10건 이상이면 유지되는 음식을 P 순으로(같으면 추적 점수 T, 음식 ID 순). 지금 뜨는 음식과 겹치지 않음. 최대 10개'}
+                 '7일 10건 이상이면 유지되는 음식을 P 순으로(같으면 추적 점수 T, 음식 ID 순). 읽은 날이 5일이 안 된 새 음식은 최근 3일(모두 '
+                 '읽은 날)의 가운데 날 기준으로 같은 진입 조건을 3일 연속 만족하면 들어옴(sustained_basis EARLY, 하루 급증만으로는 들어오지 않음). '
+                 '지금 뜨는 음식과 겹치지 않음. 최대 10개'}
 TOP_NOTES = ('게시물 수는 서비스가 그 음식 해시태그를 직접 검색해 읽은 Instagram 게시물(게시 시각, KST 하루 단위)이며 전체 게시물 수가 아닙니다.',
              '하루 전체를 읽지 못한 날은 값이 없으며(null) 0과 다릅니다. 오늘은 끝나지 않은 날이라 넣지 않습니다.',
              '점수는 고정 척도(0~100)이며 다른 음식과의 상대값이 아닙니다. 승인 전 후보는 공개 목록에 나오지 않습니다.')
@@ -314,6 +318,9 @@ class TrendPublic:
                 'posts_7d': _num(it.get('posts_7d')), 'posts_7d_estimated': bool(it.get('estimated_7d')),
                 'recent_72h': it.get('recent_72h'), 'previous_72h': it.get('previous_72h'),
                 'growth_rate': _num(it.get('growth_rate')) if it.get('previous_72h') else None,
+                'rising_basis': it.get('rising_basis') if it.get('public_status') == 'RISING' else None,
+                'sustained_basis': it.get('sustained_basis') if it.get('public_status') == 'SUSTAINED' else None,
+                'new_interest_score': _num(c.get('detection_new')), 'posts_3d': it.get('posts_recent'),
                 'sparkline': [{'date': p['date'], 'value': p['value'], 'state': p['state']} for p in it.get('sparkline') or []]}
 
     def top(self, limit=10):
@@ -345,7 +352,8 @@ class TrendPublic:
         if not state:
             return {'policy_version': POLICY_VERSION, 'state': 'NOT_EVALUATED', 'as_of_date': None, 'components': {k: None for k in V2_COMPONENTS},
                     'public_status': None, 'lifecycle': None, 'lifecycle_since': None, 'sustained': False, 'episode_no': None, 'missing': [],
-                    'posts_7d': None, 'recent_72h': None, 'previous_72h': None, 'growth_rate': None, 'days': []}
+                    'posts_7d': None, 'recent_72h': None, 'previous_72h': None, 'growth_rate': None, 'rising_basis': None, 'sustained_basis': None,
+                    'days': []}
         last = days[0] if days else None
         info = ((last or {}).get('components_json') or {}).get('info') or {}
         g = info.get('growth') or {}
@@ -356,6 +364,8 @@ class TrendPublic:
                 'sustained': bool(state['sustained']), 'episode_no': state['episode_no'],
                 'posts_7d': _num((last or {}).get('posts_7d')), 'recent_72h': g.get('recent_72h'), 'previous_72h': g.get('previous_72h'),
                 'growth_rate': _num(g.get('rate')),
+                'rising_basis': ((last or {}).get('components_json') or {}).get('rising_basis') if state['public_status'] == 'RISING' else None,
+                'sustained_basis': ((last or {}).get('components_json') or {}).get('sustained_basis') if state['public_status'] == 'SUSTAINED' else None,
                 'days': [{'date': d['day_key'], 'state': d['day_state'], 'posts': d['posts'], 'popularity': _num(d['popularity']),
                           'detection': _num(d['detection']), 'tracking': _num(d['tracking']), 'public_status': d['public_status']}
                          for d in reversed(days)]}
@@ -708,12 +718,18 @@ def contract_parts():
         'posts_7d': c.scalar('number', '최근 7일 게시물(하루 전체를 읽은 날 기준, 7일 중 5일 이상)', True, minimum=0),
         'posts_7d_estimated': c.scalar('boolean', 'true=읽은 날이 7일보다 적어 하루 평균×7로 환산'),
         'recent_72h': c.scalar('integer', '최근 3일 게시물', True, minimum=0), 'previous_72h': c.scalar('integer', '그 앞 3일 게시물', True, minimum=0),
-        'growth_rate': c.scalar('number', '(최근 3일-그 앞 3일)/그 앞 3일. 그 앞 3일이 0이면 null', True),
+        'growth_rate': c.scalar('number', '(최근 3일-그 앞 3일)/그 앞 3일. 그 앞 3일이 0이거나 비교 기간이 없으면 null', True),
+        'rising_basis': c.enum(('GROWTH', 'NEW_INTEREST'), 'rising 목록의 근거: GROWTH=3일 대 3일 증가 확인, NEW_INTEREST=비교할 앞 기간이 '
+                               '아직 없어 최근 3일 관심 규모로 진입(성장 주장 아님). rising이 아니면 null', nullable=True),
+        'sustained_basis': c.enum(('SEVEN_DAY', 'EARLY'), 'sustained 목록의 근거: SEVEN_DAY=7일 인기도, EARLY=읽은 날 5일 미만 새 음식의 '
+                                  '최근 3일 가운데 날 기준 조기 진입. sustained가 아니면 null', nullable=True),
+        'new_interest_score': c.scalar('number', '신규 관심 점수(최근 3일 P·B·R, D 가중치). 계산하지 못하면 null', True, minimum=0, maximum=100),
+        'posts_3d': c.scalar('integer', '최근 3일(모두 하루 전체를 읽은 날) 게시물 합. 아니면 null', True, minimum=0),
         'sparkline': c.array(c.ref('TrendV2Day'), '최근 7일(오래된 날부터)')}, '공개 목록 항목.')
     top_list = c.obj({'status': c.enum(V2_LIST_STATUS, 'OK=항목 있음, EMPTY=평가했지만 조건을 만족한 음식 없음, INSUFFICIENT_DATA=정렬 기준 점수를 계산한 음식 없음'),
                       'ranked_by': c.enum(('detection', 'popularity'), '정렬 기준'), 'basis': c.text('목록 기준 설명'),
                       'items': c.array(c.ref('TrendTopEntry'), '최대 10개, 채우지 않음')})
-    top = c.obj({'policy_version': c.text('알고리즘 버전(trend-v2.0)'), 'snapshot_id': c.text('스냅숏 ID', True),
+    top = c.obj({'policy_version': c.text('알고리즘 버전(trend-v2.1)'), 'snapshot_id': c.text('스냅숏 ID', True),
                  'calculated_at': c.moment('스냅숏 계산 시각. 아직 없으면 null.', nullable=True),
                  'as_of_date': c.text('평가한 KST 날짜(완료된 날). 없으면 null', True),
                  'previous_as_of_date': c.text('순위 변화 비교 기준 날짜', True), 'foods_evaluated': c.count('평가한 승인 음식 수'),
@@ -727,6 +743,8 @@ def contract_parts():
                     'episode_no': c.scalar('integer', '추적 회차(휴면 뒤 재진입하면 +1). 평가 전이면 null', True, minimum=1),
                     'posts_7d': c.scalar('number', '최근 7일 게시물', True, minimum=0), 'recent_72h': c.scalar('integer', '최근 3일 게시물', True, minimum=0),
                     'previous_72h': c.scalar('integer', '그 앞 3일 게시물', True, minimum=0), 'growth_rate': c.scalar('number', '3일 대 3일 변화율', True),
+                    'rising_basis': c.enum(('GROWTH', 'NEW_INTEREST'), '지금 뜨는 근거(목록 항목과 같음). 아니면 null', nullable=True),
+                    'sustained_basis': c.enum(('SEVEN_DAY', 'EARLY'), '지속 근거(목록 항목과 같음). 아니면 null', nullable=True),
                     'days': c.array(c.obj({'date': c.text('KST 날짜'), 'state': c.enum(V2_DAY_STATES, '그날 관측 상태'),
                                            'posts': c.scalar('integer', '게시물 수. COMPLETE=그날 전체, LIMITED=일부만 읽은 하한, NOT_OBSERVED=null', True, minimum=0),
                                            'popularity': v2score('그날 기준 P'), 'detection': v2score('그날 기준 D'), 'tracking': v2score('그날 기준 T'),

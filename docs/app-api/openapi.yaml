@@ -11336,8 +11336,10 @@ components:
             - "previous_72h"
             - "public_status"
             - "recent_72h"
+            - "rising_basis"
             - "state"
             - "sustained"
+            - "sustained_basis"
           properties:
             policy_version:
               type: "string"
@@ -11410,6 +11412,22 @@ components:
             growth_rate:
               type: "number"
               description: "3일 대 3일 변화율"
+              nullable: true
+            rising_basis:
+              type: "string"
+              enum:
+                - "GROWTH"
+                - "NEW_INTEREST"
+                - null
+              description: "지금 뜨는 근거(목록 항목과 같음). 아니면 null"
+              nullable: true
+            sustained_basis:
+              type: "string"
+              enum:
+                - "SEVEN_DAY"
+                - "EARLY"
+                - null
+              description: "지속 근거(목록 항목과 같음). 아니면 null"
               nullable: true
             days:
               type: "array"
@@ -11571,6 +11589,8 @@ components:
         - "lifecycle"
         - "movement"
         - "name"
+        - "new_interest_score"
+        - "posts_3d"
         - "posts_7d"
         - "posts_7d_estimated"
         - "previous_72h"
@@ -11579,7 +11599,9 @@ components:
         - "rank"
         - "rank_change"
         - "recent_72h"
+        - "rising_basis"
         - "sparkline"
+        - "sustained_basis"
       properties:
         rank:
           type: "integer"
@@ -11649,7 +11671,34 @@ components:
           nullable: true
         growth_rate:
           type: "number"
-          description: "(최근 3일-그 앞 3일)/그 앞 3일. 그 앞 3일이 0이면 null"
+          description: "(최근 3일-그 앞 3일)/그 앞 3일. 그 앞 3일이 0이거나 비교 기간이 없으면 null"
+          nullable: true
+        rising_basis:
+          type: "string"
+          enum:
+            - "GROWTH"
+            - "NEW_INTEREST"
+            - null
+          description: "rising 목록의 근거: GROWTH=3일 대 3일 증가 확인, NEW_INTEREST=비교할 앞 기간이 아직 없어 최근 3일 관심 규모로 진입(성장 주장 아님). rising이 아니면 null"
+          nullable: true
+        sustained_basis:
+          type: "string"
+          enum:
+            - "SEVEN_DAY"
+            - "EARLY"
+            - null
+          description: "sustained 목록의 근거: SEVEN_DAY=7일 인기도, EARLY=읽은 날 5일 미만 새 음식의 최근 3일 가운데 날 기준 조기 진입. sustained가 아니면 null"
+          nullable: true
+        new_interest_score:
+          type: "number"
+          minimum: 0
+          maximum: 100
+          description: "신규 관심 점수(최근 3일 P·B·R, D 가중치). 계산하지 못하면 null"
+          nullable: true
+        posts_3d:
+          type: "integer"
+          minimum: 0
+          description: "최근 3일(모두 하루 전체를 읽은 날) 게시물 합. 아니면 null"
           nullable: true
         sparkline:
           type: "array"
@@ -11701,7 +11750,7 @@ components:
       properties:
         policy_version:
           type: "string"
-          description: "알고리즘 버전(trend-v2.0)"
+          description: "알고리즘 버전(trend-v2.1)"
         snapshot_id:
           type: "string"
           description: "스냅숏 ID"

@@ -454,7 +454,7 @@ class LoadObservationsTest(unittest.TestCase):
 
     def core(self):
         with self.store.tx() as t:
-            for ddl in ('CREATE TABLE ingest_runs (ingest_run_id TEXT, source_code TEXT, query_id TEXT, observed_at TEXT)',
+            for ddl in ('CREATE TABLE ingest_runs (ingest_run_id TEXT, source_code TEXT, query_id TEXT, observed_at TEXT, coverage TEXT)',
                         'CREATE TABLE metric_observations (food_id TEXT, ingest_run_id TEXT, observed_at TEXT, coverage TEXT, value_state TEXT, '
                         'source_code TEXT, metric_code TEXT, subject_kind TEXT, status TEXT)',
                         'CREATE TABLE run_items (ingest_run_id TEXT, item_key TEXT)',
@@ -462,8 +462,13 @@ class LoadObservationsTest(unittest.TestCase):
                         'CREATE TABLE food_mentions (food_id TEXT, item_key TEXT, source_code TEXT, status TEXT)'):
                 t.execute(ddl)
             at = at_utc = datetime(2026, 12, 10, 3, tzinfo=timezone.utc)
+            # trend-v2.1: the same query before the food's first own run (a candidate probe of the same hashtag) is read too
+            t.execute("INSERT INTO ingest_runs VALUES ('R0', 'instagram_graph', 'Q1', :b_t, 'LIMITED')", {'b_t': at - timedelta(hours=3)})
+            t.execute("INSERT INTO run_items VALUES ('R0', 'I0')")
+            t.execute('INSERT INTO source_items VALUES (:b_i, :b_t)', {'b_i': 'I0', 'b_t': at_utc - timedelta(hours=4)})
+            t.execute("INSERT INTO food_mentions VALUES ('FOOD_A', 'I0', 'instagram_graph', 'ACTIVE')")
             for run, query in (('R1', 'Q1'), ('R2', 'Q1')):
-                t.execute("INSERT INTO ingest_runs VALUES (:b_r, 'instagram_graph', :b_q, :b_t)", {'b_r': run, 'b_q': query, 'b_t': at})
+                t.execute("INSERT INTO ingest_runs VALUES (:b_r, 'instagram_graph', :b_q, :b_t, 'COMPLETE')", {'b_r': run, 'b_q': query, 'b_t': at})
                 t.execute("INSERT INTO metric_observations VALUES ('FOOD_A', :b_r, :b_t, 'COMPLETE', 'OBSERVED', 'instagram_graph', "
                           "'instagram.observed_posts', 'FOOD', 'ACTIVE')", {'b_r': run, 'b_t': at})
                 at += timedelta(hours=1)
@@ -476,9 +481,10 @@ class LoadObservationsTest(unittest.TestCase):
     def test_reads_unique_posts_and_keeps_expired_mentions(self):
         self.core()
         obs = v2.load_observations(self.store, datetime(2026, 12, 1, tzinfo=timezone.utc))
-        self.assertEqual(sorted(r['run_id'] for r in obs['FOOD_A']['runs']), ['R1', 'R2'])
-        self.assertEqual(sorted(p[0] for p in obs['FOOD_A']['posts']), ['I1', 'I2'])
+        self.assertEqual(sorted(r['run_id'] for r in obs['FOOD_A']['runs']), ['R0', 'R1', 'R2'])
+        self.assertEqual(sorted(p[0] for p in obs['FOOD_A']['posts']), ['I0', 'I1', 'I2'])
         self.assertEqual(obs['FOOD_A']['runs'][0]['oldest'], datetime(2026, 12, 10, 1, tzinfo=timezone.utc))
+        self.assertTrue(next(r for r in obs['FOOD_A']['runs'] if r['run_id'] == 'R0')['pre_approval'])
 
     def test_missing_core_reads_nothing_and_a_broken_read_raises(self):
         self.assertEqual(v2.load_observations(self.store, datetime(2026, 12, 1, tzinfo=timezone.utc)), {})

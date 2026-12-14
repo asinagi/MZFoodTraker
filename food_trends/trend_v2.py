@@ -38,7 +38,7 @@ from datetime import datetime, time, timedelta, timezone
 
 from .trend_store import digest, new_id
 
-POLICY_VERSION = 'trend-v2.0'
+POLICY_VERSION = 'trend-v2.1'   # 2026-12-15: + new-interest rising, early sustained entry, pre-approval runs of the same query
 KST = timezone(timedelta(hours=9))
 READ_HOURS = 24                      # Instagram recent media: a search reads the 24 h before it
 DAY_STATES = ('COMPLETE', 'LIMITED', 'NOT_OBSERVED')
@@ -48,6 +48,8 @@ VERIFICATION = ('CANDIDATE', 'VERIFIED', 'REJECTED')
 LIST_STATUS = ('OK', 'EMPTY', 'INSUFFICIENT_DATA')
 COMPONENTS = ('popularity', 'growth', 'acceleration', 'diffusion', 'recency', 'sustain')
 SHORT = ('popularity', 'growth', 'diffusion', 'recency')
+NEW_INTEREST = ('popularity', 'diffusion', 'recency')   # the new-interest score: P on the last v2.new_min_days days
+RISING_BASIS = ('GROWTH', 'NEW_INTEREST')
 TOP_LIMIT = 10
 ACTOR = 'trend-v2'
 
@@ -252,6 +254,24 @@ def recency(days_map, d, ctx, post_times, v):
     return None, {'reason': 'NOT_OBSERVED'}
 
 
+def recent_scale(days_map, d, v):
+    """The new-interest scale (trend-v2.1): P on the last v2.new_min_days days, all read whole by the same searches. None when
+    they are not (a LIMITED day is a lower bound and never becomes a value here)."""
+    n = v['new_min_days']
+    recs = _window(days_map, d, n)
+    if not _complete(recs):
+        return None, {'reason': 'INCOMPLETE_WINDOW', 'states': _states(recs)}
+    if not _same_queries(recs):
+        return None, {'reason': 'QUERY_SET_CHANGED'}
+    posts = [r['posts'] for r in recs]
+    x7 = sum(posts) * 7.0 / n
+    med = sorted(posts)[len(posts) // 2]   # the median day: one viral day never carries the early sustained entry
+    read9 = sum(1 for r in _window(days_map, d, 9) if r and r['state'] == 'COMPLETE')
+    return clamp(100 * math.log1p(x7) / math.log1p(v['x_ref_posts_7d'])), {
+        'days': n, 'posts': posts, 'complete_days_9': read9, 'posts_sum': sum(posts), 'active_days': sum(1 for x in posts if x > 0), 'posts_7d_estimate': round(x7, 1),
+        'median_posts': med, 'median_posts_7d': med * 7, 'median_popularity': round(clamp(100 * math.log1p(med * 7) / math.log1p(v['x_ref_posts_7d'])), 1)}
+
+
 def combine(c, weights, keys=COMPONENTS):
     if any(c.get(k) is None for k in keys):
         return None
@@ -277,6 +297,27 @@ def rising_gate(c, info, v, verified):
     return all(checks.values()), dict(checks, days_up=days_up)
 
 
+def new_interest_gate(c, info, v, verified):
+    """trend-v2.1: a food whose 6-day comparison is not possible yet (new, or back after days not read whole) can rise on its
+    new-interest scale alone: its last new_min_days days read whole, >= new_min_posts_3d posts on them, posts on
+    >= new_min_active_days of them, R >= new_min_recency and the new-interest score (P on those days, B, R; the detection
+    weights) >= rising_min_detection. A growth window that can be compared never takes this path."""
+    g = info.get('growth') or {}
+    n = info.get('popularity_new') or {}
+    R, S = c.get('recency'), c.get('detection_new')
+    checks = {'verified': bool(verified),
+              'no_comparison': c.get('growth') is None and g.get('reason') in ('INCOMPLETE_WINDOW', 'QUERY_SET_CHANGED'),
+              # new or returning: fewer than 6 of the last 9 days read whole (an established food with one day not read whole
+              # keeps the growth rule)
+              'new_or_returning': n.get('complete_days_9') is not None and n['complete_days_9'] < 6,
+              'days': c.get('popularity_new') is not None,
+              'posts': (n.get('posts_sum') or 0) >= v['new_min_posts_3d'],
+              'active_days': (n.get('active_days') or 0) >= v['new_min_active_days'],
+              'recency': R is not None and R >= v['new_min_recency'],
+              'detection': S is not None and S >= v['rising_min_detection']}
+    return all(checks.values()), checks
+
+
 def evaluate_day(days_map, d, ctx, post_times, s, verified=True):
     """Every component, D, T and the rising gate of one food as of the end of KST day d (data read so far)."""
     v = s['v2']
@@ -290,13 +331,18 @@ def evaluate_day(days_map, d, ctx, post_times, s, verified=True):
     c['detection'] = combine(c, s['v2_detection_weights'])
     c['tracking'] = combine(c, s['v2_tracking_weights'])
     c['detection_short'] = combine(c, s['v2_detection_weights'], SHORT)
+    c['popularity_new'], info['popularity_new'] = recent_scale(days_map, d, v)
+    # P on the last days stands in for P in this score only (null when any of its parts is)
+    c['detection_new'] = combine(dict(c, popularity=c['popularity_new']), s['v2_detection_weights'], NEW_INTEREST)
     missing = [k for k in COMPONENTS if c[k] is None]
     if missing:
         info['missing'] = missing
     ok, gate = rising_gate(c, info, v, verified)
+    new_ok, new_gate = new_interest_gate(c, info, v, verified)
     rec = days_map.get(d) or {'state': 'NOT_OBSERVED', 'posts': None}
     return {'day': d.isoformat(), 'day_state': rec['state'], 'posts': rec.get('posts'), 'lower_bound': rec.get('lower_bound'),
-            'posts_7d': (info['popularity'] or {}).get('posts_7d'), 'components': c, 'info': info, 'rising': ok, 'gate': gate}
+            'posts_7d': (info['popularity'] or {}).get('posts_7d'), 'components': c, 'info': info, 'rising': ok, 'gate': gate,
+            'new_interest': new_ok and not ok, 'new_interest_gate': new_gate}
 
 
 # ---------------------------------------------------------------- lifecycle and public status (F04/F05)
@@ -315,6 +361,12 @@ def advance(state, row, s):
     c = row['components']
     P, G, posts7 = c.get('popularity'), c.get('growth'), row.get('posts_7d')
     events = []
+    # trend-v2.1 early sustained entry: a food without P yet (fewer than p_min_days read days: new, or back after a gap) whose
+    # last v2.new_min_days days were read whole counts a day toward the entry from their median day (never toward keeping,
+    # never for a lifecycle move); still sustained_enter_days days in a row
+    early = None
+    if P is None and L.get('sustained_early') and c.get('popularity_new') is not None:
+        early = ((row.get('info') or {}).get('popularity_new') or {})
 
     def move(to, reason):
         events.append({'axis': 'LIFECYCLE', 'from': st['lifecycle'], 'to': to, 'reason': reason})
@@ -325,7 +377,7 @@ def advance(state, row, s):
 
     known = P is not None
     if not known:
-        for key in ('low', 'high', 'dormant', 'sustain'):
+        for key in ('low', 'high', 'dormant') + (() if early else ('sustain',)):
             k[key] = 0
         k['unknown'] += 1
     else:
@@ -368,9 +420,17 @@ def advance(state, row, s):
         elif st['sustained'] and not keep:
             st['sustained'] = False
             events.append({'axis': 'SUSTAINED', 'from': True, 'to': False, 'reason': 'BELOW_KEEP'})
+    elif early:
+        enter = (early.get('median_popularity') or 0) >= L['sustained_enter_p'] and (early.get('median_posts_7d') or 0) >= L['sustained_enter_posts_7d']
+        k['sustain'] = k['sustain'] + 1 if enter else 0
+        if not st['sustained'] and k['sustain'] >= L['sustained_enter_days']:
+            st['sustained'] = True
+            events.append({'axis': 'SUSTAINED', 'from': False, 'to': True, 'reason': 'EARLY_ENTER_%d_DAYS' % L['sustained_enter_days']})
     if row.get('rising'):
         status = 'RISING'
-    elif not known:
+    elif row.get('new_interest') and not st['sustained'] and st['lifecycle'] != 'DORMANT':
+        status = 'RISING'     # trend-v2.1: on its new-interest scale (rising_basis NEW_INTEREST), never a growth claim
+    elif not known and not (early and st['sustained']):
         status = 'UNKNOWN'
     elif st['lifecycle'] == 'DORMANT':
         status = 'NONE'
@@ -397,8 +457,12 @@ def cadence_seconds(lifecycle, s):
 # ---------------------------------------------------------------- public lists (F06)
 
 def _key_rising(it):
+    """A confirmed rise (GROWTH, by D) before a new interest (NEW_INTEREST, by its new-interest score): the two scores are
+    never compared with each other."""
     c = it['components']
-    return (-(c.get('detection') or 0), -(c.get('popularity') or 0), it['food_id'])
+    if it.get('rising_basis') == 'NEW_INTEREST':
+        return (1, -(c.get('detection_new') or 0), -(c.get('popularity_new') or 0), it['food_id'])
+    return (0, -(c.get('detection') or 0), -(c.get('popularity') or 0), it['food_id'])
 
 
 def _key_sustained(it):
@@ -421,7 +485,8 @@ def build_lists(items, previous=None, limit=TOP_LIMIT):
             was = before.get(it['food_id'])
             rows.append(dict(it, rank=n, previous_rank=was, rank_change=(was - n) if was else None,
                              movement='NEW' if was is None else 'UP' if was > n else 'DOWN' if was < n else 'SAME'))
-        evaluable = any(it['components'].get(score) is not None for it in items)
+        evaluable = any(it['components'].get(score) is not None or (name == 'rising' and it['components'].get('detection_new') is not None)
+                        for it in items)
         out[name] = {'status': 'OK' if rows else ('EMPTY' if evaluable else 'INSUFFICIENT_DATA'), 'items': rows,
                      'ranked_by': score, 'tie_break': ['popularity' if name == 'rising' else 'tracking', 'food_id']}
     return out
@@ -472,6 +537,32 @@ def load_observations(store, since):
                              "WHERE m.source_code='instagram_graph' AND m.status IN ('ACTIVE','EXPIRED') "
                              "AND mo.source_code='instagram_graph' AND mo.metric_code='instagram.observed_posts' AND mo.subject_kind='FOOD' "
                              "AND mo.status='ACTIVE' AND s.published_at>=:b_p", {'b_p': since - timedelta(days=1)})
+            # trend-v2.1 (2026-12-15): the same search before approval. One query_id is one search specification (the planner
+            # hashes source, account, hashtag, page limits and versions, never the kind), so the runs a food's own query made
+            # before the food's first own run of it -- a candidate probe of the same hashtag -- read the same posts the same way;
+            # they count through the same exact-hashtag food mentions (food_observations re-links that probe's posts when the
+            # alias is approved). Only runs before the first own run of that query, so nothing is counted twice.
+            first_own = {(r['food_id'], r['query_id']): r['first_at'] for r in _rows(
+                t, "SELECT mo.food_id AS food_id, g.query_id AS query_id, MIN(mo.observed_at) AS first_at FROM metric_observations mo "
+                   "JOIN ingest_runs g ON g.ingest_run_id=mo.ingest_run_id WHERE mo.source_code='instagram_graph' "
+                   "AND mo.metric_code='instagram.observed_posts' AND mo.subject_kind='FOOD' AND mo.status='ACTIVE' "
+                   "GROUP BY mo.food_id, g.query_id")}
+            own_queries = sorted({q for _, q in first_own if q})
+            pre_runs, pre_posts = [], []
+            for i in range(0, len(own_queries), 200):
+                chunk = own_queries[i:i + 200]
+                names = ','.join(':b_q%d' % j for j in range(len(chunk)))
+                binds = dict({'b_q%d' % j: q for j, q in enumerate(chunk)}, b_s=since)
+                bare = ("NOT EXISTS (SELECT 1 FROM metric_observations m3 WHERE m3.ingest_run_id=g.ingest_run_id AND m3.subject_kind='FOOD' "
+                        "AND m3.metric_code='instagram.observed_posts')")
+                pre_runs += _rows(t, "SELECT g.ingest_run_id AS run_id, g.query_id AS query_id, g.observed_at AS observed_at, g.coverage AS coverage "
+                                     "FROM ingest_runs g WHERE g.source_code='instagram_graph' AND g.observed_at>=:b_s AND g.query_id IN (%s) AND %s"
+                                     % (names, bare), binds)
+                pre_posts += _rows(t, "SELECT DISTINCT m.food_id AS food_id, m.item_key AS item_key, s.published_at AS published_at, "
+                                      "g.query_id AS query_id, g.ingest_run_id AS run_id FROM food_mentions m JOIN source_items s ON s.item_key=m.item_key "
+                                      "JOIN run_items ri ON ri.item_key=m.item_key JOIN ingest_runs g ON g.ingest_run_id=ri.ingest_run_id "
+                                      "WHERE m.source_code='instagram_graph' AND m.status IN ('ACTIVE','EXPIRED') AND g.source_code='instagram_graph' "
+                                      "AND g.observed_at>=:b_s AND g.query_id IN (%s) AND %s" % (names, bare), binds)
     except Exception:
         # {} only for a store without the core tables; any other failure stops the step (nothing written, retried next
         # hour) instead of reading as "not observed", which would break every streak and empty the public lists
@@ -489,7 +580,40 @@ def load_observations(store, since):
                                           'oldest': aware(oldest.get(r['run_id']))})
     for r in posts:
         out[r['food_id']]['posts'].append((r['item_key'], aware(r['published_at']), r['query_id']))
+    reused = defaultdict(set)   # food_id -> pre-approval run ids
+    for r in pre_runs:
+        at = aware(r['observed_at'])
+        for (fid, q), first in first_own.items():
+            if q == r['query_id'] and at is not None and aware(first) is not None and at < aware(first):
+                reused[fid].add(r['run_id'])
+                out[fid]['runs'].append({'run_id': r['run_id'], 'query_id': r['query_id'], 'observed_at': at, 'coverage': r['coverage'],
+                                         'observed': r['coverage'] in ('COMPLETE', 'PARTIAL', 'LIMITED'), 'oldest': aware(oldest.get(r['run_id'])),
+                                         'pre_approval': True})
+    for r in pre_posts:
+        if r['run_id'] in reused.get(r['food_id'], ()):
+            out[r['food_id']]['posts'].append((r['item_key'], aware(r['published_at']), r['query_id']))
     return dict(out)
+
+
+def pending_entity_foods(store, now):
+    """Foods with an approved alias or food decision the core has not reprocessed yet (food_events without an
+    entity_change_effects row, the selection food_observations.apply_entity_changes works through). Their mentions are not
+    complete -- a newly approved alias's earlier posts are linked only then -- so such a food waits a cycle instead of
+    having days written once from a partial series (trend-v2.1). Only decisions of the last 48 hours: one the core never
+    reprocesses cannot hold a food's evaluation back for good. Empty when the core tables are not there."""
+    try:
+        with store.tx() as t:
+            rows = _rows(t, "SELECT e.subject_type AS kind, e.subject_id AS subject FROM food_events e WHERE e.subject_type IN ('alias','food') "
+                            "AND e.action IN ('APPROVED','CHANGED','REVERTED','MERGED') "
+                            "AND e.occurred_at>=:b_s AND NOT EXISTS (SELECT 1 FROM entity_change_effects x WHERE x.food_event_id=e.event_id)",
+                         {'b_s': now - timedelta(hours=48)})
+            out = {r['subject'] for r in rows if r['kind'] == 'food'}
+            for r in rows:
+                if r['kind'] == 'alias':
+                    out |= {a['food_id'] for a in _rows(t, 'SELECT food_id FROM food_aliases WHERE alias_id=:b_a', {'b_a': r['subject']})}
+            return out
+    except Exception:
+        return set()
 
 
 def load_context(store, analytics, settings, food_id, end):
@@ -556,8 +680,12 @@ class TrendV2:
         foods = self.foods()
         obs = load_observations(self.store, since)
         trace = settings_trace(self.store, s)
+        waiting = pending_entity_foods(self.store, now)
         counts = defaultdict(int)
         for fid, name in sorted(foods.items()):
+            if fid in waiting:
+                counts['waiting_entity_changes'] += 1
+                continue
             data = obs.get(fid) or {'runs': [], 'posts': []}
             with self.store.tx() as t:
                 row = self._state(t, fid)
@@ -565,7 +693,13 @@ class TrendV2:
             if row is None and first_obs is None:
                 counts['not_observed_yet'] += 1
                 continue
-            done = row['last_day_key'] if row else None
+            # a state written by another policy version is replayed from the start under this one (trend-v2.1, 2026-12-15): the
+            # earlier version's day rows, snapshots and events stay as they were (tr_food_days is keyed by policy_version)
+            replay = row is not None and row.get('policy_version') != POLICY_VERSION
+            if replay and first_obs is None:
+                counts['not_observed_yet'] += 1
+                continue
+            done = row['last_day_key'] if row and not replay else None
             start = (datetime.strptime(done, '%Y-%m-%d').date() + timedelta(days=1)) if done else max(first_obs, horizon)
             if start > last_final:
                 counts['up_to_date'] += 1
@@ -574,12 +708,15 @@ class TrendV2:
             days_map = protocol_days(data['runs'], data['posts'], all_days)
             ctx = load_context(self.store, self.analytics, s, fid, last_final)
             post_times = sorted(p[1] for p in data['posts'] if p[1] is not None)
-            state = (row['state_json'] if isinstance(row['state_json'], dict) else json.loads(row['state_json'])) if row else new_state()
+            state = (row['state_json'] if isinstance(row['state_json'], dict) else json.loads(row['state_json'])) if row and not replay else new_state()
+            counts['replayed'] += 1 if replay else 0
             d = start
             while d <= last_final:
                 ev = evaluate_day(days_map, d, ctx, post_times, s, verified=True)
                 ev['max_read_posts'] = max_read_posts(data['runs'], data['posts'], d)
                 state, events = advance(state, ev, s)
+                ev['rising_basis'] = 'GROWTH' if ev['rising'] else 'NEW_INTEREST' if state['public_status'] == 'RISING' else None
+                ev['sustained_basis'] = ('EARLY' if ev['components'].get('popularity') is None else 'SEVEN_DAY') if state['sustained'] else None
                 ev.update(lifecycle=state['lifecycle'], public_status=state['public_status'], sustained=state['sustained'],
                           episode_no=state['episode_no'], backfilled=(now - day_bounds(d)[1]) > timedelta(hours=v['grace_hours'] + 24),
                           settings=trace)
@@ -658,7 +795,10 @@ class TrendV2:
                 ev = day['components_json'] or {}
                 g = (ev.get('info') or {}).get('growth') or {}
                 items.append({'food_id': fid, 'name': foods[fid], 'public_status': day['public_status'], 'lifecycle': day['lifecycle'],
-                              'components': {k: (ev.get('components') or {}).get(k) for k in COMPONENTS + ('detection', 'tracking')},
+                              'components': {k: (ev.get('components') or {}).get(k) for k in COMPONENTS + ('detection', 'tracking', 'popularity_new',
+                                                                                                          'detection_new')},
+                              'rising_basis': ev.get('rising_basis'), 'sustained_basis': ev.get('sustained_basis'),
+                              'posts_recent': (((ev.get('info') or {}).get('popularity_new') or {}).get('posts_sum')),
                               'posts_7d': day['posts_7d'], 'estimated_7d': ((ev.get('info') or {}).get('popularity') or {}).get('estimated'),
                               'growth_rate': g.get('rate'), 'recent_72h': g.get('recent_72h'), 'previous_72h': g.get('previous_72h'),
                               'sparkline': self._sparkline(t, fid, as_of)})
