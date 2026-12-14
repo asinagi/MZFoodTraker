@@ -5,6 +5,7 @@
 !static/
 !frontend/serve.py
 !frontend/public/
+!apps/mz-news/public/
 !deploy/
 **/__pycache__
 **/*.py[cod]

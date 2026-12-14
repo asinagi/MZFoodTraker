@@ -112,17 +112,23 @@ class GatewayTests(unittest.TestCase):
 
     def test_fixed_assets_are_cached_and_pages_are_not(self):
         lower = lambda h: {k.lower(): v for k, v in h.items()}  # http.server writes 'Content-type'
-        status, headers, _ = self.call('/assets/asset-1.woff2')
+        # 2026-12-15: the team app (apps/mz-news/public) at /, the previous frontend at /classic/
+        status, headers, _ = self.call('/assets/pretendard-400-core.woff2')
         headers = lower(headers)
         self.assertEqual((status, headers['content-type']), (200, 'font/woff2'))
         self.assertIn('max-age=604800', headers['cache-control'])
         # the page, its scripts and styles are revalidated on every load (no heuristic copy of an older release)
-        for page in ('/', '/index.html', '/app.js', '/live-menus.js', '/styles.css'):
+        for page in ('/', '/studio.html', '/studio.js', '/studio.css', '/classic/', '/classic/index.html', '/classic/live-menus.js'):
             status, headers, _ = self.call(page)
             self.assertEqual((status, lower(headers).get('cache-control')), (200, 'no-cache'), page)
-        modified = lower(self.call('/live-menus.js')[1])['last-modified']
-        status, headers, _ = self.call('/live-menus.js', headers={'If-Modified-Since': modified})
+        self.assertIn(b'studio.js', self.call('/')[2])
+        self.assertEqual(self.call('/classic')[0], 200)   # redirected to /classic/
+        self.assertEqual(self.call('/app.webmanifest')[0], 200)
+        modified = lower(self.call('/studio.js')[1])['last-modified']
+        status, headers, _ = self.call('/studio.js', headers={'If-Modified-Since': modified})
         self.assertEqual((status, lower(headers).get('cache-control')), (304, 'no-cache'))  # unchanged: a 304, no body
+        self.assertEqual(self.call('/classic/assets/asset-1.woff2')[0], 200)
+        self.assertEqual(self.call('/classic/developer.html')[0], 404)
         status, headers, _ = self.call('/assets/asset-5.webp')
         self.assertEqual((status, lower(headers)['content-type']), (200, 'image/webp'))
         status, headers, _ = self.call('/assets/missing.png')
@@ -316,7 +322,8 @@ class ImageTests(unittest.TestCase):
         rules = [r.strip() for r in lines if r.strip() and not r.startswith('#')]
         self.assertEqual(rules[0], '*')
         allowed = {r[1:] for r in rules if r.startswith('!')}
-        self.assertEqual(allowed, {'requirements.txt', 'food_trends/', 'static/', 'frontend/serve.py', 'frontend/public/', 'deploy/'})
+        self.assertEqual(allowed, {'requirements.txt', 'food_trends/', 'static/', 'frontend/serve.py', 'frontend/public/', 'apps/mz-news/public/',
+                                   'deploy/'})
         dockerfile = (ROOT / 'Dockerfile').read_text(encoding='utf-8')
         self.assertNotIn('COPY . ', dockerfile)
         self.assertNotRegex(dockerfile, r'(?m)^(ARG|ENV)\s+\S*(PASSWORD|TOKEN|SECRET|KEY)')

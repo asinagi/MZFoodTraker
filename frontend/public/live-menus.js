@@ -3316,7 +3316,9 @@
       change =
         typeof it.growth_rate === "number" && it.previous_72h
           ? "최근 3일 " + pctText(it.growth_rate)
-          : "변화 확인 중",
+          : it.rising_basis === "NEW_INTEREST" && typeof it.posts_3d === "number"
+            ? "새 관심 · 최근 3일 " + it.posts_3d.toLocaleString("ko-KR") + "건(증가율 비교 전)"
+            : "변화 확인 중",
       sub = (kind === "rising" ? [change, size] : [size, change]).map((p) => '<span class="top-part">' + esc(p) + "</span>").join(" · "),
       spark = sparkSvg(it.sparkline || [], it.name + " 최근 7일 일별 게시물 추이");
     return (

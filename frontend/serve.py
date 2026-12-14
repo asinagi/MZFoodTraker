@@ -86,12 +86,13 @@ class Handler(SimpleHTTPRequestHandler):
             except (URLError, TimeoutError, ValueError):
                 self.error_json(502, 'B8 서버에 연결하지 못했습니다. 같은 PC의 API 실행 상태를 확인하세요.')
             return
+        root = Path(self.directory).resolve()   # ROOT here; the deploy gateway serves another static root for some paths
         path = Path(self.translate_path(parsed.path)).resolve()
-        if not path.is_relative_to(ROOT) or any(p.startswith('.') for p in path.relative_to(ROOT).parts):
+        if not path.is_relative_to(root) or any(p.startswith('.') for p in path.relative_to(root).parts):
             return self.error_json(404, 'Not found')
-        if path.is_dir() and path != ROOT:
+        if path.is_dir() and path != root:
             return self.error_json(404, 'Directory listing disabled')
-        if path.suffix not in {'', '.html', '.js', '.css', '.json', '.png', '.webp', '.svg', '.woff2'}:
+        if path.suffix not in {'', '.html', '.js', '.css', '.json', '.png', '.webp', '.svg', '.woff2', '.webmanifest'}:
             return self.error_json(404, 'Not found')
         super().do_GET()
 

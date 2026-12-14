@@ -30,6 +30,13 @@ ROOT = Path(__file__).resolve().parents[2]
 ADMIN_PREFIX = '/admin'
 HEALTH_PATH = '/healthz'
 ASSET_PREFIX = '/assets/'
+# 2026-12-15 final integration: the user-facing app at / is the team frontend (apps/mz-news, merged from feat/mz-news-app);
+# the previous frontend stays at /classic/ (its full menus: public supply, market and related analysis). Both use the same
+# read-only /api/v1 allowlist of frontend/serve.py; the admin, health and API routes are unchanged.
+APP_ROOT = ROOT / 'apps' / 'mz-news' / 'public'
+APP_INDEX = '/studio.html'
+CLASSIC_PREFIX = '/classic'
+CLASSIC_ROOT = ROOT / 'frontend' / 'public'
 HIDDEN_PAGES = {'developer.html', 'mobile-check.html'}  # the same files build_static.py leaves out of a presentation host
 ADMIN_BODY_LIMIT = 1 << 20
 ADMIN_TIMEOUT = 180  # an approved live run started from the admin page may wait on provider requests
@@ -130,7 +137,8 @@ class Gateway(frontend.Handler):
         forwarded = self.headers.get('X-Forwarded-For', '').split(',')[0].strip()
         return real or forwarded or self.client_address[0]
 
-    extensions_map = {**frontend.Handler.extensions_map, '.woff2': 'font/woff2', '.webp': 'image/webp'}
+    extensions_map = {**frontend.Handler.extensions_map, '.woff2': 'font/woff2', '.webp': 'image/webp',
+                      '.webmanifest': 'application/manifest+json'}
 
     def send_response(self, code, message=None):
         self._status = code
@@ -196,6 +204,19 @@ class Gateway(frontend.Handler):
         if not self.same_origin():
             return self.plain(403, 'Same-origin requests only')
         del self.headers['Origin']  # same origin, checked above; the frontend handler compares it with its loopback origin
+        if path == CLASSIC_PREFIX:
+            self.send_response(301)
+            self.send_header('Location', CLASSIC_PREFIX + '/')
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return None
+        if path.startswith(CLASSIC_PREFIX + '/'):
+            self.directory = str(CLASSIC_ROOT)
+            self.path = self.path[len(CLASSIC_PREFIX):]
+        elif not path.startswith('/api/'):
+            self.directory = str(APP_ROOT)
+            if path == '/':
+                self.path = APP_INDEX + self.path[1:]
         return super().do_GET()
 
     def read_body(self):

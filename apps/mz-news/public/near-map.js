@@ -25,7 +25,7 @@
     let map,observer,stopped=false,timer,selected=-1;
     const pins=[];
     root.innerHTML=`<section class="mz-near" aria-label="군산대학교 주변 카페">
-      <header><h2>군산대 주변 카페</h2><button type="button" data-fit>전체 보기</button></header>
+      <header><h2>군산대 주변 카페 <small>예시 3곳 · 실시간 검색 아님</small></h2><button type="button" data-fit>전체 보기</button></header>
       <div class="mz-sheet">
         <div class="mz-chart"><div class="mz-geo" role="region" aria-label="카페 세 곳의 건물 위치"></div><span class="mz-hint" role="status">지도를 불러오는 중…</span></div>
         <div class="mz-index">${cafes.map(([name,address],i)=>`

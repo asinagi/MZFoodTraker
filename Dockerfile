@@ -17,6 +17,7 @@ COPY food_trends/ food_trends/
 COPY static/ static/
 COPY frontend/serve.py frontend/serve.py
 COPY frontend/public/ frontend/public/
+COPY apps/mz-news/public/ apps/mz-news/public/
 COPY deploy/ deploy/
 
 # Starts as root only to take ownership of a freshly mounted volume; every server runs as the unprivileged "app" account.
