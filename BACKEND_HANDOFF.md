@@ -1,11 +1,11 @@
-# BACKEND_HANDOFF: applying only the backend changes (trend-v2.0 to trend-v2.2)
+# BACKEND_HANDOFF: applying only the backend changes (trend-v2.0 to trend-v2.3)
 
 This handoff is for a team member who runs their own server and wants to take only the backend changes from main.
 It covers the backend changes made after `feat/mz-news-app` branched from main at `e81a212`.
 
 - Repository: `asinagi/MZFoodTraker`
-- Backend changes up to: main `e65acb6` (trend-v2.2)
-- Final integrated main: the backend commits above, then the frontend integration commits `d94929a` and `1a996a0`, then this document's commit.
+- Backend changes up to: main `09869c0` (trend-v2.3: `da987ad` and its fix `09869c0`)
+- Final integrated main: the backend commits above, then the frontend integration commits `d94929a`, `1a996a0` and `073114c`, then this document's commits.
 - Data and the frontend are not covered here.
 - This document holds no secrets. Settings and environment variables appear by name only.
 
@@ -19,25 +19,28 @@ It covers the backend changes made after `feat/mz-news-app` branched from main a
 | `59e37ab` (mixed) | Backend part only: the detail `v2.days` covers 30 → 90 days | `food_trends/trend_public.py`, `docs/app-api/openapi.*` (the rest is `frontend/`) |
 | `e677d03` | trend-v2.1: new foods enter quickly, the probe→approval observation fix, D 60 | `food_trends/{trend_v2,trend_settings,trend_public,food_observations,oracle_observations}.py`, `docs/app-api/openapi.*`, `tests/test_trend_v2.py` |
 | `e65acb6` | trend-v2.2: brands, stores, ingredients, food types, recipes and ways of eating can be trend subjects (entity type = metadata) | `food_trends/{trend_v2,trend_settings,trend_public,trend_admin,trend_bridge,trend_pipeline,discovery_engine,food_judge,food_lexicon}.py`, `docs/app-api/openapi.*`, `tests/test_trend_pipeline.py` |
+| `da987ad` | trend-v2.3: two independent rising detectors (A emergence, B surge), a stricter sustained list, rule-based automatic approval without an LLM | `food_trends/{trend_v2,trend_settings,trend_public,trend_ranking,trend_bridge,rule_approval}.py`, `docs/app-api/openapi.*`, `tests/{test_trend_v2,test_rule_approval,test_candidate_probe_loop}.py` |
+| `09869c0` | trend-v2.3 fix: A compares against the days actually read (a per-day rate), so it works with the history kept | `food_trends/{trend_v2,trend_settings,trend_public}.py`, `tests/test_trend_v2.py` |
 
 You do not need to take these:
 - `0909dc7` and `160e385`: frontend only (`frontend/`).
 - `c2aaf15`: reports.
 - `d94929a`: merge of the team frontend.
+- `073114c`: frontend only (`apps/mz-news/public/studio.js`): the trend page shows only the two public lists; the '다른 메뉴' area is gone and other foods appear only for an explicit search.
 - `1a996a0`: serving the team app on this service's gateway (`deploy/app/gateway.py`, `Dockerfile`, `.dockerignore`, `frontend/serve.py`) plus the `apps/mz-news` connection changes.
 
-All backend files changed from `e81a212` to `e65acb6`:
+All backend files changed from `e81a212` to `09869c0`:
 
 ```
 food_trends/api.py  food_trends/app_api.py  food_trends/food_observations.py  food_trends/oracle_execution.py
 food_trends/oracle_observations.py  food_trends/trend_admin.py  food_trends/trend_http.py  food_trends/trend_public.py
 food_trends/trend_schema.py  food_trends/trend_settings.py  food_trends/trend_v2.py  food_trends/trend_worker.py
 food_trends/trend_bridge.py  food_trends/trend_pipeline.py  food_trends/discovery_engine.py  food_trends/food_judge.py
-food_trends/food_lexicon.py
+food_trends/food_lexicon.py  food_trends/trend_ranking.py  food_trends/rule_approval.py
 static/index.html  static/style.css  static/trend_v2_admin.js
 docs/app-api/README.md  docs/app-api/openapi.json  docs/app-api/openapi.yaml
 tests/test_app_contract.py  tests/test_oracle_backend.py  tests/test_trend_oracle.py  tests/test_trend_v2.py  tests/test_trend_worker.py
-tests/test_trend_pipeline.py
+tests/test_trend_pipeline.py  tests/test_rule_approval.py  tests/test_candidate_probe_loop.py
 ```
 
 ## 2. Detection, tracking and ranking algorithms
@@ -161,6 +164,42 @@ The tracked subject may be a food, a product, a brand, a store, an ingredient, a
   - The top three co-mentioned tracked foods are listed.
 - Everything else, including the components and the 40% G / 20% A weights, is v2.1 unchanged. The replay on policy change works as in v2.1.
 
+### trend-v2.3 (`da987ad` + `09869c0`, `POLICY_VERSION='trend-v2.3'`)
+
+The public page has two lists only. A subject is in "지금 뜨는 음식" when **either** detector fires; no composite score is required (D, acceleration and sustain are still computed for the admin, never required). v2.2's `rising_gate`, `new_interest_gate`, the `rising_min_*` keys and the brand `NEW_INTEREST` block are removed.
+
+**A, emergence (`rising_basis NEW_INTEREST`, `trend_v2.novelty` / `emergence`).** All of:
+- scale: the last `new_min_days` (3) KST days all read whole, ≥ `new_min_posts_3d` (30) posts, on ≥ `new_min_active_days` (2) of them;
+- absent before: the *background* — posts found by the service's **other** Instagram searches that mention the subject (never its own hashtag, so starting to track a name never makes it new) — is ≤ `emerge_max_prior_per_day` (0.25) per read day over the read days of the `emerge_prior_days` (21) ending `emerge_gap_days` (7) before the day, cut at the 30-day Instagram retention; needs ≥ `emerge_min_prior_observed_days` (5) read days, else it is "not judged" (an unread day is never 0);
+- spread: ≥ `emerge_min_spread` (3) background posts in the last 7 days, or a press / Google Trends RSS mention.
+- The item's `novelty` (admin) shows `first_published_at`, `first_collected_at`, `first_discovered_at` separately. No growth rate is made up: `growth_rate` stays the 3-day comparison or null.
+
+**B, surge (`rising_basis GROWTH`, `trend_v2.surge`).** For any window of 24 h, 72 h or 7 days ending the day, all read whole:
+- usual level = the mean of the COMPLETE days among the `surge_baseline_days` (14) before the window, ≥ `surge_min_baseline_days` (3), same query set; a read day with 0 posts is 0, an unread day is left out;
+- fires when posts ≥ minimum, posts − usual ≥ minimum increase, and (posts+1)/(usual+1) ≥ ratio:
+
+| window | min posts | min increase | min ratio |
+|---|---|---|---|
+| 24 h | 10 | 8 | 2.0 |
+| 72 h | 15 | 10 | 1.5 |
+| 7 d | 25 | 15 | 1.3 |
+
+- No long history or acceleration score is needed; a usual level of 0 still compares.
+
+**Order.** `rising_score` = mean of a ratio score (50 + 50·tanh(ln(ratio)/`growth_scale`); B's best window ratio, or A's background recent vs before) and P (3-day P for A). Ties: size, then food_id. `ranked_by` is `rising_score`.
+
+**Brands and stores.** Both detectors apply to every entity type. BRAND / STORE also need food context: ≥ `brand_min_food_context` (3) background posts in 7 days. A big brand's steady volume does not fire B, because B measures the rise over its own usual level. At most `rising_max_brand_store` (3) per list; the list is never padded.
+
+**Sustained.** P = 100·ln(1+posts_7d)/ln(1001). Enter at P ≥ 60 (≈ 62 posts in 7 days) and ≥ 60 posts for 3 days in a row; keep while P ≥ 50 (≈ 31 posts) and ≥ 30 posts. v2.2's keep (P 40 ≈ 15 posts, 10 posts) was too low. A food falls out when it stays low, whatever its past; negative growth alone does not remove it. History (`tr_food_days`, episodes, snapshots) is never deleted.
+
+**Rule-based automatic approval (`rule_approval.py`, scores step every 6 h).** No LLM / NVIDIA NIM. A candidate under an active Instagram probe is approved when:
+- the semantic rules say KEEP (`candidate_probe.eligibility`: food, not a platform / non-food / generic word);
+- its last 3 complete probe days are consecutive, the latest ≤ `max_age_days` (2) old, with ≥ 30 posts on ≥ 2 days;
+- at most `max_per_day` (3) a day; revoked, failed and already-approved names are skipped.
+- It writes `tr_decisions` (actor `rule-auto-approval`, stage `ON`, outcome `APPROVE`, `gates_json` with the evidence and `llm_used false`); the bridge executes it as before (canonical = the surface form, no model aliases).
+- **Budget.** When active Instagram targets would pass 28 (the 30-tag / 7-day limit's soft cap), the bridge first stops one low-interest food (DORMANT, then COOLING; never one on a public list; lowest P first) through the core `stop` command. Only when none qualifies is tracking deferred. History is kept.
+- Switch off with the setting `rule_auto_approval.enabled false`.
+
 ## 3. DB schema and migrations
 
 - **trend-v2.0 (`TREND_SCHEMA_VERSION = 3`)**
@@ -171,6 +210,7 @@ The tracked subject may be a food, a product, a brand, a store, an ingredient, a
   - Only rows change: new `tr_food_days` rows with `policy_version='trend-v2.1'`, and `tr_food_state` updated by the replay.
   - The core table changes are logic only: which runs count as probe runs, and re-linking approved alias mentions.
 - **trend-v2.2: no DDL.** New `tr_food_days` rows with `policy_version='trend-v2.2'` and the replay. The rule judge's new classes take effect on the next scoring pass (`classifier_version` `food-judge-v2`).
+- **trend-v2.3: no DDL.** New `tr_food_days` rows with `policy_version='trend-v2.3'` and the replay; rule approvals use the existing `tr_decisions` / `tr_events`.
 - **Rollback.**
   - Deploying the previous code makes v2.0 read its own `policy_version` rows again.
   - A `tr_food_state` row already rewritten under v2.1 is replayed again from scratch under v2.0, because its `policy_version` differs.
@@ -208,6 +248,11 @@ v2.2 adds, again without removing or renaming anything:
   - BRAND and STORE only, otherwise null.
 - A frontend that ignores unknown fields keeps working.
 
+v2.3 adds, again without removing or renaming anything:
+- `rising_score` on each item (rising list order) and `surge_windows` (RISING items only: the B windows that fired, e.g. `["72h", "7d"]`; null when the item rose by A). The per-window numbers and reasons (`INCOMPLETE_WINDOW`, `NO_BASELINE`, `QUERY_SET_CHANGED`) are in the admin day rows (`tr_food_days`).
+- `ranked_by` may be `rising_score`.
+- `rising_basis` keeps its values: `GROWTH` = B surge, `NEW_INTEREST` = A emergence.
+
 **`growth_rate` units.**
 - It is a fraction: `0.42` means +42%.
 - It is null when the previous 3 days total 0, when there is no comparison, or for NEW_INTEREST.
@@ -238,16 +283,16 @@ Your branch (`feat/mz-news-app`) has not changed `food_trends/`, so you can brin
 
 ```bash
 git fetch origin
-git switch -c backend-trend-v2.2 feat/mz-news-app        # or your deployment branch
+git switch -c backend-trend-v2.3 feat/mz-news-app        # or your deployment branch
 # Preview what changes
-git diff --stat e81a212 e65acb6 -- food_trends static docs/app-api tests
-# Bring in backend files only, at e65acb6 (no frontend or deploy files)
-git checkout e65acb6 -- food_trends/ static/ docs/app-api/ \
+git diff --stat e81a212 09869c0 -- food_trends static docs/app-api tests
+# Bring in backend files only, at 09869c0 (no frontend or deploy files)
+git checkout 09869c0 -- food_trends/ static/ docs/app-api/ \
   tests/test_trend_v2.py tests/test_trend_oracle.py tests/test_trend_worker.py tests/test_app_contract.py tests/test_oracle_backend.py \
-  tests/test_trend_pipeline.py
+  tests/test_trend_pipeline.py tests/test_rule_approval.py tests/test_candidate_probe_loop.py
 # (Optional) the local proxy allowlist
 git checkout 1a996a0 -- apps/mz-news/serve.py
-git commit -m "backend: trend-v2.2 from main e65acb6"
+git commit -m "backend: trend-v2.3 from main 09869c0"
 ```
 
 To keep commit-level history instead, cherry-pick in this order and resolve conflicts:
@@ -255,7 +300,7 @@ To keep commit-level history instead, cherry-pick in this order and resolve conf
 ```bash
 git cherry-pick 429d3d6 1ed607f 14ec756
 git checkout 59e37ab -- food_trends/trend_public.py docs/app-api/openapi.json docs/app-api/openapi.yaml && git commit -m "backend part of 59e37ab"
-git cherry-pick e677d03 e65acb6
+git cherry-pick e677d03 e65acb6 da987ad 09869c0
 ```
 
 **Checks after applying.** Run these on your own server:
@@ -264,7 +309,7 @@ git cherry-pick e677d03 e65acb6
 
 ## 6. Settings and dependencies
 
-**Dependencies.** No change to `requirements.txt` since `e81a212`. There are no new environment variables. Leave `AUTO_APPROVAL_ENABLED` off (automatic public approval stays on hold).
+**Dependencies.** No change to `requirements.txt` since `e81a212`. There are no new environment variables. Leave `AUTO_APPROVAL_ENABLED` off: the LLM-based automatic approval stays on hold. The v2.3 rule-based approval is separate and is switched by the `rule_auto_approval` setting.
 
 **Settings (`tr_settings`, code defaults).**
 - If your DB has no stored value, the defaults below apply. The `tr_settings` table on this service is empty.
@@ -273,9 +318,11 @@ git cherry-pick e677d03 e65acb6
 
 | Key | Values |
 |---|---|
-| `v2` | `rising_min_detection 60` (was 75), `rising_min_previous 3`, `rising_min_recent 10`, `rising_min_increase 0.25`, `rising_min_days 2`, `p_min_days 5`, `x_ref_posts_7d 1000`, `grace_hours 6`, `backfill_days 45`, **new** `new_min_days 3`, `new_min_posts_3d 30`, `new_min_active_days 2`, `new_min_recency 50` |
-| `v2` (v2.2) | **new** `new_interest_brand_store false`, `rising_max_brand_store 3`, `brand_product_share 0.5`, `brand_min_posts 5` |
-| `v2_lifecycle` | `mode ON`, `sustained_enter_p 60`, `sustained_enter_posts_7d 20`, `sustained_enter_days 3`, `sustained_keep_p 40`, `sustained_keep_posts_7d 10`, `cooling_hours 6`, `dormant_hours 168`, **new** `sustained_early true` |
+| `v2` | `p_min_days 5`, `x_ref_posts_7d 1000`, `grace_hours 6`, `backfill_days 45`, `new_min_days 3`, `new_min_posts_3d 30`, `new_min_active_days 2`, `rising_max_brand_store 3`, `brand_product_share 0.5`, `brand_min_posts 5` |
+| `v2` (v2.3, **new**) | A: `emerge_prior_days 21`, `emerge_gap_days 7`, `emerge_min_prior_observed_days 5`, `emerge_max_prior_per_day 0.25`, `emerge_min_spread 3`; B: `surge_baseline_days 14`, `surge_min_baseline_days 3`, `surge_min_recent_24h/72h/7d 10/15/25`, `surge_min_increase_24h/72h/7d 8/10/15`, `surge_min_ratio_24h/72h/7d 2.0/1.5/1.3`; brands: `brand_min_food_context 3` |
+| `v2` (v2.3, **removed**) | `rising_min_detection`, `rising_min_previous`, `rising_min_recent`, `rising_min_increase`, `rising_min_days`, `new_min_recency`, `new_interest_brand_store` (a stored value for these is ignored) |
+| `v2_lifecycle` | `mode ON`, `sustained_enter_p 60`, `sustained_enter_posts_7d 60` (was 20), `sustained_enter_days 3`, `sustained_keep_p 50` (was 40), `sustained_keep_posts_7d 30` (was 10), `cooling_hours 6`, `dormant_hours 168`, `sustained_early true` |
+| `rule_auto_approval` (v2.3, **new**) | `enabled true`, `max_per_day 3`, `max_age_days 2` |
 | `v2_detection_weights` | P .10, G .40, A .20, B .15, R .10, S .05 |
 | `v2_tracking_weights` | P .40, G .15, A .05, B .10, R .10, S .20 |
 
@@ -290,8 +337,8 @@ git cherry-pick e677d03 e65acb6
 **Order for applying.**
 1. Back up.
 2. Deploy the backend.
-3. On its first hourly `v2` step, the worker replays existing foods under v2.1.
-4. Check `GET /api/v1/trends/top`: `policy_version` is `trend-v2.2`.
+3. On its first hourly `v2` step, the worker replays existing foods under the new policy.
+4. Check `GET /api/v1/trends/top`: `policy_version` is `trend-v2.3`.
 5. Then deploy the frontend.
 
 **Approving a new subject.** If needed, use the existing admin manual approval: `POST /admin/api/trend-admin/approve` with `term_id`, `canonical_name`, `entity_type` (any trackable type above, e.g. `BRAND`), optional `aliases`, `actor_ref` and `reason`. Admin requests need the same-origin `Origin` header and the page's `X-MZ-Admin-Token`. Mind the Instagram budget: 30 unique hashtags per rolling 7 days per account (this service plans with a soft limit of 28). Each approved subject's hashtag uses one.
