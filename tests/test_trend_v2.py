@@ -377,6 +377,11 @@ class WorkerTest(unittest.TestCase):
         payload = snap['payload_json']
         self.assertEqual([i['food_id'] for i in payload['rising']['items']], ['FOOD_A'])
         self.assertEqual([i['food_id'] for i in payload['sustained']['items']], ['FOOD_B'])
+        with self.store.tx() as t:
+            day = t.one("SELECT * FROM tr_food_days WHERE food_id='FOOD_A' AND day_key='2026-12-11'", table='tr_food_days')
+        trace = day['components_json']['settings']                  # F03: the settings each day was evaluated with
+        self.assertEqual(trace['revisions'], {'v2': 0, 'v2_lifecycle': 0, 'v2_detection_weights': 0, 'v2_tracking_weights': 0})
+        self.assertEqual(len(trace['hash']), 16)
         spark = payload['rising']['items'][0]['sparkline']
         self.assertEqual([p['value'] for p in spark][-3:], [10, 20, 40])
         from food_trends.trend_public import TrendPublic

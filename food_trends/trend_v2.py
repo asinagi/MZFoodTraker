@@ -433,6 +433,21 @@ def _rows(t, sql, binds=None):
     return [dict(r) for r in t.rows(sql, binds or {})]
 
 
+SETTING_KEYS = ('v2', 'v2_lifecycle', 'v2_detection_weights', 'v2_tracking_weights')
+
+
+def settings_trace(store, s):
+    """Which settings a day was evaluated with (request F03: every score traceable to its settings): the tr_settings
+    revision of each v2 key (0 = the code default) and a hash of the effective values."""
+    try:
+        with store.tx() as t:
+            rev = {r['setting_key']: r['revision'] for r in _rows(t, 'SELECT setting_key, revision FROM tr_settings')}
+    except Exception:
+        rev = {}
+    return {'revisions': {k: int(rev.get(k) or 0) for k in SETTING_KEYS},
+            'hash': digest(json.dumps({k: s.get(k) for k in SETTING_KEYS}, sort_keys=True, default=str))[:16]}
+
+
 def load_observations(store, since):
     """{food_id: {'runs': [...], 'posts': [(item_key, published_at, query_id)]}} of every food's own Instagram searches
     since `since` (core B5 tables: metric_observations, ingest_runs, run_items, source_items, food_mentions). {} when the
@@ -540,6 +555,7 @@ class TrendV2:
         since = day_bounds(horizon - timedelta(days=30))[0]
         foods = self.foods()
         obs = load_observations(self.store, since)
+        trace = settings_trace(self.store, s)
         counts = defaultdict(int)
         for fid, name in sorted(foods.items()):
             data = obs.get(fid) or {'runs': [], 'posts': []}
@@ -565,7 +581,8 @@ class TrendV2:
                 ev['max_read_posts'] = max_read_posts(data['runs'], data['posts'], d)
                 state, events = advance(state, ev, s)
                 ev.update(lifecycle=state['lifecycle'], public_status=state['public_status'], sustained=state['sustained'],
-                          episode_no=state['episode_no'], backfilled=(now - day_bounds(d)[1]) > timedelta(hours=v['grace_hours'] + 24))
+                          episode_no=state['episode_no'], backfilled=(now - day_bounds(d)[1]) > timedelta(hours=v['grace_hours'] + 24),
+                          settings=trace)
                 self._write_day(fid, name, d, ev, state, events, now, s)
                 counts['days'] += 1
                 counts['events'] += len(events)
