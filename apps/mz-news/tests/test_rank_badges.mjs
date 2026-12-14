@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const file = new URL('../public/studio.js', import.meta.url);
+const source = fs.readFileSync(file, 'utf8');
+const left = source.indexOf('function delta(');
+const right = source.indexOf('function measure(', left);
+assert.ok(left >= 0 && right > left);
+const sandbox = vm.createContext({ count: String, H: String });
+vm.runInContext(source.slice(left, right), sandbox);
+const badge = (absolute) => sandbox.delta({ change: { state: 'COMPARABLE', absolute } });
+assert.match(badge(5), /up.*▲ 5/);
+assert.match(badge(-10), /down.*▼ 10/);
+assert.match(badge(0), /flat.*—/);
+assert.match(sandbox.delta({ change: { state: 'NOT_COMPARABLE' } }), /no-compare.*비교 불가/);
+console.log('PASS: rise, decline, unchanged, incomparable.');

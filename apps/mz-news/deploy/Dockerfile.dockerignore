@@ -1,0 +1,10 @@
+**
+!account_server.py
+!serve.py
+!public/
+!public/**
+**/.*
+**/*.db*
+**/*.sqlite*
+
+public/kakao-local-config.js
