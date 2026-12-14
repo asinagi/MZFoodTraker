@@ -451,7 +451,8 @@ async function articles(token){
   const state=top?.[l]?.status;
   return '<section class="story-list" data-list="'+l+'"><h2 class="news-section-title">'+LIST_LABEL[l]+'</h2>'+(rows.length?rows.map(x=>storyRow(byId.get(x.food.food_id)||x.food,x)).join(''):note(r.status!=='fulfilled'?'목록을 불러오지 못했어요.':LIST_EMPTY[state]||'표시할 메뉴가 없어요.'))+'</section>';
  }).join('');
- const others=a.value.filter(f=>!inRank.has(f.food_id)&&matches(f));
+ // the trend page shows the two public lists only; a food in neither list is found by an explicit search (2026-12-15)
+ const others=key?a.value.filter(f=>!inRank.has(f.food_id)&&matches(f)):[];
  const otherHTML=others.map(f=>storyRow(f,null)).join('');
  const countAll=index.filter(x=>matches(byId.get(x.food.food_id)||x.food)).length+others.length;
  const slides=!key?leaderboardSlides(index):[];
@@ -459,7 +460,7 @@ async function articles(token){
  const lead=slides.length?'<h2 class="news-section-title">지금 뜨는 · 꾸준한 인기</h2>'+leaderboardMarkup(slides)+rankEvidence:'';
  view('<div class="section-head article-head">'+title(key?'메뉴 검색':'News')+(key?note('‘'+H(term)+'’ · '+countAll+'건'):note(asOf+'승인된 메뉴의 Instagram 직접 검색 기준 · 판매량 아님'))+'</div>'+
   (r.status!=='fulfilled'&&!key?fail('유행 목록을 불러오지 못했어요.'):'')+lead+
-  (countAll||!key?'<section class="article-index"><div class="story-feed">'+listHTML+(otherHTML?'<section class="story-others"><h2>다른 메뉴</h2>'+otherHTML+'</section>':'')+'</div></section>':'<p class="box">일치하는 메뉴가 없어요.</p>'),token);
+  (countAll||!key?'<section class="article-index"><div class="story-feed">'+listHTML+(otherHTML?'<section class="story-others"><h2>검색 결과</h2>'+otherHTML+'</section>':'')+'</div></section>':'<p class="box">일치하는 메뉴가 없어요.</p>'),token);
  if(slides.length)setupLeaderboard(slides,token);
 }
 
