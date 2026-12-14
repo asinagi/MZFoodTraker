@@ -1,0 +1,362 @@
+{
+  "schema_version": 1,
+  "source": "먹핑 (trendplace.co.kr)",
+  "retrieval_date": "2026-12-15",
+  "retrieval_method": "public web page retrieval; not a Scrapling runtime output",
+  "purpose": "educational demonstration, attributed external reference snapshot",
+  "homepage": {
+    "source_url": "https://trendplace.co.kr/",
+    "as_of": "2026-12-15T01:00:00+09:00",
+    "items": [
+      {
+        "source_id": "259",
+        "name": "머랭롤",
+        "rank": 1,
+        "movement_label": null,
+        "detail_url": "https://trendplace.co.kr/food/259",
+        "detail_rank_history": [
+          {
+            "date": "2026-12-10",
+            "rank": 2
+          },
+          {
+            "date": "2026-12-12",
+            "rank": 1
+          },
+          {
+            "date": "2026-12-13",
+            "rank": 1
+          },
+          {
+            "date": "2026-12-14",
+            "rank": 1
+          },
+          {
+            "date": "2026-12-15",
+            "rank": 1
+          }
+        ],
+        "detail_history_last_date": "2026-12-15"
+      },
+      {
+        "source_id": "261",
+        "name": "두쫀쿠",
+        "rank": 2,
+        "movement_label": "UP_3",
+        "detail_url": "https://trendplace.co.kr/food/261",
+        "detail_rank_history": [
+          {
+            "date": "2026-12-10",
+            "rank": 6
+          },
+          {
+            "date": "2026-12-12",
+            "rank": 7
+          },
+          {
+            "date": "2026-12-13",
+            "rank": 4
+          },
+          {
+            "date": "2026-12-14",
+            "rank": 5
+          }
+        ],
+        "detail_history_last_date": "2026-12-14"
+      },
+      {
+        "source_id": "264",
+        "name": "버터떡",
+        "rank": 3,
+        "movement_label": "NEW",
+        "detail_url": "https://trendplace.co.kr/food/264",
+        "detail_rank_history": [
+          {
+            "date": "2026-12-10",
+            "rank": 10
+          },
+          {
+            "date": "2026-12-12",
+            "rank": 10
+          }
+        ],
+        "detail_history_last_date": "2026-12-12"
+      },
+      {
+        "source_id": "223",
+        "name": "과일 찹쌀떡",
+        "rank": 4,
+        "movement_label": "UP_2",
+        "detail_url": "https://trendplace.co.kr/food/223",
+        "detail_rank_history": [
+          {
+            "date": "2026-12-07",
+            "rank": 3
+          },
+          {
+            "date": "2026-12-08",
+            "rank": 2
+          },
+          {
+            "date": "2026-12-09",
+            "rank": 1
+          },
+          {
+            "date": "2026-12-10",
+            "rank": 4
+          },
+          {
+            "date": "2026-12-12",
+            "rank": 6
+          },
+          {
+            "date": "2026-12-13",
+            "rank": 8
+          },
+          {
+            "date": "2026-12-14",
+            "rank": 6
+          }
+        ],
+        "detail_history_last_date": "2026-12-14"
+      },
+      {
+        "source_id": "260",
+        "name": "칸쵸초코호빵",
+        "rank": 5,
+        "movement_label": "UP_3",
+        "detail_url": "https://trendplace.co.kr/food/260",
+        "detail_rank_history": [
+          {
+            "date": "2026-12-10",
+            "rank": 3
+          },
+          {
+            "date": "2026-12-12",
+            "rank": 4
+          },
+          {
+            "date": "2026-12-14",
+            "rank": 8
+          }
+        ],
+        "detail_history_last_date": "2026-12-14"
+      },
+      {
+        "source_id": "262",
+        "name": "엠지씨네 컵어묵탕",
+        "rank": 6,
+        "movement_label": "UP_1",
+        "detail_url": "https://trendplace.co.kr/food/262",
+        "detail_rank_history": [
+          {
+            "date": "2026-12-10",
+            "rank": 7
+          },
+          {
+            "date": "2026-12-12",
+            "rank": 9
+          },
+          {
+            "date": "2026-12-13",
+            "rank": 6
+          },
+          {
+            "date": "2026-12-14",
+            "rank": 7
+          },
+          {
+            "date": "2026-12-15",
+            "rank": 6
+          }
+        ],
+        "detail_history_last_date": "2026-12-15"
+      },
+      {
+        "source_id": "266",
+        "name": "라구 스테이크 피자",
+        "rank": 7,
+        "movement_label": "NEW",
+        "detail_url": "https://trendplace.co.kr/food/266",
+        "detail_rank_history": [
+          {
+            "date": "2026-12-12",
+            "rank": 2
+          },
+          {
+            "date": "2026-12-15",
+            "rank": 7
+          }
+        ],
+        "detail_history_last_date": "2026-12-15"
+      },
+      {
+        "source_id": "271",
+        "name": "쏘이뿜",
+        "rank": 8,
+        "movement_label": "UP_1",
+        "detail_url": "https://trendplace.co.kr/food/271",
+        "detail_rank_history": [
+          {
+            "date": "2026-12-13",
+            "rank": 5
+          },
+          {
+            "date": "2026-12-14",
+            "rank": 9
+          },
+          {
+            "date": "2026-12-15",
+            "rank": 8
+          }
+        ],
+        "detail_history_last_date": "2026-12-15"
+      },
+      {
+        "source_id": "272",
+        "name": "호떡모찌베이글",
+        "rank": 9,
+        "movement_label": "NEW",
+        "detail_url": "https://trendplace.co.kr/food/272",
+        "detail_rank_history": [
+          {
+            "date": "2026-12-15",
+            "rank": 9
+          }
+        ],
+        "detail_history_last_date": "2026-12-15"
+      },
+      {
+        "source_id": "251",
+        "name": "고디바 모찌",
+        "rank": 10,
+        "movement_label": null,
+        "detail_url": "https://trendplace.co.kr/food/251",
+        "detail_rank_history": [
+          {
+            "date": "2026-12-06",
+            "rank": 6
+          },
+          {
+            "date": "2026-12-07",
+            "rank": 6
+          },
+          {
+            "date": "2026-12-08",
+            "rank": 4
+          },
+          {
+            "date": "2026-12-09",
+            "rank": 6
+          },
+          {
+            "date": "2026-12-13",
+            "rank": 9
+          },
+          {
+            "date": "2026-12-14",
+            "rank": 10
+          },
+          {
+            "date": "2026-12-15",
+            "rank": 10
+          }
+        ],
+        "detail_history_last_date": "2026-12-15"
+      }
+    ]
+  },
+  "report": {
+    "source_url": "https://trendplace.co.kr/insights",
+    "prior_period": {
+      "start": "2026-12-01",
+      "end": "2026-12-07",
+      "recorded_days": 6
+    },
+    "recent_period": {
+      "start": "2026-12-08",
+      "end": "2026-12-14",
+      "recorded_days": 6
+    },
+    "items": [
+      {
+        "name": "머랭롤",
+        "prior_top10_days": 0,
+        "recent_top10_days": 4,
+        "report_latest_rank": 1
+      },
+      {
+        "name": "치이카와 해피밀",
+        "prior_top10_days": 0,
+        "recent_top10_days": 3,
+        "report_latest_rank": 2
+      },
+      {
+        "name": "잠봉베이글",
+        "prior_top10_days": 0,
+        "recent_top10_days": 2,
+        "report_latest_rank": 3
+      },
+      {
+        "name": "파블로바",
+        "prior_top10_days": 0,
+        "recent_top10_days": 3,
+        "report_latest_rank": 4
+      },
+      {
+        "name": "두쫀쿠",
+        "prior_top10_days": 0,
+        "recent_top10_days": 4,
+        "report_latest_rank": 5
+      },
+      {
+        "name": "과일 찹쌀떡",
+        "prior_top10_days": 6,
+        "recent_top10_days": 6,
+        "report_latest_rank": 6
+      },
+      {
+        "name": "엠지씨네 컵어묵탕",
+        "prior_top10_days": 0,
+        "recent_top10_days": 4,
+        "report_latest_rank": 7
+      },
+      {
+        "name": "칸쵸초코호빵",
+        "prior_top10_days": 0,
+        "recent_top10_days": 3,
+        "report_latest_rank": 8
+      },
+      {
+        "name": "쏘이뿜",
+        "prior_top10_days": 0,
+        "recent_top10_days": 2,
+        "report_latest_rank": 9
+      },
+      {
+        "name": "고디바 모찌",
+        "prior_top10_days": 6,
+        "recent_top10_days": 4,
+        "report_latest_rank": 10
+      },
+      {
+        "name": "피자설기",
+        "prior_top10_days": 6,
+        "recent_top10_days": 3,
+        "report_latest_rank": null
+      },
+      {
+        "name": "소금빵",
+        "prior_top10_days": 6,
+        "recent_top10_days": 3,
+        "report_latest_rank": null
+      }
+    ]
+  },
+  "notes": [
+    "Homepage and report have different cutoff dates. Preserve their distinction.",
+    "Detail history pages have varying freshness. A missing date is not zero or evidence of being outside TOP 10. For a chart, show only known points; homepage rank is a separate observation.",
+    "All rank figures refer to the external source, not MZFoodTraker scores or actual sales/SNS counts.",
+    "No source photographs, article text or seller records included."
+  ]
+}

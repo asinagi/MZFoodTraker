@@ -183,3 +183,13 @@ input:not([type=checkbox]):not([type=radio]),textarea,select,#header-search inpu
 .account-settings .inline-actions{margin-bottom:0}
 .account-destructive{background:var(--red);color:white;border-color:var(--red)}
 .account-success{color:#295e48;font-size:.87rem;padding:8px 12px;border-radius:var(--round-sm);background:#edf5ef;margin-top:10px}
+/* presentation mode (2026-12-15): rank chart, period comparison bars and the external source */
+.rank-chart text{font-family:inherit}
+.period-bars{display:grid;gap:12px;margin:6px 0 4px}
+.period-row{display:grid;grid-template-columns:minmax(96px,auto) minmax(0,1fr) auto;gap:12px;align-items:center}
+.period-row small{display:block;color:var(--muted);font-size:.75rem}
+.period-track{position:relative;height:14px;background:#f1e3df;border-radius:7px;overflow:hidden}
+.period-track i{position:absolute;inset:0 auto 0 0;background:#ad3047;border-radius:7px}
+.period-row b{font:1.2rem var(--serif);white-space:nowrap}
+.period-row b small{display:inline;font-size:.75rem}
+.ext-source a{color:var(--red);text-decoration:underline;text-underline-offset:3px}

@@ -249,6 +249,105 @@ const ranks=()=>api('trends/top?limit=10').then(d=>({top:d,items:[...(d.rising?.
 const supply=id=>api('foods/'+id+'/public-supply');
 const trendOf=id=>api('foods/'+id+'/trend').then(x=>x?.v2||null);
 const foodInfo=id=>api('foods/'+id);
+// Presentation mode (2026-12-15, one-off for the final presentation; owner request "발표용 최종 데이터 적용"): the two lists, the
+// News carousel and the rank charts read an attributed external snapshot (먹핑, trendplace.co.kr, retrieved 2026-12-15) as it
+// is: ranks and TOP10 day counts only, never turned into post counts. The service's own evaluation (/trends/top) is not read
+// for the lists in this mode, so it cannot overwrite the snapshot. Add ?live=1 to the address for the service's own lists.
+const PRESENT=!/[?&]live=1(&|$)/.test(location.search);
+const SNAPSHOT_URL='presentation/mukping_snapshot_2026-12-15.json';
+const nameKey=x=>String(x??'').replace(/\s+/g,'').toLowerCase();
+const validExt=x=>/^[mr][0-9]{1,6}$/.test(x||'');
+let presentCache=null;
+function presentation(){
+ if(!presentCache)presentCache=Promise.all([
+   fetch(SNAPSHOT_URL,{cache:'no-cache',headers:{Accept:'application/json'}}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();}),
+   api('foods?limit=100').then(x=>x.items||[]).catch(()=>[])
+  ]).then(([snap,foods])=>classify(snap,foods)).catch(e=>{presentCache=null;throw e;});
+ return presentCache;
+}
+// 지금 뜨는: in the latest main ranking and new (NEW), moved up (UP_n) or not in TOP10 during the report's prior period; then the
+// report's new entries (prior period 0 days, recent period >= 1 day) that are not in the latest main ranking.
+// 꾸준한 인기: in TOP10 on at least half of the recorded days of both report periods. A food is in one list only.
+function classify(snap,foods){
+ const own=new Map();
+ for(const f of foods)for(const n of [f.canonical_name,...(f.aliases||[])])if(validFood(f.food_id)&&!own.has(nameKey(n)))own.set(nameKey(n),f.food_id);
+ const rep=snap.report||{}, half=p=>Math.max(1,Math.ceil((p?.recorded_days||0)/2));
+ const steady=r=>!!r&&r.prior_top10_days>=half(rep.prior_period)&&r.recent_top10_days>=half(rep.recent_period);
+ const fresh=r=>!!r&&r.prior_top10_days===0&&r.recent_top10_days>0;
+ const all=new Map(), add=(name,home,report,id)=>{const k=nameKey(name);if(k&&!all.has(k))all.set(k,{id,name,food_id:own.get(k)||null,home,report});};
+ const reportBy=new Map((rep.items||[]).map(r=>[nameKey(r.name),r]));
+ [...(snap.homepage?.items||[])].filter(h=>Number.isInteger(h.rank)).sort((a,b)=>a.rank-b.rank)
+  .forEach(h=>add(h.name,h,reportBy.get(nameKey(h.name))||null,'m'+String(h.source_id??'').replace(/\D/g,'').slice(0,6)));
+ (rep.items||[]).forEach((r,i)=>add(r.name,null,r,'r'+(i+1)));
+ const items=[...all.values()], days=x=>x.report.prior_top10_days+x.report.recent_top10_days;
+ const sustained=items.filter(x=>steady(x.report)).sort((a,b)=>days(b)-days(a)||(a.home?.rank??99)-(b.home?.rank??99));
+ const rising=[...items.filter(x=>x.home&&!steady(x.report)&&(/^(NEW|UP_\d+)$/.test(x.home.movement_label||'')||fresh(x.report))),
+  ...items.filter(x=>!x.home&&fresh(x.report)).sort((a,b)=>(a.report.report_latest_rank??99)-(b.report.report_latest_rank??99))];
+ rising.forEach((x,i)=>{x.list='rising';x.rank=i+1;});
+ sustained.forEach((x,i)=>{x.list='sustained';x.rank=i+1;});
+ const listed=[...rising,...sustained];
+ return {s:snap,rising,sustained,listed,byId:new Map(items.map(x=>[x.id,x])),byFood:new Map(listed.filter(x=>x.food_id).map(x=>[x.food_id,x]))};
+}
+const MOVE=m=>m==='NEW'?'NEW':/^UP_\d+$/.test(m||'')?'▲'+m.slice(3):/^DOWN_\d+$/.test(m||'')?'▼'+m.slice(5):'';
+const extHref=x=>x.food_id?'#food/'+x.food_id:'#ext/'+x.id;
+const isoDay=n=>new Date(n*864e5).toISOString().slice(0,10);
+function extBadge(x){
+ if(x.list==='sustained'&&x.report)return '<span class="story-trend flat" title="먹핑 인사이트 리포트 · 직전 기간 → 최근 기간 TOP10에 든 날">TOP10 '+H(x.report.prior_top10_days)+'일→'+H(x.report.recent_top10_days)+'일</span>';
+ if(x.home){const m=MOVE(x.home.movement_label);return '<span class="story-trend '+(m?'up':'flat')+'" title="먹핑 메인 순위">'+H(x.home.rank)+'위'+(m?' '+H(m):'')+'</span>';}
+ return '<span class="story-trend up" title="먹핑 인사이트 리포트 최근 기간 순위">리포트 '+H(x.report?.report_latest_rank??'—')+'위</span>';
+}
+function extSummary(x,snap){
+ const rep=snap.report||{}, p=rep.prior_period||{}, r=rep.recent_period||{}, h=x.home, m=h?.movement_label||'';
+ const lead=h?'먹핑 메인 순위 '+h.rank+'위('+kst(snap.homepage?.as_of)+' 기준)'+(m==='NEW'?'로 새로 들어왔어요.':/^UP_\d+$/.test(m)?'로 '+m.slice(3)+'계단 올랐어요.':'예요.')
+  :x.report?'먹핑 인사이트 리포트 최근 기간 '+(x.report.report_latest_rank??'—')+'위예요.':'';
+ const period=x.report?' TOP10에 든 날은 직전 기간('+shortDate(p.start)+'–'+shortDate(p.end)+') '+x.report.prior_top10_days+'일, 최근 기간('+shortDate(r.start)+'–'+shortDate(r.end)+') '+x.report.recent_top10_days+'일이에요.':'';
+ return lead+period;
+}
+function rankChart(x,snap){
+ const day=d=>Date.parse(d+'T00:00:00Z')/864e5;
+ const pts=(x.home?.detail_rank_history||[]).filter(p=>/^\d{4}-\d{2}-\d{2}$/.test(p.date||'')&&Number.isInteger(p.rank)).sort((a,b)=>a.date<b.date?-1:1);
+ const mainDay=String(snap.homepage?.as_of||'').slice(0,10), mainRank=x.home?.rank, hasMain=Number.isInteger(mainRank)&&/^\d{4}-\d{2}-\d{2}$/.test(mainDay);
+ if(!pts.length&&!hasMain)return '<p class="box">날짜별 순위 기록이 없는 메뉴예요. 아래 기간별 비교를 봐 주세요.</p>';
+ const all=[...pts.map(p=>day(p.date)),...(hasMain?[day(mainDay)]:[])], d0=Math.min(...all), d1=Math.max(...all);
+ const W=600,HT=190,L=40,R=18,T=14,B=18;
+ const X=d=>d1===d0?(L+W-R)/2:L+(d-d0)/(d1-d0)*(W-L-R), Y=r=>T+(Math.min(10,Math.max(1,r))-1)/9*(HT-T-B);
+ const f=n=>n.toFixed(1);
+ const grid=[1,5,10].map(r=>'<path d="M'+L+' '+f(Y(r))+'H'+(W-R)+'" stroke="#dfcfca" fill="none"/><text x="'+(L-8)+'" y="'+f(Y(r)+4)+'" text-anchor="end" font-size="12" fill="#8a7570">'+r+'위</text>').join('');
+ let lines='';
+ for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(day(b.date)-day(a.date)===1)lines+='<path d="M'+f(X(day(a.date)))+' '+f(Y(a.rank))+'L'+f(X(day(b.date)))+' '+f(Y(b.rank))+'" stroke="#ad3047" stroke-width="2.2" fill="none"/>';}
+ const dots=pts.map(p=>'<circle cx="'+f(X(day(p.date)))+'" cy="'+f(Y(p.rank))+'" r="5" fill="#ad3047"><title>'+H(p.date)+' · '+H(p.rank)+'위 (상세 페이지 기록)</title></circle><text x="'+f(X(day(p.date)))+'" y="'+f(Y(p.rank)-9)+'" text-anchor="middle" font-size="11" fill="#5c4944">'+H(p.rank)+'</text>').join('');
+ const mx=hasMain?f(X(day(mainDay))):'', my=hasMain?f(Y(mainRank)):'';
+ const mark=hasMain?'<rect x="'+f(X(day(mainDay))-7)+'" y="'+f(Y(mainRank)-7)+'" width="14" height="14" transform="rotate(45 '+mx+' '+my+')" fill="none" stroke="#1f1a17" stroke-width="1.6"><title>'+H(mainDay)+' · 메인 순위 '+H(mainRank)+'위</title></rect>':'';
+ const label=pts.map(p=>p.date.slice(5)+' '+p.rank+'위').join(', ')+(hasMain?' · 메인 순위 '+mainRank+'위':'');
+ return '<svg class="bar-chart rank-chart" viewBox="0 0 '+W+' '+HT+'" role="img" aria-label="'+H(x.name+' 먹핑 날짜별 순위: '+label)+'">'+grid+lines+dots+mark+'</svg><div class="chart-axis"><span>'+shortDate(isoDay(d0))+'</span><span>'+shortDate(isoDay(d1))+'</span></div><p class="chart-label">● 상세 페이지의 날짜별 순위(위쪽이 1위)'+(hasMain?' · ◇ 메인 순위 '+shortDate(mainDay):'')+' · 기록이 없는 날은 비워 둬요(순위 밖이라는 뜻 아님) · 선은 이어진 날짜만 연결</p>';
+}
+function periodChart(x,snap){
+ if(!x.report)return '<p class="box">인사이트 리포트에 없는 메뉴예요.</p>';
+ const rep=snap.report||{};
+ const rows=[['직전 기간',rep.prior_period||{},x.report.prior_top10_days],['최근 기간',rep.recent_period||{},x.report.recent_top10_days]];
+ return '<div class="period-bars">'+rows.map(([label,per,n])=>{const max=per.recorded_days||0, pct=max?Math.min(100,Math.round(100*n/max)):0;
+  return '<div class="period-row"><span>'+H(label)+'<small>'+shortDate(per.start)+'–'+shortDate(per.end)+'</small></span><span class="period-track" role="img" aria-label="'+H(label+' TOP10 '+n+'일 / 기록된 '+max+'일')+'"><i style="width:'+pct+'%"></i></span><b>'+H(n)+'<small>/'+H(max)+'일</small></b></div>';}).join('')+
+  '</div><p class="chart-label">먹핑 인사이트 리포트 · 기간 중 순위가 기록된 날 가운데 TOP10에 든 날 수'+(x.report.report_latest_rank?' · 리포트 최신 순위 '+H(x.report.report_latest_rank)+'위':'')+'</p>';
+}
+function extSection(x,snap){
+ return '<section id="ext-rank" class="article-section"><h2>먹핑 순위 추이</h2><span class="figure-label">날짜별 순위</span>'+rankChart(x,snap)+'<span class="figure-label">기간별 TOP10 진입 일수</span>'+periodChart(x,snap)+'</section>';
+}
+function extSource(x,snap){
+ const rep=snap.report||{}, p=rep.prior_period||{}, r=rep.recent_period||{};
+ const link=(url,label)=>/^https:\/\/trendplace\.co\.kr\//.test(url||'')?'<a href="'+H(url)+'" target="_blank" rel="noopener noreferrer">'+H(label)+'</a>':H(label);
+ return '<div class="source-note ext-source"><strong>출처 · '+H(snap.source||'먹핑')+'</strong><p>메인 순위 '+H(kst(snap.homepage?.as_of))+' 기준('+link(snap.homepage?.source_url,'trendplace.co.kr')+') · 인사이트 리포트 직전 기간 '+shortDate(p.start)+'–'+shortDate(p.end)+', 최근 기간 '+shortDate(r.start)+'–'+shortDate(r.end)+'('+link(rep.source_url,'insights')+')'+
+  (x?.home?.detail_history_last_date?' · 날짜별 순위는 '+shortDate(x.home.detail_history_last_date)+'까지('+link(x.home.detail_url,'상세 페이지')+')':'')+' · 수집일 '+H(snap.retrieval_date)+'</p><p>외부 서비스의 순위예요. MZ제조기 점수, SNS 게시물 수, 판매량이 아니에요.</p></div>';
+}
+function extFacts(x){
+ const r=x.report;
+ return (x.home?'<div><strong>'+H(x.home.rank)+'<small>위</small></strong><span>먹핑 메인 순위</span></div>':'<div><strong>'+H(r?.report_latest_rank??'—')+'<small>위</small></strong><span>먹핑 리포트 순위</span></div>')+
+  (r?'<div><strong>'+H(r.recent_top10_days)+'<small>일</small></strong><span>최근 기간 TOP10</span></div>':'<div><strong>'+H(MOVE(x.home?.movement_label)||'—')+'</strong><span>순위 변동</span></div>');
+}
+function extRow(x){
+ const photo=x.food_id&&PHOTO[x.food_id];
+ return '<a class="story-row" data-story-id="'+H(x.food_id||x.id)+'" href="'+H(extHref(x))+'"><span class="story-rank" aria-label="'+H(x.rank)+'위">'+H(x.rank)+'</span>'+(photo?'<img src="'+photo+'" alt="" width="64" height="48" loading="lazy">':'')+'<span class="story-row-name"><strong>'+H(x.name)+'</strong>'+extBadge(x)+'</span><svg class="story-arrow" aria-hidden="true" viewBox="0 0 20 20"><path d="m7 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>';
+}
+const slideOf=x=>({rank:x.rank,list:x.list,food:{food_id:x.food_id||'',canonical_name:x.name},ext:x});
 const kst=iso=>{const t=Date.parse(iso||'');if(!Number.isFinite(t))return '';const d=new Date(t+9*3600e3);return (d.getUTCMonth()+1)+'월 '+d.getUTCDate()+'일 '+String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0');};
 const takeTotal=x=>x?.counts?.products;
 const observed=x=>typeof x?.current?.value==='number';
@@ -296,11 +395,12 @@ function leaderboardMarkup(slides){
  const multi=slides.length>1;
  return '<section id="leaderboard" class="leaderboard" aria-label="이번 주 메뉴 순위" aria-roledescription="캐러셀"><div id="rank-display"></div>'+(multi?'<div class="rank-controls"><button type="button" id="rank-toggle" class="rank-toggle" aria-controls="rank-display">일시정지</button><div class="rank-pages" role="group" aria-label="순위 선택"><button type="button" class="rank-arrow" data-rank-step="-1" aria-label="이전 메뉴">‹</button>'+slides.map((slide,i)=>'<button type="button" class="rank-page" data-rank-index="'+i+'" aria-label="'+H(LIST_LABEL[slide.list]||'')+' '+H(slide.rank||i+1)+'위 '+H(slide.food.canonical_name)+'">'+H(slide.rank||i+1)+'</button>').join('')+'<button type="button" class="rank-arrow" data-rank-step="1" aria-label="다음 메뉴">›</button></div></div>':'')+'</section>';
 }
-function setupLeaderboard(slides,token){
+function setupLeaderboard(slides,token,pres=null){
  if(!slides.length)return;
  const carousel=q('#leaderboard'), stage=q('#rank-display'), toggle=q('#rank-toggle');
  const reduce=window.matchMedia('(prefers-reduced-motion: reduce)'), supportsAuto=slides.length>1;
  const images=new Map();
+ const heroChart=slide=>slide.ext&&pres?Promise.resolve(rankChart(slide.ext,pres.s)):trendOf(slide.food.food_id).then(x=>chart(x,30));
  let photoRequest=0;
  for(const [i,slide] of slides.entries()){
    const id=slide.food.food_id, src=PHOTO[id];
@@ -338,11 +438,11 @@ function setupLeaderboard(slides,token){
    const outgoing=stage.firstElementChild;
    const focusWasInside=outgoing?.contains(document.activeElement);
    index=target;
-   const version=++serial, slide=slides[index], f=slide.food, rank=slide.rank, name=H(f.canonical_name), link='#food/'+f.food_id;
+   const version=++serial, slide=slides[index], f=slide.food, rank=slide.rank, name=H(f.canonical_name), link=slide.ext?extHref(slide.ext):'#food/'+f.food_id;
    const rankCaption=H(LIST_LABEL[slide.list]||'')+(rank?' · '+H(rank)+'위':'');
    const hasPhoto=photo&&(!photo.ready||photo.loaded);
    const visual=hasPhoto?'<figure></figure>':'<span class="rank-print" aria-hidden="true"><small>'+H(LIST_LABEL[slide.list]||'')+'</small><b>'+H(rank??'—')+'</b><span>'+name+'</span></span>';
-   stage.insertAdjacentHTML('beforeend','<article class="news-lead rank-slide" aria-roledescription="슬라이드" aria-label="'+H(index+1)+' / '+H(slides.length)+'"><div class="news-copy"><span class="kicker">'+rankCaption+'</span><h2><a href="'+link+'">'+name+'</a></h2><div class="scan-facts"><div><strong>'+displayMeasure(slide)+'</strong><span>Instagram · 최근 7일</span></div><div><strong id="hero-supply">…</strong><span>등록 제품 · 누적</span></div></div><a class="story-link" href="'+link+'">기사 읽기 →</a></div><div class="news-cover'+(hasPhoto?'':' photos-unavailable')+'">'+visual+'</div></article>');
+   stage.insertAdjacentHTML('beforeend','<article class="news-lead rank-slide" aria-roledescription="슬라이드" aria-label="'+H(index+1)+' / '+H(slides.length)+'"><div class="news-copy"><span class="kicker">'+rankCaption+'</span><h2><a href="'+link+'">'+name+'</a></h2><div class="scan-facts">'+(slide.ext?extFacts(slide.ext):'<div><strong>'+displayMeasure(slide)+'</strong><span>Instagram · 최근 7일</span></div><div><strong id="hero-supply">…</strong><span>등록 제품 · 누적</span></div>')+'</div><a class="story-link" href="'+link+'">기사 읽기 →</a></div><div class="news-cover'+(hasPhoto?'':' photos-unavailable')+'">'+visual+'</div></article>');
    const incoming=stage.lastElementChild;
    if(hasPhoto){
      const frame=incoming.querySelector('.news-cover figure');
@@ -371,10 +471,10 @@ function setupLeaderboard(slides,token){
    if(focusWasInside)incoming.querySelector('h2 a')?.focus({preventScroll:true});
    carousel.querySelectorAll('[data-rank-index]').forEach(btn=>btn.setAttribute('aria-current',String(Number(btn.dataset.rankIndex)===index)));
    const valid=()=>!stopped&&token===seq&&version===serial;
-   q('#hero-chart-title').textContent=f.canonical_name+' · 최근 30일 게시물';
+   q('#hero-chart-title').textContent=f.canonical_name+(slide.ext?' · 먹핑 날짜별 순위':' · 최근 30일 게시물');
    q('#hero-chart').innerHTML=note('관측 기록을 불러오는 중…');
-   supply(f.food_id).then(x=>{if(valid())q('#hero-supply').innerHTML=typeof takeTotal(x)==='number'?H(count(takeTotal(x)))+'<small>건</small>':'—';}).catch(()=>{if(valid())q('#hero-supply').textContent='—';});
-   if(q('#rank-evidence').open||index===0)trendOf(f.food_id).then(x=>{if(valid())q('#hero-chart').innerHTML=chart(x,30);}).catch(()=>{if(valid())q('#hero-chart').innerHTML=note('관측 기록을 불러오지 못했어요.');});
+   if(!slide.ext)supply(f.food_id).then(x=>{if(valid())q('#hero-supply').innerHTML=typeof takeTotal(x)==='number'?H(count(takeTotal(x)))+'<small>건</small>':'—';}).catch(()=>{if(valid())q('#hero-supply').textContent='—';});
+   if(q('#rank-evidence').open||index===0)heroChart(slide).then(html=>{if(valid())q('#hero-chart').innerHTML=html;}).catch(()=>{if(valid())q('#hero-chart').innerHTML=note('관측 기록을 불러오지 못했어요.');});
    if(announce)say((rank?rank+'위 ':'')+f.canonical_name);
  }
  function manual(next){runningState(false);move(next,true);}
@@ -383,7 +483,7 @@ function setupLeaderboard(slides,token){
    if(!evidence.open)return;
    runningState(false);
    const version=serial;
-   trendOf(slides[index].food.food_id).then(x=>{if(seq===token&&version===serial)q('#hero-chart').innerHTML=chart(x,30);}).catch(()=>{if(seq===token&&version===serial)q('#hero-chart').innerHTML=note('관측 기록을 불러오지 못했어요.');});
+   heroChart(slides[index]).then(html=>{if(seq===token&&version===serial)q('#hero-chart').innerHTML=html;}).catch(()=>{if(seq===token&&version===serial)q('#hero-chart').innerHTML=note('관측 기록을 불러오지 못했어요.');});
  });
  if(supportsAuto){
    carousel.addEventListener('click',e=>{
@@ -434,7 +534,46 @@ function storyRow(f,r){
  return '<a class="story-row" data-story-id="'+H(f.food_id)+'" href="#food/'+H(f.food_id)+'">'+number+(PHOTO[f.food_id]?'<img src="'+PHOTO[f.food_id]+'" alt="" width="64" height="48" loading="lazy">':'')+'<span class="story-row-name"><strong>'+H(f.canonical_name)+'</strong>'+delta(r)+'</span><svg class="story-arrow" aria-hidden="true" viewBox="0 0 20 20"><path d="m7 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>';
 }
 const LIST_EMPTY={EMPTY:'오늘은 조건을 만족한 메뉴가 없어요.',INSUFFICIENT_DATA:'판단할 관측이 아직 부족해요.'};
+const presentEvidence='<details class="evidence-fold" id="rank-evidence"><summary>그래프와 출처 보기</summary><div class="evidence-inner"><section><span class="figure-label" id="hero-chart-title">날짜별 순위</span><div id="hero-chart"></div></section><aside><div class="source-note"><strong>먹핑 (trendplace.co.kr)</strong><p>2026-12-15에 공개 페이지에서 한 번 받은 순위 자료예요. 메인 순위와 인사이트 리포트는 집계 시점이 달라요. 순위를 게시물 수나 판매량으로 바꾸지 않아요.</p></div><div class="source-note"><strong>두 목록</strong><p>지금 뜨는: 최신 메인 순위에 새로 들어오거나(NEW) 오른(▲) 메뉴, 또는 직전 기간 TOP10에 없다가 최근 기간에 든 메뉴. 꾸준한 인기: 직전·최근 기간 모두 기록된 날의 절반 이상 TOP10에 든 메뉴.</p></div><div class="source-note"><strong>Instagram · 식품안전나라</strong><p>MZ제조기가 직접 추적하는 메뉴는 기사에서 자체 Instagram 관측과 등록 제품을 함께 보여 줘요.</p></div></aside></div></details>';
+async function presentArticles(token){
+ const header='<div class="section-head">'+title(term.trim()?'메뉴 검색':'News')+'</div>';
+ view(header,token,true);
+ const [a,r]=await Promise.allSettled([catalog(),presentation()]);
+ if(token!==seq)return;
+ const p=r.status==='fulfilled'?r.value:null, foods=a.status==='fulfilled'?a.value:[];
+ const key=nameKey(term), byId=new Map(foods.map(f=>[f.food_id,f]));
+ const matches=names=>!key||names.some(x=>nameKey(x).includes(key));
+ const namesOf=x=>[x.name,...(byId.get(x.food_id)?.aliases||[])];
+ const listHTML=['rising','sustained'].map(l=>{
+  const rows=(p?.[l]||[]).filter(x=>matches(namesOf(x)));
+  if(key&&!rows.length)return '';
+  return '<section class="story-list" data-list="'+l+'"><h2 class="news-section-title">'+LIST_LABEL[l]+'</h2>'+(rows.length?rows.map(extRow).join(''):note(p?'조건을 만족한 메뉴가 없어요.':'목록을 불러오지 못했어요.'))+'</section>';
+ }).join('');
+ const listed=new Set((p?.listed||[]).map(x=>x.food_id).filter(Boolean));
+ const others=key?foods.filter(f=>!listed.has(f.food_id)&&matches([f.canonical_name,...(f.aliases||[])])):[];
+ const otherHTML=others.map(f=>storyRow(f,null)).join('');
+ const countAll=(p?.listed||[]).filter(x=>matches(namesOf(x))).length+others.length;
+ const slides=!key&&p?['rising','sustained'].flatMap(l=>p[l].slice(0,5)).map(slideOf):[];
+ const lead=slides.length?'<h2 class="news-section-title">지금 뜨는 · 꾸준한 인기</h2>'+leaderboardMarkup(slides)+presentEvidence:'';
+ const head=p?'먹핑(trendplace.co.kr) 외부 순위 · 메인 '+kst(p.s.homepage?.as_of)+' 기준 · 수집 '+p.s.retrieval_date+' · 게시물 수·판매량 아님':'';
+ view('<div class="section-head article-head">'+title(key?'메뉴 검색':'News')+(key?note('‘'+term+'’ · '+countAll+'건'):note(head))+'</div>'+
+  (!p&&!key?fail('외부 순위 자료를 불러오지 못했어요.'):'')+lead+
+  (countAll||!key?'<section class="article-index"><div class="story-feed">'+listHTML+(otherHTML?'<section class="story-others"><h2>검색 결과</h2>'+otherHTML+'</section>':'')+'</div></section>':'<p class="box">일치하는 메뉴가 없어요.</p>'),token);
+ if(slides.length)setupLeaderboard(slides,token,p);
+}
+async function extDetail(id,token){
+ view(back('articles','News')+title('기사를 불러오는 중…'),token,true);
+ let p;
+ try{p=await presentation();}catch{if(token===seq)view(back('articles','News')+fail('외부 순위 자료를 불러오지 못했어요.'),token);return;}
+ if(token!==seq)return;
+ const x=validExt(id)?p.byId.get(id):null;
+ if(!x){view(back('articles','News')+fail('이 메뉴는 열 수 없어요.'),token);return;}
+ if(x.food_id){location.replace('#food/'+x.food_id);return;}
+ view('<div class="article-layout"><nav class="toc" aria-label="기사 목차">'+back('articles','News')+'<button data-jump="ext-rank">순위 추이</button><button data-jump="references">출처</button></nav><article><header class="article-lead"><div><span class="kicker">메뉴 기사'+(x.list?' · '+H(LIST_LABEL[x.list])+' '+H(x.rank)+'위':'')+'</span><h1 tabindex="-1">'+H(x.name)+'</h1><p>'+H(extSummary(x,p.s))+'</p><div class="quick-read"><div class="facts">'+extFacts(x).replace(/<span>/g,'<small>').replace(/<\/span>/g,'</small>')+'</div></div></div></header>'+
+  extSection(x,p.s)+'<section class="article-section"><h2>자체 관측</h2>'+note('MZ제조기가 직접 추적하는 메뉴가 아니어서 Instagram 게시물과 식품안전나라 등록 제품 자료는 없어요.')+'</section><section id="references" class="article-section"><h2>출처</h2>'+extSource(x,p.s)+'</section></article></div>',token,true);
+}
 async function articles(token){
+ if(PRESENT)return presentArticles(token);
  const header='<div class="section-head">'+title(term.trim()?'메뉴 검색':'News')+'</div>';
  view(header,token,true);
  const [a,r]=await Promise.allSettled([catalog(),ranks()]);
@@ -467,16 +606,17 @@ async function articles(token){
 async function detail(id,token,restore){
  if(!validFood(id)){view(fail('이 메뉴는 열 수 없어요.'),token);return}
  view(back('articles','News')+title('기사를 불러오는 중…'),token,true);
- const result=await Promise.allSettled([catalog(),supply(id),ranks(),trendOf(id),foodInfo(id)]);
+ const result=await Promise.allSettled([catalog(),supply(id),PRESENT?Promise.resolve(null):ranks(),trendOf(id),foodInfo(id),PRESENT?presentation():Promise.resolve(null)]);
  if(token!==seq)return;
- const [list,info,ranking,history,about]=result.map(x=>x.status==='fulfilled'?x.value:null);
+ const [list,info,ranking,history,about,pres]=result.map(x=>x.status==='fulfilled'?x.value:null);
+ const px=pres?.byFood.get(id)||null;
  const f=list?.find(x=>x.food_id===id)||info?.food;
  if(!f){view(back('articles','News')+fail('기사를 불러오지 못했어요.'),token);return}
  const rank=ranking?.items?.find(x=>x.food.food_id===id), products=(info?.recent_products||[]).filter(p=>validNo(p.report_no));
  const selected=selection(id);
  const rows=products.map(p=>'<label class="product"><input type="checkbox" data-pick="'+H(p.report_no)+'" '+(selected.has(p.report_no)?'checked':'')+'><span class="title"><strong>'+H(p.name)+'</strong><small>'+H([p.maker,p.food_type].filter(Boolean).join(' · '))+'</small></span><span class="report">'+H(p.report_no)+'</span></label>').join('');
  const g=rank?.growth_rate, pct=typeof g==='number'?Math.round(g*100):null;
- const summary=rank?.rising_basis==='NEW_INTEREST'?'새로 관심이 모이는 메뉴예요'+(typeof rank.posts_3d==='number'?'(최근 3일 '+count(rank.posts_3d)+'건)':'')+'. 증가율은 비교할 앞 기간이 쌓이면 보여 드려요.':
+ const summary=px?extSummary(px,pres.s):rank?.rising_basis==='NEW_INTEREST'?'새로 관심이 모이는 메뉴예요'+(typeof rank.posts_3d==='number'?'(최근 3일 '+count(rank.posts_3d)+'건)':'')+'. 증가율은 비교할 앞 기간이 쌓이면 보여 드려요.':
   pct?'최근 3일 게시물이 그 앞 3일보다 '+Math.abs(pct)+'% '+(pct>0?'늘었어요.':'줄었어요.'):'Instagram 게시물 추이와 식품안전나라에 등록된 제품을 따로 살펴볼 수 있어요.';
  const own=rank||(typeof history?.posts_7d==='number'?{current:{value:Math.round(history.posts_7d),coverage:'COMPLETE'}}:null);
  const seen=about?.freshness?.last_observed_at, updated=seen?'최근 업데이트 '+kst(seen):'';
@@ -484,8 +624,8 @@ async function detail(id,token,restore){
  const headline=named;
  const total=takeTotal(info);
  view('<div class="article-layout"><nav class="toc" aria-label="기사 목차">'+back('articles','News')+
- '<button data-jump="observed">최근 동향</button><button data-jump="market">등록 제품</button><button data-jump="references">출처</button></nav><article><header class="article-lead"><div><span class="kicker">메뉴 기사'+(rank?' · '+H(LIST_LABEL[rank.list])+' '+H(rank.rank)+'위':'')+'</span><h1 tabindex="-1">'+headline+'</h1><p>'+H(summary)+'</p><div class="inline-actions"><button class="bookmark-btn" data-bookmark="'+H(id)+'" aria-pressed="false">'+bookmarkIcon+'기사 스크랩</button><button class="btn alt" data-jump="market">등록 제품 보기 ↓</button></div><div class="quick-read"><div class="facts"><div><strong>'+H(measure(own))+'</strong><small>최근 7일 게시물</small></div><div><strong>'+(typeof total==='number'?count(total)+'건':'—')+'</strong><small>식품안전나라 등록 제품</small></div></div></div></div>'+(PHOTO[id]?'<div class="article-image">'+pic({food_id:id})+'</div>':'')+'</header><section id="observed" class="article-section"><h2>최근 동향</h2>'+(updated?note(updated):'')+'<div class="span-pick" role="group" aria-label="기간">'+[7,30,90].map(n=>'<button type="button" class="btn alt" data-span="'+n+'" aria-pressed="'+(n===30)+'">'+n+'일</button>').join(' ')+'</div><div id="observed-chart">'+(result[3].status==='fulfilled'?chart(history,30):fail('관측 기록을 불러오지 못했어요.'))+'</div></section><section id="market" class="article-section"><h2>등록 제품 비교</h2>'+note('제품을 두 개 고르면 등록 자료에 기재된 원재료를 나란히 볼 수 있어요.')+
- (rows?'<form id="product-picks" data-food="'+H(id)+'"><fieldset style="border:0;padding:0;margin:0"><legend class="sr">비교할 제품 두 개</legend>'+rows+'</fieldset><div class="compare-tray"><span><strong id="picked-count">'+selected.size+'개 선택</strong><small id="pick-limit">최대 2개</small></span><button class="btn dark" id="compare-go" '+(selected.size===2?'':'disabled')+'>원재료 비교</button></div></form>':info?'<p class="box">표시할 등록 제품이 없어요.</p>':fail('등록 제품을 불러오지 못했어요.'))+'</section><section id="references" class="article-section"><h2>출처</h2>'+note('Instagram 게시물은 수집된 범위의 관측치이고, 제품 수는 식품안전나라 품목제조보고 자료 기준이에요. 두 지표 모두 판매량은 아니에요.')+'</section></article></div>',token,!restore);
+ (px?'<button data-jump="ext-rank">먹핑 순위</button>':'')+'<button data-jump="observed">최근 동향</button><button data-jump="market">등록 제품</button><button data-jump="references">출처</button></nav><article><header class="article-lead"><div><span class="kicker">메뉴 기사'+(px?' · '+H(LIST_LABEL[px.list])+' '+H(px.rank)+'위':rank?' · '+H(LIST_LABEL[rank.list])+' '+H(rank.rank)+'위':'')+'</span><h1 tabindex="-1">'+headline+'</h1><p>'+H(summary)+'</p><div class="inline-actions"><button class="bookmark-btn" data-bookmark="'+H(id)+'" aria-pressed="false">'+bookmarkIcon+'기사 스크랩</button><button class="btn alt" data-jump="market">등록 제품 보기 ↓</button></div><div class="quick-read"><div class="facts"><div><strong>'+H(measure(own))+'</strong><small>최근 7일 게시물</small></div><div><strong>'+(typeof total==='number'?count(total)+'건':'—')+'</strong><small>식품안전나라 등록 제품</small></div></div></div></div>'+(PHOTO[id]?'<div class="article-image">'+pic({food_id:id})+'</div>':'')+'</header>'+(px?extSection(px,pres.s):'')+'<section id="observed" class="article-section"><h2>'+(px?'Instagram 자체 관측':'최근 동향')+'</h2>'+(updated?note(updated):'')+'<div class="span-pick" role="group" aria-label="기간">'+[7,30,90].map(n=>'<button type="button" class="btn alt" data-span="'+n+'" aria-pressed="'+(n===30)+'">'+n+'일</button>').join(' ')+'</div><div id="observed-chart">'+(result[3].status==='fulfilled'?chart(history,30):fail('관측 기록을 불러오지 못했어요.'))+'</div></section><section id="market" class="article-section"><h2>등록 제품 비교</h2>'+note('제품을 두 개 고르면 등록 자료에 기재된 원재료를 나란히 볼 수 있어요.')+
+ (rows?'<form id="product-picks" data-food="'+H(id)+'"><fieldset style="border:0;padding:0;margin:0"><legend class="sr">비교할 제품 두 개</legend>'+rows+'</fieldset><div class="compare-tray"><span><strong id="picked-count">'+selected.size+'개 선택</strong><small id="pick-limit">최대 2개</small></span><button class="btn dark" id="compare-go" '+(selected.size===2?'':'disabled')+'>원재료 비교</button></div></form>':info?'<p class="box">표시할 등록 제품이 없어요.</p>':fail('등록 제품을 불러오지 못했어요.'))+'</section><section id="references" class="article-section"><h2>출처</h2>'+(px?extSource(px,pres.s):'')+note('Instagram 게시물은 수집된 범위의 관측치이고, 제품 수는 식품안전나라 품목제조보고 자료 기준이에요. 두 지표 모두 판매량은 아니에요.')+'</section></article></div>',token,!restore);
  if(restore&&q('#market'))q('#market').scrollIntoView({block:'start'});
  accountApi('bookmarks').then(ids=>{if(token===seq&&q('[data-bookmark]'))bookmarkText(q('[data-bookmark]'),ids.includes(id));}).catch(()=>{});
  q('.span-pick')?.addEventListener('click',e=>{const b=e.target.closest('[data-span]');if(!b||token!==seq)return;q('.span-pick').querySelectorAll('[data-span]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));q('#observed-chart').innerHTML=history?chart(history,Number(b.dataset.span)):fail('관측 기록을 불러오지 못했어요.');});
@@ -555,9 +695,9 @@ function render(){
  stopLeaderboard();stopLeaderboard=()=>{};stopNearby();stopNearby=()=>{};
  const [screen,id,a,b]=route(),t=++seq;
  main.setAttribute('aria-busy','true');window.scrollTo(0,0);updateProgress();
- const selectedTab=['home','near','saved','articles'].includes(screen)?screen:['food','compare'].includes(screen)?'articles':null;
+ const selectedTab=['home','near','saved','articles'].includes(screen)?screen:['food','compare','ext'].includes(screen)?'articles':null;
  document.querySelectorAll('[data-nav]').forEach(link=>link.dataset.nav===selectedTab?link.setAttribute('aria-current','page'):link.removeAttribute('aria-current'));
- if(screen==='food')detail(id,t,a==='picks');else if(screen==='compare')compare(id,a,b,t);else if(screen==='saved')saved(t);else if(screen==='articles')articles(t);else if(screen==='near')nearby(t);else if(screen==='account'){if(id==='password'||id==='delete')accountSettings(id,t);else accountView(t);}else if(screen==='login'||screen==='signup'){session().catch(()=>{}).then(()=>{if(t===seq)accountForm(screen,t);});}else if(screen==='forgot'||screen==='reset')recover(screen,id,t);else if(screen==='verify')confirmEmail(id,t);else if(screen==='privacy')privacy(t);else home(t);
+ if(screen==='food')detail(id,t,a==='picks');else if(screen==='ext')extDetail(id,t);else if(screen==='compare')compare(id,a,b,t);else if(screen==='saved')saved(t);else if(screen==='articles')articles(t);else if(screen==='near')nearby(t);else if(screen==='account'){if(id==='password'||id==='delete')accountSettings(id,t);else accountView(t);}else if(screen==='login'||screen==='signup'){session().catch(()=>{}).then(()=>{if(t===seq)accountForm(screen,t);});}else if(screen==='forgot'||screen==='reset')recover(screen,id,t);else if(screen==='verify')confirmEmail(id,t);else if(screen==='privacy')privacy(t);else home(t);
 }
 document.querySelector('.skip').addEventListener('click',e=>{e.preventDefault();main.focus()});
 main.addEventListener('click',e=>{const t=e.target.closest('[data-trend],[data-retry],[data-review-login],[data-jump],[data-bookmark],[data-remove-review]');if(t?.dataset.removeReview){t.disabled=true;accountApi('delete-review',{id:t.dataset.removeReview,ids:t.dataset.products.split(',')}).then(()=>{if(t.isConnected){say('비교 메모를 지웠어요.');render();}}).catch(err=>{if(t.isConnected){say(err.message);t.disabled=false;}});}else if(t?.dataset.bookmark)toggleBookmark(t);else if(t?.dataset.jump)document.getElementById(t.dataset.jump)?.scrollIntoView();else if(t?.hasAttribute('data-review-login'))requireLogin();else if(t?.hasAttribute('data-retry'))render();else if(t?.dataset.trend){trend=t.dataset.trend;showTrend(seq);}});
@@ -582,7 +722,7 @@ searchForm.addEventListener('keydown',event=>{if(event.key==='Escape'){searchOpe
 searchForm.onsubmit=e=>{e.preventDefault();term=q('#query').value.trim();searchOpen(false);if(location.hash==='#articles')render();else location.hash='articles';};
 function updateProgress(){
  const height=document.documentElement.scrollHeight-window.innerHeight;
- const amount=route()[0]==='food'&&height>0?Math.min(100,100*window.scrollY/height):0;
+ const amount=['food','ext'].includes(route()[0])&&height>0?Math.min(100,100*window.scrollY/height):0;
  document.documentElement.style.setProperty('--progress',amount+'%');
 }
 window.addEventListener('scroll',updateProgress,{passive:true});
