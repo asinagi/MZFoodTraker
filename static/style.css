@@ -25,3 +25,10 @@ dialog{overflow-wrap:anywhere}.instagram-panel{min-width:0}.ig-chart{min-width:0
 @media(max-width:700px) { .food-columns,.food-form { grid-template-columns: 1fr; } .food-heading { align-items: flex-start; flex-direction: column; } }
 #trends-explore-plan table{min-width:1040px}#trends-explore-plan td{vertical-align:top;padding:12px}#trends-explore-plan td:nth-child(3){white-space:nowrap}#trends-explore-plan td:nth-child(2){min-width:200px}#trends-explore-plan td:nth-child(4)>div,#trends-explore-plan td:nth-child(5)>div{margin-bottom:6px}#trends-explore-plan code{display:block;font-size:11px;word-break:break-all}#trends-explore-plan td:last-child{min-width:260px}#trends-explore-plan td:last-child input{margin:0 0 8px;max-width:100%}
 #trends-explore-plan td:nth-child(4){min-width:220px}
+/* trend-v2.0 admin panel (2026-12-14) */
+#trend-v2-admin .v2-scroll{overflow-x:auto;max-width:100%}
+#trend-v2-admin .v2-table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#trend-v2-admin .v2-table th,#trend-v2-admin .v2-table td{border-bottom:1px solid #ddd;padding:4px 8px;text-align:left}
+#trend-v2-admin textarea{font-family:ui-monospace,Consolas,monospace;font-size:12px;width:100%;max-width:640px}
+#v2-dialog{max-width:min(1100px,96vw)}
+#v2-dialog .v2-scroll{overflow-x:auto}

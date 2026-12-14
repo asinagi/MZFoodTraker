@@ -42,8 +42,9 @@ ROUTES = ((re.compile(r'/api/v1/health'), 'health', ()),
           (re.compile(r'/api/v1/foods/([^/]+)/trends-explore'), 'trends_explore', ()),
           (re.compile(r'/api/v1/foods/([^/]+)/search-trends'), 'search_trends', ()),  # GT-PIPELINE-1 (gt_api over gt_*)
           (re.compile(r'/api/v1/foods/([^/]+)/trend'), 'food_trend', ()),  # TREND-UPGRADE (trend_public)
-          (re.compile(r'/api/v1/trends/lists'), 'trend_lists', ('type', 'limit')),
-          (re.compile(r'/api/v1/trends/candidates/([^/]+)'), 'trend_candidate', ()),  # candidate detail (trend_public, 2026-12-10)
+          (re.compile(r'/api/v1/trends/top'), 'trend_top', ('limit',)),  # trend-v2.0 public lists (2026-12-14, F06)
+          (re.compile(r'/api/v1/trends/lists'), 'trend_lists', ('type', 'limit')),  # legacy, approved-food types only
+          # /trends/candidates/{id} (2026-12-10) is admin-only since 2026-12-14 (F06): unverified names are not public
           (re.compile(r'/api/v1/trends/rankings'), 'rankings', ('source', 'metric', 'period', 'end_date', 'kind', 'include_zero', 'limit', 'cursor')),
           (re.compile(r'/api/v1/sources/status'), 'status', ('period',))) + PUBLIC_DATA_ROUTES  # /api/v1/public-data/* (fs_* tables)
 MOCK_NOTICE = '가상 데이터입니다. 실제 유행 분석 결과가 아닙니다.'
@@ -347,25 +348,23 @@ class AppApi(PublicDataRoutes):
             raise AnalyticsUnavailable('schema_not_ready')
         return self.trends
 
+    def _trend_top(self, params):
+        raw = params.get('limit', '10')
+        if not re.fullmatch(r'\d{1,2}', raw):
+            raise ApiError('INVALID_PARAMETER', [detail('limit', 'invalid_format')])
+        if not 1 <= int(raw) <= 10:
+            raise ApiError('INVALID_PARAMETER', [detail('limit', 'out_of_range')])
+        return {'data': self._trend_reader().top(int(raw))}
+
     def _trend_lists(self, params):
-        from .trend_public import TYPES
-        rank_type = self._choice(params, 'type', list(TYPES), required=True)
+        from .trend_public import PUBLIC_TYPES
+        rank_type = self._choice(params, 'type', list(PUBLIC_TYPES), required=True)
         raw = params.get('limit', '10')
         if not re.fullmatch(r'\d{1,3}', raw):
             raise ApiError('INVALID_PARAMETER', [detail('limit', 'invalid_format')])
         if not 1 <= int(raw) <= 30:
             raise ApiError('INVALID_PARAMETER', [detail('limit', 'out_of_range')])
         return {'data': self._trend_reader().lists(rank_type, int(raw))}
-
-    def _trend_candidate(self, candidate_id, params):
-        from .trend_public import CandidateNotFound
-        reader = self._trend_reader()
-        if not FOOD_ID.fullmatch(candidate_id):
-            raise ApiError('INVALID_PARAMETER', [detail('candidate_id', 'invalid_format')])
-        try:
-            return {'data': reader.candidate(candidate_id, self.analytics.now())}
-        except CandidateNotFound:
-            raise ApiError('FOOD_NOT_FOUND', [detail('candidate_id', 'not_found')]) from None
 
     def _food_trend(self, food_id, params):
         reader = self._trend_reader()

@@ -1,0 +1,701 @@
+"""trend-v2.0 (2026-12-14 integrated round, request F02-F06): the observation protocol, the detection and tracking scores,
+the three independent axes (verification, collection lifecycle, public status) and the public TOP lists.
+
+Observation protocol (F02). Only an approved food's own direct Instagram hashtag search counts (natural discovery -- co-tags,
+press, the RSS feed -- feeds diffusion and recency, never the series). A food's series is the number of unique posts its
+searches returned, by the post's publication KST day. A day is COMPLETE only when the time the searches really read covers
+the whole day for every query of the food that read any of it: a search reads Instagram's 24 h of recent media, one stopped
+by the page cap (LIMITED, or a PARTIAL run) only back to the oldest post it returned (discovery_engine.read_spans does the
+same for the candidate probes). A day read only in part is LIMITED: its count is a lower bound and never enters a score. A
+day no search read is NOT_OBSERVED (null), never 0; 0 is a COMPLETE day without posts. Because a day is counted by
+publication time over what was read, running the search every hour or every six hours gives the same count: the collection
+frequency cannot create growth. A change in the food's query set (an alias added or removed) makes the windows on both
+sides incomparable, so growth and acceleration are not computed across it.
+
+Scores (F03), all 0-100 on fixed scales (never relative to the other foods):
+  P popularity    100*ln(1+x7)/ln(1+x_ref), x7 = the 7-day posts (complete days only, >= p_min_days of the 7; with fewer
+                  than 7 the mean is scaled to 7 days and marked estimated), x_ref a versioned constant
+  G growth        50+50*tanh(ln((c+1)/(p+1))/scale), c = the last 3 complete days, p = the 3 before (all 6 complete, same
+                  query set); the raw rate (c-p)/p only when p > 0
+  A acceleration  50+50*tanh((g2-g1)/scale), g1, g2 the log growth of three consecutive 3-day intervals (9 complete days)
+  B diffusion     independent channels with a mention in the 7 days (own search, Google Trends RSS, press) and press outlets
+  R recency       100*exp(-hours/half) since the last real evidence before the end of the day
+  S sustain       share of the complete days of the last 14 with >= sustain_min_posts posts (>= sustain_min_days complete)
+  D detection = .10P+.40G+.20A+.15B+.10R+.05S, T tracking = .40P+.15G+.05A+.10B+.10R+.20S; null when any part is null
+  (no zero-filling, no re-weighting). detection_short (P, G, B, R re-weighted) is shown to the admin only, never ranked.
+
+Axes (F04/F05): verification (CANDIDATE / VERIFIED / REJECTED: an approved food is VERIFIED; the candidates are tr_terms),
+collection lifecycle (PROVISIONAL = a candidate probe; ACTIVE / COOLING / DORMANT for approved foods, evaluated once per
+completed KST day with hysteresis; a day without a popularity value is UNKNOWN and breaks every streak) and public status
+(RISING / SUSTAINED / NONE / UNKNOWN). Every evaluated day is a row of tr_food_days; the state, its streaks and episode are
+tr_food_state, written in the same transaction (idempotent: a day already evaluated is skipped; restart-safe).
+"""
+import json
+import math
+from collections import defaultdict
+from copy import deepcopy
+from datetime import datetime, time, timedelta, timezone
+
+from .trend_store import digest, new_id
+
+POLICY_VERSION = 'trend-v2.0'
+KST = timezone(timedelta(hours=9))
+READ_HOURS = 24                      # Instagram recent media: a search reads the 24 h before it
+DAY_STATES = ('COMPLETE', 'LIMITED', 'NOT_OBSERVED')
+LIFECYCLE = ('PROVISIONAL', 'ACTIVE', 'COOLING', 'DORMANT')
+PUBLIC_STATUS = ('RISING', 'SUSTAINED', 'NONE', 'UNKNOWN')
+VERIFICATION = ('CANDIDATE', 'VERIFIED', 'REJECTED')
+LIST_STATUS = ('OK', 'EMPTY', 'INSUFFICIENT_DATA')
+COMPONENTS = ('popularity', 'growth', 'acceleration', 'diffusion', 'recency', 'sustain')
+SHORT = ('popularity', 'growth', 'diffusion', 'recency')
+TOP_LIMIT = 10
+ACTOR = 'trend-v2'
+
+
+def kst_day(moment):
+    return moment.astimezone(KST).date()
+
+
+def day_bounds(day):
+    start = datetime.combine(day, time.min, KST)
+    return start, start + timedelta(days=1)
+
+
+def aware(v):
+    if v is None:
+        return None
+    if isinstance(v, str):
+        v = datetime.fromisoformat(v.replace('Z', '+00:00'))
+    return v if v.tzinfo else v.replace(tzinfo=timezone.utc)
+
+
+def clamp(v):
+    return None if v is None else round(max(0.0, min(100.0, v)), 1)
+
+
+def _merge(spans):
+    merged = []
+    for lo, hi in sorted(spans):
+        if merged and lo <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], hi)
+        else:
+            merged.append([lo, hi])
+    return merged
+
+
+# ---------------------------------------------------------------- observation protocol (F02)
+
+def run_spans(runs):
+    """{query_id: merged [start, end] spans the food's successful searches really read}. A run: query_id, observed_at,
+    coverage (COMPLETE / LIMITED / PARTIAL / ...), observed (the run returned a result), oldest (publication time of the
+    oldest post it returned). Only a COMPLETE run is known to have read its full 24 h; any other read only back to its
+    oldest post (nothing, when it returned none)."""
+    by = defaultdict(list)
+    for r in runs:
+        at = aware(r.get('observed_at'))
+        if not r.get('observed') or at is None:
+            continue
+        lo = at - timedelta(hours=READ_HOURS)
+        if r.get('coverage') != 'COMPLETE':
+            first = aware(r.get('oldest'))
+            lo = max(lo, first) if first is not None else at
+        by[r.get('query_id') or '-'].append([min(lo, at), at])
+    return {q: _merge(v) for q, v in by.items()}
+
+
+def protocol_days(runs, posts, days):
+    """{day: {'state', 'posts', 'lower_bound', 'queries'}} for each KST day in `days`. posts: (item_key, published_at,
+    query_id) of every post the food's own searches returned; a post counts once a day however many runs returned it."""
+    spans = run_spans(runs)
+    seen = {}
+    for key, published, query in posts:
+        at = aware(published)
+        if at is None:
+            continue
+        rec = seen.setdefault(key, [at, set()])
+        rec[1].add(query or '-')
+    out = {}
+    for day in days:
+        start, end = day_bounds(day)
+        full, part = set(), set()
+        for q, sp in spans.items():
+            if any(lo <= start and end <= hi for lo, hi in sp):
+                full.add(q)
+            elif any(lo < end and start < hi for lo, hi in sp):
+                part.add(q)
+        if not full and not part:
+            out[day] = {'state': 'NOT_OBSERVED', 'posts': None, 'lower_bound': None, 'queries': []}
+            continue
+        read = full | part
+        n = sum(1 for at, qs in seen.values() if start <= at < end and qs & read)
+        if part:
+            out[day] = {'state': 'LIMITED', 'posts': None, 'lower_bound': n, 'queries': sorted(read)}
+        else:
+            out[day] = {'state': 'COMPLETE', 'posts': n, 'lower_bound': None, 'queries': sorted(full)}
+    return out
+
+
+def max_read_posts(runs, posts, day):
+    """The most posts one successful search of `day` returned from its own read span (the wake-up signal of a DORMANT food,
+    searched weekly: one search cannot make a complete day). A lower bound when the search was page-capped."""
+    best = None
+    stamps = [aware(p[1]) for p in posts if aware(p[1]) is not None]
+    for r in runs:
+        at = aware(r.get('observed_at'))
+        if not r.get('observed') or at is None or kst_day(at) != day:
+            continue
+        lo = at - timedelta(hours=READ_HOURS)
+        n = sum(1 for s in stamps if lo <= s <= at)
+        best = n if best is None else max(best, n)
+    return best
+
+
+# ---------------------------------------------------------------- components (F03)
+
+def _window(days_map, end, n):
+    return [days_map.get(end - timedelta(days=i)) for i in range(n - 1, -1, -1)]   # oldest first
+
+
+def _complete(recs):
+    return all(r is not None and r['state'] == 'COMPLETE' for r in recs)
+
+
+def _same_queries(recs):
+    return len({tuple(r['queries']) for r in recs}) == 1
+
+
+def _states(recs):
+    return [r['state'] if r else 'NOT_OBSERVED' for r in recs]
+
+
+def popularity(days_map, d, v):
+    recs = _window(days_map, d, 7)
+    comp = [r['posts'] for r in recs if r and r['state'] == 'COMPLETE']
+    if len(comp) < v['p_min_days']:
+        return None, {'complete_days': len(comp), 'reason': 'NOT_ENOUGH_COMPLETE_DAYS', 'states': _states(recs)}
+    x7 = sum(comp) * 7.0 / len(comp)
+    p = clamp(100 * math.log1p(x7) / math.log1p(v['x_ref_posts_7d']))
+    return p, {'posts_7d': round(x7, 1), 'complete_days': len(comp), 'estimated': len(comp) < 7, 'x_ref_posts_7d': v['x_ref_posts_7d'],
+               'formula': '100*ln(1+x7)/ln(1+x_ref)'}
+
+
+def growth(days_map, d, v):
+    recs = _window(days_map, d, 6)
+    if not _complete(recs):
+        return None, {'reason': 'INCOMPLETE_WINDOW', 'states': _states(recs)}
+    if not _same_queries(recs):
+        return None, {'reason': 'QUERY_SET_CHANGED'}
+    p = sum(r['posts'] for r in recs[:3])
+    c = sum(r['posts'] for r in recs[3:])
+    g = math.log((c + 1.0) / (p + 1.0))
+    return clamp(50 + 50 * math.tanh(g / v['growth_scale'])), {
+        'recent_72h': c, 'previous_72h': p, 'recent_days': [r['posts'] for r in recs[3:]], 'log_growth': round(g, 4),
+        'rate': round((c - p) / p, 4) if p > 0 else None, 'formula': '50+50*tanh(ln((c+1)/(p+1))/%s)' % v['growth_scale']}
+
+
+def acceleration(days_map, d, v):
+    recs = _window(days_map, d, 9)
+    if not _complete(recs):
+        return None, {'reason': 'INCOMPLETE_WINDOW', 'states': _states(recs)}
+    if not _same_queries(recs):
+        return None, {'reason': 'QUERY_SET_CHANGED'}
+    i1, i2, i3 = (sum(r['posts'] for r in recs[k:k + 3]) for k in (0, 3, 6))
+    g1, g2 = math.log((i2 + 1.0) / (i1 + 1.0)), math.log((i3 + 1.0) / (i2 + 1.0))
+    return clamp(50 + 50 * math.tanh((g2 - g1) / v['acceleration_scale'])), {'intervals': [i1, i2, i3], 'g1': round(g1, 4),
+                                                                              'g2': round(g2, 4)}
+
+
+def sustain(days_map, d, v):
+    recs = _window(days_map, d, v['sustain_days'])
+    comp = [r['posts'] for r in recs if r and r['state'] == 'COMPLETE']
+    if len(comp) < v['sustain_min_days']:
+        return None, {'complete_days': len(comp), 'reason': 'NOT_ENOUGH_COMPLETE_DAYS'}
+    share = sum(1 for x in comp if x >= v['sustain_min_posts']) / float(len(comp))
+    return clamp(100 * share), {'complete_days': len(comp), 'active_share': round(share, 3), 'min_posts': v['sustain_min_posts']}
+
+
+def diffusion(days_map, d, ctx, v):
+    seven = [d - timedelta(days=i) for i in range(7)]
+    ig = [days_map.get(x) for x in seven]
+    ig_seen = any(r and r['state'] == 'COMPLETE' for r in ig)
+    press_seen = any(x in ctx.get('press_observed', ()) for x in seven)
+    rss_seen = any(x in ctx.get('rss_observed', ()) for x in seven)
+    if not (ig_seen or press_seen or rss_seen):
+        return None, {'reason': 'NO_CHANNEL_OBSERVED'}
+    active = []
+    if any(r and r['state'] == 'COMPLETE' and r['posts'] > 0 for r in ig):
+        active.append('instagram_search')
+    if any((ctx.get('rss') or {}).get(x, 0) > 0 for x in seven):
+        active.append('google_trends_rss')
+    if any((ctx.get('press') or {}).get(x, 0) > 0 for x in seven):
+        active.append('press')
+    outlets = set()
+    for x in seven:
+        outlets |= set((ctx.get('outlets') or {}).get(x, ()))
+    e = len(active) + 0.5 * max(0, min(len(outlets), 5) - 1)
+    return clamp(100 * (1 - math.exp(-e / v['diffusion_scale']))), {'channels': active, 'press_outlets': len(outlets),
+                                                                      'observed': {'instagram_search': ig_seen, 'press': press_seen,
+                                                                                   'google_trends_rss': rss_seen}}
+
+
+def recency(days_map, d, ctx, post_times, v):
+    _, end = day_bounds(d)
+    horizon = end - timedelta(days=30)
+    times = [t for t in list(post_times) + list(ctx.get('evidence_times') or ()) if t is not None and horizon <= t < end]
+    if times:
+        last = max(times)
+        hours = max(0.0, (end - last).total_seconds() / 3600.0)
+        return clamp(100 * math.exp(-hours / v['recency_half_hours'])), {'last_evidence_at': last.isoformat(), 'hours': round(hours, 1)}
+    observed = any((r or {}).get('state') == 'COMPLETE' for r in _window(days_map, d, 30))
+    if observed:   # searched and read, nothing in 30 days: a real zero
+        return 0.0, {'reason': 'NO_EVIDENCE_IN_30_DAYS'}
+    return None, {'reason': 'NOT_OBSERVED'}
+
+
+def combine(c, weights, keys=COMPONENTS):
+    if any(c.get(k) is None for k in keys):
+        return None
+    total = sum(weights[k] for k in keys)
+    return round(sum(weights[k] * c[k] for k in keys) / total, 1)
+
+
+def rising_gate(c, info, v, verified):
+    """Every condition of a public RISING (F03): a verified food, a baseline (>= rising_min_previous posts in the previous
+    72 h), enough recent posts, an increase of >= rising_min_increase, spread over >= rising_min_days of the 3 recent days
+    (each above the previous window's daily mean: one day's burst is no rise), and D >= rising_min_detection."""
+    g = info.get('growth') or {}
+    prev, recent = g.get('previous_72h'), g.get('recent_72h')
+    days_up = sum(1 for x in g.get('recent_days') or () if prev is not None and x > prev / 3.0)
+    D = c.get('detection')
+    checks = {'verified': bool(verified),
+              'detection_known': D is not None,
+              'previous': prev is not None and prev >= v['rising_min_previous'],
+              'recent': recent is not None and recent >= v['rising_min_recent'],
+              'increase': prev is not None and recent is not None and recent > prev and recent >= prev * (1 + v['rising_min_increase']),
+              'days': days_up >= v['rising_min_days'],
+              'detection': D is not None and D >= v['rising_min_detection']}
+    return all(checks.values()), dict(checks, days_up=days_up)
+
+
+def evaluate_day(days_map, d, ctx, post_times, s, verified=True):
+    """Every component, D, T and the rising gate of one food as of the end of KST day d (data read so far)."""
+    v = s['v2']
+    c, info = {}, {}
+    c['popularity'], info['popularity'] = popularity(days_map, d, v)
+    c['growth'], info['growth'] = growth(days_map, d, v)
+    c['acceleration'], info['acceleration'] = acceleration(days_map, d, v)
+    c['diffusion'], info['diffusion'] = diffusion(days_map, d, ctx, v)
+    c['recency'], info['recency'] = recency(days_map, d, ctx, post_times, v)
+    c['sustain'], info['sustain'] = sustain(days_map, d, v)
+    c['detection'] = combine(c, s['v2_detection_weights'])
+    c['tracking'] = combine(c, s['v2_tracking_weights'])
+    c['detection_short'] = combine(c, s['v2_detection_weights'], SHORT)
+    missing = [k for k in COMPONENTS if c[k] is None]
+    if missing:
+        info['missing'] = missing
+    ok, gate = rising_gate(c, info, v, verified)
+    rec = days_map.get(d) or {'state': 'NOT_OBSERVED', 'posts': None}
+    return {'day': d.isoformat(), 'day_state': rec['state'], 'posts': rec.get('posts'), 'lower_bound': rec.get('lower_bound'),
+            'posts_7d': (info['popularity'] or {}).get('posts_7d'), 'components': c, 'info': info, 'rising': ok, 'gate': gate}
+
+
+# ---------------------------------------------------------------- lifecycle and public status (F04/F05)
+
+def new_state():
+    return {'lifecycle': 'ACTIVE', 'episode_no': 1, 'sustained': False, 'public_status': 'UNKNOWN',
+            'streaks': {'low': 0, 'high': 0, 'dormant': 0, 'sustain': 0, 'unknown': 0}}
+
+
+def advance(state, row, s):
+    """One finalized day: the next state and the transitions it made. Pure. A day without a popularity value is UNKNOWN:
+    it breaks every streak and changes no state (fail closed). The thresholds are v2_lifecycle."""
+    L = s['v2_lifecycle']
+    st = deepcopy(state)
+    k = st['streaks']
+    c = row['components']
+    P, G, posts7 = c.get('popularity'), c.get('growth'), row.get('posts_7d')
+    events = []
+
+    def move(to, reason):
+        events.append({'axis': 'LIFECYCLE', 'from': st['lifecycle'], 'to': to, 'reason': reason})
+        st['lifecycle'] = to
+        k['low'] = k['high'] = 0
+        if to in ('DORMANT', 'ACTIVE'):   # the dormancy count runs across ACTIVE and COOLING, ends on entering or leaving DORMANT
+            k['dormant'] = 0
+
+    known = P is not None
+    if not known:
+        for key in ('low', 'high', 'dormant', 'sustain'):
+            k[key] = 0
+        k['unknown'] += 1
+    else:
+        k['unknown'] = 0
+    lc = st['lifecycle']
+    if lc == 'DORMANT':
+        wake = (known and P >= L['reactivate_p']) or (row.get('max_read_posts') or 0) >= L['wake_posts_24h']
+        if wake:
+            move('ACTIVE', 'WAKE_P' if known and P >= L['reactivate_p'] else 'WAKE_SEARCH_POSTS')
+            st['episode_no'] += 1
+            events.append({'axis': 'EPISODE', 'from': None, 'to': st['episode_no'], 'reason': 'REENTRY'})
+    elif known:
+        dorm = P < L['dormant_p'] and posts7 is not None and posts7 < L['dormant_max_posts_7d'] and not (G is not None and G >= L['reversal_growth'])
+        k['dormant'] = k['dormant'] + 1 if dorm else 0
+        if lc == 'ACTIVE':
+            k['low'] = k['low'] + 1 if P < L['cooling_p'] else 0
+            fast = P < L['cooling_fast_p'] and G is not None and G <= L['decline_max_growth']
+            if k['dormant'] >= L['dormant_days']:
+                move('DORMANT', 'LOW_FOR_%d_DAYS' % L['dormant_days'])
+            elif k['low'] >= L['cooling_days'] or fast:
+                move('COOLING', 'LOW_AND_DECLINING' if fast else 'LOW_FOR_%d_DAYS' % L['cooling_days'])
+        elif lc == 'COOLING':
+            k['high'] = k['high'] + 1 if P >= L['reactivate_p'] else 0
+            if k['dormant'] >= L['dormant_days']:
+                move('DORMANT', 'LOW_FOR_%d_DAYS' % L['dormant_days'])
+            elif k['high'] >= L['reactivate_days']:
+                move('ACTIVE', 'RECOVERED_FOR_%d_DAYS' % L['reactivate_days'])
+    if st['lifecycle'] == 'DORMANT':
+        if st['sustained']:
+            events.append({'axis': 'SUSTAINED', 'from': True, 'to': False, 'reason': 'DORMANT'})
+        st['sustained'] = False
+        k['sustain'] = 0
+    elif known:
+        enter = P >= L['sustained_enter_p'] and posts7 is not None and posts7 >= L['sustained_enter_posts_7d']
+        keep = P >= L['sustained_keep_p'] and posts7 is not None and posts7 >= L['sustained_keep_posts_7d']
+        k['sustain'] = k['sustain'] + 1 if enter else 0
+        if not st['sustained'] and k['sustain'] >= L['sustained_enter_days']:
+            st['sustained'] = True
+            events.append({'axis': 'SUSTAINED', 'from': False, 'to': True, 'reason': 'ENTER_%d_DAYS' % L['sustained_enter_days']})
+        elif st['sustained'] and not keep:
+            st['sustained'] = False
+            events.append({'axis': 'SUSTAINED', 'from': True, 'to': False, 'reason': 'BELOW_KEEP'})
+    if row.get('rising'):
+        status = 'RISING'
+    elif not known:
+        status = 'UNKNOWN'
+    elif st['lifecycle'] == 'DORMANT':
+        status = 'NONE'
+    elif st['sustained']:
+        status = 'SUSTAINED'
+    elif c.get('detection') is None:
+        status = 'UNKNOWN'    # not sustained, and a rise could not be judged
+    else:
+        status = 'NONE'
+    if status != st['public_status']:
+        events.append({'axis': 'PUBLIC', 'from': st['public_status'], 'to': status, 'reason': 'DAILY_EVALUATION'})
+    st['public_status'] = status
+    return st, events
+
+
+def cadence_seconds(lifecycle, s):
+    """The search interval a lifecycle asks for (None: the target's own interval). Applied only when v2_lifecycle.mode is ON."""
+    L = s['v2_lifecycle']
+    if L.get('mode') != 'ON':
+        return None
+    return {'COOLING': int(L['cooling_hours'] * 3600), 'DORMANT': int(L['dormant_hours'] * 3600)}.get(lifecycle)
+
+
+# ---------------------------------------------------------------- public lists (F06)
+
+def _key_rising(it):
+    c = it['components']
+    return (-(c.get('detection') or 0), -(c.get('popularity') or 0), it['food_id'])
+
+
+def _key_sustained(it):
+    c = it['components']
+    return (-(c.get('popularity') or 0), -(c.get('tracking') if c.get('tracking') is not None else -1), it['food_id'])
+
+
+def build_lists(items, previous=None, limit=TOP_LIMIT):
+    """The two public lists from one evaluation of every verified food (items: food_id, name, public_status, components,
+    sparkline, ...). rising: status RISING by D (ties: P, then food_id); sustained: status SUSTAINED by P (ties: T, then
+    food_id). At most `limit`, never padded. A list's status: OK, EMPTY (foods were evaluated, none qualified) or
+    INSUFFICIENT_DATA (no food had the score the list ranks by). previous: the last snapshot's {list: {food_id: rank}}."""
+    previous = previous or {}
+    out = {}
+    for name, status, key, score in (('rising', 'RISING', _key_rising, 'detection'), ('sustained', 'SUSTAINED', _key_sustained, 'popularity')):
+        chosen = sorted((it for it in items if it['public_status'] == status), key=key)[:limit]
+        before = previous.get(name) or {}
+        rows = []
+        for n, it in enumerate(chosen, 1):
+            was = before.get(it['food_id'])
+            rows.append(dict(it, rank=n, previous_rank=was, rank_change=(was - n) if was else None,
+                             movement='NEW' if was is None else 'UP' if was > n else 'DOWN' if was < n else 'SAME'))
+        evaluable = any(it['components'].get(score) is not None for it in items)
+        out[name] = {'status': 'OK' if rows else ('EMPTY' if evaluable else 'INSUFFICIENT_DATA'), 'items': rows,
+                     'ranked_by': score, 'tie_break': ['popularity' if name == 'rising' else 'tracking', 'food_id']}
+    return out
+
+
+# ---------------------------------------------------------------- reading the observations
+
+def _rows(t, sql, binds=None):
+    return [dict(r) for r in t.rows(sql, binds or {})]
+
+
+def load_observations(store, since):
+    """{food_id: {'runs': [...], 'posts': [(item_key, published_at, query_id)]}} of every food's own Instagram searches
+    since `since` (core B5 tables: metric_observations, ingest_runs, run_items, source_items, food_mentions). {} when the
+    core tables are not there (an isolated trend store)."""
+    out = defaultdict(lambda: {'runs': [], 'posts': []})
+    try:
+        with store.tx() as t:
+            runs = _rows(t, "SELECT mo.food_id AS food_id, mo.ingest_run_id AS run_id, mo.observed_at AS observed_at, "
+                            "mo.coverage AS coverage, mo.value_state AS value_state, g.query_id AS query_id "
+                            "FROM metric_observations mo JOIN ingest_runs g ON g.ingest_run_id=mo.ingest_run_id "
+                            "WHERE mo.source_code='instagram_graph' AND mo.metric_code='instagram.observed_posts' "
+                            "AND mo.subject_kind='FOOD' AND mo.status='ACTIVE' AND mo.observed_at>=:b_s", {'b_s': since})
+            oldest = {r['run_id']: r['oldest'] for r in _rows(
+                t, "SELECT ri.ingest_run_id AS run_id, MIN(s.published_at) AS oldest FROM run_items ri "
+                   "JOIN source_items s ON s.item_key=ri.item_key JOIN ingest_runs g ON g.ingest_run_id=ri.ingest_run_id "
+                   "WHERE g.source_code='instagram_graph' AND g.observed_at>=:b_s GROUP BY ri.ingest_run_id", {'b_s': since})}
+            posts = _rows(t, "SELECT DISTINCT m.food_id AS food_id, m.item_key AS item_key, s.published_at AS published_at, "
+                             "g.query_id AS query_id FROM food_mentions m JOIN source_items s ON s.item_key=m.item_key "
+                             "JOIN run_items ri ON ri.item_key=m.item_key "
+                             "JOIN metric_observations mo ON mo.ingest_run_id=ri.ingest_run_id AND mo.food_id=m.food_id "
+                             "JOIN ingest_runs g ON g.ingest_run_id=ri.ingest_run_id "
+                             "WHERE m.source_code='instagram_graph' AND m.status IN ('ACTIVE','EXPIRED') "
+                             "AND mo.source_code='instagram_graph' AND mo.metric_code='instagram.observed_posts' AND mo.subject_kind='FOOD' "
+                             "AND mo.status='ACTIVE' AND s.published_at>=:b_p", {'b_p': since - timedelta(days=1)})
+    except Exception:
+        return {}
+    for r in runs:
+        out[r['food_id']]['runs'].append({'run_id': r['run_id'], 'query_id': r['query_id'], 'observed_at': aware(r['observed_at']),
+                                          'coverage': r['coverage'], 'observed': r['value_state'] == 'OBSERVED',
+                                          'oldest': aware(oldest.get(r['run_id']))})
+    for r in posts:
+        out[r['food_id']]['posts'].append((r['item_key'], aware(r['published_at']), r['query_id']))
+    return dict(out)
+
+
+def load_context(store, analytics, settings, food_id, end):
+    """Natural evidence of one food for diffusion and recency: press title mentions (full-panel days only) and Google
+    Trends RSS (B8 timeline). Never part of the series."""
+    from .trend_scoring import FoodScorer, series_from_timeline
+    ctx = {'press': {}, 'press_observed': set(), 'outlets': {}, 'rss': {}, 'rss_observed': set(), 'evidence_times': []}
+    try:
+        press = FoodScorer(store, analytics, settings)._press_series(food_id, end)
+        ctx['press'] = {d: v for d, (v, _) in press.days.items()}
+        ctx['press_observed'] = set(press.days)
+        ctx['outlets'] = {d: set(o) for d, o in (getattr(press, 'outlets', {}) or {}).items()}
+        if press.last_at:
+            ctx['evidence_times'].append(aware(press.last_at))
+    except Exception:
+        pass
+    if analytics is not None:
+        try:
+            tl = analytics.timeline(food_id, 45, end)
+            for entry in tl['series']:
+                if entry.get('source_code') == 'google_trends_rss' and entry.get('points'):
+                    rss = series_from_timeline(entry['points'], 'google_trends_rss')
+                    ctx['rss'] = {d: v for d, (v, _) in rss.days.items()}
+                    ctx['rss_observed'] = set(rss.days)
+                    for d, v in ctx['rss'].items():
+                        if v > 0:
+                            ctx['evidence_times'].append(day_bounds(d)[1] - timedelta(seconds=1))
+        except Exception:
+            pass
+    return ctx
+
+
+# ---------------------------------------------------------------- the worker step
+
+class TrendV2:
+    """Evaluates every approved food once per completed KST day (after grace_hours, so late reads of the day are in),
+    advances its lifecycle and public status and writes the public snapshot. Idempotent and restart-safe: a (food, day)
+    row is written once, with the state it produced, in one transaction."""
+
+    def __init__(self, store, analytics, settings):
+        self.store, self.analytics, self.settings = store, analytics, settings
+
+    def foods(self):
+        """Approved (VERIFIED) foods: food_id, canonical name."""
+        try:
+            with self.store.tx() as t:
+                return {r['food_id']: r['canonical_name'] for r in
+                        t.rows("SELECT food_id, canonical_name FROM food_entities WHERE status='ACTIVE'")}
+        except Exception:
+            return {}
+
+    def _state(self, t, food_id):
+        return t.one('SELECT * FROM tr_food_state WHERE food_id=:b_f', {'b_f': food_id}, 'tr_food_state')
+
+    def run(self, now=None):
+        s = self.settings.load()
+        v, L = s['v2'], s['v2_lifecycle']
+        if L.get('mode') == 'OFF':
+            return {'skipped': 'mode_off'}
+        now = now or self.store.now()
+        last_final = kst_day(now - timedelta(hours=v['grace_hours'])) - timedelta(days=1)
+        horizon = last_final - timedelta(days=v['backfill_days'])
+        since = day_bounds(horizon - timedelta(days=30))[0]
+        foods = self.foods()
+        obs = load_observations(self.store, since)
+        counts = defaultdict(int)
+        for fid, name in sorted(foods.items()):
+            data = obs.get(fid) or {'runs': [], 'posts': []}
+            with self.store.tx() as t:
+                row = self._state(t, fid)
+            first_obs = min((kst_day(r['observed_at']) for r in data['runs'] if r['observed_at']), default=None)
+            if row is None and first_obs is None:
+                counts['not_observed_yet'] += 1
+                continue
+            done = row['last_day_key'] if row else None
+            start = (datetime.strptime(done, '%Y-%m-%d').date() + timedelta(days=1)) if done else max(first_obs, horizon)
+            if start > last_final:
+                counts['up_to_date'] += 1
+                continue
+            all_days = [start - timedelta(days=30) + timedelta(days=i) for i in range((last_final - start).days + 31)]
+            days_map = protocol_days(data['runs'], data['posts'], all_days)
+            ctx = load_context(self.store, self.analytics, s, fid, last_final)
+            post_times = sorted(p[1] for p in data['posts'] if p[1] is not None)
+            state = (row['state_json'] if isinstance(row['state_json'], dict) else json.loads(row['state_json'])) if row else new_state()
+            d = start
+            while d <= last_final:
+                ev = evaluate_day(days_map, d, ctx, post_times, s, verified=True)
+                ev['max_read_posts'] = max_read_posts(data['runs'], data['posts'], d)
+                state, events = advance(state, ev, s)
+                ev.update(lifecycle=state['lifecycle'], public_status=state['public_status'], sustained=state['sustained'],
+                          episode_no=state['episode_no'], backfilled=(now - day_bounds(d)[1]) > timedelta(hours=v['grace_hours'] + 24))
+                self._write_day(fid, name, d, ev, state, events, now, s)
+                counts['days'] += 1
+                counts['events'] += len(events)
+                d += timedelta(days=1)
+            counts['foods'] += 1
+        snap = self.snapshot(now, foods)
+        return dict(counts, last_final_day=last_final.isoformat(), snapshot=snap)
+
+    def _write_day(self, fid, name, d, ev, state, events, now, s):
+        key = d.isoformat()
+        c = ev['components']
+        with self.store.tx() as t:
+            inserted = t.insert_ignore('tr_food_days', dict(
+                food_id=fid, day_key=key, policy_version=POLICY_VERSION, evaluated_at=now, day_state=ev['day_state'], posts=ev['posts'],
+                posts_7d=ev['posts_7d'], popularity=c['popularity'], growth=c['growth'], acceleration=c['acceleration'],
+                diffusion=c['diffusion'], recency=c['recency'], sustain=c['sustain'], detection=c['detection'], tracking=c['tracking'],
+                rising=1 if ev['rising'] else 0, lifecycle=state['lifecycle'], public_status=state['public_status'],
+                episode_no=state['episode_no'], components_json=_jsonable(ev)))
+            if not inserted:
+                return   # evaluated by an earlier (interrupted) cycle: the state row was written with it
+            old = self._state(t, fid)
+            cad = cadence_seconds(state['lifecycle'], s)
+            values = dict(food_name=name, lifecycle=state['lifecycle'], public_status=state['public_status'],
+                          sustained=1 if state['sustained'] else 0, episode_no=state['episode_no'], last_day_key=key,
+                          cadence_seconds=cad, state_json=state, policy_version=POLICY_VERSION, updated_at=now)
+            if old:
+                changed = old['lifecycle'] != state['lifecycle']
+                values.update(revision=old['revision'] + 1, lifecycle_since=now if changed else old['lifecycle_since'])
+                t.update('tr_food_state', {'food_id': fid}, values)
+            else:
+                t.insert('tr_food_state', dict(values, food_id=fid, verification='VERIFIED', lifecycle_since=now, revision=1, created_at=now))
+                t.insert('tr_food_episodes', dict(episode_id=new_id('TREP'), food_id=fid, episode_no=1, started_day=key, ended_day=None,
+                                                  start_reason='FIRST_EVALUATION', end_reason=None, created_at=now, updated_at=now))
+            for e in events:
+                self.store.event(t, 'FOOD', fid, 'V2_' + e['axis'], ACTOR, e['reason'], from_state=_s(e['from']), to_state=_s(e['to']),
+                                 details={'day': key, 'policy': POLICY_VERSION})
+                if e['axis'] == 'LIFECYCLE' and e['to'] == 'DORMANT':
+                    t.execute("UPDATE tr_food_episodes SET ended_day=:b_d, end_reason=:b_r, updated_at=:b_n "
+                              "WHERE food_id=:b_f AND ended_day IS NULL", {'b_d': key, 'b_r': e['reason'], 'b_n': now, 'b_f': fid})
+                if e['axis'] == 'EPISODE':
+                    t.insert('tr_food_episodes', dict(episode_id=new_id('TREP'), food_id=fid, episode_no=e['to'], started_day=key,
+                                                      ended_day=None, start_reason=e['reason'], end_reason=None, created_at=now, updated_at=now))
+
+    def _sparkline(self, t, fid, end_key, n=7):
+        rows = {r['day_key']: r for r in t.rows("SELECT day_key, day_state, posts FROM tr_food_days WHERE food_id=:b_f AND policy_version=:b_p "
+                                                "AND day_key<=:b_e", {'b_f': fid, 'b_p': POLICY_VERSION, 'b_e': end_key}, 'tr_food_days')}
+        end = datetime.strptime(end_key, '%Y-%m-%d').date()
+        out = []
+        for i in range(n - 1, -1, -1):
+            k = (end - timedelta(days=i)).isoformat()
+            r = rows.get(k)
+            out.append({'date': k, 'value': r['posts'] if r and r['day_state'] == 'COMPLETE' else None,
+                        'state': r['day_state'] if r else 'NOT_OBSERVED'})
+        return out
+
+    def snapshot(self, now, foods=None):
+        """The public lists from the latest evaluated day of every verified food (one snapshot; written only when it differs
+        from the last one)."""
+        foods = foods if foods is not None else self.foods()
+        with self.store.tx() as t:
+            states = {r['food_id']: r for r in t.rows('SELECT * FROM tr_food_state', table='tr_food_state') if r['food_id'] in foods}
+            if not states:
+                as_of = None
+            else:
+                as_of = max(r['last_day_key'] for r in states.values())
+            items = []
+            for fid, st in sorted(states.items()):
+                day = t.one('SELECT * FROM tr_food_days WHERE food_id=:b_f AND day_key=:b_d AND policy_version=:b_p',
+                            {'b_f': fid, 'b_d': as_of, 'b_p': POLICY_VERSION}, 'tr_food_days')
+                if day is None:   # not evaluated for the snapshot's day: unknown, never last week's status
+                    items.append({'food_id': fid, 'name': foods[fid], 'public_status': 'UNKNOWN', 'components': {}, 'lifecycle': st['lifecycle']})
+                    continue
+                ev = day['components_json'] or {}
+                g = (ev.get('info') or {}).get('growth') or {}
+                items.append({'food_id': fid, 'name': foods[fid], 'public_status': day['public_status'], 'lifecycle': day['lifecycle'],
+                              'components': {k: (ev.get('components') or {}).get(k) for k in COMPONENTS + ('detection', 'tracking')},
+                              'posts_7d': day['posts_7d'], 'estimated_7d': ((ev.get('info') or {}).get('popularity') or {}).get('estimated'),
+                              'growth_rate': g.get('rate'), 'recent_72h': g.get('recent_72h'), 'previous_72h': g.get('previous_72h'),
+                              'sparkline': self._sparkline(t, fid, as_of)})
+            last = t.one('SELECT * FROM tr_top_snapshots ORDER BY calculated_at DESC' + t.limit(1), table='tr_top_snapshots')
+            # rank change is against the last snapshot of an EARLIER day; a re-run of the same day keeps that comparison
+            lp = (last or {}).get('payload_json') or {}
+            if last and last['as_of_day'] != as_of:
+                previous = {name: {it['food_id']: it['rank'] for it in (lp.get(name) or {}).get('items') or []} for name in ('rising', 'sustained')}
+                previous_day = last['as_of_day']
+            else:
+                previous, previous_day = lp.get('previous_ranks') or {}, lp.get('previous_as_of_day')
+            lists = build_lists(items, previous)
+            payload = {'policy_version': POLICY_VERSION, 'as_of_day': as_of, 'foods_evaluated': len(items),
+                       'previous_ranks': previous, 'previous_as_of_day': previous_day, **lists}
+            key = digest(json.dumps(_jsonable(payload), sort_keys=True, ensure_ascii=False))
+            if last and last['snapshot_key'] == key:
+                return {'snapshot_id': last['snapshot_id'], 'unchanged': True, 'as_of_day': as_of}
+            sid = new_id('TRTOP')
+            t.insert('tr_top_snapshots', dict(snapshot_id=sid, snapshot_key=key, as_of_day=as_of, calculated_at=now, policy_version=POLICY_VERSION,
+                                              payload_json=_jsonable(payload)))
+        return {'snapshot_id': sid, 'unchanged': False, 'as_of_day': as_of,
+                'rising': lists['rising']['status'], 'sustained': lists['sustained']['status']}
+
+
+def _s(v):
+    return None if v is None else str(v)
+
+
+def _jsonable(v):
+    if isinstance(v, dict):
+        return {str(k): _jsonable(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple, set)):
+        return [_jsonable(x) for x in (sorted(v) if isinstance(v, set) else v)]
+    if isinstance(v, datetime):
+        return v.isoformat()
+    if hasattr(v, 'isoformat'):
+        return v.isoformat()
+    if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
+        return None
+    return v
+
+
+# ---------------------------------------------------------------- readers for the API and the admin
+
+def latest_snapshot(store):
+    try:
+        with store.tx() as t:
+            return t.one('SELECT * FROM tr_top_snapshots ORDER BY calculated_at DESC' + t.limit(1), table='tr_top_snapshots')
+    except Exception:
+        return None
+
+
+def food_cadence(read_one, food_id, default_seconds):
+    """The interval the core scheduler uses for a food's next search: the lifecycle's (COOLING / DORMANT, written only when
+    v2_lifecycle.mode is ON) when longer than the target's own, else the target's. Any failure reading the trend table keeps
+    the target's interval (the core never depends on the trend tables)."""
+    try:
+        row = read_one(food_id)
+    except Exception:
+        return default_seconds
+    sec = (row or {}).get('cadence_seconds')
+    try:
+        sec = int(sec) if sec is not None else None
+    except (TypeError, ValueError):
+        sec = None
+    return max(default_seconds, sec) if sec else default_seconds

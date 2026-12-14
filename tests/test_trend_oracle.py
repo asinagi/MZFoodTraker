@@ -138,5 +138,108 @@ class TrendOnOracle(unittest.TestCase):
         self.assertEqual(len([x for x in w.decisions(term['term_id']) if x['outcome'] == 'APPROVE']), 1)
 
 
+@unittest.skipUnless(ORACLE_READY, SKIP_REASON)
+class TrendV2OnOracle(unittest.TestCase):
+    """trend-v2.0 (2026-12-14, request F04/F05): the v3 tables on Oracle, the daily worker step written twice (idempotent), a
+    restart after a crash mid-run, the public TOP read in a READ ONLY transaction, and the audited manual lifecycle change
+    with its revision check. Observations are injected as in test_trend_v2.WorkerTest; nothing is collected."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.db = oracle_target()
+
+    @classmethod
+    def tearDownClass(cls):
+        try:
+            drop_trend_tables(cls.db)
+        finally:
+            cls.db.close()
+
+    def test_daily_step_persists_once_and_reads_back(self):
+        from datetime import datetime, timezone
+        from unittest import mock
+        from food_trends import trend_v2 as v2
+        from food_trends.target_repository import TargetRepository
+        from food_trends.trend_admin import TrendAdmin
+        from food_trends.trend_public import TrendPublic
+        from food_trends.trend_settings import TrendSettings
+        from food_trends.trend_store import TrendStore
+        from food_trends.food_service import FoodError
+        from test_trend_v2 import D0, hourly_runs, posts_by_day
+        reset_target_schema(self.db)
+        TargetRepository(self.db).migrate()
+        now = [datetime(2026, 12, 12, 0, tzinfo=timezone.utc)]
+        store = TrendStore(self.db, lambda: now[0])
+        self.assertEqual(store.migrate()['version'], 3)
+        self.assertEqual(store.migrate()['applied'], [])                        # a restart: nothing to do
+        runs = hourly_runs(D0 - timedelta(days=1), D0 + timedelta(days=11))
+        obs = {'FOOD_A': {'runs': runs, 'posts': posts_by_day([4] * 8 + [10, 20, 40])},
+               'FOOD_B': {'runs': runs, 'posts': posts_by_day([30] * 11)}}
+        foods = {'FOOD_A': '가', 'FOOD_B': '나', 'FOOD_C': '다'}
+
+        def run(crash_at=None):
+            real, calls = v2.TrendV2._write_day, {'n': 0}
+
+            def write(self_, *a, **k):
+                calls['n'] += 1
+                if calls['n'] == crash_at:
+                    raise RuntimeError('crash')
+                return real(self_, *a, **k)
+            with mock.patch.object(v2, 'load_observations', lambda s, since: obs), \
+                    mock.patch.object(v2.TrendV2, 'foods', lambda self_: foods), \
+                    mock.patch.object(v2.TrendV2, '_write_day', write):
+                return v2.TrendV2(store, None, TrendSettings(store)).run(now[0])
+
+        def count(table):
+            with store.tx() as t:
+                return t.scalar('SELECT count(*) n FROM %s' % table)
+        with self.assertRaises(RuntimeError):
+            run(crash_at=5)
+        self.assertEqual(count('tr_food_days'), 4)                              # each day's writes commit together
+        out = run()
+        self.assertEqual((out['last_final_day'], out['not_observed_yet']), ('2026-12-11', 1))
+        self.assertEqual(count('tr_food_days'), 24)
+        again = run()
+        self.assertEqual((count('tr_food_days'), again['up_to_date']), (24, 2))
+        self.assertTrue(again['snapshot']['unchanged'])
+        self.assertEqual(count('tr_top_snapshots'), 1)
+        with store.tx() as t:
+            a = t.one("SELECT * FROM tr_food_state WHERE food_id='FOOD_A'", table='tr_food_state')
+            b = t.one("SELECT * FROM tr_food_state WHERE food_id='FOOD_B'", table='tr_food_state')
+        self.assertEqual((a['lifecycle'], a['public_status'], a['last_day_key']), ('ACTIVE', 'RISING', '2026-12-11'))
+        self.assertEqual(b['public_status'], 'SUSTAINED')
+        settle_after_ddl(self.db)                                               # READ ONLY transactions refuse fresh tables
+        public = TrendPublic(self.db)
+        top = public.top()
+        self.assertEqual((top['as_of_date'], [i['name'] for i in top['rising']['items']], [i['name'] for i in top['sustained']['items']]),
+                         ('2026-12-11', ['가'], ['나']))
+        self.assertNotIn('FOOD_C', str(top))
+        # manual lifecycle change: audited, revision-checked, and it takes the food out of the next snapshot
+        admin = TrendAdmin(store, clock=lambda: now[0])
+        with self.assertRaises(FoodError) as stale:
+            admin.act('v2_lifecycle', {'food_id': 'FOOD_B', 'lifecycle': 'DORMANT', 'expected_revision': b['revision'] - 1,
+                                       'actor_ref': 'tester', 'reason': 'stale revision'})
+        self.assertEqual(stale.exception.status, 409)
+        moved = admin.act('v2_lifecycle', {'food_id': 'FOOD_B', 'lifecycle': 'DORMANT', 'expected_revision': b['revision'],
+                                           'actor_ref': 'tester', 'reason': 'manual check'})
+        self.assertEqual(moved['state']['lifecycle'], 'DORMANT')
+        self.assertIn('V2_LIFECYCLE_MANUAL', [e['action'] for e in moved['events']])
+        now[0] += timedelta(days=1)                                             # next day (12-12 final): the dormant food is off the lists
+        obs['FOOD_A']['runs'] = obs['FOOD_B']['runs'] = hourly_runs(D0 - timedelta(days=1), D0 + timedelta(days=12))
+        run()
+        top = TrendPublic(self.db).top()
+        self.assertEqual(top['as_of_date'], '2026-12-12')
+        self.assertNotIn('나', [i['name'] for i in top['sustained']['items'] + top['rising']['items']])
+        with store.tx() as t:
+            st = t.one("SELECT * FROM tr_food_state WHERE food_id='FOOD_B'", table='tr_food_state')
+            eps = t.rows("SELECT * FROM tr_food_episodes WHERE food_id='FOOD_B' ORDER BY episode_no", table='tr_food_episodes')
+            kept = t.scalar("SELECT count(*) n FROM tr_food_days WHERE food_id='FOOD_B'")
+        # P >= 30 woke it the next day: a new episode of the same FOOD_ID, off the lists until three fresh sustained days
+        self.assertEqual((st['lifecycle'], st['public_status'], st['episode_no']), ('ACTIVE', 'NONE', 2))
+        self.assertEqual([(e['episode_no'], e['start_reason'], e['end_reason']) for e in eps],
+                         [(1, 'FIRST_EVALUATION', 'MANUAL'), (2, 'REENTRY', None)])
+        self.assertEqual(kept, 13)                                              # 11-30 .. 12-12: nothing deleted
+
+
 if __name__ == '__main__':
     unittest.main()

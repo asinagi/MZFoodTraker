@@ -117,7 +117,7 @@ class OpenApiDocument(unittest.TestCase):
         self.assertEqual(document_problems(doc), [])
         # 7 B8 routes + public-supply, videos, search-interest, instagram-insights, trends-explore + TREND-UPGRADE lists, food trend
         # + 7 public-data (FS-ORACLE-1) + search-trends (GT-PIPELINE-1)
-        self.assertEqual(len(doc['paths']), 23)   # + /trends/candidates/{candidate_id} (2026-12-10)
+        self.assertEqual(len(doc['paths']), 23)   # 2026-12-14: + /trends/top, - /trends/candidates/{candidate_id} (admin-only)
         self.assertTrue(all(p.startswith(contract.BASE_PATH + '/') for p in doc['paths']))
         self.assertEqual(doc['security'], [])
 
@@ -154,7 +154,7 @@ class OpenApiDocument(unittest.TestCase):
         self.assertEqual(doc['components']['parameters']['Metric']['schema']['enum'], [contract.METRIC_CODE])
         full = contract.openapi()
         self.assertEqual(set(trend_paths), {contract.BASE_PATH + '/trends/lists', contract.BASE_PATH + '/foods/{food_id}/trend',
-                                            contract.BASE_PATH + '/trends/candidates/{candidate_id}'})
+                                            contract.BASE_PATH + '/trends/top'})
         for name in ('TrendListEntry', 'FoodTrend'):
             self.assertIn('components', full['components']['schemas'][name]['properties'])
         self.assertIn('algorithm_version', full['components']['schemas']['TrendList']['properties'])

@@ -131,6 +131,117 @@ class TrendAdmin:
 
     # actions ----------------------------------------------------------------------------------------------------
 
+    # trend-v2.0 (2026-12-14, F08) ------------------------------------------------------------------------------
+
+    def v2(self):
+        """Scores, lifecycle and public status of every approved food, the newest TOP snapshot, recent transitions and the
+        v2 settings with their change history (admin only)."""
+        from .trend_v2 import POLICY_VERSION, latest_snapshot
+        s = self.settings.load()
+        with self.store.tx() as t:
+            states = t.rows('SELECT * FROM tr_food_state ORDER BY food_name', table='tr_food_state')
+            latest = {}
+            for st in states:
+                latest[st['food_id']] = t.one('SELECT * FROM tr_food_days WHERE food_id=:b_f AND day_key=:b_d AND policy_version=:b_p',
+                                              {'b_f': st['food_id'], 'b_d': st['last_day_key'], 'b_p': POLICY_VERSION}, 'tr_food_days')
+            events = t.rows("SELECT * FROM tr_events WHERE subject_kind='FOOD' AND action LIKE 'V2_%' ORDER BY occurred_at DESC" + t.limit(100),
+                            table='tr_events')
+            probes = t.rows("SELECT probe_id, term_id, status, selected_at, released_at, release_reason, stats_json FROM tr_probes "
+                            "WHERE status='ACTIVE' ORDER BY selected_at", table='tr_probes')
+        snap = latest_snapshot(self.store)
+        keys = ('v2', 'v2_lifecycle', 'v2_detection_weights', 'v2_tracking_weights')
+        foods = []
+        for st in states:
+            d = latest.get(st['food_id']) or {}
+            info = (d.get('components_json') or {}).get('info') or {}
+            foods.append({'food_id': st['food_id'], 'name': st['food_name'], 'verification': st['verification'], 'lifecycle': st['lifecycle'],
+                          'lifecycle_since': st['lifecycle_since'], 'public_status': st['public_status'], 'sustained': bool(st['sustained']),
+                          'episode_no': st['episode_no'], 'cadence_seconds': st['cadence_seconds'], 'last_day': st['last_day_key'],
+                          'revision': st['revision'],
+                          'streaks': (st['state_json'] or {}).get('streaks'),
+                          'day_state': d.get('day_state'), 'posts': d.get('posts'), 'posts_7d': d.get('posts_7d'),
+                          'components': {k: d.get(k) for k in ('popularity', 'growth', 'acceleration', 'diffusion', 'recency', 'sustain',
+                                                               'detection', 'tracking')},
+                          'detection_short': ((d.get('components_json') or {}).get('components') or {}).get('detection_short'),
+                          'gate': (d.get('components_json') or {}).get('gate'), 'missing': info.get('missing') or []})
+        return {'policy_version': POLICY_VERSION, 'settings': {k: s[k] for k in keys}, 'foods': foods,
+                'snapshot': {'snapshot_id': snap['snapshot_id'], 'calculated_at': snap['calculated_at'], 'as_of_day': snap['as_of_day'],
+                             'payload': snap['payload_json']} if snap else None,
+                'events': events, 'settings_history': [h for h in self.settings.history() if h['subject_id'] in keys],
+                'probes': [dict(p, verification='CANDIDATE', lifecycle='PROVISIONAL') for p in probes]}
+
+    def v2_food(self, food_id):
+        from .trend_v2 import POLICY_VERSION
+        with self.store.tx() as t:
+            st = t.one('SELECT * FROM tr_food_state WHERE food_id=:b_f', {'b_f': food_id}, 'tr_food_state')
+            if not st:
+                raise FoodError('평가 기록이 없는 음식입니다.', 404)
+            days = t.rows('SELECT * FROM tr_food_days WHERE food_id=:b_f AND policy_version=:b_p ORDER BY day_key',
+                          {'b_f': food_id, 'b_p': POLICY_VERSION}, 'tr_food_days')
+            episodes = t.rows('SELECT * FROM tr_food_episodes WHERE food_id=:b_f ORDER BY episode_no', {'b_f': food_id}, 'tr_food_episodes')
+            events = t.rows("SELECT * FROM tr_events WHERE subject_kind='FOOD' AND subject_id=:b_f ORDER BY occurred_at DESC" + t.limit(200),
+                            {'b_f': food_id}, 'tr_events')
+        return {'state': st, 'days': days, 'episodes': episodes, 'events': events}
+
+    def candidate_lists(self, rank_type, limit=30):
+        """The candidate lists (new_candidates, early_candidates, candidate_rising/popular/tracked) and the legacy food lists:
+        admin-only since 2026-12-14 (F06), read from the same snapshots the public API served before."""
+        from .trend_public import TYPES, TrendPublic
+        if rank_type not in TYPES:
+            raise FoodError('목록 종류를 확인하세요: ' + ', '.join(TYPES))
+        try:
+            n = int(limit or 30)
+        except (TypeError, ValueError):
+            raise FoodError('limit은 1~100 사이 숫자입니다.') from None
+        return TrendPublic(self.store.db).lists(rank_type, max(1, min(n, 100)))
+
+    def candidate_detail(self, term_id):
+        from .trend_public import CandidateNotFound, TrendPublic
+        try:
+            return TrendPublic(self.store.db).candidate(term_id, self.clock())
+        except CandidateNotFound:
+            raise FoodError('최근 30일 후보 목록에 오른 적 없는 후보입니다.', 404) from None
+
+    def _v2_lifecycle(self, body, actor, reason):
+        """Manual lifecycle change of an approved food (audited; the next daily evaluation continues from it). DORMANT closes
+        the episode, ACTIVE from DORMANT opens a new one (same FOOD_ID)."""
+        from .trend_schema import V2_LIFECYCLE
+        from .trend_store import new_id
+        from .trend_v2 import cadence_seconds
+        to = body.get('lifecycle')
+        if to not in V2_LIFECYCLE or to == 'PROVISIONAL':
+            raise FoodError('생애주기는 ACTIVE·COOLING·DORMANT 중 하나입니다.')
+        now = self.clock()
+        s = self.settings.load()
+        with self.store.tx() as t:
+            st = t.one('SELECT * FROM tr_food_state WHERE food_id=:b_f', {'b_f': body.get('food_id')}, 'tr_food_state')
+            if not st:
+                raise FoodError('평가 기록이 없는 음식입니다.', 404)
+            if body.get('expected_revision') is not None and body['expected_revision'] != st['revision']:
+                raise FoodError('다른 처리로 상태가 바뀌었습니다. 새로 조회하세요.', 409)
+            if st['lifecycle'] == to:
+                raise FoodError('이미 그 상태입니다.')
+            state = dict(st['state_json'] or {})
+            streaks = dict(state.get('streaks') or {}, low=0, high=0, dormant=0)
+            if to == 'DORMANT':      # as the daily step does: a dormant food re-enters with a fresh sustained-entry count
+                streaks['sustain'] = 0
+            episode = st['episode_no']
+            if to == 'DORMANT':
+                t.execute('UPDATE tr_food_episodes SET ended_day=:b_d, end_reason=:b_r, updated_at=:b_n WHERE food_id=:b_f AND ended_day IS NULL',
+                          {'b_d': st['last_day_key'], 'b_r': 'MANUAL', 'b_n': now, 'b_f': st['food_id']})
+            elif st['lifecycle'] == 'DORMANT':
+                episode += 1
+                t.insert('tr_food_episodes', dict(episode_id=new_id('TREP'), food_id=st['food_id'], episode_no=episode, started_day=st['last_day_key'],
+                                                  ended_day=None, start_reason='MANUAL', end_reason=None, created_at=now, updated_at=now))
+            state.update(lifecycle=to, episode_no=episode, streaks=streaks, sustained=False if to == 'DORMANT' else state.get('sustained', False))
+            t.update('tr_food_state', {'food_id': st['food_id']}, {'lifecycle': to, 'lifecycle_since': now, 'episode_no': episode, 'state_json': state,
+                                                                    'sustained': 1 if state['sustained'] else 0,
+                                                                    'cadence_seconds': cadence_seconds(to, s), 'revision': st['revision'] + 1,
+                                                                    'updated_at': now})
+            self.store.event(t, 'FOOD', st['food_id'], 'V2_LIFECYCLE_MANUAL', actor, reason, from_state=st['lifecycle'], to_state=to,
+                             details={'episode_no': episode})
+        return self.v2_food(st['food_id'])
+
     def act(self, action, body):
         if not isinstance(body, dict):
             raise FoodError('요청을 확인하세요.')
@@ -141,6 +252,14 @@ class TrendAdmin:
             except SettingsError as exc:
                 raise FoodError(str(exc)) from None
             return self.overview()
+        if action == 'setting_rollback':
+            try:
+                self.settings.rollback(body.get('event_id'), actor, reason)
+            except SettingsError as exc:
+                raise FoodError(str(exc)) from None
+            return self.v2()
+        if action == 'v2_lifecycle':
+            return self._v2_lifecycle(body, actor, reason)
         handler = {'approve': self._approve, 'reject': self._reject, 'revoke': self._revoke, 'undo_merge': self._undo_merge,
                    'override': self._override, 'requeue': self._requeue}.get(action)
         if handler is None:

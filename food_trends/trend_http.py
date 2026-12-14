@@ -6,7 +6,12 @@ GET  /api/trend-admin/terms/<term_id>       one candidate: judgements, decisions
 GET  /api/trend-admin/worker                the trend worker's status file (Operational Monitor)
 GET  /api/trend-admin/policy                source policy and LLM transfer levels
 GET  /api/trend-admin/labels                admin decisions as evaluation labels (name + label only)
-POST /api/trend-admin/<approve|reject|revoke|undo_merge|override|requeue|setting>
+GET  /api/trend-admin/v2                    trend-v2.0: every food's scores, lifecycle, public status, the TOP snapshot, transitions,
+                                            the v2 settings and their history (2026-12-14, F08)
+GET  /api/trend-admin/v2/foods/<food_id>    one food's evaluated days, episodes and events
+GET  /api/trend-admin/candidate-lists?type= the candidate lists (admin-only since 2026-12-14) and the legacy food lists
+GET  /api/trend-admin/candidate/<term_id>   one candidate's detail (formerly the public /trends/candidates/<id>)
+POST /api/trend-admin/<approve|reject|revoke|undo_merge|override|requeue|setting|setting_rollback|v2_lifecycle>
 """
 import json
 import os
@@ -62,6 +67,14 @@ def get(handler, controller, path, params):
             result = admin.policy()
         elif name == 'labels':
             result = {'items': admin.export_labels()}
+        elif name == 'v2':
+            result = admin.v2()
+        elif name.startswith('v2/foods/'):
+            result = admin.v2_food(name.split('/', 2)[2])
+        elif name == 'candidate-lists':
+            result = admin.candidate_lists(params.get('type', ['new_candidates'])[0], params.get('limit', ['30'])[0])
+        elif name.startswith('candidate/'):
+            result = admin.candidate_detail(name.split('/', 1)[1])
         else:
             raise FoodError('경로를 찾을 수 없습니다.', 404)
         return handler.send(200, _clean(result))

@@ -309,6 +309,18 @@ class AdminRoutes(unittest.TestCase):
         self.assertIn(b"'/api/trend-admin/overview'", page)
         status, html = self.call('GET', '/')
         self.assertIn(b'id="trend-admin"', html)
+        # trend-v2.0 admin (2026-12-14, F08): the panel, its overview, candidate lists moved here, bad input answered 400
+        self.assertIn(b'id="trend-v2-admin"', html)
+        status, page = self.call('GET', '/trend_v2_admin.js')
+        self.assertEqual(status, 200)
+        self.assertIn(b"'/api/trend-admin/v2'", page)
+        status, v2 = self.call('GET', '/api/trend-admin/v2')
+        self.assertEqual(status, 200, v2)
+        self.assertEqual(v2['policy_version'], 'trend-v2.0')
+        self.assertEqual(set(v2['settings']), {'v2', 'v2_lifecycle', 'v2_detection_weights', 'v2_tracking_weights'})
+        self.assertEqual(self.call('GET', '/api/trend-admin/candidate-lists?type=new_candidates&limit=abc')[0], 400)
+        self.assertEqual(self.call('GET', '/api/trend-admin/candidate-lists?type=new_candidates')[0], 200)
+        self.assertEqual(self.call('GET', '/api/trend-admin/v2/foods/FOOD_NONE')[0], 404)
 
 
 
@@ -457,8 +469,12 @@ class PublicApi(unittest.TestCase):
 
     @unittest.skipUnless(KIWI, 'kiwipiepy is not installed')  # the rule tokenizer alone does not find 두쫀쿠 in these headlines
     def test_new_candidates_carry_links_not_headlines(self):
-        status, body = self.get('/api/v1/trends/lists?type=new_candidates&limit=5')
-        self.assertEqual(status, 200, body)
+        # 2026-12-14 (trend-v2.0, F06): unverified candidates are admin-only. The public API refuses the candidate list types
+        # and has no candidate detail route; the admin reads the same snapshots (trend_admin.candidate_lists / candidate_detail)
+        self.assertEqual(self.get('/api/v1/trends/lists?type=new_candidates&limit=5')[0], 400)
+        for kind in ('early_candidates', 'candidate_rising', 'candidate_popular', 'candidate_tracked'):
+            self.assertEqual(self.get('/api/v1/trends/lists?type=' + kind)[0], 400)
+        body = {'data': self.api.trends.lists('new_candidates', 5)}
         names = [i['name'] for i in body['data']['items']]
         self.assertIn('두쫀쿠', names)
         self.assertNotIn('매출 증가', json.dumps(body, ensure_ascii=False))   # links only, never a headline
@@ -475,14 +491,12 @@ class PublicApi(unittest.TestCase):
         self.assertEqual(cand['canonical_name'], '두쫀쿠')
         self.assertGreater(cand['components']['mention_momentum'], 90)       # 3 in the last 72 h against none before
         # the candidate detail (2026-12-10): timeline, interest and the name's own mentions by day, links only
-        status, detail = self.get('/api/v1/trends/candidates/' + cand['candidate_id'])
-        self.assertEqual(status, 200, detail)
+        self.assertEqual(self.get('/api/v1/trends/candidates/' + cand['candidate_id'])[0], 404)   # not a public route any more
+        detail = {'data': self.api.trends.candidate(cand['candidate_id'], self.analytics.now())}
         self.assertEqual((detail['data']['name'], detail['data']['approved']), ('두쫀쿠', False))
         self.assertIn('new_candidates', [m['type'] for m in detail['data']['lists']])
         self.assertEqual(sum(d['count'] for x in detail['data']['series'] if x['source'] == 'press' for d in x['daily']), 3)
         self.assertNotIn('매출 증가', json.dumps(detail, ensure_ascii=False))
-        self.assertEqual(self.get('/api/v1/trends/candidates/TERM_none')[0], 404)
-        self.assertEqual(self.get('/api/v1/trends/candidates/a%20b')[0], 400)
         status, body = self.get('/api/v1/trends/lists?type=popular')
         self.assertIsNone(body['data']['items'][0]['candidate_type'])
         self.assertEqual(body['data']['algorithm_version'], 'trend-score-v2')

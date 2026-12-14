@@ -133,7 +133,8 @@ def make_server(service, host='127.0.0.1', port=8000, instagram=None, naver=None
                     return self.send(200, rows[0]) if rows else self.send(404, {'error': '항목 없음'})
                 files = {'/app.js': ('app.js', 'text/javascript; charset=utf-8'), '/style.css': ('style.css', 'text/css; charset=utf-8'),
                          '/admin.js': ('admin.js', 'text/javascript; charset=utf-8'),
-                         '/trend_admin.js': ('trend_admin.js', 'text/javascript; charset=utf-8')}
+                         '/trend_admin.js': ('trend_admin.js', 'text/javascript; charset=utf-8'),
+                         '/trend_v2_admin.js': ('trend_v2_admin.js', 'text/javascript; charset=utf-8')}
                 if url.path in files:
                     filename, mime = files[url.path]
                     return self.send(200, (STATIC / filename).read_bytes(), mime)

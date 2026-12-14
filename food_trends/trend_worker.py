@@ -7,6 +7,8 @@ Schedule (one loop, a 60 s tick, every step isolated so one failure never stops 
   press RSS        each feed when due (source_policy interval and daily budget); only with TREND_COLLECT_ENABLED=true
   pipeline         every TREND_PIPELINE_MINUTES (30): ingestion, rule judgement, LLM check (LLM_ENABLED), quantitative gates
   scores + ranks   every TREND_SCORE_HOURS (6): food scores, candidate rows, lifecycle, one ranking snapshot
+  v2               hourly (trend-v2.0, trend_v2.py): each approved food's completed KST days once grace has passed, its
+                   lifecycle (ACTIVE / COOLING / DORMANT) and public status, the public TOP snapshot
   retention        daily: press titles past 30 days cleared, Instagram-derived evidence past its caption window expired
   status           data/run/trend-worker.json (Operational Monitor: last run, errors and counts per step; no secret)
 The worker never writes a core table: approvals and tracking go through tr_decisions to the admin runtime (trend_bridge).
@@ -25,7 +27,7 @@ from pathlib import Path
 from . import source_policy
 from .paths import PROJECT_ROOT
 
-STEPS = ('press', 'pipeline', 'scores', 'retention', 'explore')
+STEPS = ('press', 'pipeline', 'scores', 'v2', 'retention', 'explore')
 
 
 def _truthy(v):
@@ -112,6 +114,10 @@ class TrendWorker:
         ranks = snapshot(self.store, foods, terms, now, s, self.env)
         return {'foods': len(foods), 'terms': len(terms), 'saved': saved, 'ranks': ranks}
 
+    def step_v2(self, now):
+        from .trend_v2 import TrendV2
+        return TrendV2(self.store, self.analytics, self.pipeline.settings).run(now)
+
     def step_retention(self, now):
         purged = self.press.purge_titles(now)
         with self.store.tx() as t:
@@ -132,6 +138,8 @@ class TrendWorker:
             self._run('pipeline', self.step_pipeline)
         if force or self._due('scores', self.score_every, now):
             self._run('scores', self.step_scores)
+        if force or self._due('v2', timedelta(hours=1), now):
+            self._run('v2', self.step_v2)
         if force or self._due('retention', timedelta(hours=24), now):
             self._run('retention', self.step_retention)
         if force or self._due('explore', self.explore_every, now):

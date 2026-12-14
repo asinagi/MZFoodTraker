@@ -23,13 +23,20 @@ Logical structures of the request (§12) and where they live:
   (settings)       tr_settings          admin overrides of weights and thresholds (defaults live in trend_settings.py)
   (active tracking) tr_probes           candidate probes (version 2, 2026-12-09): an unapproved name given its own Instagram hashtag
                                         search by the core planner (query_planner PROBE_KIND), with its observation summary
+  (trend-v2.0, version 3, 2026-12-14; trend_v2.py)
+                   tr_food_days         one evaluation per approved food, completed KST day and policy: the day's protocol
+                                        count and state, P G A B R S, D, T, the rising gate, the lifecycle and public status
+                   tr_food_state        current collection lifecycle (ACTIVE / COOLING / DORMANT), public status, sustained
+                                        flag, streaks and episode of each approved food; the scheduler's interval for it
+                   tr_food_episodes     tracking episodes (a DORMANT food that comes back starts a new one, same FOOD_ID)
+                   tr_top_snapshots     the public TOP lists (rising by D, sustained by P), one payload per snapshot
 SOURCE_POLICY is code (source_policy.py, versioned) because it is reviewed configuration, not data.
 """
 import hashlib
 
 from .target_schema import C, NN, Table, ddl as _ddl
 
-TREND_SCHEMA_VERSION = 2   # 2: tr_probes (round 4, limited active tracking of new candidates)
+TREND_SCHEMA_VERSION = 3   # 2: tr_probes (round 4); 3: trend-v2.0 daily evaluation, food state, episodes, TOP snapshots (2026-12-14)
 MIGRATIONS_TABLE = 'tr_schema_migrations'
 
 
@@ -53,6 +60,10 @@ JOB_STATUS = ('QUEUED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'BLOCKED', 'WAITING_PR
 VALUE_STATES = ('OBSERVED', 'ZERO_OR_LOW', 'PARTIAL', 'NOT_OBSERVED')
 CONFIDENCE = ('HIGH', 'MEDIUM', 'LOW', 'INSUFFICIENT')
 PROBE_STATUS = ('ACTIVE', 'RELEASED')
+V2_DAY_STATES = ('COMPLETE', 'LIMITED', 'NOT_OBSERVED')
+V2_LIFECYCLE = ('PROVISIONAL', 'ACTIVE', 'COOLING', 'DORMANT')
+V2_PUBLIC = ('RISING', 'SUSTAINED', 'NONE', 'UNKNOWN')
+V2_VERIFICATION = ('CANDIDATE', 'VERIFIED', 'REJECTED')
 
 TABLES = (
     Table('tr_documents', (NN('doc_id', 'hash'), NN('source_code', 'code'), NN('feed_code', 'code'), NN('url', 'key'),
@@ -172,6 +183,31 @@ TABLES = (
     Table('tr_settings', (NN('setting_key', 'code'), NN('value_json', 'json'), NN('updated_at', 'ts'), NN('updated_by', 'text'),
           NN('reason', 'text'), NN('revision', 'int')), ('setting_key',),
           mutable=('value_json', 'updated_at', 'updated_by', 'reason', 'revision')),
+    # trend-v2.0 (version 3, 2026-12-14). Day keys are 'YYYY-MM-DD' strings (a KST date): Oracle refuses a timestamp with
+    # time zone in a key (ORA-02329), and a KST day is not a UTC instant.
+    Table('tr_food_days', (NN('food_id', 'id'), NN('day_key', 'code'), NN('policy_version', 'code'), NN('evaluated_at', 'ts'),
+          NN('day_state', 'code'), C('posts', 'int'), C('posts_7d', 'real'), C('popularity', 'real'), C('growth', 'real'),
+          C('acceleration', 'real'), C('diffusion', 'real'), C('recency', 'real'), C('sustain', 'real'), C('detection', 'real'),
+          C('tracking', 'real'), NN('rising', 'int'), NN('lifecycle', 'code'), NN('public_status', 'code'), NN('episode_no', 'int'),
+          NN('components_json', 'json')), ('food_id', 'day_key', 'policy_version'),
+          checks=(_in('day_state', V2_DAY_STATES), _in('lifecycle', V2_LIFECYCLE), _in('public_status', V2_PUBLIC), 'rising IN (0,1)',
+                  'posts IS NULL OR posts>=0', 'episode_no>0'),
+          indexes=(('day_key',),)),
+    Table('tr_food_state', (NN('food_id', 'id'), NN('food_name', 'text'), NN('verification', 'code'), NN('lifecycle', 'code'),
+          NN('lifecycle_since', 'ts'), NN('public_status', 'code'), NN('sustained', 'int'), NN('episode_no', 'int'),
+          NN('last_day_key', 'code'), C('cadence_seconds', 'int'), NN('state_json', 'json'), NN('policy_version', 'code'),
+          NN('revision', 'int'), NN('created_at', 'ts'), NN('updated_at', 'ts')), ('food_id',),
+          checks=(_in('verification', V2_VERIFICATION), _in('lifecycle', V2_LIFECYCLE), _in('public_status', V2_PUBLIC),
+                  'sustained IN (0,1)', 'episode_no>0', 'revision>0'),
+          mutable=('food_name', 'verification', 'lifecycle', 'lifecycle_since', 'public_status', 'sustained', 'episode_no', 'last_day_key',
+                   'cadence_seconds', 'state_json', 'policy_version', 'revision', 'updated_at')),
+    Table('tr_food_episodes', (NN('episode_id', 'id'), NN('food_id', 'id'), NN('episode_no', 'int'), NN('started_day', 'code'),
+          C('ended_day', 'code'), NN('start_reason', 'text'), C('end_reason', 'text'), NN('created_at', 'ts'), NN('updated_at', 'ts')),
+          ('episode_id',), unique=(('food_id', 'episode_no'),), checks=('episode_no>0',),
+          mutable=('ended_day', 'end_reason', 'updated_at')),
+    Table('tr_top_snapshots', (NN('snapshot_id', 'id'), NN('snapshot_key', 'hash'), C('as_of_day', 'code'), NN('calculated_at', 'ts'),
+          NN('policy_version', 'code'), NN('payload_json', 'json')), ('snapshot_id',),
+          indexes=(('calculated_at',),)),
 )
 BY_NAME = {t.name: t for t in TABLES}
 

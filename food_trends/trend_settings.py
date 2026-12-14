@@ -99,14 +99,38 @@ DEFAULTS = {
     # the core plans no probe search)
     'candidate_probe': {'enabled': True, 'max_probes': 5, 'min_free_hashtags': 6, 'min_hours': 72, 'max_days': 14, 'min_posts_72h': 3,
                         'cooldown_days': 7, 'not_found_runs': 2, 'rotate': True},
+    # trend-v2.0 (2026-12-14 integrated round, request F03-F05; trend_v2.py). Detection (D) and tracking (T) weights, the
+    # fixed scales, the public gates, the collection lifecycle with its hysteresis and the cadence per lifecycle. One source of
+    # truth: every value is validated (_check_v2), each change is a revision in tr_settings with a SETTING_CHANGED event
+    # (before/after), and a change can be rolled back from that history (trend_admin.rollback_setting).
+    'v2_detection_weights': {'popularity': 0.10, 'growth': 0.40, 'acceleration': 0.20, 'diffusion': 0.15, 'recency': 0.10, 'sustain': 0.05},
+    'v2_tracking_weights': {'popularity': 0.40, 'growth': 0.15, 'acceleration': 0.05, 'diffusion': 0.10, 'recency': 0.10, 'sustain': 0.20},
+    'v2': {'x_ref_posts_7d': 1000, 'p_min_days': 5, 'growth_scale': 0.7, 'acceleration_scale': 0.7, 'recency_half_hours': 72.0,
+           'diffusion_scale': 2.5, 'sustain_days': 14, 'sustain_min_days': 7, 'sustain_min_posts': 3,
+           'rising_min_previous': 3, 'rising_min_recent': 10, 'rising_min_increase': 0.25, 'rising_min_days': 2,
+           'rising_min_detection': 75, 'grace_hours': 6, 'backfill_days': 45},
+    # mode ON: the worker applies the transitions and the core scheduler searches a COOLING food every cooling_hours and a
+    # DORMANT one every dormant_hours (slots stay on fixed multiples); SHADOW: states are evaluated and recorded, the search
+    # interval is unchanged; OFF: no evaluation.
+    'v2_lifecycle': {'mode': 'ON', 'cooling_p': 30, 'cooling_days': 3, 'cooling_fast_p': 20, 'decline_max_growth': 40,
+                     'reactivate_p': 30, 'reactivate_days': 3, 'dormant_p': 20, 'dormant_days': 14, 'dormant_max_posts_7d': 10,
+                     'reversal_growth': 60, 'wake_posts_24h': 3, 'sustained_enter_p': 60, 'sustained_enter_posts_7d': 20,
+                     'sustained_enter_days': 3, 'sustained_keep_p': 40, 'sustained_keep_posts_7d': 10,
+                     'cooling_hours': 6, 'dormant_hours': 168},
     'backfill': {'enabled_kinds': ['TS_90D', 'TS_12M', 'TS_5Y', 'RELATED', 'REGION'], 'refresh_days': {'TS_90D': 1, 'TS_12M': 7, 'TS_5Y': 30,
                  'RELATED': 7, 'REGION': 7}, 'max_concurrency': 1, 'stop_hours_after_block': 24},
 }
 EDITABLE = ('trend_weights', 'discovery_weights', 'alpha', 'growth_scale', 'acceleration_scale', 'recency_half_hours', 'watchlist',
             'pending_approval', 'dormant_days', 'rank_entry', 'lifecycle', 'auto_track_on_approval', 'auto_approval', 'auto_approval_gates',
             'llm', 'review_hours', 'early_weights', 'early', 'momentum', 'early_gates', 'llm_queue', 'no_search_gates',
-            'early_v2', 'simple', 'simple_weights', 'candidate_probe')
+            'early_v2', 'simple', 'simple_weights', 'candidate_probe', 'v2_detection_weights', 'v2_tracking_weights', 'v2', 'v2_lifecycle')
 MODES = ('OFF', 'SHADOW', 'LIMITED', 'ON')
+V2_MODES = ('OFF', 'SHADOW', 'ON')
+_SCORE_KEYS = {'v2': ('rising_min_detection',),
+               'v2_lifecycle': ('cooling_p', 'cooling_fast_p', 'decline_max_growth', 'reactivate_p', 'dormant_p', 'reversal_growth',
+                                'sustained_enter_p', 'sustained_keep_p')}
+_INT_KEYS = {'v2': ('p_min_days', 'sustain_days', 'sustain_min_days', 'rising_min_days', 'backfill_days'),
+             'v2_lifecycle': ('cooling_days', 'reactivate_days', 'dormant_days', 'sustained_enter_days')}
 
 
 class SettingsError(ValueError):
@@ -125,6 +149,10 @@ def _check(key, value):
                 if v not in MODES:
                     raise SettingsError('auto_approval.mode: ' + '/'.join(MODES))
                 continue
+            if key == 'v2_lifecycle' and k == 'mode':
+                if v not in V2_MODES:
+                    raise SettingsError('v2_lifecycle.mode: ' + '/'.join(V2_MODES))
+                continue
             if default[k] is None and v is None:   # an optional override left unset (simple.momentum_alpha)
                 continue
             if isinstance(default[k], bool):
@@ -137,12 +165,43 @@ def _check(key, value):
             if merged['max_probes'] > 5 or merged['min_free_hashtags'] < 6 or merged['max_days'] < 1 or merged['not_found_runs'] < 1:
                 raise SettingsError('candidate_probe: max_probes <= 5 (the core cap query_planner.PROBE_MAX), min_free_hashtags >= 6 (the core reserve), '
                                     'max_days >= 1, not_found_runs >= 1')
+        if key in ('v2', 'v2_lifecycle'):
+            _check_v2(key, dict(default, **value))
         if key.endswith('_weights'):
             merged = dict(default, **value)
             if abs(sum(merged.values()) - 1.0) > 1e-6:
                 raise SettingsError('%s: 가중치 합은 1이어야 합니다' % key)
     elif not isinstance(value, (int, float)) or isinstance(value, bool) or value <= 0:
         raise SettingsError('%s: 0보다 큰 숫자' % key)
+
+
+def _check_v2(key, m):
+    """Ranges and orderings of the trend-v2.0 values (request F05: hysteresis must stay a hysteresis)."""
+    for k in _SCORE_KEYS[key]:
+        if not 0 <= m[k] <= 100:
+            raise SettingsError('%s.%s: 0~100' % (key, k))
+    for k in _INT_KEYS[key]:
+        if not isinstance(m[k], int) or m[k] < 1:
+            raise SettingsError('%s.%s: 1 이상의 정수' % (key, k))
+    if key == 'v2':
+        if m['x_ref_posts_7d'] <= 1 or m['growth_scale'] <= 0 or m['acceleration_scale'] <= 0 or m['recency_half_hours'] <= 0 \
+                or m['diffusion_scale'] <= 0:
+            raise SettingsError('v2: x_ref_posts_7d > 1, 척도(scale·half) > 0')
+        if m['p_min_days'] > 7 or m['rising_min_days'] > 3 or m['sustain_min_days'] > m['sustain_days'] or m['sustain_days'] > 30:
+            raise SettingsError('v2: p_min_days <= 7, rising_min_days <= 3, sustain_min_days <= sustain_days <= 30')
+        if m['rising_min_recent'] < m['rising_min_previous'] or m['rising_min_increase'] <= 0:
+            raise SettingsError('v2: rising_min_recent >= rising_min_previous, rising_min_increase > 0')
+        if m['grace_hours'] > 48 or m['backfill_days'] > 90:
+            raise SettingsError('v2: grace_hours <= 48, backfill_days <= 90')
+    else:
+        if not m['dormant_p'] <= m['cooling_p'] or not m['cooling_fast_p'] <= m['cooling_p'] or m['reactivate_p'] < m['cooling_p']:
+            raise SettingsError('v2_lifecycle: dormant_p <= cooling_p, cooling_fast_p <= cooling_p, reactivate_p >= cooling_p')
+        if m['sustained_keep_p'] > m['sustained_enter_p'] or m['sustained_keep_posts_7d'] > m['sustained_enter_posts_7d']:
+            raise SettingsError('v2_lifecycle: 유지 기준은 진입 기준보다 높을 수 없습니다(히스테리시스)')
+        if m['dormant_days'] < m['cooling_days']:
+            raise SettingsError('v2_lifecycle: dormant_days >= cooling_days')
+        if not 1 <= m['cooling_hours'] <= m['dormant_hours'] <= 24 * 28:
+            raise SettingsError('v2_lifecycle: 1 <= cooling_hours <= dormant_hours <= 672')
 
 
 class TrendSettings:
@@ -177,6 +236,43 @@ class TrendSettings:
                                              revision=1))
             self.store.event(t, 'SETTING', key, 'SETTING_CHANGED', actor, reason, details={'before': old['value_json'] if old else None,
                                                                                            'after': value})
+        return self.load()
+
+
+    def history(self, key=None, limit=50):
+        """SETTING_CHANGED events, newest first: who, why, before and after (the rollback source)."""
+        with self.store.tx() as t:
+            where, binds = (" AND subject_id=:b_k", {'b_k': key}) if key else ('', {})
+            return t.rows("SELECT * FROM tr_events WHERE subject_kind='SETTING' AND action IN ('SETTING_CHANGED','SETTING_ROLLED_BACK')" + where +
+                          " ORDER BY occurred_at DESC" + t.limit(limit), binds, 'tr_events')
+
+    def rollback(self, event_id, actor, reason):
+        """Restores the value a SETTING_CHANGED event replaced (its 'before'; no override = back to the default) as a new
+        revision with its own event. The restored value is validated like any change."""
+        if not isinstance(actor, str) or not actor.strip() or not isinstance(reason, str) or not reason.strip():
+            raise SettingsError('변경자와 사유가 필요합니다')
+        now = self.store.now()
+        with self.store.tx() as t:
+            ev = t.one("SELECT * FROM tr_events WHERE event_id=:b_e AND subject_kind='SETTING' AND action='SETTING_CHANGED'", {'b_e': event_id},
+                       'tr_events')
+            if not ev:
+                raise SettingsError('되돌릴 설정 변경 기록이 없습니다')
+            key, before = ev['subject_id'], (ev['details_json'] or {}).get('before')
+            if key not in EDITABLE:
+                raise SettingsError('이 설정은 바꿀 수 없습니다: %s' % key)
+            old = t.one('SELECT * FROM tr_settings WHERE setting_key=:b_k', {'b_k': key}, 'tr_settings')
+            if before is None:
+                t.execute('DELETE FROM tr_settings WHERE setting_key=:b_k', {'b_k': key})
+            else:
+                _check(key, before)
+                if old:
+                    t.update('tr_settings', {'setting_key': key}, {'value_json': before, 'updated_at': now, 'updated_by': actor[:200],
+                                                                   'reason': reason[:1000], 'revision': old['revision'] + 1})
+                else:
+                    t.insert('tr_settings', dict(setting_key=key, value_json=before, updated_at=now, updated_by=actor[:200],
+                                                 reason=reason[:1000], revision=1))
+            self.store.event(t, 'SETTING', key, 'SETTING_ROLLED_BACK', actor, reason,
+                             details={'before': old['value_json'] if old else None, 'after': before, 'rolled_back_event': event_id})
         return self.load()
 
 

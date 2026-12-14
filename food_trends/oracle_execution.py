@@ -564,10 +564,35 @@ class OracleExecution:
         t.insert('tracking_slots', dict(slot_id=identity('SLOT'), target_id=target['target_id'], plan_id=plan_id, job_id=job_id,
                                         generation=target['generation'], food_revision=target['food_revision'], due_slot=stamp(due),
                                         status='SCHEDULED', created_at=now, claimed_at=None, completed_at=None, cancellation_reason=None))
-        steps = int((now - due).total_seconds() // target['interval_seconds']) + 1
+        interval = self._cadence(t, target)
+        if interval > target['interval_seconds']:
+            # trend-v2.0 (2026-12-14, F05): a COOLING / DORMANT food is searched on fixed multiples of its longer interval
+            # (epoch-aligned slots), so its windows stay comparable
+            nxt = datetime.fromtimestamp((int(now.timestamp()) // interval + 1) * interval, timezone.utc)
+        else:
+            steps = int((now - due).total_seconds() // target['interval_seconds']) + 1
+            nxt = due + timedelta(seconds=steps * target['interval_seconds'])
         t.run('UPDATE tracking_targets SET next_due_at=:b_next,revision=revision+1,updated_at=:b_now WHERE target_id=:b_t',
-              b_next=due + timedelta(seconds=steps * target['interval_seconds']), b_now=now, b_t=target['target_id'])
+              b_next=nxt, b_now=now, b_t=target['target_id'])
         self.fault('after_schedule_slot')
+
+    @staticmethod
+    def _cadence(t, target):
+        """The search interval of a target's next slot: the trend-v2.0 lifecycle's (tr_food_state.cadence_seconds, set only
+        for COOLING / DORMANT foods while v2_lifecycle.mode is ON) when it is longer than the target's own; the target's own
+        interval for any other source, without the trend schema, or when the read fails."""
+        from .trend_v2 import food_cadence
+        base = target['interval_seconds']
+        if target.get('source_id') != 'instagram_graph' or not target.get('food_id'):
+            return base
+
+        def read(food_id):
+            present = (t.scalar("SELECT count(*) AS c FROM user_tables WHERE table_name='TR_FOOD_STATE'") if t.oracle else
+                       t.scalar("SELECT count(*) AS c FROM sqlite_master WHERE type='table' AND lower(name)='tr_food_state'"))
+            if not present:
+                return None
+            return {'cadence_seconds': t.scalar('SELECT cadence_seconds AS c FROM tr_food_state WHERE food_id=:b_f', b_f=food_id)}
+        return food_cadence(read, target['food_id'], base)
 
     def _finish_slots(self, t, job, status, error, eligible):
         """Slots end with their job: completed for targets whose data the run kept, otherwise failed or cancelled with a reason."""

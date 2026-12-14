@@ -8056,14 +8056,53 @@
         }
       }
     },
+    "/api/v1/trends/top": {
+      "get": {
+        "operationId": "getTrendTop",
+        "tags": [
+          "TrendInsights"
+        ],
+        "summary": "공개 유행 목록(지금 뜨는 음식·유행이 지속되는 음식)",
+        "description": "서버가 완료된 KST 날짜마다 계산해 저장한 한 스냅숏의 두 목록입니다(요청 시 계산 없음). 승인된 음식만 나오고 승인 전 후보는 나오지 않습니다. 최대 10개이며 조건을 만족한 음식이 적으면 그만큼만 줍니다(채우지 않음). status로 OK·EMPTY·INSUFFICIENT_DATA를 구분합니다. Mock 서버이면 503 DATA_UNAVAILABLE입니다(가상 점수 없음).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TrendTopLimit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrendTopResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/trends/lists": {
       "get": {
         "operationId": "listTrendLists",
         "tags": [
           "TrendInsights"
         ],
-        "summary": "유행 분석 목록(다출처 점수)",
-        "description": "서버가 주기적으로 계산해 저장한 목록 스냅숏입니다(요청 시 계산 없음). 인기·급상승·유행 점수·지속·재유행·시장 확장·새 후보를 각각 하나의 점수로 정렬하며 항목별 구성값과 알고리즘 버전을 함께 줍니다. 출처별 단일 지표 순위는 /trends/rankings를 쓰세요. 유행 분석 저장소가 아직 없거나 Mock 서버이면 503 DATA_UNAVAILABLE입니다(가상 점수 없음).",
+        "summary": "(이전 방식) 승인 음식 유행 분석 목록",
+        "description": "이전 알고리즘(trend-score-v2)의 승인 음식 목록 스냅숏입니다. 새 공개 목록은 /trends/top을 쓰세요. 승인 전 후보 목록(new_candidates 등)은 2026-12-14부터 공개하지 않습니다(관리자 화면 전용). Mock 서버이면 503 DATA_UNAVAILABLE입니다.",
         "parameters": [
           {
             "$ref": "#/components/parameters/TrendListType"
@@ -8095,7 +8134,8 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "deprecated": true
       }
     },
     "/api/v1/foods/{food_id}/trend": {
@@ -8118,48 +8158,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FoodTrendResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/FoodNotFound"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
-          "503": {
-            "$ref": "#/components/responses/Unavailable"
-          }
-        }
-      }
-    },
-    "/api/v1/trends/candidates/{candidate_id}": {
-      "get": {
-        "operationId": "getTrendCandidate",
-        "tags": [
-          "TrendInsights"
-        ],
-        "summary": "새 음식명 후보 상세(시간 정보·관심도·일별 언급)",
-        "description": "최근 30일 안에 후보 목록(new_candidates·early_candidates·candidate_rising·candidate_popular·candidate_tracked)에 오른 후보만 조회됩니다(그 밖은 404 FOOD_NOT_FOUND, details.parameter=candidate_id). 저장된 스냅숏과 근거만 읽으며 요청 시 점수를 계산하지 않습니다. 승인 전 후보이며 확정된 음식이 아닙니다. Mock 서버이면 503 DATA_UNAVAILABLE입니다.",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/CandidateId"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "성공",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TrendCandidateResponse"
                 }
               }
             }
@@ -14927,505 +14925,6 @@
         },
         "description": "후보의 시간 정보. 기록되지 않은 시각은 null이며 추정하지 않습니다. 등록·승인 시각을 유행 시작으로 쓰지 않습니다."
       },
-      "TrendCandidateSeries": {
-        "type": "object",
-        "required": [
-          "complete",
-          "daily",
-          "source",
-          "unit"
-        ],
-        "properties": {
-          "source": {
-            "type": "string",
-            "description": "출처 묶음: press(언론), google_trends_rss, instagram_cotag(승인 음식 검색의 공동 해시태그), instagram_probe(서비스가 후보를 직접 검색한 결과의 공동 해시태그, 2026-12-11부터 분리), trends_explore_related, foodsafety_reports"
-          },
-          "unit": {
-            "type": "string",
-            "description": "세는 단위 설명"
-          },
-          "complete": {
-            "type": "boolean",
-            "description": "true=나열된 날은 모두 수집된 날이라 0은 실제 0(press). false=언급이 있던 날만 나열하며 빠진 날은 미관측일 수 있음"
-          },
-          "daily": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "required": [
-                "count",
-                "date"
-              ],
-              "properties": {
-                "date": {
-                  "type": "string",
-                  "description": "KST 날짜(YYYY-MM-DD)"
-                },
-                "count": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "description": "그날 이 이름이 언급된 수"
-                }
-              }
-            },
-            "description": "최근 30일 일별(오래된 날부터)"
-          }
-        },
-        "description": "출처 묶음 하나의 일별 언급 수. 출처끼리 더하거나 비교하지 않습니다."
-      },
-      "TrendCandidate": {
-        "type": "object",
-        "required": [
-          "active_tracking",
-          "approved",
-          "calculated_at",
-          "candidate_id",
-          "candidate_type",
-          "canonical_name",
-          "entity_type",
-          "evidence_confidence",
-          "interest",
-          "lifecycle_state",
-          "links",
-          "lists",
-          "name",
-          "notes",
-          "series",
-          "timeline"
-        ],
-        "properties": {
-          "candidate_id": {
-            "type": "string",
-            "description": "후보 ID"
-          },
-          "name": {
-            "type": "string",
-            "description": "발견된 표기"
-          },
-          "canonical_name": {
-            "type": "string",
-            "description": "대표 이름(semantic-rules-v2 목록에서 온 경우). 없으면 null",
-            "nullable": true
-          },
-          "entity_type": {
-            "type": "string",
-            "description": "개체 유형(semantic-rules-v2 목록에서 온 경우). 없으면 null",
-            "nullable": true
-          },
-          "candidate_type": {
-            "type": "string",
-            "enum": [
-              "DISH",
-              "GENERIC_DISH",
-              "FOOD_PRODUCT",
-              "INGREDIENT",
-              "BRAND",
-              "STORE",
-              "FOOD_RELATED",
-              null
-            ],
-            "description": "후보 이름의 종류(규칙 판정)",
-            "nullable": true
-          },
-          "approved": {
-            "type": "boolean",
-            "description": "항상 false: 승인 전 후보이며 확정된 음식이 아닙니다"
-          },
-          "calculated_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "이 후보가 실린 가장 최근 스냅숏 계산 시각. UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
-          },
-          "lifecycle_state": {
-            "type": "string",
-            "enum": [
-              "NEW",
-              "EMERGING",
-              "RISING",
-              "HOT",
-              "SUSTAINED",
-              "PEAKING",
-              "COOLING",
-              "DECLINING",
-              "DORMANT",
-              "RESURGENT",
-              "INSUFFICIENT_DATA"
-            ],
-            "description": "자기 언급의 인기도·모멘텀으로 본 상태(승인 음식과 같은 규칙, 예측 아님). 모멘텀이 아직 없으면 처음 발견 14일 안은 NEW(초기 관심), 그 뒤는 INSUFFICIENT_DATA"
-          },
-          "evidence_confidence": {
-            "type": "string",
-            "enum": [
-              "HIGH",
-              "MEDIUM",
-              "LOW",
-              "INSUFFICIENT"
-            ],
-            "description": "근거 충분성"
-          },
-          "timeline": {
-            "$ref": "#/components/schemas/TrendTimeline"
-          },
-          "interest": {
-            "type": "object",
-            "required": [
-              "by_source",
-              "last_observed_at",
-              "mentions_7d",
-              "momentum",
-              "popularity",
-              "rise",
-              "sufficiency"
-            ],
-            "properties": {
-              "popularity": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 100,
-                "description": "자기 언급 인기도(최근 7일 그 이름이 주제인 독립 언급 수의 로그 척도, 100건=100; 수집한 표본 안의 상대 수준). 2026-12-11부터 같은 수집 범위(서비스가 그 후보를 직접 검색해 찾은 게시물 제외)",
-                "nullable": true
-              },
-              "momentum": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 100,
-                "description": "자기 언급 모멘텀(최근 창 대 직전 창, 50=변화 없음). rise가 있으면 rise.status가 RISING·STEADY·FALLING일 때의 rise.momentum, 아니면 null(초기 신호는 증가율을 내지 않음)",
-                "nullable": true
-              },
-              "mentions_7d": {
-                "type": "integer",
-                "minimum": 0,
-                "description": "그 이름이 주제인 최근 7일 독립 언급 수(의미 정제 기록이 있을 때; 2026-12-11부터 같은 수집 범위)",
-                "nullable": true
-              },
-              "by_source": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "required": [
-                    "change_pct",
-                    "last_7d",
-                    "previous_7d",
-                    "source"
-                  ],
-                  "properties": {
-                    "source": {
-                      "type": "string",
-                      "description": "출처 묶음"
-                    },
-                    "last_7d": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "description": "최근 7일 언급 수. 수집되지 않은 날이 있으면 null",
-                      "nullable": true
-                    },
-                    "previous_7d": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "description": "그 앞 7일 언급 수(complete 출처만, 아니면 null)",
-                      "nullable": true
-                    },
-                    "change_pct": {
-                      "type": "number",
-                      "description": "직전 7일 대비 변화율(%). 두 주가 모두 수집된 complete 출처이고 직전 값이 0보다 클 때만",
-                      "nullable": true
-                    }
-                  }
-                },
-                "description": "출처 묶음별 최근 7일과 직전 7일"
-              },
-              "last_observed_at": {
-                "type": "string",
-                "format": "date-time",
-                "description": "마지막 언급 시각. UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z).",
-                "nullable": true
-              },
-              "sufficiency": {
-                "type": "string",
-                "enum": [
-                  "INSUFFICIENT",
-                  "PARTIAL",
-                  "SUFFICIENT"
-                ],
-                "description": "SUFFICIENT=모멘텀이 있고 첫 언급 후 7일 이상, PARTIAL=인기도만 있음, INSUFFICIENT=그 외"
-              },
-              "rise": {
-                "type": "object",
-                "required": [
-                  "active_days",
-                  "change_pct",
-                  "mentions_7d",
-                  "momentum",
-                  "periods",
-                  "previous",
-                  "reason",
-                  "recent",
-                  "scope",
-                  "since",
-                  "status",
-                  "window"
-                ],
-                "properties": {
-                  "status": {
-                    "type": "string",
-                    "enum": [
-                      "RISING",
-                      "EARLY_SIGNAL",
-                      "STEADY",
-                      "FALLING",
-                      "UNKNOWN"
-                    ],
-                    "description": "RISING=증가 확인(직전 창보다 약 25% 이상, 양쪽 창 근거 충분), EARLY_SIGNAL=증가가 보이지만 근거 부족(초기 신호), STEADY=뚜렷한 변화 없음, FALLING=감소 확인, UNKNOWN=비교할 수 없음"
-                  },
-                  "reason": {
-                    "type": "string",
-                    "enum": [
-                      "INCREASE_WITH_EVIDENCE",
-                      "NO_BASELINE",
-                      "FEW_MENTIONS",
-                      "ONE_DAY",
-                      "DECREASE_WITH_EVIDENCE",
-                      "SMALL_CHANGE",
-                      "NO_INCREASE",
-                      "TOO_FEW_EVENTS",
-                      "WINDOW_NOT_OBSERVED",
-                      "NO_RECENT_EVIDENCE",
-                      null
-                    ],
-                    "description": "NO_BASELINE=직전 창 언급 3건 미만(처음 나타나 증가율 계산 불가), FEW_MENTIONS=최근 창 언급 10건 미만, ONE_DAY=최근 창 언급이 하루에 몰림, SMALL_CHANGE·NO_INCREASE=증가 기준 미만, TOO_FEW_EVENTS·WINDOW_NOT_OBSERVED·NO_RECENT_EVIDENCE=비교 불가 이유",
-                    "nullable": true
-                  },
-                  "window": {
-                    "type": "string",
-                    "enum": [
-                      "24h",
-                      "72h",
-                      "7d",
-                      null
-                    ],
-                    "description": "비교한 창 길이(최근 창 대 그 직전 같은 길이 창). scope=TRACKING이면 72h(완전 관측일 3일 대 3일)",
-                    "nullable": true
-                  },
-                  "recent": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "description": "최근 창의 자기 언급 수(scope=TRACKING이면 직접 검색의 최근 3일 게시물 수)",
-                    "nullable": true
-                  },
-                  "previous": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "description": "직전 창의 자기 언급 수(scope=TRACKING이면 직접 검색의 그 앞 3일 게시물 수)",
-                    "nullable": true
-                  },
-                  "active_days": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "description": "최근 창에서 언급(scope=TRACKING이면 게시물)이 있던 KST 날 수",
-                    "nullable": true
-                  },
-                  "change_pct": {
-                    "type": "number",
-                    "description": "직전 창 대비 변화율(%). 직전 창이 3건 이상일 때만, 아니면 null",
-                    "nullable": true
-                  },
-                  "momentum": {
-                    "type": "number",
-                    "minimum": 0,
-                    "maximum": 100,
-                    "description": "모멘텀(50=변화 없음)",
-                    "nullable": true
-                  },
-                  "mentions_7d": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "description": "같은 수집 범위의 최근 7일 자기 언급 수",
-                    "nullable": true
-                  },
-                  "since": {
-                    "type": "string",
-                    "format": "date-time",
-                    "description": "이 상태가 시작된 계산 시각(상태가 이어지는 동안 유지). UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z).",
-                    "nullable": true
-                  },
-                  "scope": {
-                    "type": "string",
-                    "enum": [
-                      "OWN_MENTIONS",
-                      "TRACKING"
-                    ],
-                    "description": "OWN_MENTIONS=자기 언급(서비스의 후보 직접 검색 게시물 제외), TRACKING=직접 추적 중인 이름의 그 검색 게시물(같은 해시태그 검색이 하루 전체를 읽은 최근 3일 대 그 앞 3일; 2026-12-11 전 스냅숏은 OWN_MENTIONS)"
-                  },
-                  "periods": {
-                    "type": "object",
-                    "required": [
-                      "previous_from",
-                      "previous_to",
-                      "recent_from",
-                      "recent_to"
-                    ],
-                    "properties": {
-                      "previous_from": {
-                        "type": "string",
-                        "format": "date",
-                        "description": "직전 기간 첫 KST 날"
-                      },
-                      "previous_to": {
-                        "type": "string",
-                        "format": "date",
-                        "description": "직전 기간 마지막 KST 날"
-                      },
-                      "recent_from": {
-                        "type": "string",
-                        "format": "date",
-                        "description": "최근 기간 첫 KST 날"
-                      },
-                      "recent_to": {
-                        "type": "string",
-                        "format": "date",
-                        "description": "최근 기간 마지막 KST 날"
-                      }
-                    },
-                    "description": "scope=TRACKING일 때 비교한 두 기간(KST 날짜). OWN_MENTIONS면 null",
-                    "nullable": true
-                  }
-                },
-                "description": "증가 판정(같은 수집 범위의 두 창). 2026-12-11 전 스냅숏이면 null",
-                "nullable": true
-              }
-            },
-            "description": "현재 관심도와 변화."
-          },
-          "series": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TrendCandidateSeries"
-            },
-            "description": "출처 묶음별 최근 30일 일별 언급 수"
-          },
-          "active_tracking": {
-            "type": "object",
-            "required": [
-              "found_path",
-              "observation",
-              "release_reason",
-              "released_at",
-              "source",
-              "started_at",
-              "status"
-            ],
-            "properties": {
-              "status": {
-                "type": "string",
-                "enum": [
-                  "ACTIVE",
-                  "RELEASED"
-                ],
-                "description": "ACTIVE=검색 중, RELEASED=검색 종료(최근 7일)"
-              },
-              "started_at": {
-                "type": "string",
-                "format": "date-time",
-                "description": "검색 대상이 된 시각. UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
-              },
-              "released_at": {
-                "type": "string",
-                "format": "date-time",
-                "description": "검색 종료 시각. UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z).",
-                "nullable": true
-              },
-              "release_reason": {
-                "type": "string",
-                "description": "종료 이유: LOW_ACTIVITY, HASHTAG_NOT_FOUND, MAX_DURATION, TERM_RESOLVED, NOT_FOOD, DISABLED 등",
-                "nullable": true
-              },
-              "found_path": {
-                "type": "string",
-                "enum": [
-                  "INDEPENDENT",
-                  "APPROVED_FOOD_INSTAGRAM",
-                  "PROBE_COTAG",
-                  "OTHER",
-                  null
-                ],
-                "description": "처음 발견된 경로: INDEPENDENT 언론·트렌드 RSS·신고, APPROVED_FOOD_INSTAGRAM 승인 음식 검색의 공동태그, PROBE_COTAG 다른 후보 검색의 공동태그",
-                "nullable": true
-              },
-              "source": {
-                "type": "string",
-                "description": "관측 출처(instagram_hashtag_recent_media: Instagram 해시태그 최근 게시물, 24시간 범위)"
-              },
-              "observation": {
-                "$ref": "#/components/schemas/TrendProbeObservation"
-              }
-            },
-            "description": "능동 추적(Instagram 해시태그 직접 검색) 상태와 자기 게시물 일별 관측. 없으면 null",
-            "nullable": true
-          },
-          "lists": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "required": [
-                "calculated_at",
-                "rank",
-                "score",
-                "type"
-              ],
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "enum": [
-                    "popular",
-                    "rising",
-                    "trend",
-                    "sustained",
-                    "resurgent",
-                    "market",
-                    "new_candidates",
-                    "early_candidates",
-                    "candidate_rising",
-                    "candidate_popular",
-                    "candidate_tracked"
-                  ],
-                  "description": "목록 종류"
-                },
-                "rank": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "description": "순위"
-                },
-                "score": {
-                  "type": "number",
-                  "description": "그 목록의 정렬 기준 값",
-                  "nullable": true
-                },
-                "calculated_at": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "스냅숏 계산 시각. UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z)."
-                }
-              }
-            },
-            "description": "지금(각 목록의 최신 스냅숏) 이 후보가 실린 후보 목록. 목록에서 내려갔으면 빈 목록"
-          },
-          "links": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TrendPressLink"
-            },
-            "description": "최근 언론 근거(최대 5)"
-          },
-          "notes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "해석 주의 문구"
-          }
-        },
-        "description": "후보 하나의 상세: 시간 정보·현재 관심도·일별 언급."
-      },
       "TrendRise": {
         "type": "object",
         "required": [
@@ -15569,21 +15068,6 @@
         },
         "description": "자기 관심의 증가 판정(2026-12-11). 같은 수집 범위의 두 기간만 비교합니다: 보통은 서비스가 후보를 직접 검색한 게시물을 뺀 자기 언급(검색을 시작하면 보이는 양만 늘어남), 직접 추적 중인 이름은 그 검색이 두 기간(3일씩)을 모두 다 읽은 뒤부터 그 검색 게시물(검색 첫날은 부분 관측이라 비교하지 않음). 언급이 적거나 처음 나타난 이름의 증가는 초기 신호이며 상승으로 표시하지 않습니다."
       },
-      "TrendCandidateResponse": {
-        "type": "object",
-        "required": [
-          "data",
-          "meta"
-        ],
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/TrendCandidate"
-          },
-          "meta": {
-            "$ref": "#/components/schemas/Meta"
-          }
-        }
-      },
       "TrendListResponse": {
         "type": "object",
         "required": [
@@ -15614,7 +15098,8 @@
           "notes",
           "press_links",
           "search_backfill",
-          "state"
+          "state",
+          "v2"
         ],
         "properties": {
           "food": {
@@ -15868,6 +15353,188 @@
               "type": "string"
             },
             "description": "해석 주의 문구"
+          },
+          "v2": {
+            "type": "object",
+            "required": [
+              "as_of_date",
+              "components",
+              "days",
+              "episode_no",
+              "growth_rate",
+              "lifecycle",
+              "lifecycle_since",
+              "missing",
+              "policy_version",
+              "posts_7d",
+              "previous_72h",
+              "public_status",
+              "recent_72h",
+              "state",
+              "sustained"
+            ],
+            "properties": {
+              "policy_version": {
+                "type": "string",
+                "description": "알고리즘 버전"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "EVALUATED",
+                  "NOT_EVALUATED"
+                ],
+                "description": "평가 여부"
+              },
+              "as_of_date": {
+                "type": "string",
+                "description": "마지막 평가 날짜",
+                "nullable": true
+              },
+              "components": {
+                "$ref": "#/components/schemas/TrendV2Components"
+              },
+              "missing": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "null인 항목"
+              },
+              "public_status": {
+                "type": "string",
+                "enum": [
+                  "RISING",
+                  "SUSTAINED",
+                  "NONE",
+                  "UNKNOWN",
+                  null
+                ],
+                "description": "공개 상태",
+                "nullable": true
+              },
+              "lifecycle": {
+                "type": "string",
+                "enum": [
+                  "PROVISIONAL",
+                  "ACTIVE",
+                  "COOLING",
+                  "DORMANT",
+                  null
+                ],
+                "description": "수집 생애주기",
+                "nullable": true
+              },
+              "lifecycle_since": {
+                "type": "string",
+                "format": "date-time",
+                "description": "이 생애주기가 된 시각. UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z).",
+                "nullable": true
+              },
+              "sustained": {
+                "type": "boolean",
+                "description": "지속 목록 조건 충족 상태"
+              },
+              "episode_no": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "추적 회차(휴면 뒤 재진입하면 +1). 평가 전이면 null",
+                "nullable": true
+              },
+              "posts_7d": {
+                "type": "number",
+                "minimum": 0,
+                "description": "최근 7일 게시물",
+                "nullable": true
+              },
+              "recent_72h": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "최근 3일 게시물",
+                "nullable": true
+              },
+              "previous_72h": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "그 앞 3일 게시물",
+                "nullable": true
+              },
+              "growth_rate": {
+                "type": "number",
+                "description": "3일 대 3일 변화율",
+                "nullable": true
+              },
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "date",
+                    "detection",
+                    "popularity",
+                    "posts",
+                    "public_status",
+                    "state",
+                    "tracking"
+                  ],
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "description": "KST 날짜"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "COMPLETE",
+                        "LIMITED",
+                        "NOT_OBSERVED"
+                      ],
+                      "description": "그날 관측 상태"
+                    },
+                    "posts": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "게시물 수. COMPLETE=그날 전체, LIMITED=일부만 읽은 하한, NOT_OBSERVED=null",
+                      "nullable": true
+                    },
+                    "popularity": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100,
+                      "description": "그날 기준 P",
+                      "nullable": true
+                    },
+                    "detection": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100,
+                      "description": "그날 기준 D",
+                      "nullable": true
+                    },
+                    "tracking": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100,
+                      "description": "그날 기준 T",
+                      "nullable": true
+                    },
+                    "public_status": {
+                      "type": "string",
+                      "enum": [
+                        "RISING",
+                        "SUSTAINED",
+                        "NONE",
+                        "UNKNOWN"
+                      ],
+                      "description": "그날 공개 상태"
+                    }
+                  }
+                },
+                "description": "최근 30일 평가(오래된 날부터)"
+              }
+            },
+            "description": "trend-v2.0 평가. 평가 전이면 state=NOT_EVALUATED, 저장소 준비 전이면 null.",
+            "nullable": true
           }
         }
       },
@@ -15880,6 +15547,339 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/FoodTrend"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        }
+      },
+      "TrendV2Components": {
+        "type": "object",
+        "required": [
+          "acceleration",
+          "detection",
+          "diffusion",
+          "growth",
+          "popularity",
+          "recency",
+          "sustain",
+          "tracking"
+        ],
+        "properties": {
+          "popularity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "P 인기도: 100×ln(1+최근 7일 게시물)/ln(1+1000). 고정 척도(1000건=100, 10배마다 약 +33)",
+            "nullable": true
+          },
+          "growth": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "G 성장: 최근 3일 대 그 앞 3일(6일 모두 하루 전체를 읽은 날일 때만). 50=변화 없음",
+            "nullable": true
+          },
+          "acceleration": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "A 가속: 연속한 3일 구간 셋의 로그 증가율 변화(9일 모두 읽은 날일 때만). 50=변화 없음",
+            "nullable": true
+          },
+          "diffusion": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "B 확산: 최근 7일 언급이 있던 독립 출처(직접 검색·Google 트렌드 RSS·언론)와 언론 매체 수",
+            "nullable": true
+          },
+          "recency": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "R 최근성: 마지막 실제 근거 뒤 경과 시간(반감 72시간)",
+            "nullable": true
+          },
+          "sustain": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "S 유지: 최근 14일 중 하루 전체를 읽은 날 가운데 게시물 3건 이상인 날의 비율(읽은 날 7일 이상)",
+            "nullable": true
+          },
+          "detection": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "D 탐지 점수 = .10P+.40G+.20A+.15B+.10R+.05S. 항목 하나라도 없으면 null",
+            "nullable": true
+          },
+          "tracking": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "T 추적 점수 = .40P+.15G+.05A+.10B+.10R+.20S. 항목 하나라도 없으면 null",
+            "nullable": true
+          }
+        },
+        "description": "trend-v2.0 점수(0~100, 고정 척도). null=관측 부족으로 계산하지 않음(0이 아님)."
+      },
+      "TrendV2Day": {
+        "type": "object",
+        "required": [
+          "date",
+          "state",
+          "value"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "KST 날짜(YYYY-MM-DD)"
+          },
+          "value": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "그날 게시물 수. 하루 전체를 읽지 못했으면 null",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "COMPLETE",
+              "LIMITED",
+              "NOT_OBSERVED"
+            ],
+            "description": "COMPLETE=하루 전체를 읽음, LIMITED=일부만(하한), NOT_OBSERVED=읽지 못함"
+          }
+        },
+        "description": "하루 값."
+      },
+      "TrendTopEntry": {
+        "type": "object",
+        "required": [
+          "components",
+          "food_id",
+          "growth_rate",
+          "lifecycle",
+          "movement",
+          "name",
+          "posts_7d",
+          "posts_7d_estimated",
+          "previous_72h",
+          "previous_rank",
+          "public_status",
+          "rank",
+          "rank_change",
+          "recent_72h",
+          "sparkline"
+        ],
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "순위(1부터)"
+          },
+          "previous_rank": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "이전 날짜 스냅숏의 순위. 없으면 null",
+            "nullable": true
+          },
+          "rank_change": {
+            "type": "integer",
+            "description": "순위 변화(양수=상승). 이전 순위가 없으면 null",
+            "nullable": true
+          },
+          "movement": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "UP",
+              "DOWN",
+              "SAME",
+              "RETURNING"
+            ],
+            "description": "NEW=이전 스냅숏에 없음"
+          },
+          "food_id": {
+            "type": "string",
+            "description": "승인된 음식 ID"
+          },
+          "name": {
+            "type": "string",
+            "description": "대표 이름"
+          },
+          "public_status": {
+            "type": "string",
+            "enum": [
+              "RISING",
+              "SUSTAINED",
+              "NONE",
+              "UNKNOWN"
+            ],
+            "description": "공개 상태"
+          },
+          "lifecycle": {
+            "type": "string",
+            "enum": [
+              "PROVISIONAL",
+              "ACTIVE",
+              "COOLING",
+              "DORMANT",
+              null
+            ],
+            "description": "수집 생애주기",
+            "nullable": true
+          },
+          "components": {
+            "$ref": "#/components/schemas/TrendV2Components"
+          },
+          "posts_7d": {
+            "type": "number",
+            "minimum": 0,
+            "description": "최근 7일 게시물(하루 전체를 읽은 날 기준, 7일 중 5일 이상)",
+            "nullable": true
+          },
+          "posts_7d_estimated": {
+            "type": "boolean",
+            "description": "true=읽은 날이 7일보다 적어 하루 평균×7로 환산"
+          },
+          "recent_72h": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "최근 3일 게시물",
+            "nullable": true
+          },
+          "previous_72h": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "그 앞 3일 게시물",
+            "nullable": true
+          },
+          "growth_rate": {
+            "type": "number",
+            "description": "(최근 3일-그 앞 3일)/그 앞 3일. 그 앞 3일이 0이면 null",
+            "nullable": true
+          },
+          "sparkline": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrendV2Day"
+            },
+            "description": "최근 7일(오래된 날부터)"
+          }
+        },
+        "description": "공개 목록 항목."
+      },
+      "TrendTopList": {
+        "type": "object",
+        "required": [
+          "basis",
+          "items",
+          "ranked_by",
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "EMPTY",
+              "INSUFFICIENT_DATA"
+            ],
+            "description": "OK=항목 있음, EMPTY=평가했지만 조건을 만족한 음식 없음, INSUFFICIENT_DATA=정렬 기준 점수를 계산한 음식 없음"
+          },
+          "ranked_by": {
+            "type": "string",
+            "enum": [
+              "detection",
+              "popularity"
+            ],
+            "description": "정렬 기준"
+          },
+          "basis": {
+            "type": "string",
+            "description": "목록 기준 설명"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrendTopEntry"
+            },
+            "description": "최대 10개, 채우지 않음"
+          }
+        }
+      },
+      "TrendTop": {
+        "type": "object",
+        "required": [
+          "as_of_date",
+          "calculated_at",
+          "foods_evaluated",
+          "notes",
+          "policy_version",
+          "previous_as_of_date",
+          "rising",
+          "snapshot_id",
+          "sustained"
+        ],
+        "properties": {
+          "policy_version": {
+            "type": "string",
+            "description": "알고리즘 버전(trend-v2.0)"
+          },
+          "snapshot_id": {
+            "type": "string",
+            "description": "스냅숏 ID",
+            "nullable": true
+          },
+          "calculated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "스냅숏 계산 시각. 아직 없으면 null. UTC, 초 단위 RFC 3339 (예: 2026-11-02T03:00:00Z).",
+            "nullable": true
+          },
+          "as_of_date": {
+            "type": "string",
+            "description": "평가한 KST 날짜(완료된 날). 없으면 null",
+            "nullable": true
+          },
+          "previous_as_of_date": {
+            "type": "string",
+            "description": "순위 변화 비교 기준 날짜",
+            "nullable": true
+          },
+          "foods_evaluated": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "평가한 승인 음식 수"
+          },
+          "rising": {
+            "$ref": "#/components/schemas/TrendTopList"
+          },
+          "sustained": {
+            "$ref": "#/components/schemas/TrendTopList"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "해석 주의 문구"
+          }
+        },
+        "description": "공개 유행 목록 두 개(한 스냅숏)."
+      },
+      "TrendTopResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TrendTop"
           },
           "meta": {
             "$ref": "#/components/schemas/Meta"
@@ -16286,7 +16286,7 @@
         "name": "type",
         "in": "query",
         "required": true,
-        "description": "목록 종류",
+        "description": "목록 종류(승인 음식 목록만)",
         "schema": {
           "type": "string",
           "enum": [
@@ -16295,12 +16295,7 @@
             "trend",
             "sustained",
             "resurgent",
-            "market",
-            "new_candidates",
-            "early_candidates",
-            "candidate_rising",
-            "candidate_popular",
-            "candidate_tracked"
+            "market"
           ]
         }
       },
@@ -16316,14 +16311,16 @@
           "default": 10
         }
       },
-      "CandidateId": {
-        "name": "candidate_id",
-        "in": "path",
-        "required": true,
-        "description": "후보 ID(유행 목록 항목의 candidate_id)",
+      "TrendTopLimit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "목록마다 항목 수",
         "schema": {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "default": 10
         }
       }
     },

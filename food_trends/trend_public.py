@@ -22,6 +22,23 @@ from .trend_store import Tx
 
 TYPES = ('popular', 'rising', 'trend', 'sustained', 'resurgent', 'market', 'new_candidates', 'early_candidates',
          'candidate_rising', 'candidate_popular', 'candidate_tracked')
+# trend-v2.0 (2026-12-14, request F06): unverified candidates are admin-only. The public /trends/lists serves the approved
+# foods' legacy (trend-score-v2) lists only, superseded by /trends/top; the candidate lists and the candidate detail moved to
+# the admin API (trend_http /api/trend-admin/candidate-lists, /api/trend-admin/candidate/<id>).
+PUBLIC_TYPES = ('popular', 'rising', 'trend', 'sustained', 'resurgent', 'market')
+V2_COMPONENTS = ('popularity', 'growth', 'acceleration', 'diffusion', 'recency', 'sustain', 'detection', 'tracking')
+V2_LIST_STATUS = ('OK', 'EMPTY', 'INSUFFICIENT_DATA')
+V2_PUBLIC = ('RISING', 'SUSTAINED', 'NONE', 'UNKNOWN')
+V2_LIFECYCLE = ('PROVISIONAL', 'ACTIVE', 'COOLING', 'DORMANT')
+V2_DAY_STATES = ('COMPLETE', 'LIMITED', 'NOT_OBSERVED')
+TOP_BASIS = {
+    'rising': '지금 뜨는 음식: 승인된 음식 중 최근 3일 게시물이 그 앞 3일보다 25% 이상(직전 3일 3건 이상·최근 3일 10건 이상, 2일 이상에 걸쳐) '
+              '늘고 탐지 점수(D) 75 이상인 음식을 D 순으로(같으면 인기도 P, 음식 ID 순). 최대 10개, 채우지 않음',
+    'sustained': '유행이 지속되는 음식: 승인된 음식 중 인기도(P) 60 이상·최근 7일 게시물 20건 이상이 3일 연속이면 들어오고, P 40 이상·'
+                 '7일 10건 이상이면 유지되는 음식을 P 순으로(같으면 추적 점수 T, 음식 ID 순). 지금 뜨는 음식과 겹치지 않음. 최대 10개'}
+TOP_NOTES = ('게시물 수는 서비스가 그 음식 해시태그를 직접 검색해 읽은 Instagram 게시물(게시 시각, KST 하루 단위)이며 전체 게시물 수가 아닙니다.',
+             '하루 전체를 읽지 못한 날은 값이 없으며(null) 0과 다릅니다. 오늘은 끝나지 않은 날이라 넣지 않습니다.',
+             '점수는 고정 척도(0~100)이며 다른 음식과의 상대값이 아닙니다. 승인 전 후보는 공개 목록에 나오지 않습니다.')
 SUFFICIENCY = ('INSUFFICIENT', 'PARTIAL', 'SUFFICIENT')
 # A candidate's rise (2026-12-11, final spec F04 re-check; simple_trend.rise_view): read from its own mentions without the
 # candidate probes' own searches, so a rise is never the effect of starting a search; a name under active tracking, once its
@@ -288,10 +305,66 @@ class TrendPublic:
                 'algorithm_version': version, 'basis': BASIS_BY_VERSION.get((rank_type, version), BASIS[rank_type]),
                 'notes': list(NOTES), 'items': items}
 
+    @staticmethod
+    def _v2_item(it):
+        c = it.get('components') or {}
+        return {'rank': it['rank'], 'previous_rank': it.get('previous_rank'), 'rank_change': it.get('rank_change'), 'movement': it.get('movement'),
+                'food_id': it['food_id'], 'name': it['name'], 'public_status': it['public_status'], 'lifecycle': it.get('lifecycle'),
+                'components': {k: _num(c.get(k)) for k in V2_COMPONENTS},
+                'posts_7d': _num(it.get('posts_7d')), 'posts_7d_estimated': bool(it.get('estimated_7d')),
+                'recent_72h': it.get('recent_72h'), 'previous_72h': it.get('previous_72h'),
+                'growth_rate': _num(it.get('growth_rate')) if it.get('previous_72h') else None,
+                'sparkline': [{'date': p['date'], 'value': p['value'], 'state': p['state']} for p in it.get('sparkline') or []]}
+
+    def top(self, limit=10):
+        """The two public lists (trend-v2.0, F06) from the newest TOP snapshot the trend worker wrote: verified foods only."""
+        from .trend_v2 import POLICY_VERSION
+        with self._read() as t:
+            snap = t.one('SELECT * FROM tr_top_snapshots ORDER BY calculated_at DESC' + t.limit(1), table='tr_top_snapshots')
+        p = (snap or {}).get('payload_json') or {}
+        out = {'policy_version': p.get('policy_version') or POLICY_VERSION, 'snapshot_id': snap['snapshot_id'] if snap else None,
+               'calculated_at': stamp(snap['calculated_at']) if snap else None, 'as_of_date': p.get('as_of_day'),
+               'previous_as_of_date': p.get('previous_as_of_day'), 'foods_evaluated': int(p.get('foods_evaluated') or 0), 'notes': list(TOP_NOTES)}
+        for name in ('rising', 'sustained'):
+            block = p.get(name) or {}
+            items = [self._v2_item(it) for it in (block.get('items') or [])][:limit]
+            out[name] = {'status': block.get('status') or 'INSUFFICIENT_DATA', 'ranked_by': 'detection' if name == 'rising' else 'popularity',
+                         'basis': TOP_BASIS[name], 'items': items}
+        return out
+
+    @staticmethod
+    def _v2_food(t, fid):
+        """The food's trend-v2.0 evaluation: its state and the last 30 evaluated days (null = not computed, never 0)."""
+        from .trend_v2 import POLICY_VERSION
+        try:
+            state = t.one('SELECT * FROM tr_food_state WHERE food_id=:b_f', {'b_f': fid}, 'tr_food_state')
+            days = t.rows('SELECT * FROM tr_food_days WHERE food_id=:b_f AND policy_version=:b_p ORDER BY day_key DESC' + t.limit(30),
+                          {'b_f': fid, 'b_p': POLICY_VERSION}, 'tr_food_days')
+        except Exception:
+            return None
+        if not state:
+            return {'policy_version': POLICY_VERSION, 'state': 'NOT_EVALUATED', 'as_of_date': None, 'components': {k: None for k in V2_COMPONENTS},
+                    'public_status': None, 'lifecycle': None, 'lifecycle_since': None, 'sustained': False, 'episode_no': None, 'missing': [],
+                    'posts_7d': None, 'recent_72h': None, 'previous_72h': None, 'growth_rate': None, 'days': []}
+        last = days[0] if days else None
+        info = ((last or {}).get('components_json') or {}).get('info') or {}
+        g = info.get('growth') or {}
+        return {'policy_version': POLICY_VERSION, 'state': 'EVALUATED', 'as_of_date': last['day_key'] if last else None,
+                'components': {k: _num((last or {}).get(k)) for k in V2_COMPONENTS},
+                'missing': list(info.get('missing') or []),
+                'public_status': state['public_status'], 'lifecycle': state['lifecycle'], 'lifecycle_since': stamp(state['lifecycle_since']),
+                'sustained': bool(state['sustained']), 'episode_no': state['episode_no'],
+                'posts_7d': _num((last or {}).get('posts_7d')), 'recent_72h': g.get('recent_72h'), 'previous_72h': g.get('previous_72h'),
+                'growth_rate': _num(g.get('rate')),
+                'days': [{'date': d['day_key'], 'state': d['day_state'], 'posts': d['posts'], 'popularity': _num(d['popularity']),
+                          'detection': _num(d['detection']), 'tracking': _num(d['tracking']), 'public_status': d['public_status']}
+                         for d in reversed(days)]}
+
     def food(self, food_ref):
         """food_ref: the resolved app API food reference {food_id, canonical_name, entity_kind}."""
         fid = food_ref['food_id']
         with self._read() as t:
+            v2 = self._v2_food(t, fid)
             score = t.one("SELECT * FROM tr_scores WHERE subject_kind='FOOD' AND subject_id=:b_f ORDER BY calculated_at DESC" + t.limit(1),
                           {'b_f': fid}, 'tr_scores')
             life = t.one("SELECT * FROM tr_lifecycle WHERE subject_kind='FOOD' AND subject_id=:b_f", {'b_f': fid}, 'tr_lifecycle')
@@ -322,7 +395,7 @@ class TrendPublic:
                 'history': [{'calculated_at': stamp(h['calculated_at']), 'trend_score': _num(h['trend_score']), 'popularity': _num(h['popularity']),
                              'growth': _num(h['growth']), 'lifecycle_state': h['lifecycle_state']} for h in history][-120:],
                 'search_backfill': [{'job_kind': j['job_kind'], 'status': j['status'], 'finished_at': stamp(j['finished_at'])} for j in jobs],
-                'press_links': links, 'notes': list(NOTES)}
+                'press_links': links, 'notes': list(NOTES), 'v2': v2}
 
     def candidate(self, term_id, now=None):
         """One candidate name (2026-12-10, final service spec F05/F06): its list entries, timeline, current interest from
@@ -614,32 +687,82 @@ def contract_parts():
                                           'finished_at': c.moment('완료 시각.', nullable=True)}), '과거 검색 추세 확보 상태'),
         'press_links': c.array(c.ref('TrendPressLink'), '최근 언론 근거(최대 5)'),
         'notes': c.array(c.text(), '해석 주의 문구')})
+    v2score = lambda d: c.scalar('number', d, True, minimum=0, maximum=100)  # noqa: E731
+    v2components = c.obj({
+        'popularity': v2score('P 인기도: 100×ln(1+최근 7일 게시물)/ln(1+1000). 고정 척도(1000건=100, 10배마다 약 +33)'),
+        'growth': v2score('G 성장: 최근 3일 대 그 앞 3일(6일 모두 하루 전체를 읽은 날일 때만). 50=변화 없음'),
+        'acceleration': v2score('A 가속: 연속한 3일 구간 셋의 로그 증가율 변화(9일 모두 읽은 날일 때만). 50=변화 없음'),
+        'diffusion': v2score('B 확산: 최근 7일 언급이 있던 독립 출처(직접 검색·Google 트렌드 RSS·언론)와 언론 매체 수'),
+        'recency': v2score('R 최근성: 마지막 실제 근거 뒤 경과 시간(반감 72시간)'),
+        'sustain': v2score('S 유지: 최근 14일 중 하루 전체를 읽은 날 가운데 게시물 3건 이상인 날의 비율(읽은 날 7일 이상)'),
+        'detection': v2score('D 탐지 점수 = .10P+.40G+.20A+.15B+.10R+.05S. 항목 하나라도 없으면 null'),
+        'tracking': v2score('T 추적 점수 = .40P+.15G+.05A+.10B+.10R+.20S. 항목 하나라도 없으면 null')},
+        'trend-v2.0 점수(0~100, 고정 척도). null=관측 부족으로 계산하지 않음(0이 아님).')
+    spark = c.obj({'date': c.text('KST 날짜(YYYY-MM-DD)'), 'value': c.scalar('integer', '그날 게시물 수. 하루 전체를 읽지 못했으면 null', True, minimum=0),
+                   'state': c.enum(V2_DAY_STATES, 'COMPLETE=하루 전체를 읽음, LIMITED=일부만(하한), NOT_OBSERVED=읽지 못함')}, '하루 값.')
+    top_entry = c.obj({
+        'rank': c.scalar('integer', '순위(1부터)', minimum=1), 'previous_rank': c.scalar('integer', '이전 날짜 스냅숏의 순위. 없으면 null', True, minimum=1),
+        'rank_change': c.scalar('integer', '순위 변화(양수=상승). 이전 순위가 없으면 null', True), 'movement': c.enum(MOVEMENTS, 'NEW=이전 스냅숏에 없음'),
+        'food_id': c.text('승인된 음식 ID'), 'name': c.text('대표 이름'), 'public_status': c.enum(V2_PUBLIC, '공개 상태'),
+        'lifecycle': c.enum(V2_LIFECYCLE, '수집 생애주기', nullable=True), 'components': c.ref('TrendV2Components'),
+        'posts_7d': c.scalar('number', '최근 7일 게시물(하루 전체를 읽은 날 기준, 7일 중 5일 이상)', True, minimum=0),
+        'posts_7d_estimated': c.scalar('boolean', 'true=읽은 날이 7일보다 적어 하루 평균×7로 환산'),
+        'recent_72h': c.scalar('integer', '최근 3일 게시물', True, minimum=0), 'previous_72h': c.scalar('integer', '그 앞 3일 게시물', True, minimum=0),
+        'growth_rate': c.scalar('number', '(최근 3일-그 앞 3일)/그 앞 3일. 그 앞 3일이 0이면 null', True),
+        'sparkline': c.array(c.ref('TrendV2Day'), '최근 7일(오래된 날부터)')}, '공개 목록 항목.')
+    top_list = c.obj({'status': c.enum(V2_LIST_STATUS, 'OK=항목 있음, EMPTY=평가했지만 조건을 만족한 음식 없음, INSUFFICIENT_DATA=정렬 기준 점수를 계산한 음식 없음'),
+                      'ranked_by': c.enum(('detection', 'popularity'), '정렬 기준'), 'basis': c.text('목록 기준 설명'),
+                      'items': c.array(c.ref('TrendTopEntry'), '최대 10개, 채우지 않음')})
+    top = c.obj({'policy_version': c.text('알고리즘 버전(trend-v2.0)'), 'snapshot_id': c.text('스냅숏 ID', True),
+                 'calculated_at': c.moment('스냅숏 계산 시각. 아직 없으면 null.', nullable=True),
+                 'as_of_date': c.text('평가한 KST 날짜(완료된 날). 없으면 null', True),
+                 'previous_as_of_date': c.text('순위 변화 비교 기준 날짜', True), 'foods_evaluated': c.count('평가한 승인 음식 수'),
+                 'rising': c.ref('TrendTopList'), 'sustained': c.ref('TrendTopList'), 'notes': c.array(c.text(), '해석 주의 문구')},
+                '공개 유행 목록 두 개(한 스냅숏).')
+    v2food = c.obj({'policy_version': c.text('알고리즘 버전'), 'state': c.enum(('EVALUATED', 'NOT_EVALUATED'), '평가 여부'),
+                    'as_of_date': c.text('마지막 평가 날짜', True), 'components': c.ref('TrendV2Components'),
+                    'missing': c.array(c.text(), 'null인 항목'),
+                    'public_status': c.enum(V2_PUBLIC, '공개 상태', nullable=True), 'lifecycle': c.enum(V2_LIFECYCLE, '수집 생애주기', nullable=True),
+                    'lifecycle_since': c.moment('이 생애주기가 된 시각.', nullable=True), 'sustained': c.scalar('boolean', '지속 목록 조건 충족 상태'),
+                    'episode_no': c.scalar('integer', '추적 회차(휴면 뒤 재진입하면 +1). 평가 전이면 null', True, minimum=1),
+                    'posts_7d': c.scalar('number', '최근 7일 게시물', True, minimum=0), 'recent_72h': c.scalar('integer', '최근 3일 게시물', True, minimum=0),
+                    'previous_72h': c.scalar('integer', '그 앞 3일 게시물', True, minimum=0), 'growth_rate': c.scalar('number', '3일 대 3일 변화율', True),
+                    'days': c.array(c.obj({'date': c.text('KST 날짜'), 'state': c.enum(V2_DAY_STATES, '그날 관측 상태'),
+                                           'posts': c.scalar('integer', '게시물 수. COMPLETE=그날 전체, LIMITED=일부만 읽은 하한, NOT_OBSERVED=null', True, minimum=0),
+                                           'popularity': v2score('그날 기준 P'), 'detection': v2score('그날 기준 D'), 'tracking': v2score('그날 기준 T'),
+                                           'public_status': c.enum(V2_PUBLIC, '그날 공개 상태')}), '최근 30일 평가(오래된 날부터)')},
+                   'trend-v2.0 평가. 평가 전이면 state=NOT_EVALUATED, 저장소 준비 전이면 null.')
+    food_trend['properties']['v2'] = dict(v2food, nullable=True)
+    food_trend['required'] = sorted(set(food_trend.get('required', [])) | {'v2'})
     schemas = {'TrendComponents': components, 'TrendMissingReasons': missing, 'TrendPressLink': link, 'TrendListEntry': entry, 'TrendList': trend_list,
-               'TrendProbeObservation': observation, 'TrendTimeline': timeline, 'TrendCandidateSeries': series, 'TrendCandidate': candidate,
-               'TrendRise': rise,
-               'TrendCandidateResponse': c.obj({'data': c.ref('TrendCandidate'), 'meta': c.ref('Meta')}),
+               'TrendProbeObservation': observation, 'TrendTimeline': timeline, 'TrendRise': rise,
                'TrendListResponse': c.obj({'data': c.ref('TrendList'), 'meta': c.ref('Meta')}),
-               'FoodTrend': food_trend, 'FoodTrendResponse': c.obj({'data': c.ref('FoodTrend'), 'meta': c.ref('Meta')})}
-    parameters = {'TrendListType': c._param('type', 'query', {'type': 'string', 'enum': list(TYPES)}, '목록 종류', True),
+               'FoodTrend': food_trend, 'FoodTrendResponse': c.obj({'data': c.ref('FoodTrend'), 'meta': c.ref('Meta')}),
+               'TrendV2Components': v2components, 'TrendV2Day': spark, 'TrendTopEntry': top_entry, 'TrendTopList': top_list, 'TrendTop': top,
+               'TrendTopResponse': c.obj({'data': c.ref('TrendTop'), 'meta': c.ref('Meta')})}
+    parameters = {'TrendListType': c._param('type', 'query', {'type': 'string', 'enum': list(PUBLIC_TYPES)}, '목록 종류(승인 음식 목록만)', True),
                   'TrendLimit': c._param('limit', 'query', {'type': 'integer', 'minimum': 1, 'maximum': 30, 'default': 10}, '항목 수'),
-                  'CandidateId': c._param('candidate_id', 'path', {'type': 'string', 'pattern': '^[A-Za-z0-9_-]{1,128}$'},
-                                          '후보 ID(유행 목록 항목의 candidate_id)', True)}
+                  'TrendTopLimit': c._param('limit', 'query', {'type': 'integer', 'minimum': 1, 'maximum': 10, 'default': 10}, '목록마다 항목 수')}
     paths = {
-        c.BASE_PATH + '/trends/lists': c._operation(
-            'listTrendLists', 'TrendInsights', '유행 분석 목록(다출처 점수)',
-            '서버가 주기적으로 계산해 저장한 목록 스냅숏입니다(요청 시 계산 없음). 인기·급상승·유행 점수·지속·재유행·시장 확장·새 후보를 '
-            '각각 하나의 점수로 정렬하며 항목별 구성값과 알고리즘 버전을 함께 줍니다. 출처별 단일 지표 순위는 /trends/rankings를 쓰세요. '
-            '유행 분석 저장소가 아직 없거나 Mock 서버이면 503 DATA_UNAVAILABLE입니다(가상 점수 없음).',
-            ('TrendListType', 'TrendLimit'), 'TrendListResponse'),
+        c.BASE_PATH + '/trends/top': c._operation(
+            'getTrendTop', 'TrendInsights', '공개 유행 목록(지금 뜨는 음식·유행이 지속되는 음식)',
+            '서버가 완료된 KST 날짜마다 계산해 저장한 한 스냅숏의 두 목록입니다(요청 시 계산 없음). 승인된 음식만 나오고 승인 전 후보는 나오지 않습니다. '
+            '최대 10개이며 조건을 만족한 음식이 적으면 그만큼만 줍니다(채우지 않음). status로 OK·EMPTY·INSUFFICIENT_DATA를 구분합니다. '
+            'Mock 서버이면 503 DATA_UNAVAILABLE입니다(가상 점수 없음).',
+            ('TrendTopLimit',), 'TrendTopResponse'),
+        c.BASE_PATH + '/trends/lists': _deprecated(c._operation(
+            'listTrendLists', 'TrendInsights', '(이전 방식) 승인 음식 유행 분석 목록',
+            '이전 알고리즘(trend-score-v2)의 승인 음식 목록 스냅숏입니다. 새 공개 목록은 /trends/top을 쓰세요. 승인 전 후보 목록(new_candidates 등)은 '
+            '2026-12-14부터 공개하지 않습니다(관리자 화면 전용). Mock 서버이면 503 DATA_UNAVAILABLE입니다.',
+            ('TrendListType', 'TrendLimit'), 'TrendListResponse')),
         c.BASE_PATH + '/foods/{food_id}/trend': _food_trend_operation(c),
-        c.BASE_PATH + '/trends/candidates/{candidate_id}': c._operation(
-            'getTrendCandidate', 'TrendInsights', '새 음식명 후보 상세(시간 정보·관심도·일별 언급)',
-            '최근 30일 안에 후보 목록(new_candidates·early_candidates·candidate_rising·candidate_popular·candidate_tracked)에 오른 후보만 '
-            '조회됩니다(그 밖은 404 FOOD_NOT_FOUND, details.parameter=candidate_id). 저장된 스냅숏과 근거만 읽으며 요청 시 점수를 계산하지 않습니다. '
-            '승인 전 후보이며 확정된 음식이 아닙니다. Mock 서버이면 503 DATA_UNAVAILABLE입니다.',
-            ('CandidateId',), 'TrendCandidateResponse', (('404', 'FoodNotFound'),)),
     }
     return paths, schemas, parameters, {'name': 'TrendInsights', 'description': '유행 분석(다출처 점수·생애주기·새 후보)'}
+
+
+def _deprecated(op):
+    op['get']['deprecated'] = True
+    return op
 
 
 def _food_trend_operation(c):
