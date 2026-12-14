@@ -309,7 +309,7 @@ function rankChart(x,snap){
  const mainDay=String(snap.homepage?.as_of||'').slice(0,10), mainRank=x.home?.rank, hasMain=Number.isInteger(mainRank)&&/^\d{4}-\d{2}-\d{2}$/.test(mainDay);
  if(!pts.length&&!hasMain)return '<p class="box">날짜별 순위 기록이 없는 메뉴예요. 아래 기간별 비교를 봐 주세요.</p>';
  const all=[...pts.map(p=>day(p.date)),...(hasMain?[day(mainDay)]:[])], d0=Math.min(...all), d1=Math.max(...all);
- const W=600,HT=190,L=40,R=18,T=14,B=18;
+ const W=600,HT=196,L=40,R=18,T=28,B=18;
  const X=d=>d1===d0?(L+W-R)/2:L+(d-d0)/(d1-d0)*(W-L-R), Y=r=>T+(Math.min(10,Math.max(1,r))-1)/9*(HT-T-B);
  const f=n=>n.toFixed(1);
  const grid=[1,5,10].map(r=>'<path d="M'+L+' '+f(Y(r))+'H'+(W-R)+'" stroke="#dfcfca" fill="none"/><text x="'+(L-8)+'" y="'+f(Y(r)+4)+'" text-anchor="end" font-size="12" fill="#8a7570">'+r+'위</text>').join('');
