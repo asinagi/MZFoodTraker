@@ -707,7 +707,9 @@
       ["관련성 판단", null],
       ["원재료 원문", "raw_materials"],
       ["용도 원문", "usage"],
-      ["신고일", "permitted_on"][("변경일", "changed_on")],
+      ["신고일", "permitted_on"],
+      // 변경일 (제공처 최종 수정일) only reaches here from the live detail's comparison; imported files do not carry it
+      ...(rows.some((p) => p.changed_on) ? [["변경일", "changed_on"]] : []),
     ];
     el("comparison").innerHTML =
       rows.length === 2

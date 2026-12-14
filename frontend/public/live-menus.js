@@ -213,7 +213,7 @@
         "\uc99d\uac00 \uadfc\uac70\ub97c \ubd88\ub7ec\uc624\ub294 \uc911\u2026",
       ) +
       '<section class="home-trending pad" id="live-popular" aria-live="polite"><div class="section-head"><div class="section-title"><h2>\uc778\uae30 \uc74c\uc2dd</h2></div></div>' +
-      '<p class="hint">\ucd5c\uadfc 7\uc77c \uac8c\uc2dc\ubb3c \uc5b8\uae09 \uc21c\uc704\uc774\uc5d0\uc694.</p>' +
+      '<p class="hint">\uc9c0\uae08 \uc5b8\uae09\uc774 \ub9ce\uc740 \uc74c\uc2dd\uc774\uc5d0\uc694. \ub298\uace0 \uc788\ub294\uc9c0\uc640\ub294 \ub2e4\ub978 \uc9c8\ubb38\uc774\ub77c \uc904\uc5b4\ub4dc\ub294 \uc74c\uc2dd\ub3c4 \ub4e4\uc5b4\uac00\uc694.</p>' +
       '<h3 class="live-sub unified-sub">\uc2b9\uc778 \uc74c\uc2dd</h3><p class="hint" style="margin:0 0 10px">Instagram \uac8c\uc2dc\ubb3c \uc218 \uae30\uc900\uc774\uc5d0\uc694.</p><div id="live-popular-body"><p class="loading-caption">\uad00\uce21 \uc21c\uc704\ub97c \ubd88\ub7ec\uc624\ub294 \uc911\u2026</p></div>' +
       '<div id="live-popular-candidates" hidden></div></section>' +
       '<section class="pad home-viz" id="live-rank-change"><div class="section-head"><div class="section-title"><h3 class="live-sub unified-sub" style="margin-top:0">\uc21c\uc704 \ubcc0\ud654</h3></div></div>' +
@@ -287,7 +287,8 @@
       state.homeFoods = state.homeFoods.concat(body.data.items);
       state.cursor = body.page?.next_cursor || null;
       $("live-home-more").hidden = !state.cursor;
-      $("live-home-mode").hidden = true; $("live-home-mode").hidden = false; $("live-home-mode").textContent = "";
+      // redesign: no mode line over real DB data; a Mock or unknown answer still says so (FE-P1-12)
+      $("live-home-mode").innerHTML = core.modeLabel(body.meta).startsWith("DB ") ? "" : modeBadge(body.meta);
       grid.innerHTML = state.homeFoods.length
         ? state.homeFoods.map(card).join("")
         : '<p class="empty-data">승인된 음식이 아직 없어요.</p>';
@@ -362,7 +363,13 @@
               ),
             )
             .join("") +
-          '<p class="hint">확인된 게시물 수 기준이며 판매량이 아니에요. 다른 출처와 합산하지 않습니다.</p>';
+          '<p class="hint">7일 순위 (' +
+          esc(basis.period.start_date) +
+          " ~ " +
+          esc(basis.period.end_date) +
+          ") · 확인된 게시물 수 기준이며 판매량이 아니에요. 다른 출처와 합산하지 않습니다." +
+          (core.modeLabel(ranking.meta).startsWith("DB ") ? "" : " " + modeBadge(ranking.meta)) +
+          "</p>";
         return ranking.data.items;
       }
       $("live-rank-change-body").innerHTML =
@@ -1401,9 +1408,9 @@
         maker: pickText(prod.maker) || pickText(prod.bssh_nm) || pickText(item.maker) || "\ubbf8\uae30\uc7ac",
         food_type:
           pickText(prod.food_type) || pickText(prod.prdlst_dcnm) || pickText(item.food_type) || "\ubbf8\uae30\uc7ac",
-        permitted_on:
-          prod.permitted_on || prod.prms_dt || item.permitted_on || null,
-        changed_on: prod.changed_on || prod.chng_dt || item.changed_on || null,
+        // API fields (docs/app-api PublicDataProductDetail): reported_on = 품목제조 보고일, last_updated_on = 제공처 최종 수정일
+        permitted_on: prod.reported_on || item.permitted_on || null,
+        changed_on: prod.last_updated_on || item.changed_on || null,
         match: item.match || null,
         ingredientsList: list,
         c002Status: list.length ? "AVAILABLE" : "EMPTY",
@@ -3678,7 +3685,7 @@
       listNote(got.candidate_rising) +
       (early.length
         ? '<div class="live-early"><h3 class="live-sub unified-sub">초기 관심 신호</h3>' +
-          '' +
+          '<p class="hint" style="margin:0 0 10px">아직 증가로 확정하지 않은 후보예요. 비교할 이전 기록이 없거나 언급이 적어 증가율을 붙이지 않아요.</p>' +
           moreRows(early, 3) +
           "</div>"
         : "") +
@@ -4021,7 +4028,7 @@
         [
           "처음 관측",
           t.first_observed_at,
-          "\uc218\uc9d1\ub41c \uc790\ub8cc\uc5d0\uc11c \ucc98\uc74c \uc5b8\uae09\ub41c \uc2dc\uac01",
+          "\uc218\uc9d1\ub41c \uc790\ub8cc\uc5d0\uc11c \ucc98\uc74c \uc5b8\uae09\ub41c \uc2dc\uac01\uc774\uba70 \uc720\ud589\uc758 \uc2dc\uc791\uc774 \uc544\ub2c8\uc5d0\uc694",
         ],
         ["이름 발견", t.discovered_at, "서비스가 이 이름을 처음 뽑아낸 시각"],
         [

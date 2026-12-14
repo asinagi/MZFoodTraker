@@ -28,7 +28,8 @@ const FORBIDDEN = /UTC|B8|검색 관심|serve\.py|api-port|\[(?:INVALID|FOOD|DAT
     page.on("response", (r) => { if (r.status() >= 400) bad.push({w, status: r.status(), url: r.url().replace(base, "")}); });
     await step(w + "px home: no horizontal scroll, no UTC/internal names", async () => {
       await page.goto(base + "/#/home");
-      await page.locator("#phone-home .menu-grid .live-card").first().waitFor({timeout: 20000});
+      // frontend redesign (79200ad): the approved-food list is in the 전체 메뉴 tab (hidden on first view); a row is a button
+      await page.locator("#phone-home .menu-grid [data-open-detail]").first().waitFor({state: "attached", timeout: 20000});
       await page.locator("#live-trending .live-trend, #live-trending .empty-data").first().waitFor({timeout: 20000});
       const s = await pageScroll(page), text = await page.locator("#phone-home").innerText();
       await page.screenshot({path: path.join(out, w + "-home.png")});
@@ -38,7 +39,7 @@ const FORBIDDEN = /UTC|B8|검색 관심|serve\.py|api-port|\[(?:INVALID|FOOD|DAT
     });
     const food = label === "mock" ? "FOOD_MOCK_DUJJONKU" : null;
     let target = food;
-    if (!target) target = await page.locator("#phone-home .menu-grid .live-card").first().getAttribute("data-open-detail");
+    if (!target) target = await page.locator("#phone-home .menu-grid [data-open-detail]").first().getAttribute("data-open-detail");
     await step(w + "px detail first screen: name, one mode line, per-source summary", async () => {
       await page.goto(base + "/#/menus/" + target);
       await page.locator("#live-summary li").first().waitFor({timeout: 20000});
@@ -80,6 +81,7 @@ const FORBIDDEN = /UTC|B8|검색 관심|serve\.py|api-port|\[(?:INVALID|FOOD|DAT
     }
     if (label === "mock") for (const period of ["7d", "30d", "90d"]) {
       await step(w + "px NAVER " + period + ": fits, tap reads the exact API value, Mock marked", async () => {
+        await page.locator('#phone-detail .section-tabs a[data-anchor="trend-long"]').click();  // redesign: 장기 추세 is a tab panel
         await page.waitForFunction(() => !document.getElementById("live-naver-go").disabled, null, {timeout: 15000});
         await page.selectOption("#live-naver-period", period);
         const api = await page.evaluate(async ([id, p]) => (await (await fetch("/api/v1/foods/" + id + "/search-interest?period=" + p)).json()).data.points, [target, period]);

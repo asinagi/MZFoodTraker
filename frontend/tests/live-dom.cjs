@@ -196,7 +196,7 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   let w = dom.window, d = w.document;
 
   // 1. home = B8 list, not the two hardcoded prototype menus
-  await until(() => d.querySelectorAll("#phone-home .menu-grid .live-card").length === 8, "home list");
+  await until(() => d.querySelectorAll("#phone-home .menu-grid [data-open-detail]").length === 8, "home list");
   assert.equal(d.querySelector('#phone-home .menu-grid [data-open-detail="butter"]'), null);
   assert.match(d.getElementById("live-home-mode").textContent, /Mock/);
   assert.ok(calls.some((c) => c.startsWith("/api/v1/foods?") && c.includes("sort=-last_observed_at")));
@@ -204,7 +204,8 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   // 1b. 인기 음식: the 7-day single-source ranking, with change vs the previous week. It is the current level, never shown as
   //     지금 뜨는 음식: with no trend lists (Mock answers 503) that section says so instead of a post count order (final spec F07)
   await until(() => d.querySelectorAll("#live-popular .live-trend").length === 3, "popular ranking");
-  assert.match(d.getElementById("live-popular").textContent, /7일 순위/);
+  assert.match(d.getElementById("live-popular").textContent, /7일 순위 \(\d{4}-\d\d-\d\d ~ \d{4}-\d\d-\d\d\)/, "the ranking says which 7 days");
+  assert.match(d.getElementById("live-popular").textContent, /늘고 있는지와는 다른 질문/, "popular is not rising (final spec F07)");
   assert.match(d.querySelector("#live-popular .live-trend").textContent, /두쫀쿠.*게시물 181건.*\+39/s);
   assert.match(d.getElementById("live-popular").textContent, /합산하지 않습니다/);
   await until(() => /증가 판정을 제공하지 않아요/.test(d.getElementById("live-trending").textContent), "no rise in Mock");
@@ -245,12 +246,15 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
 
   // 3. public supply: separate section, provider/date/mode, counts never called sales
   const supply = d.getElementById("live-supply").textContent;
-  assert.match(supply, /24/); assert.match(supply, /판매량·생산량이 아닙니다/); assert.match(supply, /식품안전나라/);
+  // frontend redesign (79200ad): the "not sales" wording sits in the section hint above the count, not in the count line
+  assert.match(supply, /24/); assert.match(d.getElementById("products").textContent, /판매량·생산량이 아닌/); assert.match(supply, /식품안전나라/);
   assert.match(supply, /11월 3일 \d\d:\d\d/); assert.ok(!/UTC/.test(supply), "KST, no UTC (FE-P1-04)"); assert.match(supply, /가상 데이터/);
   assert.ok(!/(\d{2,})개 제품 \(1\d\d%\)/.test(supply), "maker shares never exceed the whole");
   assert.ok(!d.getElementById("interest").contains(d.getElementById("live-supply")), "not merged into observations");
-  assert.match(d.querySelector("#products .live-unsupported").textContent, /원재료\(C002\)/);            // per product, from the server DB
-  assert.match(d.querySelector("#products .live-unsupported").textContent, /나란히 비교하는 화면은 아직 없어요/); // what is still missing is said
+  // frontend redesign (79200ad): two reported products can be compared side by side here (the old "아직 없어요" note is gone);
+  // a product without a report_no cannot be picked, and the button waits for exactly two
+  assert.ok(d.getElementById("live-compare-btn").disabled, "compare waits for two picks");
+  assert.equal(d.querySelectorAll("#live-supply [data-pick-compare]").length, d.querySelectorAll("#live-supply [data-product]").length);
   assert.equal(d.getElementById("product-count").textContent, "24", "badge = total reported products, not the 5 listed");
   // monthly reports: every month in one fitted chart, the latest month labelled (not a strip opened on the oldest month)
   const months = ex("food-public-supply").response.data.monthly_permits;
@@ -291,7 +295,8 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   const insights = ex("food-instagram-insights").response.data;
   assert.equal(d.querySelectorAll("#live-ig-insights .viz-bars li").length, insights.media_types.length);
   assert.equal(d.querySelectorAll("#live-cotags .viz-bars li").length, insights.co_tags.items.length);
-  assert.match(d.getElementById("live-cotags").textContent, new RegExp("일반어·계정처럼 보이는 태그 " + insights.co_tags.excluded_tags + "개 제외"));
+  // frontend redesign (79200ad): the note is shorter (no excluded-tag count); it still says food tags only and the 30-day caption deletion
+  assert.match(d.getElementById("live-cotags").textContent, /음식 이름 해시태그만 보여주고, 원문 캡션은 30일 뒤 지워져요/);
   const firstCell = d.querySelector("#live-ig-insights .viz-heat-cell");
   firstCell.dispatchEvent(new w.Event("pointerover", {bubbles: true}));
   assert.match(d.querySelector("#live-ig-insights .viz-heat .chart-readout").textContent, /^월 0시 · \d+건$/);
@@ -375,6 +380,20 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.match(d.getElementById("source-content").textContent, /합산하지 않아요/);
   assert.match(d.getElementById("source-content").textContent, /I1250/);
 
+  // 6b. frontend redesign (79200ad): pick two reported products, compare them from GET /public-data/products/{report_no}
+  //     (C002 labels in order, reported_on / last_updated_on); a third pick is refused; a product the DB lacks is said so
+  const picks = d.querySelectorAll("#live-supply [data-pick-compare]");
+  for (const cb of [picks[0], picks[1]]) { cb.checked = true; cb.dispatchEvent(new w.Event("change", {bubbles: true})); }
+  assert.equal(d.getElementById("live-compare-btn").disabled, false);
+  picks[2].checked = true; picks[2].dispatchEvent(new w.Event("change", {bubbles: true}));
+  assert.equal(picks[2].checked, false, "at most two");
+  d.getElementById("live-compare-btn").click();
+  await until(() => d.querySelector("#source-content .product-matrix"), "live comparison");
+  const matrix = d.querySelector("#source-content .product-matrix").textContent;
+  assert.match(matrix, /카다이프/); assert.match(matrix, /가상제과/); assert.match(matrix, /과자/);
+  assert.match(matrix, /보고일 2026-10-20/); assert.match(matrix, /변경일 2026-10-20/, "last_updated_on is the API's change date");
+  assert.match(matrix, /아직 없는 품목보고번호/, "a product the server DB lacks is said, not left blank");
+
   // 7. not collected is not zero; not observed is "—"
   await route(w, "#/menus/FOOD_MOCK_HEUGIMJA");
   await until(() => d.querySelector("#live-supply .empty-data"), "not collected");
@@ -405,6 +424,10 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
 
   // 11. sign-in is labelled as a prototype
   assert.match(d.querySelector("#phone-login .app-demo-note").textContent, /실제 인증이 아닙니다/);
+  await new Promise((r) => setTimeout(r, 80));  // the redesign's DOM taggers run on animation frames
+  for (const note of d.querySelectorAll("#phone-login .app-demo-note, #phone-verify .app-demo-note"))
+    assert.notEqual(note.style.display, "none", "the prototype note (and the verify screen's demo code) stays visible");
+  assert.match(d.querySelector("#phone-verify .app-demo-note").textContent, /체험 확인 코드/);
   dom.window.close();
 
   // 11b. no food has a full week yet: latest observed day per food, said plainly; unobserved foods are left out
@@ -460,7 +483,7 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   for (const preview of ["?session=member", "?session=new", "?state=empty", "?state=resume", "?error=edit", "?sheet=save"]) {
     dom = await boot(preview + "#/reviews", {storage: {"mz-maker:mobile-demo:v1": savedRecords, "mz-maker:data-reviews:v1": evidence}}); w = dom.window; d = w.document;
     await until(() => d.getElementById("preview-notice"), "preview notice " + preview);
-    await until(() => d.querySelector("#phone-home .menu-grid .live-card") && d.querySelector("#live-status .live-status-list") && d.querySelector("#live-popular .live-trend"), "loaded " + preview);
+    await until(() => d.querySelector("#phone-home .menu-grid [data-open-detail]") && d.querySelector("#live-status .live-status-list") && d.querySelector("#live-popular .live-trend"), "loaded " + preview);
     assert.equal(w.localStorage.getItem("mz-maker:mobile-demo:v1"), savedRecords, "saved records untouched by " + preview);
     dom.window.close();
   }
@@ -540,6 +563,7 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   const early = [...rising.querySelectorAll(".live-trend")].find((x) => x.dataset.openDetail === "TERM_TEST_MERINGUEROLL");
   assert.ok(early && /비교할 이전 기간 언급이 거의 없어/.test(early.textContent) && !/%/.test(early.textContent), "early signal: reason, counts, no rate");
   assert.match(rising.textContent, /초기 관심 신호/);
+  assert.match(rising.querySelector(".live-early").textContent, /아직 증가로 확정하지 않은/, "an early signal is not a confirmed rise");
   assert.equal(rising.querySelector('[data-open-detail="TERM_TEST_WORD"]'), null, "an everyday word on the popular list is no early signal");
   assert.match(d.querySelector('#live-popular-candidates [data-open-detail="TERM_TEST_DROP"]').textContent, /증감: 늘지 않음/, "8 -> 0 is not 비슷한 수준");
   assert.match(d.getElementById("live-new-body").textContent, /\[TEST\] 버터떡.*처음 관측.*이름 발견.*증감: 비슷한 수준/s);
@@ -566,6 +590,7 @@ async function route(w, hash) { w.location.hash = hash; await new Promise((r) =>
   assert.match(d.getElementById("cand-interest").textContent, /이 이름은 직접 검색하고 있지 않아요/);
   assert.equal(d.querySelector("#cand-evidence .trend-links a").getAttribute("href"), "https://example.invalid/a1");
   assert.match(d.getElementById("cand-evidence").textContent, /지금 뜨는 음식 · 1위/);
+  assert.match(d.getElementById("phone-detail").textContent, /처음 언급된 시각이며 유행의 시작이 아니에요/, "first observed is not the start of a trend");
   await route(w, "#/menus/TERM_TEST_MERINGUEROLL");  // a tracked name: its own search by day, partial days marked
   await until(() => /추적 중/.test(d.getElementById("cand-interest").textContent), "tracked candidate");
   assert.match(d.getElementById("live-summary").textContent, /늘고 있나요초기 신호\(확정 전\)/);

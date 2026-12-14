@@ -32,8 +32,12 @@ const expect = (ok, message) => { if (!ok) throw Error(message); };
     if (hash !== null) await page.goto(base + '/' + hash); // null: the caller installs routes first, then navigates
     return {context, page};
   }
-  const homeCards = (page) => page.locator('#phone-home .menu-grid .live-card');
-  const waitHome = (page) => homeCards(page).first().waitFor({timeout: 20000});
+  // frontend redesign (79200ad): home opens on the 뜨는·인기 tab; the approved-food list (and its loading and error
+  // states) sits behind the 전체 메뉴 tab, and a food row is a button with data-open-detail
+  const homeCards = (page) => page.locator('#phone-home .menu-grid [data-open-detail]');
+  const showAll = async (page) => { const tab = page.locator('#home-cat-tabs [data-home-tab="all"]'); await tab.waitFor({timeout: 20000}); await tab.click(); };
+  const waitHome = async (page) => { await showAll(page); await homeCards(page).first().waitFor({timeout: 20000}); };
+  const popularSettled = '#live-popular-body .live-trend, #live-popular-body .empty-data, #live-popular-body .live-error';
   // Elements that stick out of the viewport horizontally, and whether the page itself scrolls sideways.
   const overflow = (page) => page.evaluate(() => {
     const vw = document.documentElement.clientWidth, bad = [];
@@ -66,20 +70,28 @@ const expect = (ok, message) => { if (!ok) throw Error(message); };
     });
     await step(width + 'px home lists foods from the API', async () => {
       await page.locator('a.welcome-start').click();
-      await waitHome(page);
-      await page.locator('#live-popular-body .live-mode, #live-popular-body .empty-data, #live-popular-body .live-error').first().waitFor({timeout: 25000});
+      await page.locator(popularSettled).first().waitFor({timeout: 25000});
       await page.screenshot({path: path.join(out, width + '-1-home.png'), fullPage: true});
-      const o = await overflow(page);
+      let o = await overflow(page);
       expect(o.pageScrollWidth <= o.viewport + 1 && !o.sticking.length, 'horizontal overflow ' + JSON.stringify(o));
+      await waitHome(page);
+      await page.screenshot({path: path.join(out, width + '-1b-home-all.png'), fullPage: true});
+      o = await overflow(page);
+      expect(o.pageScrollWidth <= o.viewport + 1 && !o.sticking.length, 'horizontal overflow (전체 메뉴) ' + JSON.stringify(o));
       return {cards: await homeCards(page).count(), mode: (await page.locator('#live-home-mode').innerText()).slice(0, 90)};
     });
     await step(width + 'px detail renders observations and public data', async () => {
       await homeCards(page).first().click();
       await page.locator('#live-observations .live-source-card').first().waitFor({timeout: 20000});
-      await page.locator('#live-supply > *:not(.loading-caption)').first().waitFor({timeout: 20000});
       await page.screenshot({path: path.join(out, width + '-2-detail.png'), fullPage: true});
-      const o = await overflow(page);
+      let o = await overflow(page);
       expect(o.pageScrollWidth <= o.viewport + 1 && !o.sticking.length, 'horizontal overflow ' + JSON.stringify(o));
+      // frontend redesign (79200ad): the detail sections are tab panels; 시장 제품화 holds the public data
+      await page.locator('#phone-detail .section-tabs a[data-anchor="products"]').click();
+      await page.locator('#live-supply > *:not(.loading-caption)').first().waitFor({timeout: 20000});
+      await page.screenshot({path: path.join(out, width + '-2b-detail-products.png'), fullPage: true});
+      o = await overflow(page);
+      expect(o.pageScrollWidth <= o.viewport + 1 && !o.sticking.length, 'horizontal overflow (시장 제품화) ' + JSON.stringify(o));
       return {route: page.url().split('#')[1], sourceCards: await page.locator('#live-observations .live-source-card').count()};
     });
     await step(width + 'px search screen', async () => {
@@ -198,7 +210,7 @@ const expect = (ok, message) => { if (!ok) throw Error(message); };
     let reached = false, outline = '';
     for (let i = 0; i < 40 && !reached; i++) {
       await page.keyboard.press('Tab');
-      reached = await page.evaluate(() => document.activeElement?.classList.contains('live-card'));
+      reached = await page.evaluate(() => !!document.activeElement?.matches('#phone-home [data-open-detail]'));
       if (reached) outline = await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle + ' ' + getComputedStyle(document.activeElement).outlineWidth);
     }
     expect(reached, 'a food card was not reached in 40 Tab presses');
@@ -263,7 +275,7 @@ const expect = (ok, message) => { if (!ok) throw Error(message); };
       const {context, page} = await open(390, 844, null);
       let down = true;
       await page.route('**/api/v1/**', (route) => down ? route.fulfill({status: 502, contentType: 'application/json', body: JSON.stringify({error: {message: 'B8 서버에 연결하지 못했습니다.'}})}) : route.continue());
-      await page.goto(base + '/#/home');
+      await page.goto(base + '/#/home'); await showAll(page);
       await page.locator('#phone-home .menu-grid .live-error').waitFor({timeout: 15000});
       expect(await homeCards(page).count() === 0, 'cards shown while the API is down');
       await page.screenshot({path: path.join(out, '390-api-down.png'), fullPage: true});
@@ -289,12 +301,12 @@ const expect = (ok, message) => { if (!ok) throw Error(message); };
     await step('slow network (3 s per request): a loading state is visible, then data', async () => {
       const {context, page} = await open(390, 844, null);
       await page.route('**/api/v1/**', async (route) => { await new Promise((r) => setTimeout(r, 3000)); route.continue(); });
-      await page.goto(base + '/#/home');
+      await page.goto(base + '/#/home'); await showAll(page);
       await page.locator('#phone-home .menu-grid .loading-caption').waitFor({timeout: 3000});
       await page.screenshot({path: path.join(out, '390-slow-loading.png')});
       const started = Date.now();
       await waitHome(page);
-      await page.locator('#live-popular-body .live-mode').first().waitFor({timeout: 40000});
+      await page.locator(popularSettled).first().waitFor({state: 'attached', timeout: 40000});
       const seconds = Math.round((Date.now() - started) / 100) / 10;
       await context.close();
       return {secondsUntilListAndTrending: seconds};
@@ -302,7 +314,7 @@ const expect = (ok, message) => { if (!ok) throw Error(message); };
     await step('request that never answers: the 10 s timeout turns into an error with retry', async () => {
       const {context, page} = await open(390, 844, null);
       await page.route((u) => u.pathname === '/api/v1/foods', () => {});
-      await page.goto(base + '/#/home');
+      await page.goto(base + '/#/home'); await showAll(page);
       await page.locator('#phone-home .menu-grid .live-error').waitFor({timeout: 15000});
       const text = await page.locator('#phone-home .menu-grid .live-error').innerText();
       await context.close();
@@ -311,7 +323,7 @@ const expect = (ok, message) => { if (!ok) throw Error(message); };
     await step('empty data: no approved foods', async () => {
       const {context, page} = await open(390, 844, null);
       await page.route((u) => u.pathname === '/api/v1/foods', async (route) => { const r = await route.fetch(), body = await r.json(); body.data.items = []; body.page = {...body.page, total_items: 0, has_more: false, next_cursor: null}; route.fulfill({response: r, json: body}); });
-      await page.goto(base + '/#/home');
+      await page.goto(base + '/#/home'); await showAll(page);
       await page.locator('#phone-home .menu-grid .empty-data').waitFor({timeout: 15000});
       await page.waitForTimeout(1500);
       const trending = (await page.locator('#live-popular-body').innerText()).replace(/\s+/g, ' ');
@@ -326,7 +338,7 @@ const expect = (ok, message) => { if (!ok) throw Error(message); };
       const counts = [await homeCards(page).count()];
       while (await page.locator('#live-home-more').isVisible() && counts.length < 6) {
         await page.locator('#live-home-more').click();
-        await page.waitForFunction((n) => document.querySelectorAll('#phone-home .menu-grid .live-card').length > n, counts[counts.length - 1], {timeout: 10000});
+        await page.waitForFunction((n) => document.querySelectorAll('#phone-home .menu-grid [data-open-detail]').length > n, counts[counts.length - 1], {timeout: 10000});
         counts.push(await homeCards(page).count());
       }
       const all = await homeCards(page).evaluateAll((els) => els.map((e) => e.dataset.openDetail));
@@ -344,9 +356,12 @@ const expect = (ok, message) => { if (!ok) throw Error(message); };
           await route.fulfill({response: r, body: text});
         } catch {}
       });
-      await page.goto(base + '/#/home'); await waitHome(page);
+      await page.goto(base + '/#/home');
       await page.locator('#live-popular-body .live-trend').first().waitFor({timeout: 25000});
-      const home = await overflow(page);
+      const homeTop = await overflow(page);
+      await waitHome(page);
+      const homeAll = await overflow(page);
+      const home = {viewport: homeTop.viewport, pageScrollWidth: Math.max(homeTop.pageScrollWidth, homeAll.pageScrollWidth), sticking: homeTop.sticking.concat(homeAll.sticking)};
       await page.screenshot({path: path.join(out, width + '-long-name-home.png'), fullPage: true});
       await page.goto(base + '/#/menus/FOOD_MOCK_DUJJONKU');
       await page.locator('#live-observations .live-source-card').first().waitFor({timeout: 20000});

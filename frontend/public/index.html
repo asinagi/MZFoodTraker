@@ -1533,6 +1533,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</script><script id="mz-cand-tab-sync">
     d.querySelectorAll(".section-tabs a").forEach(a => {
       const on = a.dataset.anchor === target;
       a.classList.toggle("is-active", on);
+      a.classList.toggle("current", on);  // the underline follows the chosen tab, as on a food's detail
       if (on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
     });
   }
@@ -1740,7 +1741,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</script><script id="mz-cand-tab-sync">
 <script>
 /* MZ_MY_REVIEW_TAGGER */
 (function(){
-  const STATUS_TEXTS = ['\uac80\ud1a0 \uc91', '\uc2dc\uc2dd \uac80\ud1a0', '\ubcf4\ub958', '\uac80\ud1a0 \ub9c8\uce68'];
+  const STATUS_TEXTS = ['\uac80\ud1a0 \uc911', '\uc2dc\uc2dd \uac80\ud1a0', '\ubcf4\ub958', '\uac80\ud1a0 \ub9c8\uce68'];
   const NEXT_LABEL = '\ub2e4\uc74c \ud655\uc778';
   let scheduled = false;
   function setAttrIfDiff(el, name, val){
@@ -1780,7 +1781,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</script><script id="mz-cand-tab-sync">
 <script>
 /* MZ_RESUME_DETAIL_TAGGER */
 (function(){
-  const STATUS_SET = ['\uac80\ud1a0 \uc91', '\uc2dc\uc2dd \uac80\ud1a0', '\ubcf4\ub958', '\uac80\ud1a0 \ub9c8\uce68'];
+  const STATUS_SET = ['\uac80\ud1a0 \uc911', '\uc2dc\uc2dd \uac80\ud1a0', '\ubcf4\ub958', '\uac80\ud1a0 \ub9c8\uce68'];
   let scheduled = false;
   function syncStatusColor(){
     scheduled = false;
@@ -1855,15 +1856,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</script><script id="mz-cand-tab-sync">
   let scheduled = false;
   function polishLoginScreen(){
     scheduled = false;
-    // 1) ?? ?? ?? ?? ?? ??
-    document.querySelectorAll('.app-demo-note, section, div, p').forEach((el) => {
-      if(el.getAttribute('data-mz-login-note-hide') === '1') return;
-      const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
-      if(txt.startsWith(NOTE_KEY) && txt.length < 180){
-        el.setAttribute('data-mz-login-note-hide', '1');
-        el.style.setProperty('display', 'none', 'important');
-      }
-    });
+    // 1) (integration 2026-12-14) the "로그인 시안 · 실제 인증이 아닙니다" note stays visible: this sign-in is a prototype,
+    //    and on the verify screen the note carries the demo code. NOTE_KEY is kept for reference only.
+    void NOTE_KEY;
     // 2) ??? ?? ???? ??
     const screen = Array.from(document.querySelectorAll('.screen-wrap, [id^="phone-"]')).find((s) =>
       (s.textContent || '').includes(TITLE_KEY)
